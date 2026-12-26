@@ -17,6 +17,7 @@ import 'dialogs/clone_student_fee_structure_dialog.dart';
 import 'dialogs/refund_student_fee_dialog.dart';
 
 import 'package:edu_shamiit_core/widgets/resizable_data_table.dart';
+import 'package:edu_shamiit_core/widgets/resizable_table.dart';
 class StudentFeeTable extends ConsumerStatefulWidget {
   const StudentFeeTable({super.key});
 
@@ -2219,81 +2220,86 @@ class _StudentFeeTableState extends ConsumerState<StudentFeeTable> {
           ),
           const Divider(height: 1),
 
-          // Table Header
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-            color: isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC),
-            child: Row(
-              children: [
-                Expanded(
-                    flex: 2,
-                    child: _buildSubTabSortHeader('INVOICE #', 'invoice_number',
-                        state.invoiceSortBy, state.invoiceSortAscending, (col) {
-                      setState(() => _invoicePage = 1);
-                      notifier.toggleInvoiceSort(col);
-                    })),
-                Expanded(
-                    flex: 3,
-                    child: _buildSubTabSortHeader('STUDENT & CLASS',
-                        'student_name', state.invoiceSortBy, state.invoiceSortAscending, (col) {
-                      setState(() => _invoicePage = 1);
-                      notifier.toggleInvoiceSort(col);
-                    })),
-                Expanded(
-                    flex: 3,
-                    child: _buildSubTabSortHeader('FEE HEAD & PLAN', 'title',
-                        state.invoiceSortBy, state.invoiceSortAscending, (col) {
-                      setState(() => _invoicePage = 1);
-                      notifier.toggleInvoiceSort(col);
-                    })),
-                Expanded(
-                    flex: 2,
-                    child: _buildSubTabSortHeader(
-                        'DUE DATE', 'due_date', state.invoiceSortBy, state.invoiceSortAscending,
-                        (col) {
-                      setState(() => _invoicePage = 1);
-                      notifier.toggleInvoiceSort(col);
-                    })),
-                Expanded(
-                    flex: 2,
-                    child: _buildSubTabSortHeader('BILLED', 'total_billed',
-                        state.invoiceSortBy, state.invoiceSortAscending, (col) {
-                      setState(() => _invoicePage = 1);
-                      notifier.toggleInvoiceSort(col);
-                    })),
-                Expanded(
-                    flex: 2,
-                    child: _buildSubTabSortHeader('PAID / BALANCE', 'balance_amount',
-                        state.invoiceSortBy, state.invoiceSortAscending, (col) {
-                      setState(() => _invoicePage = 1);
-                      notifier.toggleInvoiceSort(col);
-                    })),
-                Expanded(
-                    flex: 2,
-                    child: _buildSubTabSortHeader(
-                        'STATUS', 'status', state.invoiceSortBy, state.invoiceSortAscending,
-                        (col) {
-                      setState(() => _invoicePage = 1);
-                      notifier.toggleInvoiceSort(col);
-                    })),
-                const SizedBox(
-                    width: 130,
+          // Invoices Table (ResizableFlexTable)
+          Expanded(
+            child: SingleChildScrollView(
+              child: ResizableFlexTable(
+                storageKey: 'student_fee_invoices_table',
+                columns: const [
+                  ResizableFlexColumn(key: 'invoice_no', flex: 2, minWidth: 120),
+                  ResizableFlexColumn(key: 'student', flex: 3, minWidth: 170),
+                  ResizableFlexColumn(key: 'fee_head', flex: 3, minWidth: 170),
+                  ResizableFlexColumn(key: 'due_date', flex: 2, minWidth: 110),
+                  ResizableFlexColumn(key: 'billed', flex: 2, minWidth: 110),
+                  ResizableFlexColumn(key: 'balance', flex: 2, minWidth: 130),
+                  ResizableFlexColumn(key: 'status', flex: 2, minWidth: 110),
+                  ResizableFlexColumn(
+                      key: 'actions',
+                      flex: 0,
+                      initialWidth: 130,
+                      minWidth: 130,
+                      resizable: false),
+                ],
+                headerColor:
+                    isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC),
+                headerHeight: 40,
+                divider: Divider(
+                  height: 1,
+                  color: isDark
+                      ? const Color(0xFF334155)
+                      : const Color(0xFFE2E8F0),
+                ),
+                headerCellsBuilder: (ctx, widths) => [
+                  _buildSubTabSortHeader('INVOICE #', 'invoice_number',
+                      state.invoiceSortBy, state.invoiceSortAscending, (col) {
+                    setState(() => _invoicePage = 1);
+                    notifier.toggleInvoiceSort(col);
+                  }),
+                  _buildSubTabSortHeader('STUDENT & CLASS', 'student_name',
+                      state.invoiceSortBy, state.invoiceSortAscending, (col) {
+                    setState(() => _invoicePage = 1);
+                    notifier.toggleInvoiceSort(col);
+                  }),
+                  _buildSubTabSortHeader('FEE HEAD & PLAN', 'title',
+                      state.invoiceSortBy, state.invoiceSortAscending, (col) {
+                    setState(() => _invoicePage = 1);
+                    notifier.toggleInvoiceSort(col);
+                  }),
+                  _buildSubTabSortHeader('DUE DATE', 'due_date',
+                      state.invoiceSortBy, state.invoiceSortAscending, (col) {
+                    setState(() => _invoicePage = 1);
+                    notifier.toggleInvoiceSort(col);
+                  }),
+                  _buildSubTabSortHeader('BILLED', 'total_billed',
+                      state.invoiceSortBy, state.invoiceSortAscending, (col) {
+                    setState(() => _invoicePage = 1);
+                    notifier.toggleInvoiceSort(col);
+                  }),
+                  _buildSubTabSortHeader('PAID / BALANCE', 'balance_amount',
+                      state.invoiceSortBy, state.invoiceSortAscending, (col) {
+                    setState(() => _invoicePage = 1);
+                    notifier.toggleInvoiceSort(col);
+                  }),
+                  _buildSubTabSortHeader('STATUS', 'status',
+                      state.invoiceSortBy, state.invoiceSortAscending, (col) {
+                    setState(() => _invoicePage = 1);
+                    notifier.toggleInvoiceSort(col);
+                  }),
+                  const SizedBox(
+                    width: double.infinity,
                     child: Text('ACTIONS',
                         textAlign: TextAlign.right,
+                        overflow: TextOverflow.ellipsis,
                         style: TextStyle(
                             fontSize: 11,
                             fontWeight: FontWeight.w800,
                             color: Color(0xFF64748B),
-                            letterSpacing: 0.5))),
-              ],
-            ),
-          ),
-          const Divider(height: 1),
-
-          // Table Rows
-          Expanded(
-            child: pageItems.isEmpty
-                ? Center(
+                            letterSpacing: 0.5)),
+                  ),
+                ],
+                emptyState: Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 48),
+                  child: Center(
                     child: Column(
                       mainAxisSize: MainAxisSize.min,
                       children: [
@@ -2311,211 +2317,194 @@ class _StudentFeeTableState extends ConsumerState<StudentFeeTable> {
                                     : const Color(0xFF64748B))),
                       ],
                     ),
-                  )
-                : ListView.separated(
-                    itemCount: pageItems.length,
-                    separatorBuilder: (_, __) => const Divider(height: 1),
-                    itemBuilder: (ctx, idx) {
-                      final inv = pageItems[idx];
-                      final hasAdvance = inv.studentAdvanceBalance > 0 &&
-                          inv.balanceAmount > 0;
-
-                      return Container(
-                        padding: const EdgeInsets.symmetric(
-                            horizontal: 16, vertical: 12),
-                        child: Row(
-                          children: [
-                            Expanded(
-                              flex: 2,
-                              child: Row(
-                                children: [
-                                  Icon(Icons.description_outlined,
-                                      color:
-                                          Theme.of(context).colorScheme.primary,
-                                      size: 16),
-                                  const SizedBox(width: 6),
-                                  Text(
-                                    inv.invoiceNumber,
-                                    style: const TextStyle(
-                                        fontFamily: 'monospace',
-                                        fontWeight: FontWeight.w700,
-                                        fontSize: 12),
-                                  ),
-                                ],
-                              ),
-                            ),
-                            Expanded(
-                              flex: 3,
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(inv.studentName ?? 'Student',
-                                      style: const TextStyle(
-                                          fontWeight: FontWeight.w700,
-                                          fontSize: 12.5)),
-                                  Text(
-                                      '${inv.className ?? "Class 10"} | Roll: ${inv.rollNumber ?? "-"}',
-                                      style: const TextStyle(
-                                          fontSize: 11,
-                                          color: Color(0xFF64748B))),
-                                ],
-                              ),
-                            ),
-                            Expanded(
-                              flex: 3,
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(inv.title,
-                                      style: const TextStyle(
-                                          fontWeight: FontWeight.w600,
-                                          fontSize: 12)),
-                                  Text('${inv.feeType} | ${inv.feePlan}',
-                                      style: const TextStyle(
-                                          fontSize: 10.5,
-                                          color: Color(0xFF64748B))),
-                                ],
-                              ),
-                            ),
-                            Expanded(
-                              flex: 2,
-                              child: Text(inv.dueDate,
-                                  style: const TextStyle(fontSize: 11.5)),
-                            ),
-                            Expanded(
-                              flex: 2,
-                              child: Text(inv.totalBilledFormatted,
-                                  style: const TextStyle(
-                                      fontWeight: FontWeight.w800,
-                                      fontSize: 13)),
-                            ),
-                            Expanded(
-                              flex: 2,
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(inv.paidAmountFormatted,
-                                      style: const TextStyle(
-                                          fontSize: 11,
-                                          color: Color(0xFF16A34A),
-                                          fontWeight: FontWeight.w700)),
-                                  Text('Bal: ${inv.balanceAmountFormatted}',
-                                      style: TextStyle(
-                                          fontSize: 11,
-                                          color: inv.balanceAmount > 0
-                                              ? const Color(0xFFDC2626)
-                                              : const Color(0xFF64748B),
-                                          fontWeight: FontWeight.w600)),
-                                ],
-                              ),
-                            ),
-                            Expanded(
-                              flex: 2,
-                              child: _buildStatusBadge(inv.status),
-                            ),
-                            SizedBox(
-                              width: 130,
-                              child: Row(
-                                mainAxisAlignment: MainAxisAlignment.end,
-                                children: [
-                                  // Settle with Advance Credit Button
-                                  if (hasAdvance)
-                                    IconButton(
-                                      icon: const Icon(
-                                          Icons.account_balance_wallet_rounded,
-                                          size: 18,
-                                          color: Color(0xFF059669)),
-                                      tooltip:
-                                          'Settle from Advance Credit (₹ ${formatIndianCurrency(inv.studentAdvanceBalance)} available)',
-                                      onPressed: () async {
-                                        final res = await notifier
-                                            .settleInvoiceFromAdvance(inv.id);
-                                        if (context.mounted) {
-                                          ScaffoldMessenger.of(context)
-                                              .showSnackBar(
-                                            SnackBar(
-                                                content: Text(res['message']
-                                                        ?.toString() ??
-                                                    'Invoice settled!'),
-                                                backgroundColor:
-                                                    const Color(0xFF16A34A)),
-                                          );
-                                        }
-                                      },
-                                    )
-                                  else if (inv.balanceAmount > 0)
-                                    IconButton(
-                                      icon: const Icon(Icons.payment_rounded,
-                                          size: 18, color: Color(0xFF16A34A)),
-                                      tooltip: 'Collect Payment',
-                                      onPressed: () {
-                                        showDialog(
-                                          context: context,
-                                          builder: (c) =>
-                                              CollectStudentPaymentDialog(
-                                            studentId: inv.studentId ?? '',
-                                            studentName:
-                                                inv.studentName ?? 'Student',
-                                            className: inv.className,
-                                            invoiceId: inv.id,
-                                            defaultAmount: inv.balanceAmount > 0
-                                                ? inv.balanceAmount
-                                                : inv.totalBilled,
-                                          ),
-                                        );
-                                      },
-                                    ),
-                                  if (inv.status != 'Paid')
-                                    IconButton(
-                                      icon: const Icon(
-                                          Icons.delete_outline_rounded,
-                                          size: 18,
-                                          color: Color(0xFFDC2626)),
-                                      tooltip: 'Void Invoice',
-                                      onPressed: () async {
-                                        final confirm = await showDialog<bool>(
-                                          context: context,
-                                          builder: (c) => AlertDialog(
-                                            title: const Text('Void Invoice'),
-                                            content: Text(
-                                                'Are you sure you want to void invoice ${inv.invoiceNumber}?'),
-                                            actions: [
-                                              TextButton(
-                                                  onPressed: () =>
-                                                      Navigator.pop(c, false),
-                                                  child: const Text('Cancel')),
-                                              ElevatedButton(
-                                                style: ElevatedButton.styleFrom(
-                                                    backgroundColor:
-                                                        const Color(0xFFDC2626),
-                                                    foregroundColor:
-                                                        Colors.white),
-                                                onPressed: () =>
-                                                    Navigator.pop(c, true),
-                                                child:
-                                                    const Text('Void Invoice'),
-                                              ),
-                                            ],
-                                          ),
-                                        );
-                                        if (confirm == true) {
-                                          await PaymentManagementApiService
-                                              .instance
-                                              .voidStudentInvoice(inv.id);
-                                          ref
-                                              .read(studentFeeProvider.notifier)
-                                              .loadAllData();
-                                        }
-                                      },
-                                    ),
-                                ],
-                              ),
-                            ),
-                          ],
-                        ),
-                      );
-                    },
                   ),
+                ),
+                rowCount: pageItems.length,
+                rowWrapper: (ctx, idx, rowWidget) => Container(
+                  padding: const EdgeInsets.symmetric(vertical: 10),
+                  decoration: BoxDecoration(
+                    border: Border(
+                      bottom: BorderSide(
+                          color: isDark
+                              ? const Color(0xFF334155)
+                              : const Color(0xFFE2E8F0)),
+                    ),
+                  ),
+                  child: rowWidget,
+                ),
+                rowCellsBuilder: (ctx, idx, widths) {
+                  final inv = pageItems[idx];
+                  final hasAdvance = inv.studentAdvanceBalance > 0 &&
+                      inv.balanceAmount > 0;
+                  return [
+                    Row(
+                      children: [
+                        Icon(Icons.description_outlined,
+                            color: Theme.of(context).colorScheme.primary,
+                            size: 16),
+                        const SizedBox(width: 6),
+                        Expanded(
+                          child: Text(
+                            inv.invoiceNumber,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                                fontFamily: 'monospace',
+                                fontWeight: FontWeight.w700,
+                                fontSize: 12),
+                          ),
+                        ),
+                      ],
+                    ),
+                    Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(inv.studentName ?? 'Student',
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                                fontWeight: FontWeight.w700, fontSize: 12.5)),
+                        Text(
+                            '${inv.className ?? "Class 10"} | Roll: ${inv.rollNumber ?? "-"}',
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                                fontSize: 11, color: Color(0xFF64748B))),
+                      ],
+                    ),
+                    Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(inv.title,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                                fontWeight: FontWeight.w600, fontSize: 12)),
+                        Text('${inv.feeType} | ${inv.feePlan}',
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                                fontSize: 10.5, color: Color(0xFF64748B))),
+                      ],
+                    ),
+                    Text(inv.dueDate,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(fontSize: 11.5)),
+                    Text(inv.totalBilledFormatted,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                            fontWeight: FontWeight.w800, fontSize: 13)),
+                    Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(inv.paidAmountFormatted,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                                fontSize: 11,
+                                color: Color(0xFF16A34A),
+                                fontWeight: FontWeight.w700)),
+                        Text('Bal: ${inv.balanceAmountFormatted}',
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                                fontSize: 11,
+                                color: inv.balanceAmount > 0
+                                    ? const Color(0xFFDC2626)
+                                    : const Color(0xFF64748B),
+                                fontWeight: FontWeight.w600)),
+                      ],
+                    ),
+                    Align(
+                      alignment: Alignment.centerLeft,
+                      child: _buildStatusBadge(inv.status),
+                    ),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.end,
+                      children: [
+                        if (hasAdvance)
+                          IconButton(
+                            icon: const Icon(
+                                Icons.account_balance_wallet_rounded,
+                                size: 18,
+                                color: Color(0xFF059669)),
+                            tooltip:
+                                'Settle from Advance Credit (₹ ${formatIndianCurrency(inv.studentAdvanceBalance)} available)',
+                            onPressed: () async {
+                              final res = await notifier
+                                  .settleInvoiceFromAdvance(inv.id);
+                              if (context.mounted) {
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  SnackBar(
+                                      content: Text(
+                                          res['message']?.toString() ??
+                                              'Invoice settled!'),
+                                      backgroundColor:
+                                          const Color(0xFF16A34A)),
+                                );
+                              }
+                            },
+                          )
+                        else if (inv.balanceAmount > 0)
+                          IconButton(
+                            icon: const Icon(Icons.payment_rounded,
+                                size: 18, color: Color(0xFF16A34A)),
+                            tooltip: 'Collect Payment',
+                            onPressed: () {
+                              showDialog(
+                                context: context,
+                                builder: (c) => CollectStudentPaymentDialog(
+                                  studentId: inv.studentId ?? '',
+                                  studentName: inv.studentName ?? 'Student',
+                                  className: inv.className,
+                                  invoiceId: inv.id,
+                                  defaultAmount: inv.balanceAmount > 0
+                                      ? inv.balanceAmount
+                                      : inv.totalBilled,
+                                ),
+                              );
+                            },
+                          ),
+                        if (inv.status != 'Paid')
+                          IconButton(
+                            icon: const Icon(Icons.delete_outline_rounded,
+                                size: 18, color: Color(0xFFDC2626)),
+                            tooltip: 'Void Invoice',
+                            onPressed: () async {
+                              final confirm = await showDialog<bool>(
+                                context: context,
+                                builder: (c) => AlertDialog(
+                                  title: const Text('Void Invoice'),
+                                  content: Text(
+                                      'Are you sure you want to void invoice ${inv.invoiceNumber}?'),
+                                  actions: [
+                                    TextButton(
+                                        onPressed: () =>
+                                            Navigator.pop(c, false),
+                                        child: const Text('Cancel')),
+                                    ElevatedButton(
+                                      style: ElevatedButton.styleFrom(
+                                          backgroundColor:
+                                              const Color(0xFFDC2626),
+                                          foregroundColor: Colors.white),
+                                      onPressed: () =>
+                                          Navigator.pop(c, true),
+                                      child: const Text('Void Invoice'),
+                                    ),
+                                  ],
+                                ),
+                              );
+                              if (confirm == true) {
+                                await PaymentManagementApiService.instance
+                                    .voidStudentInvoice(inv.id);
+                                ref
+                                    .read(studentFeeProvider.notifier)
+                                    .loadAllData();
+                              }
+                            },
+                          ),
+                      ],
+                    ),
+                  ];
+                },
+              ),
+            ),
           ),
           const Divider(height: 1),
 
@@ -2822,83 +2811,88 @@ class _StudentFeeTableState extends ConsumerState<StudentFeeTable> {
               ),
             ),
 
-          // Table Header
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-            color: isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC),
-            child: Row(
-              children: [
-                Expanded(
-                    flex: 2,
-                    child: _buildSubTabSortHeader('RECEIPT #', 'receipt_number',
-                        state.paymentSortBy, state.paymentSortAscending, (col) {
-                      setState(() => _paymentPage = 1);
-                      notifier.togglePaymentSort(col);
-                    })),
-                Expanded(
-                    flex: 3,
-                    child: _buildSubTabSortHeader('STUDENT & CLASS',
-                        'student_name', state.paymentSortBy, state.paymentSortAscending, (col) {
-                      setState(() => _paymentPage = 1);
-                      notifier.togglePaymentSort(col);
-                    })),
-                Expanded(
-                    flex: 2,
-                    child: _buildSubTabSortHeader('DATE & TIME', 'payment_date',
-                        state.paymentSortBy, state.paymentSortAscending, (col) {
-                      setState(() => _paymentPage = 1);
-                      notifier.togglePaymentSort(col);
-                    })),
-                Expanded(
-                    flex: 2,
-                    child: _buildSubTabSortHeader(
-                        'PAYMENT MODE',
-                        'payment_method',
-                        state.paymentSortBy,
-                        state.paymentSortAscending, (col) {
-                      setState(() => _paymentPage = 1);
-                      notifier.togglePaymentSort(col);
-                    })),
-                const Expanded(
-                    flex: 2,
-                    child: Text('TXN / UTR REF',
-                        style: TextStyle(
-                            fontSize: 11,
-                            fontWeight: FontWeight.w800,
-                            color: Color(0xFF64748B),
-                            letterSpacing: 0.5))),
-                Expanded(
-                    flex: 2,
-                    child: _buildSubTabSortHeader('AMOUNT PAID', 'amount_paid',
-                        state.paymentSortBy, state.paymentSortAscending, (col) {
-                      setState(() => _paymentPage = 1);
-                      notifier.togglePaymentSort(col);
-                    })),
-                Expanded(
-                    flex: 2,
-                    child: _buildSubTabSortHeader('AUDIT STATUS', 'status',
-                        state.paymentSortBy, state.paymentSortAscending, (col) {
-                      setState(() => _paymentPage = 1);
-                      notifier.togglePaymentSort(col);
-                    })),
-                const SizedBox(
-                    width: 145,
+          // Payments Table (ResizableFlexTable)
+          Expanded(
+            child: SingleChildScrollView(
+              child: ResizableFlexTable(
+                storageKey: 'student_fee_payments_table',
+                columns: const [
+                  ResizableFlexColumn(key: 'receipt_no', flex: 2, minWidth: 125),
+                  ResizableFlexColumn(key: 'student', flex: 3, minWidth: 180),
+                  ResizableFlexColumn(key: 'date', flex: 2, minWidth: 115),
+                  ResizableFlexColumn(key: 'mode', flex: 2, minWidth: 115),
+                  ResizableFlexColumn(key: 'txn_ref', flex: 2, minWidth: 125),
+                  ResizableFlexColumn(key: 'amount', flex: 2, minWidth: 115),
+                  ResizableFlexColumn(key: 'audit', flex: 2, minWidth: 135),
+                  ResizableFlexColumn(
+                      key: 'actions',
+                      flex: 0,
+                      initialWidth: 155,
+                      minWidth: 155,
+                      resizable: false),
+                ],
+                headerColor:
+                    isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC),
+                headerHeight: 40,
+                divider: Divider(
+                  height: 1,
+                  color: isDark
+                      ? const Color(0xFF334155)
+                      : const Color(0xFFE2E8F0),
+                ),
+                headerCellsBuilder: (ctx, widths) => [
+                  _buildSubTabSortHeader('RECEIPT #', 'receipt_number',
+                      state.paymentSortBy, state.paymentSortAscending, (col) {
+                    setState(() => _paymentPage = 1);
+                    notifier.togglePaymentSort(col);
+                  }),
+                  _buildSubTabSortHeader('STUDENT & CLASS', 'student_name',
+                      state.paymentSortBy, state.paymentSortAscending, (col) {
+                    setState(() => _paymentPage = 1);
+                    notifier.togglePaymentSort(col);
+                  }),
+                  _buildSubTabSortHeader('DATE & TIME', 'payment_date',
+                      state.paymentSortBy, state.paymentSortAscending, (col) {
+                    setState(() => _paymentPage = 1);
+                    notifier.togglePaymentSort(col);
+                  }),
+                  _buildSubTabSortHeader('PAYMENT MODE', 'payment_method',
+                      state.paymentSortBy, state.paymentSortAscending, (col) {
+                    setState(() => _paymentPage = 1);
+                    notifier.togglePaymentSort(col);
+                  }),
+                  const Text('TXN / UTR REF',
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w800,
+                          color: Color(0xFF64748B),
+                          letterSpacing: 0.5)),
+                  _buildSubTabSortHeader('AMOUNT PAID', 'amount_paid',
+                      state.paymentSortBy, state.paymentSortAscending, (col) {
+                    setState(() => _paymentPage = 1);
+                    notifier.togglePaymentSort(col);
+                  }),
+                  _buildSubTabSortHeader('AUDIT STATUS', 'status',
+                      state.paymentSortBy, state.paymentSortAscending, (col) {
+                    setState(() => _paymentPage = 1);
+                    notifier.togglePaymentSort(col);
+                  }),
+                  const SizedBox(
+                    width: double.infinity,
                     child: Text('ACTIONS',
                         textAlign: TextAlign.right,
+                        overflow: TextOverflow.ellipsis,
                         style: TextStyle(
                             fontSize: 11,
                             fontWeight: FontWeight.w800,
                             color: Color(0xFF64748B),
-                            letterSpacing: 0.5))),
-              ],
-            ),
-          ),
-          const Divider(height: 1),
-
-          // Table Rows
-          Expanded(
-            child: pageItems.isEmpty
-                ? Center(
+                            letterSpacing: 0.5)),
+                  ),
+                ],
+                emptyState: Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 48),
+                  child: Center(
                     child: Column(
                       mainAxisSize: MainAxisSize.min,
                       children: [
@@ -2916,338 +2910,314 @@ class _StudentFeeTableState extends ConsumerState<StudentFeeTable> {
                                     : const Color(0xFF64748B))),
                       ],
                     ),
-                  )
-                : ListView.separated(
-                    itemCount: pageItems.length,
-                    separatorBuilder: (_, __) => const Divider(height: 1),
-                    itemBuilder: (ctx, idx) {
-                      final p = pageItems[idx];
-                      final stUpper = p.status.toUpperCase().trim();
-                      final isAuditLocked = stUpper == 'COMPLETED' ||
-                          stUpper == 'SUCCESS' ||
-                          stUpper == 'VERIFIED_SUCCESS';
-                      final isAwaitingVerification =
-                          stUpper == 'WAITING_CONFIRMATION' ||
-                              stUpper == 'PENDING_MANUAL_VERIFICATION';
-                      final isStudentSelfPay =
-                          (p.recordedByRole ?? '').toLowerCase() == 'student';
+                  ),
+                ),
+                rowCount: pageItems.length,
+                rowWrapper: (ctx, idx, rowWidget) => Container(
+                  padding: const EdgeInsets.symmetric(vertical: 10),
+                  decoration: BoxDecoration(
+                    border: Border(
+                      bottom: BorderSide(
+                          color: isDark
+                              ? const Color(0xFF334155)
+                              : const Color(0xFFE2E8F0)),
+                    ),
+                  ),
+                  child: rowWidget,
+                ),
+                rowCellsBuilder: (ctx, idx, widths) {
+                  final p = pageItems[idx];
+                  final stUpper = p.status.toUpperCase().trim();
+                  final isAuditLocked = stUpper == 'COMPLETED' ||
+                      stUpper == 'SUCCESS' ||
+                      stUpper == 'VERIFIED_SUCCESS';
+                  final isAwaitingVerification =
+                      stUpper == 'WAITING_CONFIRMATION' ||
+                          stUpper == 'PENDING_MANUAL_VERIFICATION';
+                  final isStudentSelfPay =
+                      (p.recordedByRole ?? '').toLowerCase() == 'student';
 
-                      return Container(
-                        padding: const EdgeInsets.symmetric(
-                            horizontal: 16, vertical: 12),
-                        child: Row(
+                  return [
+                    Row(
+                      children: [
+                        Container(
+                          padding: const EdgeInsets.all(4),
+                          decoration: BoxDecoration(
+                              color: const Color(0xFF16A34A)
+                                  .withValues(alpha: 0.1),
+                              borderRadius: BorderRadius.circular(4)),
+                          child: const Icon(Icons.check_circle_rounded,
+                              color: Color(0xFF16A34A), size: 14),
+                        ),
+                        const SizedBox(width: 6),
+                        Expanded(
+                          child: Text(
+                            p.receiptNumber,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                                fontFamily: 'monospace',
+                                fontWeight: FontWeight.w800,
+                                fontSize: 12),
+                          ),
+                        ),
+                      ],
+                    ),
+                    Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Row(
                           children: [
-                            Expanded(
-                              flex: 2,
-                              child: Row(
-                                children: [
-                                  Container(
-                                    padding: const EdgeInsets.all(4),
-                                    decoration: BoxDecoration(
-                                        color: const Color(0xFF16A34A)
-                                            .withValues(alpha: 0.1),
-                                        borderRadius: BorderRadius.circular(4)),
-                                    child: const Icon(
-                                        Icons.check_circle_rounded,
-                                        color: Color(0xFF16A34A),
-                                        size: 14),
-                                  ),
-                                  const SizedBox(width: 6),
-                                  Text(
-                                    p.receiptNumber,
-                                    style: const TextStyle(
-                                        fontFamily: 'monospace',
-                                        fontWeight: FontWeight.w800,
-                                        fontSize: 12),
-                                  ),
-                                ],
-                              ),
+                            Flexible(
+                              child: Text(p.studentName ?? 'Student',
+                                  style: const TextStyle(
+                                      fontWeight: FontWeight.w700,
+                                      fontSize: 12.5),
+                                  overflow: TextOverflow.ellipsis),
                             ),
-                            Expanded(
-                              flex: 3,
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Row(
-                                    children: [
-                                      Flexible(
-                                        child: Text(p.studentName ?? 'Student',
-                                            style: const TextStyle(
-                                                fontWeight: FontWeight.w700,
-                                                fontSize: 12.5),
-                                            overflow: TextOverflow.ellipsis),
-                                      ),
-                                      if (isStudentSelfPay) ...[
-                                        const SizedBox(width: 6),
-                                        Container(
-                                          padding: const EdgeInsets.symmetric(
-                                              horizontal: 5, vertical: 1.5),
-                                          decoration: BoxDecoration(
-                                            color: const Color(0xFFDBEAFE),
-                                            borderRadius:
-                                                BorderRadius.circular(4),
-                                          ),
-                                          child: const Text('Student Portal',
-                                              style: TextStyle(
-                                                  fontSize: 9,
-                                                  fontWeight: FontWeight.w800,
-                                                  color: Color(0xFF1D4ED8))),
-                                        ),
-                                      ],
-                                    ],
-                                  ),
-                                  Text(
-                                      '${p.className ?? "Class 10"} | Roll: ${p.rollNumber ?? "-"}',
-                                      style: const TextStyle(
-                                          fontSize: 11,
-                                          color: Color(0xFF64748B))),
-                                ],
-                              ),
-                            ),
-                            Expanded(
-                              flex: 2,
-                              child: Text(
-                                DateFormatter.formatDate(p.paymentDate,
-                                    fallback: p.paymentDate),
-                                style: const TextStyle(fontSize: 11.5),
-                              ),
-                            ),
-                            Expanded(
-                              flex: 2,
-                              child: Container(
+                            if (isStudentSelfPay) ...[
+                              const SizedBox(width: 6),
+                              Container(
                                 padding: const EdgeInsets.symmetric(
-                                    horizontal: 8, vertical: 4),
+                                    horizontal: 5, vertical: 1.5),
                                 decoration: BoxDecoration(
-                                  color: p.paymentMethod.contains('Wallet')
-                                      ? const Color(0xFF059669)
-                                          .withValues(alpha: 0.1)
-                                      : (p.paymentMethod.contains('UPI')
-                                          ? Theme.of(context)
-                                              .colorScheme
-                                              .primary
-                                              .withValues(alpha: 0.1)
-                                          : const Color(0xFF64748B)
-                                              .withValues(alpha: 0.1)),
-                                  borderRadius: BorderRadius.circular(6),
+                                  color: const Color(0xFFDBEAFE),
+                                  borderRadius: BorderRadius.circular(4),
                                 ),
-                                child: Text(
-                                  p.paymentMethod,
-                                  style: TextStyle(
-                                    fontSize: 11,
-                                    fontWeight: FontWeight.w700,
-                                    color: p.paymentMethod.contains('Wallet')
-                                        ? const Color(0xFF059669)
-                                        : (p.paymentMethod.contains('UPI')
-                                            ? Theme.of(context)
-                                                .colorScheme
-                                                .primary
-                                            : const Color(0xFF64748B)),
-                                  ),
-                                ),
+                                child: const Text('Student Portal',
+                                    style: TextStyle(
+                                        fontSize: 9,
+                                        fontWeight: FontWeight.w800,
+                                        color: Color(0xFF1D4ED8))),
                               ),
-                            ),
-                            Expanded(
-                              flex: 2,
-                              child: Text(
-                                p.transactionReference ?? 'N/A',
-                                style: const TextStyle(
-                                    fontSize: 11,
-                                    fontFamily: 'monospace',
-                                    color: Color(0xFF64748B)),
-                              ),
-                            ),
-                            Expanded(
-                              flex: 2,
-                              child: Text(
-                                p.amountPaidFormatted,
-                                style: const TextStyle(
-                                    fontWeight: FontWeight.w800,
-                                    fontSize: 13.5,
-                                    color: Color(0xFF16A34A)),
-                              ),
-                            ),
-                            Expanded(
-                              flex: 2,
-                              child: isAuditLocked
-                                  ? Tooltip(
-                                      message:
-                                          'Official Completed Receipt (Immutable - Protected by Financial Audit Compliance)',
-                                      child: Container(
-                                        padding: const EdgeInsets.symmetric(
-                                            horizontal: 6, vertical: 3),
-                                        decoration: BoxDecoration(
-                                          color: const Color(0xFF16A34A)
-                                              .withValues(alpha: 0.12),
-                                          borderRadius:
-                                              BorderRadius.circular(6),
-                                          border: Border.all(
-                                              color: const Color(0xFF16A34A)
-                                                  .withValues(alpha: 0.3)),
-                                        ),
-                                        child: const Row(
-                                          mainAxisSize: MainAxisSize.min,
-                                          children: [
-                                            Icon(Icons.verified_user_rounded,
-                                                size: 12,
-                                                color: Color(0xFF16A34A)),
-                                            SizedBox(width: 3),
-                                            Text(
-                                              'AUDIT LOCKED',
-                                              style: TextStyle(
-                                                  fontSize: 9.5,
-                                                  fontWeight: FontWeight.w800,
-                                                  color: Color(0xFF16A34A),
-                                                  letterSpacing: 0.4),
-                                            ),
-                                          ],
-                                        ),
-                                      ),
-                                    )
-                                  : Container(
-                                      padding: const EdgeInsets.symmetric(
-                                          horizontal: 7, vertical: 3.5),
-                                      decoration: BoxDecoration(
-                                        color: isAwaitingVerification
-                                            ? const Color(0xFFFEF3C7)
-                                            : const Color(0xFFFEE2E2),
-                                        borderRadius: BorderRadius.circular(6),
-                                      ),
-                                      child: Text(
-                                        stUpper == 'PENDING_MANUAL_VERIFICATION'
-                                            ? 'PENDING UTR REVIEW'
-                                            : (stUpper == 'WAITING_CONFIRMATION'
-                                                ? 'WAITING UPI'
-                                                : p.status),
-                                        style: TextStyle(
-                                          fontSize: 9.5,
-                                          fontWeight: FontWeight.w800,
-                                          color: isAwaitingVerification
-                                              ? const Color(0xFFB45309)
-                                              : const Color(0xFFDC2626),
-                                        ),
-                                      ),
-                                    ),
-                            ),
-                            SizedBox(
-                              width: 145,
-                              child: Row(
-                                mainAxisAlignment: MainAxisAlignment.end,
-                                children: [
-                                  if (isAwaitingVerification) ...[
-                                    IconButton(
-                                      icon: const Icon(
-                                          Icons.check_circle_rounded,
-                                          size: 18,
-                                          color: Color(0xFF16A34A)),
-                                      tooltip: 'Verify & Approve Payment',
-                                      onPressed: () async {
-                                        final ok =
-                                            await notifier.updatePaymentStatus(
-                                          p.id,
-                                          'SUCCESS',
-                                          remarks:
-                                              'Verified & approved by Finance Desk',
-                                        );
-                                        if (ok && context.mounted) {
-                                          ScaffoldMessenger.of(context)
-                                              .showSnackBar(
-                                            SnackBar(
-                                              content: Text(
-                                                  'Payment ${p.receiptNumber} verified & reconciled with invoice!'),
-                                              backgroundColor:
-                                                  const Color(0xFF16A34A),
-                                            ),
-                                          );
-                                        }
-                                      },
-                                    ),
-                                    IconButton(
-                                      icon: const Icon(Icons.cancel_rounded,
-                                          size: 18, color: Color(0xFFDC2626)),
-                                      tooltip: 'Reject / Mark Failed',
-                                      onPressed: () async {
-                                        final ok =
-                                            await notifier.updatePaymentStatus(
-                                          p.id,
-                                          'FAILED',
-                                          remarks:
-                                              'UTR / Payment could not be verified',
-                                        );
-                                        if (ok && context.mounted) {
-                                          ScaffoldMessenger.of(context)
-                                              .showSnackBar(
-                                            SnackBar(
-                                              content: Text(
-                                                  'Payment ${p.receiptNumber} marked as FAILED.'),
-                                              backgroundColor:
-                                                  const Color(0xFFDC2626),
-                                            ),
-                                          );
-                                        }
-                                      },
-                                    ),
-                                  ],
-                                  IconButton(
-                                    icon: Icon(Icons.print_rounded,
-                                        size: 17,
-                                        color: Theme.of(context)
-                                            .colorScheme
-                                            .primary),
-                                    tooltip: 'View & Print 80mm Slip',
-                                    onPressed: () {
-                                      showDialog(
-                                        context: context,
-                                        builder: (c) => StudentFeeReceiptDialog(
-                                          studentName:
-                                              p.studentName ?? 'Student',
-                                          className: p.className,
-                                          rollNumber: p.rollNumber.toString(),
-                                          amount: p.amountPaid,
-                                          paymentMethod: p.paymentMethod,
-                                          receiptNumber: p.receiptNumber,
-                                          transactionRef:
-                                              p.transactionReference,
-                                          date: DateTime.tryParse(
-                                                  p.paymentDate) ??
-                                              DateTime.now(),
-                                        ),
-                                      );
-                                    },
-                                  ),
-                                  IconButton(
-                                    icon: const Icon(Icons.download_rounded,
-                                        size: 17, color: Color(0xFF16A34A)),
-                                    tooltip: 'Download Receipt HTML',
-                                    onPressed: () {
-                                      downloadStudentFeeReceiptHtml(
-                                        receiptNumber: p.receiptNumber,
-                                        studentName: p.studentName ?? 'Student',
-                                        className: p.className,
-                                        rollNumber: p.rollNumber.toString(),
-                                        amount: p.amountPaid,
-                                        paymentMethod: p.paymentMethod,
-                                        transactionRef:
-                                            p.transactionReference ??
-                                                'TXN-ONLINE-CLEARED',
-                                        paymentDate: p.paymentDate,
-                                      );
-                                      ScaffoldMessenger.of(context)
-                                          .showSnackBar(
-                                        const SnackBar(
-                                            content: Text(
-                                                'Receipt downloaded successfully!'),
-                                            backgroundColor: Color(0xFF16A34A)),
-                                      );
-                                    },
-                                  ),
-                                ],
-                              ),
-                            ),
+                            ],
                           ],
                         ),
-                      );
-                    },
-                  ),
+                        Text(
+                            '${p.className ?? "Class 10"} | Roll: ${p.rollNumber ?? "-"}',
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                                fontSize: 11, color: Color(0xFF64748B))),
+                      ],
+                    ),
+                    Text(
+                      DateFormatter.formatDate(p.paymentDate,
+                          fallback: p.paymentDate),
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(fontSize: 11.5),
+                    ),
+                    Align(
+                      alignment: Alignment.centerLeft,
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 8, vertical: 4),
+                        decoration: BoxDecoration(
+                          color: p.paymentMethod.contains('Wallet')
+                              ? const Color(0xFF059669).withValues(alpha: 0.1)
+                              : (p.paymentMethod.contains('UPI')
+                                  ? Theme.of(context)
+                                      .colorScheme
+                                      .primary
+                                      .withValues(alpha: 0.1)
+                                  : const Color(0xFF64748B)
+                                      .withValues(alpha: 0.1)),
+                          borderRadius: BorderRadius.circular(6),
+                        ),
+                        child: Text(
+                          p.paymentMethod,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.w700,
+                            color: p.paymentMethod.contains('Wallet')
+                                ? const Color(0xFF059669)
+                                : (p.paymentMethod.contains('UPI')
+                                    ? Theme.of(context).colorScheme.primary
+                                    : const Color(0xFF64748B)),
+                          ),
+                        ),
+                      ),
+                    ),
+                    Text(
+                      p.transactionReference ?? 'N/A',
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                          fontSize: 11,
+                          fontFamily: 'monospace',
+                          color: Color(0xFF64748B)),
+                    ),
+                    Text(
+                      p.amountPaidFormatted,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                          fontWeight: FontWeight.w800,
+                          fontSize: 13.5,
+                          color: Color(0xFF16A34A)),
+                    ),
+                    Align(
+                      alignment: Alignment.centerLeft,
+                      child: isAuditLocked
+                          ? Tooltip(
+                              message:
+                                  'Official Completed Receipt (Immutable - Protected by Financial Audit Compliance)',
+                              child: Container(
+                                padding: const EdgeInsets.symmetric(
+                                    horizontal: 6, vertical: 3),
+                                decoration: BoxDecoration(
+                                  color: const Color(0xFF16A34A)
+                                      .withValues(alpha: 0.12),
+                                  borderRadius: BorderRadius.circular(6),
+                                  border: Border.all(
+                                      color: const Color(0xFF16A34A)
+                                          .withValues(alpha: 0.3)),
+                                ),
+                                child: const Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Icon(Icons.verified_user_rounded,
+                                        size: 12, color: Color(0xFF16A34A)),
+                                    SizedBox(width: 3),
+                                    Flexible(
+                                      child: Text(
+                                        'AUDIT LOCKED',
+                                        overflow: TextOverflow.ellipsis,
+                                        style: TextStyle(
+                                            fontSize: 9.5,
+                                            fontWeight: FontWeight.w800,
+                                            color: Color(0xFF16A34A),
+                                            letterSpacing: 0.4),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            )
+                          : Container(
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 7, vertical: 3.5),
+                              decoration: BoxDecoration(
+                                color: isAwaitingVerification
+                                    ? const Color(0xFFFEF3C7)
+                                    : const Color(0xFFFEE2E2),
+                                borderRadius: BorderRadius.circular(6),
+                              ),
+                              child: Text(
+                                stUpper == 'PENDING_MANUAL_VERIFICATION'
+                                    ? 'PENDING UTR REVIEW'
+                                    : (stUpper == 'WAITING_CONFIRMATION'
+                                        ? 'WAITING UPI'
+                                        : p.status),
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  fontSize: 9.5,
+                                  fontWeight: FontWeight.w800,
+                                  color: isAwaitingVerification
+                                      ? const Color(0xFFB45309)
+                                      : const Color(0xFFDC2626),
+                                ),
+                              ),
+                            ),
+                    ),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.end,
+                      children: [
+                        if (isAwaitingVerification) ...[
+                          IconButton(
+                            icon: const Icon(Icons.check_circle_rounded,
+                                size: 18, color: Color(0xFF16A34A)),
+                            tooltip: 'Verify & Approve Payment',
+                            onPressed: () async {
+                              final ok = await notifier.updatePaymentStatus(
+                                p.id,
+                                'SUCCESS',
+                                remarks:
+                                    'Verified & approved by Finance Desk',
+                              );
+                              if (ok && context.mounted) {
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  SnackBar(
+                                    content: Text(
+                                        'Payment ${p.receiptNumber} verified & reconciled with invoice!'),
+                                    backgroundColor: const Color(0xFF16A34A),
+                                  ),
+                                );
+                              }
+                            },
+                          ),
+                          IconButton(
+                            icon: const Icon(Icons.cancel_rounded,
+                                size: 18, color: Color(0xFFDC2626)),
+                            tooltip: 'Reject / Mark Failed',
+                            onPressed: () async {
+                              final ok = await notifier.updatePaymentStatus(
+                                p.id,
+                                'FAILED',
+                                remarks: 'UTR / Payment could not be verified',
+                              );
+                              if (ok && context.mounted) {
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  SnackBar(
+                                    content: Text(
+                                        'Payment ${p.receiptNumber} marked as FAILED.'),
+                                    backgroundColor: const Color(0xFFDC2626),
+                                  ),
+                                );
+                              }
+                            },
+                          ),
+                        ],
+                        IconButton(
+                          icon: Icon(Icons.print_rounded,
+                              size: 17,
+                              color: Theme.of(context).colorScheme.primary),
+                          tooltip: 'View & Print 80mm Slip',
+                          onPressed: () {
+                            showDialog(
+                              context: context,
+                              builder: (c) => StudentFeeReceiptDialog(
+                                studentName: p.studentName ?? 'Student',
+                                className: p.className,
+                                rollNumber: p.rollNumber.toString(),
+                                amount: p.amountPaid,
+                                paymentMethod: p.paymentMethod,
+                                receiptNumber: p.receiptNumber,
+                                transactionRef: p.transactionReference,
+                                date: DateTime.tryParse(p.paymentDate) ??
+                                    DateTime.now(),
+                              ),
+                            );
+                          },
+                        ),
+                        IconButton(
+                          icon: const Icon(Icons.download_rounded,
+                              size: 17, color: Color(0xFF16A34A)),
+                          tooltip: 'Download Receipt HTML',
+                          onPressed: () {
+                            downloadStudentFeeReceiptHtml(
+                              receiptNumber: p.receiptNumber,
+                              studentName: p.studentName ?? 'Student',
+                              className: p.className,
+                              rollNumber: p.rollNumber.toString(),
+                              amount: p.amountPaid,
+                              paymentMethod: p.paymentMethod,
+                              transactionRef: p.transactionReference ??
+                                  'TXN-ONLINE-CLEARED',
+                              paymentDate: p.paymentDate,
+                            );
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              const SnackBar(
+                                  content: Text(
+                                      'Receipt downloaded successfully!'),
+                                  backgroundColor: Color(0xFF16A34A)),
+                            );
+                          },
+                        ),
+                      ],
+                    ),
+                  ];
+                },
+              ),
+            ),
           ),
           const Divider(height: 1),
 

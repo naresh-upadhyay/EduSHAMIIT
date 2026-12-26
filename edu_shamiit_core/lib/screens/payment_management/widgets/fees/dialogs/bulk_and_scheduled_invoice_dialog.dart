@@ -1,5 +1,6 @@
 import 'package:edu_shamiit_core/widgets/dropdowns/dropdowns.dart';
 import 'package:flutter/material.dart';
+import 'package:edu_shamiit_core/widgets/resizable_table.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import '../../../services/payment_lookup_helper.dart';
@@ -2683,131 +2684,181 @@ class _BulkAndScheduledInvoiceDialogState extends ConsumerState<BulkAndScheduled
             Container(
               padding: const EdgeInsets.all(12),
               color: isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC),
-              child: Column(
-                children: [
-                  // Table header
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-                    decoration: BoxDecoration(
-                      color: isDark ? const Color(0xFF1E293B) : const Color(0xFFEEF2F6),
-                      borderRadius: BorderRadius.circular(6),
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxHeight: 280),
+                child: SingleChildScrollView(
+                  child: ResizableFlexTable(
+                    storageKey: 'bulk_invoice_deductions_preview_table',
+                    headerHeight: 34,
+                    headerColor: isDark
+                        ? const Color(0xFF1E293B)
+                        : const Color(0xFFEEF2F6),
+                    divider: const Divider(height: 1),
+                    columns: const [
+                      ResizableFlexColumn(key: 'student', flex: 3, initialWidth: 180, minWidth: 120),
+                      ResizableFlexColumn(key: 'class_sec', flex: 2, initialWidth: 110, minWidth: 76),
+                      ResizableFlexColumn(key: 'wallet', flex: 2, initialWidth: 112, minWidth: 80),
+                      ResizableFlexColumn(key: 'deducted', flex: 2, initialWidth: 106, minWidth: 76),
+                      ResizableFlexColumn(key: 'net_due', flex: 2, initialWidth: 102, minWidth: 76),
+                      ResizableFlexColumn(key: 'settlement', flex: 2, initialWidth: 124, minWidth: 88),
+                    ],
+                    headerCellsBuilder: (context, widths) => const [
+                      Text('STUDENT & ROLL', overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 10, fontWeight: FontWeight.w800, color: Color(0xFF64748B))),
+                      Text('CLASS / SEC', overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 10, fontWeight: FontWeight.w800, color: Color(0xFF64748B))),
+                      Text('WALLET CREDIT', overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 10, fontWeight: FontWeight.w800, color: Color(0xFF64748B))),
+                      Text('DEDUCTED', overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 10, fontWeight: FontWeight.w800, color: Color(0xFF64748B))),
+                      Text('NET DUE', overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 10, fontWeight: FontWeight.w800, color: Color(0xFF64748B))),
+                      Text('SETTLEMENT', overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 10, fontWeight: FontWeight.w800, color: Color(0xFF64748B))),
+                    ],
+                    rowCount: _previewStudents.length,
+                    rowWrapper: (ctx, idx, rowWidget) => Container(
+                      padding: const EdgeInsets.symmetric(vertical: 7),
+                      decoration: BoxDecoration(
+                        border: Border(
+                          bottom: BorderSide(
+                              color: isDark
+                                  ? const Color(0xFF334155)
+                                  : const Color(0xFFE2E8F0)),
+                        ),
+                      ),
+                      child: rowWidget,
                     ),
-                    child: const Row(
-                      children: [
-                        Expanded(flex: 3, child: Text('STUDENT & ROLL', style: TextStyle(fontSize: 10, fontWeight: FontWeight.w800, color: Color(0xFF64748B)))),
-                        Expanded(flex: 2, child: Text('CLASS / SEC', style: TextStyle(fontSize: 10, fontWeight: FontWeight.w800, color: Color(0xFF64748B)))),
-                        Expanded(flex: 2, child: Text('WALLET CREDIT', style: TextStyle(fontSize: 10, fontWeight: FontWeight.w800, color: Color(0xFF64748B)))),
-                        Expanded(flex: 2, child: Text('DEDUCTED', style: TextStyle(fontSize: 10, fontWeight: FontWeight.w800, color: Color(0xFF64748B)))),
-                        Expanded(flex: 2, child: Text('NET DUE', style: TextStyle(fontSize: 10, fontWeight: FontWeight.w800, color: Color(0xFF64748B)))),
-                        Expanded(flex: 2, child: Text('SETTLEMENT', style: TextStyle(fontSize: 10, fontWeight: FontWeight.w800, color: Color(0xFF64748B)))),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(height: 6),
-                  ConstrainedBox(
-                    constraints: const BoxConstraints(maxHeight: 220),
-                    child: ListView.separated(
-                      shrinkWrap: true,
-                      itemCount: _previewStudents.length,
-                      separatorBuilder: (_, __) => const Divider(height: 1),
-                      itemBuilder: (ctx, idx) {
-                        final s = _previewStudents[idx];
-                        final name = s['full_name']?.toString() ?? 'Student';
-                        final roll = s['roll_number']?.toString() ?? '-';
-                        final cls = s['class']?.toString() ?? _bulkSelectedClass;
-                        final sec = s['section']?.toString() ?? '';
-                        final clsSec = sec.isNotEmpty ? '$cls ($sec)' : cls;
-                        final bal = ((s['advance_balance'] ?? s['advance_wallet_balance'] ?? 0) as num).toDouble();
-                        final charge = combinedHeadAmount;
-                        final deducted = _bulkAutoDeductAdvanceCredit ? (bal >= charge ? charge : bal) : 0.0;
-                        final net = (charge - deducted) > 0 ? (charge - deducted) : 0.0;
-                        final isFullySettled = _bulkAutoDeductAdvanceCredit && (bal >= charge && charge > 0);
-                        final isPartial = _bulkAutoDeductAdvanceCredit && (bal > 0 && bal < charge);
+                    rowCellsBuilder: (ctx, idx, widths) {
+                      final s = _previewStudents[idx];
+                      final name = s['full_name']?.toString() ?? 'Student';
+                      final roll = s['roll_number']?.toString() ?? '-';
+                      final cls = s['class']?.toString() ?? _bulkSelectedClass;
+                      final sec = s['section']?.toString() ?? '';
+                      final clsSec = sec.isNotEmpty ? '$cls ($sec)' : cls;
+                      final bal = ((s['advance_balance'] ??
+                                  s['advance_wallet_balance'] ??
+                                  0) as num)
+                          .toDouble();
+                      final charge = combinedHeadAmount;
+                      final deducted = _bulkAutoDeductAdvanceCredit
+                          ? (bal >= charge ? charge : bal)
+                          : 0.0;
+                      final net = (charge - deducted) > 0
+                          ? (charge - deducted)
+                          : 0.0;
+                      final isFullySettled = _bulkAutoDeductAdvanceCredit &&
+                          (bal >= charge && charge > 0);
+                      final isPartial = _bulkAutoDeductAdvanceCredit &&
+                          (bal > 0 && bal < charge);
 
-                        return Padding(
-                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
-                          child: Row(
-                            children: [
-                              Expanded(
-                                flex: 3,
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Text(name, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700), overflow: TextOverflow.ellipsis),
-                                    Text('Roll: $roll', style: TextStyle(fontSize: 10, color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B))),
-                                  ],
-                                ),
-                              ),
-                              Expanded(flex: 2, child: Text(clsSec, style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600))),
-                              Expanded(
-                                flex: 2,
-                                child: Text(
-                                  bal > 0 ? _formatCurrency(bal) : '₹ 0',
-                                  style: TextStyle(
-                                    fontSize: 11.5,
-                                    fontWeight: FontWeight.w700,
-                                    color: bal > 0 ? const Color(0xFF16A34A) : (isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B)),
-                                  ),
-                                ),
-                              ),
-                              Expanded(
-                                flex: 2,
-                                child: Text(
-                                  deducted > 0 ? '- ${_formatCurrency(deducted)}' : '₹ 0',
-                                  style: TextStyle(
-                                    fontSize: 11.5,
-                                    fontWeight: FontWeight.w700,
-                                    color: deducted > 0 ? const Color(0xFF16A34A) : (isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B)),
-                                  ),
-                                ),
-                              ),
-                              Expanded(
-                                flex: 2,
-                                child: Text(
-                                  _formatCurrency(net),
-                                  style: TextStyle(
-                                    fontSize: 11.5,
-                                    fontWeight: FontWeight.w800,
-                                    color: net == 0 ? const Color(0xFF16A34A) : (isDark ? Colors.white : const Color(0xFF0F172A)),
-                                  ),
-                                ),
-                              ),
-                              Expanded(
-                                flex: 2,
-                                child: isFullySettled
-                                    ? Container(
-                                        padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
-                                        decoration: BoxDecoration(
-                                          color: const Color(0xFF16A34A).withValues(alpha: 0.15),
-                                          borderRadius: BorderRadius.circular(4),
-                                        ),
-                                        child: const Text('✨ FULLY SETTLED', style: TextStyle(fontSize: 9, fontWeight: FontWeight.w800, color: Color(0xFF16A34A))),
-                                      )
-                                    : isPartial
-                                        ? Container(
-                                            padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
-                                            decoration: BoxDecoration(
-                                              color: const Color(0xFF2563EB).withValues(alpha: 0.15),
-                                              borderRadius: BorderRadius.circular(4),
-                                            ),
-                                            child: const Text('PARTIAL DEDUCT', style: TextStyle(fontSize: 9, fontWeight: FontWeight.w800, color: Color(0xFF2563EB))),
-                                          )
-                                        : Container(
-                                            padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
-                                            decoration: BoxDecoration(
-                                              color: const Color(0xFFD97706).withValues(alpha: 0.12),
-                                              borderRadius: BorderRadius.circular(4),
-                                            ),
-                                            child: const Text('BALANCE DUE', style: TextStyle(fontSize: 9, fontWeight: FontWeight.w800, color: Color(0xFFD97706))),
-                                          ),
-                              ),
-                            ],
+                      return [
+                        Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(name,
+                                style: const TextStyle(
+                                    fontSize: 12, fontWeight: FontWeight.w700),
+                                overflow: TextOverflow.ellipsis),
+                            Text('Roll: $roll',
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                    fontSize: 10,
+                                    color: isDark
+                                        ? const Color(0xFF94A3B8)
+                                        : const Color(0xFF64748B))),
+                          ],
+                        ),
+                        Text(clsSec,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                                fontSize: 11, fontWeight: FontWeight.w600)),
+                        Text(
+                          bal > 0 ? _formatCurrency(bal) : '₹ 0',
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: 11.5,
+                            fontWeight: FontWeight.w700,
+                            color: bal > 0
+                                ? const Color(0xFF16A34A)
+                                : (isDark
+                                    ? const Color(0xFF94A3B8)
+                                    : const Color(0xFF64748B)),
                           ),
-                        );
-                      },
-                    ),
+                        ),
+                        Text(
+                          deducted > 0
+                              ? '- ${_formatCurrency(deducted)}'
+                              : '₹ 0',
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: 11.5,
+                            fontWeight: FontWeight.w700,
+                            color: deducted > 0
+                                ? const Color(0xFF16A34A)
+                                : (isDark
+                                    ? const Color(0xFF94A3B8)
+                                    : const Color(0xFF64748B)),
+                          ),
+                        ),
+                        Text(
+                          _formatCurrency(net),
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: 11.5,
+                            fontWeight: FontWeight.w800,
+                            color: net == 0
+                                ? const Color(0xFF16A34A)
+                                : (isDark
+                                    ? Colors.white
+                                    : const Color(0xFF0F172A)),
+                          ),
+                        ),
+                        isFullySettled
+                            ? Container(
+                                padding: const EdgeInsets.symmetric(
+                                    horizontal: 5, vertical: 2),
+                                decoration: BoxDecoration(
+                                  color: const Color(0xFF16A34A)
+                                      .withValues(alpha: 0.15),
+                                  borderRadius: BorderRadius.circular(4),
+                                ),
+                                child: const Text('✨ FULLY SETTLED',
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(
+                                        fontSize: 9,
+                                        fontWeight: FontWeight.w800,
+                                        color: Color(0xFF16A34A))),
+                              )
+                            : isPartial
+                                ? Container(
+                                    padding: const EdgeInsets.symmetric(
+                                        horizontal: 5, vertical: 2),
+                                    decoration: BoxDecoration(
+                                      color: const Color(0xFF2563EB)
+                                          .withValues(alpha: 0.15),
+                                      borderRadius: BorderRadius.circular(4),
+                                    ),
+                                    child: const Text('PARTIAL DEDUCT',
+                                        overflow: TextOverflow.ellipsis,
+                                        style: TextStyle(
+                                            fontSize: 9,
+                                            fontWeight: FontWeight.w800,
+                                            color: Color(0xFF2563EB))),
+                                  )
+                                : Container(
+                                    padding: const EdgeInsets.symmetric(
+                                        horizontal: 5, vertical: 2),
+                                    decoration: BoxDecoration(
+                                      color: const Color(0xFFD97706)
+                                          .withValues(alpha: 0.12),
+                                      borderRadius: BorderRadius.circular(4),
+                                    ),
+                                    child: const Text('BALANCE DUE',
+                                        overflow: TextOverflow.ellipsis,
+                                        style: TextStyle(
+                                            fontSize: 9,
+                                            fontWeight: FontWeight.w800,
+                                            color: Color(0xFFD97706))),
+                                  ),
+                      ];
+                    },
                   ),
-                ],
+                ),
               ),
             ),
           ],

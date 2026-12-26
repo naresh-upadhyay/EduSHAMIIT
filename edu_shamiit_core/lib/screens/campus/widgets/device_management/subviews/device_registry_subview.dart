@@ -1,4 +1,5 @@
 import 'package:edu_shamiit_core/widgets/dropdowns/dropdowns.dart';
+import 'package:edu_shamiit_core/widgets/resizable_table.dart';
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import '../../../models/device_management_models.dart';
@@ -1285,19 +1286,408 @@ class _DeviceRegistrySubviewState extends State<DeviceRegistrySubview> {
                 )
               : _devices.isEmpty
                   ? _buildEmptyState(isDark)
-                  : SingleChildScrollView(
-                      scrollDirection: Axis.horizontal,
-                      child: ConstrainedBox(
-                        constraints: BoxConstraints(
-                            minWidth: math.max(maxWidth - 32, 1100)),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            _buildTableHeader(isDark, isAllSelected),
-                            ..._devices.map((d) => _buildDeviceRow(d, isDark)),
-                          ],
+                  : ResizableFlexTable(
+                      storageKey: 'device_registry_table',
+                      headerHeight: 42,
+                      leadingWidth: 44,
+                      headerColor: isDark
+                          ? const Color(0xFF0F172A)
+                          : const Color(0xFFF8FAFC),
+                      leadingHeader: Center(
+                        child: Checkbox(
+                          value: isAllSelected
+                              ? true
+                              : (_devices.any(
+                                          (d) => _selectedDeviceIds.contains(d.id))
+                                      ? null
+                                      : false),
+                          tristate: true,
+                          onChanged: (_) => _toggleSelectAllOnPage(),
+                          activeColor: Theme.of(context).colorScheme.primary,
                         ),
                       ),
+                      leadingCellBuilder: (context, idx) {
+                        final d = _devices[idx];
+                        final isSelected = _selectedDeviceIds.contains(d.id);
+                        return Center(
+                          child: Checkbox(
+                            value: isSelected,
+                            onChanged: (_) => _toggleSelectDevice(d.id),
+                            activeColor: Theme.of(context).colorScheme.primary,
+                          ),
+                        );
+                      },
+                      columns: const [
+                        ResizableFlexColumn(key: 'name', flex: 19, initialWidth: 190, minWidth: 120),
+                        ResizableFlexColumn(key: 'code', flex: 14, initialWidth: 140, minWidth: 96),
+                        ResizableFlexColumn(key: 'type', flex: 12, initialWidth: 120, minWidth: 80),
+                        ResizableFlexColumn(key: 'location', flex: 23, initialWidth: 210, minWidth: 120),
+                        ResizableFlexColumn(key: 'ip', flex: 14, initialWidth: 140, minWidth: 96),
+                        ResizableFlexColumn(key: 'power', flex: 13, initialWidth: 130, minWidth: 96),
+                        ResizableFlexColumn(key: 'status', flex: 11, initialWidth: 106, minWidth: 76),
+                        ResizableFlexColumn(key: 'actions', flex: 10, initialWidth: 96, minWidth: 80, resizable: false),
+                      ],
+                      headerCellsBuilder: (context, widths) => [
+                        _buildSortableHeaderCell('Device Name', 'device_name', isDark),
+                        _buildSortableHeaderCell('Device Code', 'device_code', isDark),
+                        _buildSortableHeaderCell('Type', 'type_name', isDark),
+                        _buildSortableHeaderCell('Location', 'location_path', isDark),
+                        _buildSortableHeaderCell('IP / MAC', 'ip_address', isDark),
+                        Text(
+                          'Power',
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w700,
+                            color: isDark
+                                ? const Color(0xFF94A3B8)
+                                : const Color(0xFF475569),
+                          ),
+                        ),
+                        _buildSortableHeaderCell('Status', 'status', isDark),
+                        Text(
+                          'Actions',
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w700,
+                            color: isDark
+                                ? const Color(0xFF94A3B8)
+                                : const Color(0xFF475569),
+                          ),
+                        ),
+                      ],
+                      rowCount: _devices.length,
+                      rowWrapper: (context, idx, rowWidget) {
+                        final d = _devices[idx];
+                        final isSelected = _selectedDeviceIds.contains(d.id);
+                        final rowBg = isSelected
+                            ? (isDark
+                                ? const Color(0xFF1E3A8A)
+                                    .withValues(alpha: 0.3)
+                                : const Color(0xFFEFF6FF))
+                            : (isDark
+                                ? const Color(0xFF1E293B)
+                                : Colors.white);
+                        return Container(
+                          height: 52,
+                          decoration: BoxDecoration(
+                            color: rowBg,
+                            border: Border(
+                              bottom: BorderSide(
+                                color: isDark
+                                    ? const Color(0xFF334155)
+                                    : const Color(0xFFF1F5F9),
+                                width: 1,
+                              ),
+                            ),
+                          ),
+                          child: rowWidget,
+                        );
+                      },
+                      rowCellsBuilder: (context, idx, widths) {
+                        final d = _devices[idx];
+                        return [
+                          InkWell(
+                            onTap: () =>
+                                setState(() => _activeDrawerDevice = d),
+                            child: Row(
+                              children: [
+                                Container(
+                                  padding: const EdgeInsets.all(6),
+                                  decoration: BoxDecoration(
+                                    color: _getTypeColor(d.typeCode)
+                                        .withValues(alpha: 0.12),
+                                    borderRadius: BorderRadius.circular(6),
+                                  ),
+                                  child: Icon(
+                                    _getTypeIcon(d.typeCode),
+                                    size: 16,
+                                    color: _getTypeColor(d.typeCode),
+                                  ),
+                                ),
+                                const SizedBox(width: 8),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    mainAxisAlignment: MainAxisAlignment.center,
+                                    children: [
+                                      Text(
+                                        d.deviceName,
+                                        style: TextStyle(
+                                          fontSize: 13,
+                                          fontWeight: FontWeight.w700,
+                                          color: isDark
+                                              ? Colors.white
+                                              : const Color(0xFF0F172A),
+                                        ),
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                      ),
+                                      Text(
+                                        d.operationalStatus.toUpperCase(),
+                                        style: TextStyle(
+                                          fontSize: 9,
+                                          fontWeight: FontWeight.w600,
+                                          color: d.isOnline
+                                              ? const Color(0xFF10B981)
+                                              : const Color(0xFFEF4444),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          Align(
+                            alignment: Alignment.centerLeft,
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 6, vertical: 3),
+                              decoration: BoxDecoration(
+                                color: isDark
+                                    ? const Color(0xFF0F172A)
+                                    : const Color(0xFFF1F5F9),
+                                borderRadius: BorderRadius.circular(4),
+                                border: Border.all(
+                                  color: isDark
+                                      ? const Color(0xFF334155)
+                                      : const Color(0xFFCBD5E1),
+                                ),
+                              ),
+                              child: Text(
+                                d.deviceCode,
+                                style: TextStyle(
+                                  fontFamily: 'monospace',
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w600,
+                                  color: isDark
+                                      ? const Color(0xFFCBD5E1)
+                                      : const Color(0xFF334155),
+                                ),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ),
+                          ),
+                          Align(
+                            alignment: Alignment.centerLeft,
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 8, vertical: 3),
+                              decoration: BoxDecoration(
+                                color: _getTypeColor(d.typeCode)
+                                    .withValues(alpha: 0.1),
+                                borderRadius: BorderRadius.circular(12),
+                              ),
+                              child: Text(
+                                d.typeName,
+                                style: TextStyle(
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w600,
+                                  color: _getTypeColor(d.typeCode),
+                                ),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ),
+                          ),
+                          Text(
+                            d.locationDisplay.isNotEmpty
+                                ? d.locationDisplay
+                                : 'Unmapped Location',
+                            style: TextStyle(
+                              fontSize: 12,
+                              color: isDark
+                                  ? const Color(0xFFCBD5E1)
+                                  : const Color(0xFF334155),
+                            ),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                          Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              Text(
+                                d.ipAddress ?? '—',
+                                style: const TextStyle(
+                                  fontFamily: 'monospace',
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                              if (d.macAddress != null &&
+                                  d.macAddress!.isNotEmpty)
+                                Text(
+                                  d.macAddress!,
+                                  style: TextStyle(
+                                    fontFamily: 'monospace',
+                                    fontSize: 9,
+                                    color: isDark
+                                        ? const Color(0xFF94A3B8)
+                                        : const Color(0xFF64748B),
+                                  ),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                            ],
+                          ),
+                          Row(
+                            children: [
+                              Expanded(
+                                child: Text(
+                                  '${d.ratedPowerWatts.toInt()} W',
+                                  style: TextStyle(
+                                    fontSize: 11,
+                                    fontWeight: FontWeight.w600,
+                                    color: isDark
+                                        ? const Color(0xFF94A3B8)
+                                        : const Color(0xFF64748B),
+                                  ),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ),
+                              Transform.scale(
+                                scale: 0.75,
+                                child: Switch(
+                                  value: d.powerState,
+                                  onChanged: (_) => _togglePower(d),
+                                  activeThumbColor: Colors.white,
+                                  materialTapTargetSize:
+                                      MaterialTapTargetSize.shrinkWrap,
+                                  activeTrackColor: const Color(0xFF10B981),
+                                ),
+                              ),
+                            ],
+                          ),
+                          Align(
+                            alignment: Alignment.centerLeft,
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 6, vertical: 3),
+                              decoration: BoxDecoration(
+                                color: d.isOnline
+                                    ? const Color(0xFF10B981)
+                                        .withValues(alpha: 0.12)
+                                    : const Color(0xFF64748B)
+                                        .withValues(alpha: 0.12),
+                                borderRadius: BorderRadius.circular(12),
+                              ),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Container(
+                                    width: 6,
+                                    height: 6,
+                                    decoration: BoxDecoration(
+                                      shape: BoxShape.circle,
+                                      color: d.isOnline
+                                          ? const Color(0xFF10B981)
+                                          : const Color(0xFF94A3B8),
+                                    ),
+                                  ),
+                                  const SizedBox(width: 4),
+                                  Flexible(
+                                    child: Text(
+                                      d.isOnline ? 'Online' : 'Offline',
+                                      overflow: TextOverflow.ellipsis,
+                                      style: TextStyle(
+                                        fontSize: 11,
+                                        fontWeight: FontWeight.w700,
+                                        color: d.isOnline
+                                            ? const Color(0xFF10B981)
+                                            : const Color(0xFF64748B),
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                          Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              IconButton(
+                                icon: const Icon(Icons.tune_rounded, size: 18),
+                                tooltip: 'Control & Telemetry',
+                                color: Theme.of(context).colorScheme.primary,
+                                padding: EdgeInsets.zero,
+                                constraints: const BoxConstraints(
+                                    minWidth: 32, minHeight: 32),
+                                onPressed: () =>
+                                    setState(() => _activeDrawerDevice = d),
+                              ),
+                              const SizedBox(width: 4),
+                              PopupMenuButton<String>(
+                                icon: const Icon(Icons.more_vert_rounded,
+                                    size: 18),
+                                tooltip: 'Options',
+                                padding: EdgeInsets.zero,
+                                constraints: const BoxConstraints(
+                                    minWidth: 168, maxWidth: 280),
+                                style: IconButton.styleFrom(
+                                    minimumSize: const Size(32, 32),
+                                    fixedSize: const Size(32, 32),
+                                    tapTargetSize:
+                                        MaterialTapTargetSize.shrinkWrap),
+                                onSelected: (val) {
+                                  if (val == 'details') {
+                                    setState(() => _activeDrawerDevice = d);
+                                  } else if (val == 'reboot') {
+                                    _rebootDevice(d);
+                                  } else if (val == 'delete') {
+                                    _confirmDeleteDevice(d);
+                                  }
+                                },
+                                itemBuilder: (ctx) => [
+                                  const PopupMenuItem(
+                                    value: 'details',
+                                    child: Row(
+                                      children: [
+                                        Icon(Icons.info_outline_rounded,
+                                            size: 16),
+                                        SizedBox(width: 8),
+                                        Text('View Details'),
+                                      ],
+                                    ),
+                                  ),
+                                  const PopupMenuItem(
+                                    value: 'reboot',
+                                    child: Row(
+                                      children: [
+                                        Icon(Icons.restart_alt_rounded,
+                                            size: 16,
+                                            color: Color(0xFFF59E0B)),
+                                        SizedBox(width: 8),
+                                        Text('Reboot Hardware'),
+                                      ],
+                                    ),
+                                  ),
+                                  const PopupMenuItem(
+                                    value: 'delete',
+                                    child: Row(
+                                      children: [
+                                        Icon(Icons.delete_outline_rounded,
+                                            size: 16, color: Colors.red),
+                                        SizedBox(width: 8),
+                                        Text('Delete Device',
+                                            style:
+                                                TextStyle(color: Colors.red)),
+                                      ],
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ],
+                          ),
+                        ];
+                      },
                     ),
 
           // Divider

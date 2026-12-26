@@ -2,6 +2,7 @@ import 'package:edu_shamiit_core/widgets/dropdowns/dropdowns.dart';
 import 'dart:convert';
 import 'dart:typed_data';
 import 'package:flutter/material.dart';
+import 'package:edu_shamiit_core/widgets/resizable_table.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:file_picker/file_picker.dart';
 
@@ -1304,147 +1305,119 @@ class _QuestionBankScreenState extends ConsumerState<QuestionBankScreen> {
                 ],
               ),
             ),
-          // Table Header Row
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-            decoration: BoxDecoration(
-              color: isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC),
-              borderRadius: _selectedQuestionIds.isEmpty
-                  ? const BorderRadius.only(
-                      topLeft: Radius.circular(10),
-                      topRight: Radius.circular(10),
-                    )
-                  : BorderRadius.zero,
-              border: Border(
-                bottom: BorderSide(
-                  color: isDark
-                      ? const Color(0xFF334155)
-                      : const Color(0xFFE2E8F0),
-                ),
+          // Resizable Question Bank Table
+          ResizableFlexTable(
+            storageKey: 'question_bank_table',
+            headerHeight: 44,
+            leadingWidth: 42,
+            headerColor: isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC),
+            divider: Divider(
+              height: 1,
+              thickness: 1,
+              color: isDark ? const Color(0xFF334155) : const Color(0xFFF1F5F9),
+            ),
+            leadingHeader: Center(
+              child: Checkbox(
+                tristate: true,
+                value: _questions.isNotEmpty &&
+                        _questions.every((q) => _selectedQuestionIds.contains(q.id))
+                    ? true
+                    : (_questions.any((q) => _selectedQuestionIds.contains(q.id))
+                        ? null
+                        : false),
+                activeColor: Theme.of(context).colorScheme.primary,
+                materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                onChanged: (_) {
+                  final allSel = _questions.isNotEmpty &&
+                      _questions.every((q) => _selectedQuestionIds.contains(q.id));
+                  setState(() {
+                    if (allSel) {
+                      _selectedQuestionIds.removeAll(_questions.map((q) => q.id));
+                    } else {
+                      _selectedQuestionIds.addAll(_questions.map((q) => q.id));
+                    }
+                  });
+                },
               ),
             ),
-            child: Row(
-              children: [
-                SizedBox(
-                  width: 28,
-                  child: Checkbox(
-                    tristate: true,
-                    value: _questions.isNotEmpty &&
-                            _questions
-                                .every((q) => _selectedQuestionIds.contains(q.id))
-                        ? true
-                        : (_questions
-                                .any((q) => _selectedQuestionIds.contains(q.id))
-                            ? null
-                            : false),
-                    activeColor: Theme.of(context).colorScheme.primary,
-                    materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                    onChanged: (_) {
-                      final allSel = _questions.isNotEmpty &&
-                          _questions
-                              .every((q) => _selectedQuestionIds.contains(q.id));
-                      setState(() {
-                        if (allSel) {
-                          _selectedQuestionIds
-                              .removeAll(_questions.map((q) => q.id));
-                        } else {
-                          _selectedQuestionIds
-                              .addAll(_questions.map((q) => q.id));
-                        }
-                      });
-                    },
-                  ),
-                ),
-                const SizedBox(width: 6),
-                _buildHeaderCell('#', width: 34),
-                const SizedBox(width: 6),
-                Expanded(
-                    flex: 30,
-                    child:
-                        _buildSortableHeaderCell('Question', 'question_text')),
-                const SizedBox(width: 8),
-                SizedBox(
-                    width: 64,
-                    child: _buildSortableHeaderCell('Type', 'question_type')),
-                const SizedBox(width: 8),
-                SizedBox(
-                    width: 68,
-                    child: _buildSortableHeaderCell('Class', 'class_name')),
-                const SizedBox(width: 8),
-                SizedBox(
-                    width: 88,
-                    child: _buildSortableHeaderCell('Subject', 'subject')),
-                const SizedBox(width: 8),
-                SizedBox(
-                    width: 90,
-                    child: _buildSortableHeaderCell('Chapter', 'chapter')),
-                const SizedBox(width: 8),
-                SizedBox(
-                    width: 68,
-                    child:
-                        _buildSortableHeaderCell('Difficulty', 'difficulty')),
-                const SizedBox(width: 8),
-                SizedBox(
-                    width: 44,
-                    child: _buildSortableHeaderCell('Marks', 'marks')),
-                const SizedBox(width: 8),
-                SizedBox(
-                    width: 84,
-                    child:
-                        _buildHeaderCell('Actions', align: TextAlign.center)),
-              ],
-            ),
-          ),
-
-          // Table Rows
-          if (_questions.isEmpty)
-            Padding(
-              padding: const EdgeInsets.symmetric(vertical: 48),
-              child: Column(
-                children: [
-                  const Icon(Icons.search_off_rounded,
-                      size: 48, color: Color(0xFF94A3B8)),
-                  const SizedBox(height: 12),
-                  Text(
-                    'No questions found matching your filter criteria.',
-                    style: _font(fontSize: 14, color: const Color(0xFF64748B)),
-                  ),
-                  const SizedBox(height: 8),
-                  TextButton(
-                    onPressed: _resetFilters,
-                    child: Text('Reset Filters',
-                        style: _font(
-                            color: Theme.of(context).colorScheme.primary)),
-                  ),
-                ],
-              ),
-            )
-          else
-            ListView.separated(
-              shrinkWrap: true,
-              physics: const NeverScrollableScrollPhysics(),
-              itemCount: _questions.length,
-              separatorBuilder: (ctx, i) => Divider(
-                height: 1,
-                thickness: 1,
-                color:
-                    isDark ? const Color(0xFF334155) : const Color(0xFFF1F5F9),
-              ),
-              itemBuilder: (ctx, index) {
-                final q = _questions[index];
-                final rowIndex = (_currentPage - 1) * _pageSize + index + 1;
-                final isSelected = _selectedQuestionIds.contains(q.id);
-                final isActive = _activePreviewItem?.id == q.id;
-
-                return InkWell(
-                  onTap: () {
+            leadingCellBuilder: (ctx, index) {
+              final q = _questions[index];
+              final isSelected = _selectedQuestionIds.contains(q.id);
+              return Center(
+                child: Checkbox(
+                  value: isSelected,
+                  activeColor: Theme.of(context).colorScheme.primary,
+                  materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                  onChanged: (val) {
                     setState(() {
-                      _activePreviewItem = q;
+                      if (val == true) {
+                        _selectedQuestionIds.add(q.id);
+                      } else {
+                        _selectedQuestionIds.remove(q.id);
+                      }
                     });
                   },
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(
-                        horizontal: 14, vertical: 10),
+                ),
+              );
+            },
+            columns: const [
+              ResizableFlexColumn(key: 'idx', flex: 5, initialWidth: 48, minWidth: 40),
+              ResizableFlexColumn(key: 'question', flex: 30, initialWidth: 260, minWidth: 150),
+              ResizableFlexColumn(key: 'type', flex: 9, initialWidth: 86, minWidth: 64),
+              ResizableFlexColumn(key: 'class', flex: 9, initialWidth: 82, minWidth: 62),
+              ResizableFlexColumn(key: 'subject', flex: 11, initialWidth: 102, minWidth: 72),
+              ResizableFlexColumn(key: 'chapter', flex: 11, initialWidth: 102, minWidth: 72),
+              ResizableFlexColumn(key: 'difficulty', flex: 9, initialWidth: 84, minWidth: 64),
+              ResizableFlexColumn(key: 'marks', flex: 6, initialWidth: 58, minWidth: 46),
+              ResizableFlexColumn(key: 'actions', flex: 10, initialWidth: 96, minWidth: 80, resizable: false),
+            ],
+            headerCellsBuilder: (context, widths) => [
+              _buildHeaderCell('#'),
+              _buildSortableHeaderCell('Question', 'question_text'),
+              _buildSortableHeaderCell('Type', 'question_type'),
+              _buildSortableHeaderCell('Class', 'class_name'),
+              _buildSortableHeaderCell('Subject', 'subject'),
+              _buildSortableHeaderCell('Chapter', 'chapter'),
+              _buildSortableHeaderCell('Difficulty', 'difficulty'),
+              _buildSortableHeaderCell('Marks', 'marks'),
+              SizedBox(
+                width: double.infinity,
+                child: _buildHeaderCell('Actions', align: TextAlign.center),
+              ),
+            ],
+            emptyState: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 48),
+              child: Center(
+                child: Column(
+                  children: [
+                    const Icon(Icons.search_off_rounded,
+                        size: 48, color: Color(0xFF94A3B8)),
+                    const SizedBox(height: 12),
+                    Text(
+                      'No questions found matching your filter criteria.',
+                      style: _font(fontSize: 14, color: const Color(0xFF64748B)),
+                    ),
+                    const SizedBox(height: 8),
+                    TextButton(
+                      onPressed: _resetFilters,
+                      child: Text('Reset Filters',
+                          style: _font(
+                              color: Theme.of(context).colorScheme.primary)),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            rowCount: _questions.length,
+            rowWrapper: (ctx, index, rowWidget) {
+              final q = _questions[index];
+              final isSelected = _selectedQuestionIds.contains(q.id);
+              final isActive = _activePreviewItem?.id == q.id;
+              return InkWell(
+                onTap: () => setState(() => _activePreviewItem = q),
+                child: Container(
+                  padding: const EdgeInsets.symmetric(vertical: 10),
+                  decoration: BoxDecoration(
                     color: isActive
                         ? const Color(0xFFEFF6FF)
                             .withValues(alpha: isDark ? 0.2 : 0.6)
@@ -1452,166 +1425,105 @@ class _QuestionBankScreenState extends ConsumerState<QuestionBankScreen> {
                             ? const Color(0xFFF1F5F9)
                                 .withValues(alpha: isDark ? 0.1 : 0.4)
                             : Colors.transparent,
-                    child: Row(
-                      children: [
-                        SizedBox(
-                          width: 28,
-                          child: Checkbox(
-                            value: isSelected,
-                            activeColor: Theme.of(context).colorScheme.primary,
-                            materialTapTargetSize:
-                                MaterialTapTargetSize.shrinkWrap,
-                            onChanged: (val) {
-                              setState(() {
-                                if (val == true) {
-                                  _selectedQuestionIds.add(q.id);
-                                } else {
-                                  _selectedQuestionIds.remove(q.id);
-                                }
-                              });
-                            },
-                          ),
-                        ),
-                        const SizedBox(width: 6),
-                        SizedBox(
-                          width: 34,
-                          child: Text(
-                            '$rowIndex',
-                            style: _font(
-                              fontSize: 13,
-                              fontWeight: FontWeight.w600,
-                              color: isDark
-                                  ? Colors.white70
-                                  : const Color(0xFF0F172A),
-                            ),
-                          ),
-                        ),
-                        const SizedBox(width: 6),
-                        Expanded(
-                          flex: 30,
-                          child: Text(
-                            _formatMathFormula(q.questionText),
-                            maxLines: 2,
-                            overflow: TextOverflow.ellipsis,
-                            style: _font(
-                              fontSize: 13,
-                              fontWeight: FontWeight.w500,
-                              color: isDark
-                                  ? Colors.white
-                                  : const Color(0xFF1E293B),
-                            ),
-                          ),
-                        ),
-                        const SizedBox(width: 8),
-                        SizedBox(
-                          width: 64,
-                          child: _buildTypeBadge(q.questionType),
-                        ),
-                        const SizedBox(width: 8),
-                        SizedBox(
-                          width: 68,
-                          child: Text(
-                            q.className,
-                            overflow: TextOverflow.ellipsis,
-                            style: _font(
-                              fontSize: 12,
-                              color: const Color(0xFF64748B),
-                            ),
-                          ),
-                        ),
-                        const SizedBox(width: 8),
-                        SizedBox(
-                          width: 88,
-                          child: Text(
-                            q.subjectName,
-                            overflow: TextOverflow.ellipsis,
-                            style: _font(
-                              fontSize: 12,
-                              fontWeight: FontWeight.w500,
-                              color: isDark
-                                  ? Colors.white70
-                                  : const Color(0xFF334155),
-                            ),
-                          ),
-                        ),
-                        const SizedBox(width: 8),
-                        SizedBox(
-                          width: 90,
-                          child: Text(
-                            q.chapter ?? 'General',
-                            overflow: TextOverflow.ellipsis,
-                            style: _font(
-                              fontSize: 12,
-                              color: const Color(0xFF64748B),
-                            ),
-                          ),
-                        ),
-                        const SizedBox(width: 8),
-                        SizedBox(
-                          width: 68,
-                          child: _buildDifficultyBadge(q.difficulty),
-                        ),
-                        const SizedBox(width: 8),
-                        SizedBox(
-                          width: 44,
-                          child: Text(
-                            '${q.marks}',
-                            textAlign: TextAlign.center,
-                            style: _font(
-                              fontSize: 13,
-                              fontWeight: FontWeight.w600,
-                              color: isDark
-                                  ? Colors.white
-                                  : const Color(0xFF0F172A),
-                            ),
-                          ),
-                        ),
-                        const SizedBox(width: 8),
-                        SizedBox(
-                          width: 84,
-                          child: Row(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            children: [
-                              InkWell(
-                                onTap: () =>
-                                    setState(() => _activePreviewItem = q),
-                                child: Padding(
-                                  padding: const EdgeInsets.all(4),
-                                  child: Icon(Icons.visibility_outlined,
-                                      size: 17,
-                                      color: Theme.of(context)
-                                          .colorScheme
-                                          .primary),
-                                ),
-                              ),
-                              const SizedBox(width: 2),
-                              InkWell(
-                                onTap: () =>
-                                    _showAddEditQuestionDialog(question: q),
-                                child: const Padding(
-                                  padding: EdgeInsets.all(4),
-                                  child: Icon(Icons.edit_outlined,
-                                      size: 17, color: Color(0xFF64748B)),
-                                ),
-                              ),
-                              const SizedBox(width: 2),
-                              InkWell(
-                                onTap: () => _confirmDeleteQuestion(q),
-                                child: const Padding(
-                                  padding: EdgeInsets.all(4),
-                                  child: Icon(Icons.delete_outline_rounded,
-                                      size: 17, color: Color(0xFFDC2626)),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ],
+                    border: Border(
+                      bottom: BorderSide(
+                        color: isDark
+                            ? const Color(0xFF334155)
+                            : const Color(0xFFF1F5F9),
+                      ),
                     ),
                   ),
-                );
-              },
-            ),
+                  child: rowWidget,
+                ),
+              );
+            },
+            rowCellsBuilder: (ctx, index, widths) {
+              final q = _questions[index];
+              final rowIndex = (_currentPage - 1) * _pageSize + index + 1;
+              return [
+                Text(
+                  '$rowIndex',
+                  style: _font(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w600,
+                    color: isDark ? Colors.white70 : const Color(0xFF0F172A),
+                  ),
+                ),
+                Text(
+                  _formatMathFormula(q.questionText),
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: _font(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w500,
+                    color: isDark ? Colors.white : const Color(0xFF1E293B),
+                  ),
+                ),
+                _buildTypeBadge(q.questionType),
+                Text(
+                  q.className,
+                  overflow: TextOverflow.ellipsis,
+                  style: _font(fontSize: 12, color: const Color(0xFF64748B)),
+                ),
+                Text(
+                  q.subjectName,
+                  overflow: TextOverflow.ellipsis,
+                  style: _font(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w500,
+                    color: isDark ? Colors.white70 : const Color(0xFF334155),
+                  ),
+                ),
+                Text(
+                  q.chapter ?? 'General',
+                  overflow: TextOverflow.ellipsis,
+                  style: _font(fontSize: 12, color: const Color(0xFF64748B)),
+                ),
+                _buildDifficultyBadge(q.difficulty),
+                Text(
+                  '${q.marks}',
+                  textAlign: TextAlign.center,
+                  style: _font(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w600,
+                    color: isDark ? Colors.white : const Color(0xFF0F172A),
+                  ),
+                ),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    InkWell(
+                      onTap: () => setState(() => _activePreviewItem = q),
+                      child: Padding(
+                        padding: const EdgeInsets.all(4),
+                        child: Icon(Icons.visibility_outlined,
+                            size: 17,
+                            color: Theme.of(context).colorScheme.primary),
+                      ),
+                    ),
+                    const SizedBox(width: 2),
+                    InkWell(
+                      onTap: () => _showAddEditQuestionDialog(question: q),
+                      child: const Padding(
+                        padding: EdgeInsets.all(4),
+                        child: Icon(Icons.edit_outlined,
+                            size: 17, color: Color(0xFF64748B)),
+                      ),
+                    ),
+                    const SizedBox(width: 2),
+                    InkWell(
+                      onTap: () => _confirmDeleteQuestion(q),
+                      child: const Padding(
+                        padding: EdgeInsets.all(4),
+                        child: Icon(Icons.delete_outline_rounded,
+                            size: 17, color: Color(0xFFDC2626)),
+                      ),
+                    ),
+                  ],
+                ),
+              ];
+            },
+          ),
 
           // Bottom Pagination Bar
           _buildPaginationBar(isDark),

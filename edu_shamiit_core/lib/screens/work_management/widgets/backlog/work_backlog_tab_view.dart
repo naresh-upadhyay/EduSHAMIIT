@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 import 'package:edu_shamiit_core/config/app_config.dart';
 import 'package:edu_shamiit_core/widgets/dropdowns/dropdowns.dart';
+import 'package:edu_shamiit_core/widgets/resizable_table.dart';
 import 'package:edu_shamiit_core/widgets/pagination/app_pagination_bar.dart';
 import 'dart:async';
 import 'package:flutter/material.dart';
@@ -3222,795 +3223,754 @@ class _WorkBacklogTabViewState extends ConsumerState<WorkBacklogTabView> {
       );
     }
 
-    return Column(
-      children: [
-        // Table Header
-        _buildTableHeader(stories, isDark),
-        Divider(
-            color: isDark ? const Color(0xFF1F293D) : const Color(0xFFE2E8F0),
-            height: 1),
+    // Gather visible IDs for master checkbox
+    final allVisibleIds = <String>{};
+    for (final s in stories) {
+      allVisibleIds.add(s.id);
+      for (final c in s.children) {
+        allVisibleIds.add(c.id);
+      }
+    }
+    final isAllSelected = allVisibleIds.isNotEmpty &&
+        allVisibleIds.every((id) => _selectedItemIds.contains(id));
+    final isSomeSelected =
+        allVisibleIds.any((id) => _selectedItemIds.contains(id)) &&
+            !isAllSelected;
 
-        // List of Stories and Children
-        ListView.builder(
-          shrinkWrap: true,
-          physics: const NeverScrollableScrollPhysics(),
-          itemCount: stories.length,
-          itemBuilder: (context, sIdx) {
-            final story = stories[sIdx];
-            final isExpanded = !_collapsedStoryIds.contains(story.itemNumber);
-            final isActive = _activeDrawerItem?.id == story.id;
-            final children = _filterChildren(story);
+    // Flatten visible tree (story -> expanded children -> add_task footer)
+    final flatEntries = <Map<String, dynamic>>[];
+    for (final story in stories) {
+      final isExpanded = !_collapsedStoryIds.contains(story.itemNumber);
+      final children = _filterChildren(story);
+      flatEntries.add({
+        'kind': 'story',
+        'story': story,
+        'children': children,
+        'isExpanded': isExpanded,
+      });
+      if (isExpanded) {
+        for (final child in children) {
+          flatEntries.add({
+            'kind': 'child',
+            'story': story,
+            'child': child,
+          });
+        }
+      }
+      flatEntries.add({
+        'kind': 'add_task',
+        'story': story,
+      });
+    }
 
-            final isStorySelected = _selectedItemIds.contains(story.id);
-            final someChildrenSelected =
-                children.any((c) => _selectedItemIds.contains(c.id));
-            final allChildrenSelected = children.isNotEmpty &&
-                children.every((c) => _selectedItemIds.contains(c.id));
+    return ResizableFlexTable(
+      storageKey: 'work_backlog_tree_table',
+      headerHeight: 38,
+      leadingWidth: 44,
+      headerColor: isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC),
+      divider: Divider(
+          color: isDark ? const Color(0xFF1F293D) : const Color(0xFFE2E8F0),
+          height: 1),
+      leadingHeader: Center(
+        child: SizedBox(
+          width: 24,
+          height: 24,
+          child: Checkbox(
+            value: isAllSelected ? true : (isSomeSelected ? null : false),
+            tristate: true,
+            activeColor: Theme.of(context).colorScheme.primary,
+            onChanged: (val) {
+              setState(() {
+                if (val == true) {
+                  _selectedItemIds.addAll(allVisibleIds);
+                } else {
+                  _selectedItemIds.removeAll(allVisibleIds);
+                }
+              });
+            },
+          ),
+        ),
+      ),
+      leadingCellBuilder: (context, idx) {
+        final entry = flatEntries[idx];
+        final kind = entry['kind'] as String;
+        if (kind == 'add_task') return const SizedBox.shrink();
+        final story = entry['story'] as WorkItemModel;
+        if (kind == 'story') {
+          final children = entry['children'] as List<WorkItemModel>;
+          final isStorySelected = _selectedItemIds.contains(story.id);
+          final someChildrenSelected =
+              children.any((c) => _selectedItemIds.contains(c.id));
+          final allChildrenSelected = children.isNotEmpty &&
+              children.every((c) => _selectedItemIds.contains(c.id));
+          return Center(
+            child: SizedBox(
+              width: 24,
+              height: 24,
+              child: Checkbox(
+                value: isStorySelected
+                    ? true
+                    : (someChildrenSelected && !allChildrenSelected
+                        ? null
+                        : (allChildrenSelected ? true : false)),
+                tristate: true,
+                activeColor: Theme.of(context).colorScheme.primary,
+                onChanged: (val) {
+                  setState(() {
+                    if (val == true) {
+                      _selectedItemIds.add(story.id);
+                      for (final c in story.children) {
+                        _selectedItemIds.add(c.id);
+                      }
+                    } else {
+                      _selectedItemIds.remove(story.id);
+                      for (final c in story.children) {
+                        _selectedItemIds.remove(c.id);
+                      }
+                    }
+                  });
+                },
+              ),
+            ),
+          );
+        }
+        final child = entry['child'] as WorkItemModel;
+        final isChildSelected = _selectedItemIds.contains(child.id);
+        return Center(
+          child: Padding(
+            padding: const EdgeInsets.only(left: 10),
+            child: SizedBox(
+              width: 22,
+              height: 22,
+              child: Checkbox(
+                value: isChildSelected,
+                activeColor: Theme.of(context).colorScheme.primary,
+                onChanged: (val) {
+                  setState(() {
+                    if (val == true) {
+                      _selectedItemIds.add(child.id);
+                    } else {
+                      _selectedItemIds.remove(child.id);
+                    }
+                  });
+                },
+              ),
+            ),
+          ),
+        );
+      },
+      columns: const [
+        ResizableFlexColumn(key: 'id', flex: 12, initialWidth: 112, minWidth: 84),
+        ResizableFlexColumn(key: 'title', flex: 34, initialWidth: 280, minWidth: 150),
+        ResizableFlexColumn(key: 'type', flex: 9, initialWidth: 78, minWidth: 62),
+        ResizableFlexColumn(key: 'priority', flex: 10, initialWidth: 88, minWidth: 68),
+        ResizableFlexColumn(key: 'est', flex: 7, initialWidth: 60, minWidth: 48),
+        ResizableFlexColumn(key: 'status', flex: 13, initialWidth: 116, minWidth: 80),
+        ResizableFlexColumn(key: 'assignee', flex: 10, initialWidth: 88, minWidth: 68),
+        ResizableFlexColumn(key: 'actions', flex: 6, initialWidth: 48, minWidth: 42, resizable: false),
+      ],
+      headerCellsBuilder: (context, widths) => const [
+        Text('ID',
+            softWrap: false,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+                fontSize: 11.5,
+                fontWeight: FontWeight.w700,
+                color: Color(0xFF64748B))),
+        Text('TITLE',
+            softWrap: false,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+                fontSize: 11.5,
+                fontWeight: FontWeight.w700,
+                color: Color(0xFF64748B))),
+        Text('TYPE',
+            softWrap: false,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+                fontSize: 11.5,
+                fontWeight: FontWeight.w700,
+                color: Color(0xFF64748B))),
+        Text('PRIORITY',
+            softWrap: false,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+                fontSize: 11.5,
+                fontWeight: FontWeight.w700,
+                color: Color(0xFF64748B))),
+        Text('EST',
+            softWrap: false,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+                fontSize: 11.5,
+                fontWeight: FontWeight.w700,
+                color: Color(0xFF64748B))),
+        Text('STATUS',
+            softWrap: false,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+                fontSize: 11.5,
+                fontWeight: FontWeight.w700,
+                color: Color(0xFF64748B))),
+        Text('ASSIGNEE',
+            softWrap: false,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+                fontSize: 11,
+                fontWeight: FontWeight.w700,
+                color: Color(0xFF64748B),
+                letterSpacing: 0.3)),
+        SizedBox.shrink(),
+      ],
+      rowCount: flatEntries.length,
+      rowWrapper: (context, idx, rowWidget) {
+        final entry = flatEntries[idx];
+        final kind = entry['kind'] as String;
+        final story = entry['story'] as WorkItemModel;
 
-            return Column(
-              children: [
-                // Story Parent Row
-                DragTarget<WorkItemModel>(
-                  onWillAcceptWithDetails: (details) {
-                    final dragged = details.data;
-                    return dragged.parentId != story.id &&
-                        dragged.parentId != story.itemNumber &&
-                        dragged.id != story.id &&
-                        dragged.itemNumber.toUpperCase() !=
-                            story.itemNumber.toUpperCase();
-                  },
-                  onAcceptWithDetails: (details) {
-                    _handleReparentTask(details.data, story);
-                  },
-                  builder: (context, candidateData, rejectedData) {
-                    final isStoryTargetHovered = candidateData.isNotEmpty;
-                    return InkWell(
-                      onTap: () {
-                        setState(() {
-                          _activeDrawerItem = story;
-                          _isDrawerClosedByUser = false;
-                        });
-                      },
-                      child: AnimatedContainer(
-                        duration: const Duration(milliseconds: 150),
-                        decoration: BoxDecoration(
-                          color: isStoryTargetHovered
-                              ? Theme.of(context)
-                                  .colorScheme
-                                  .primary
-                                  .withValues(alpha: isDark ? 0.28 : 0.14)
-                              : (isActive
-                                  ? (isDark
-                                      ? const Color(0xFF1E3A8A)
-                                          .withValues(alpha: 0.3)
-                                      : const Color(0xFFEFF6FF))
-                                  : (isStorySelected
-                                      ? (isDark
-                                          ? const Color(0xFF1E3A8A)
-                                              .withValues(alpha: 0.18)
-                                          : const Color(0xFFF0FDF4))
-                                      : (isDark
-                                          ? const Color(0xFF13182C)
-                                          : Colors.white))),
-                          border: isStoryTargetHovered
-                              ? Border.all(
-                                  color: Theme.of(context).colorScheme.primary,
-                                  width: 1.5)
-                              : null,
-                        ),
+        if (kind == 'add_task') {
+          return DragTarget<WorkItemModel>(
+            onWillAcceptWithDetails: (details) {
+              final dragged = details.data;
+              return dragged.parentId != story.id &&
+                  dragged.parentId != story.itemNumber &&
+                  dragged.id != story.id &&
+                  dragged.itemNumber.toUpperCase() !=
+                      story.itemNumber.toUpperCase();
+            },
+            onAcceptWithDetails: (details) {
+              _handleReparentTask(details.data, story);
+            },
+            builder: (context, candidateData, rejectedData) {
+              final isHovered = candidateData.isNotEmpty;
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  if (isHovered)
+                    Container(
+                      margin: const EdgeInsets.only(
+                          left: 44, top: 4, bottom: 4, right: 14),
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 12, vertical: 8),
+                      decoration: BoxDecoration(
+                        color: Theme.of(context)
+                            .colorScheme
+                            .primary
+                            .withValues(alpha: 0.15),
+                        borderRadius: BorderRadius.circular(6),
+                        border: Border.all(
+                            color: Theme.of(context).colorScheme.primary,
+                            width: 1.5),
+                      ),
+                      child: Row(
+                        children: [
+                          Icon(Icons.add_task_rounded,
+                              size: 16,
+                              color: Theme.of(context).colorScheme.primary),
+                          const SizedBox(width: 8),
+                          Text(
+                            'Drop to tag task to ${story.itemNumber}',
+                            style: TextStyle(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w700,
+                                color: Theme.of(context).colorScheme.primary),
+                          ),
+                        ],
+                      ),
+                    ),
+                  Container(
+                    margin:
+                        const EdgeInsets.only(left: 44, top: 4, bottom: 6),
+                    child: InkWell(
+                      onTap: () => _handleCreateItem(
+                        type: 'TASK',
+                        parentId: story.id,
+                        sprintId: story.sprintId,
+                        category: story.category,
+                      ),
+                      borderRadius: BorderRadius.circular(6),
+                      child: Padding(
                         padding: const EdgeInsets.symmetric(
-                            horizontal: 14, vertical: 10),
+                            horizontal: 8, vertical: 4),
                         child: Row(
+                          mainAxisSize: MainAxisSize.min,
                           children: [
-                            // Checkbox
-                            SizedBox(
-                              width: 24,
-                              height: 24,
-                              child: Checkbox(
-                                value: isStorySelected
-                                    ? true
-                                    : (someChildrenSelected &&
-                                            !allChildrenSelected
-                                        ? null
-                                        : (allChildrenSelected ? true : false)),
-                                tristate: true,
-                                activeColor:
-                                    Theme.of(context).colorScheme.primary,
-                                onChanged: (val) {
-                                  setState(() {
-                                    if (val == true) {
-                                      _selectedItemIds.add(story.id);
-                                      for (final c in story.children) {
-                                        _selectedItemIds.add(c.id);
-                                      }
-                                    } else {
-                                      _selectedItemIds.remove(story.id);
-                                      for (final c in story.children) {
-                                        _selectedItemIds.remove(c.id);
-                                      }
-                                    }
-                                  });
-                                },
-                              ),
-                            ),
+                            Icon(Icons.add_rounded,
+                                size: 14,
+                                color: Theme.of(context).colorScheme.primary),
                             const SizedBox(width: 4),
-
-                            // Expand/Collapse Chevron
-                            InkWell(
-                              onTap: () {
-                                setState(() {
-                                  if (isExpanded) {
-                                    _collapsedStoryIds.add(story.itemNumber);
-                                  } else {
-                                    _collapsedStoryIds.remove(story.itemNumber);
-                                  }
-                                });
-                              },
-                              child: Icon(
-                                isExpanded
-                                    ? Icons.keyboard_arrow_down_rounded
-                                    : Icons.keyboard_arrow_right_rounded,
-                                size: 20,
-                                color: const Color(0xFF64748B),
-                              ),
-                            ),
-                            const SizedBox(width: 4),
-
-                            // Story ID
-                            SizedBox(
-                              width: 60,
-                              child: Text(
-                                story.itemNumber,
-                                style: const TextStyle(
-                                  fontSize: 12.5,
-                                  fontWeight: FontWeight.w700,
-                                  color: Color(0xFF8B5CF6),
-                                ),
-                              ),
-                            ),
-                            const SizedBox(width: 10),
-
-                            // Story Title
-                            Expanded(
-                              flex: 3,
-                              child: Row(
-                                children: [
-                                  Flexible(
-                                    child: Text(
-                                      story.title,
-                                      style: TextStyle(
-                                        fontSize: 13,
-                                        fontWeight: FontWeight.w700,
-                                        color: isDark
-                                            ? Colors.white
-                                            : const Color(0xFF0F172A),
-                                      ),
-                                      overflow: TextOverflow.ellipsis,
-                                    ),
-                                  ),
-                                  if (isStoryTargetHovered) ...[
-                                    const SizedBox(width: 8),
-                                    Container(
-                                      padding: const EdgeInsets.symmetric(
-                                          horizontal: 8, vertical: 2),
-                                      decoration: BoxDecoration(
-                                        color: Theme.of(context)
-                                            .colorScheme
-                                            .primary,
-                                        borderRadius: BorderRadius.circular(4),
-                                      ),
-                                      child: Row(
-                                        mainAxisSize: MainAxisSize.min,
-                                        children: [
-                                          const Icon(
-                                              Icons.arrow_downward_rounded,
-                                              size: 12,
-                                              color: Colors.white),
-                                          const SizedBox(width: 4),
-                                          Text(
-                                            'Tag to ${story.itemNumber}',
-                                            style: const TextStyle(
-                                                fontSize: 10.5,
-                                                fontWeight: FontWeight.w700,
-                                                color: Colors.white),
-                                          ),
-                                        ],
-                                      ),
-                                    ),
-                                  ],
-                                ],
-                              ),
-                            ),
-
-                            // Type pill
-                            SizedBox(
-                              width: 65,
-                              child: Align(
-                                alignment: Alignment.centerLeft,
-                                child: Container(
-                                  padding: const EdgeInsets.symmetric(
-                                      horizontal: 6, vertical: 2),
-                                  decoration: BoxDecoration(
-                                    color: const Color(0xFF8B5CF6)
-                                        .withValues(alpha: 0.12),
-                                    borderRadius: BorderRadius.circular(4),
-                                  ),
-                                  child: const Text(
-                                    'STORY',
-                                    style: TextStyle(
-                                        fontSize: 10,
-                                        fontWeight: FontWeight.w700,
-                                        color: Color(0xFF8B5CF6)),
-                                  ),
-                                ),
-                              ),
-                            ),
-                            const SizedBox(width: 12),
-
-                            // Priority
-                            SizedBox(
-                              width: 75,
-                              child: Text(
-                                '= ${story.priority}',
-                                style: TextStyle(
+                            Text(
+                              'Add Task to ${story.itemNumber}',
+                              style: TextStyle(
                                   fontSize: 11.5,
                                   fontWeight: FontWeight.w600,
-                                  color: story.priority == 'HIGH'
-                                      ? const Color(0xFFEF4444)
-                                      : const Color(0xFFF59E0B),
-                                ),
-                              ),
+                                  color: Theme.of(context).colorScheme.primary),
                             ),
-
-                            // Estimate
-                            SizedBox(
-                              width: 50,
-                              child: Text(
-                                '${story.estimatedHours > 0 ? story.estimatedHours.toInt() : 40}h',
-                                style: TextStyle(
-                                  fontSize: 11.5,
-                                  fontWeight: FontWeight.w600,
-                                  color: isDark
-                                      ? Colors.white70
-                                      : const Color(0xFF475569),
-                                ),
-                              ),
-                            ),
-
-                            // Status
-                            SizedBox(
-                              width: 110,
-                              child: Row(
-                                children: [
-                                  Container(
-                                    width: 6,
-                                    height: 6,
-                                    decoration: BoxDecoration(
-                                      color: story.status == 'ACTIVE'
-                                          ? const Color(0xFF3B82F6)
-                                          : (story.status == 'COMPLETED'
-                                              ? const Color(0xFF10B981)
-                                              : const Color(0xFF64748B)),
-                                      shape: BoxShape.circle,
-                                    ),
-                                  ),
-                                  const SizedBox(width: 6),
-                                  Expanded(
-                                    child: Text(
-                                      story.status.replaceAll('_', ' '),
-                                      overflow: TextOverflow.ellipsis,
-                                      style: TextStyle(
-                                        fontSize: 11.5,
-                                        color: isDark
-                                            ? Colors.white
-                                            : const Color(0xFF1E293B),
-                                      ),
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-
-                            // Assignees
-                            SizedBox(
-                              width: 80,
-                              child: Align(
-                                alignment: Alignment.centerLeft,
-                                child: _buildAssigneesCell(story, isDark),
-                              ),
-                            ),
-
-                            // Actions
-                            _buildRowActionsMenu(story, isDark),
                           ],
                         ),
                       ),
-                    );
-                  },
-                ),
+                    ),
+                  ),
+                ],
+              );
+            },
+          );
+        }
 
-                // Child Tasks Rows
-                if (isExpanded)
-                  ...children.map((child) {
-                    final isChildActive = _activeDrawerItem?.id == child.id;
-                    final isChildSelected = _selectedItemIds.contains(child.id);
-
-                    Widget buildChildRow(
-                        {bool isDragging = false,
-                        bool isHoveredTarget = false}) {
-                      return InkWell(
-                        onTap: isDragging
-                            ? null
-                            : () {
-                                setState(() {
-                                  _activeDrawerItem = child;
-                                  _isDrawerClosedByUser = false;
-                                });
-                              },
-                        child: AnimatedContainer(
-                          duration: const Duration(milliseconds: 150),
-                          decoration: BoxDecoration(
-                            color: isHoveredTarget
-                                ? Theme.of(context)
-                                    .colorScheme
-                                    .primary
-                                    .withValues(alpha: isDark ? 0.28 : 0.14)
-                                : (isChildActive
-                                    ? (isDark
-                                        ? const Color(0xFF1E3A8A)
-                                            .withValues(alpha: 0.2)
-                                        : const Color(0xFFEFF6FF))
-                                    : (isChildSelected
-                                        ? (isDark
-                                            ? const Color(0xFF1E3A8A)
-                                                .withValues(alpha: 0.15)
-                                            : const Color(0xFFF0FDF4))
-                                        : (isDark
-                                            ? const Color(0xFF0B0F19)
-                                                .withValues(alpha: 0.6)
-                                            : const Color(0xFFF8FAFC)))),
-                            border: isHoveredTarget
-                                ? Border.all(
-                                    color:
-                                        Theme.of(context).colorScheme.primary,
-                                    width: 1.5)
-                                : null,
-                          ),
-                          padding: const EdgeInsets.symmetric(
-                              horizontal: 14, vertical: 8),
-                          child: Row(
-                            children: [
-                              const SizedBox(width: 20),
-                              // Child Checkbox
-                              SizedBox(
-                                width: 24,
-                                height: 24,
-                                child: Checkbox(
-                                  value: isChildSelected,
-                                  activeColor:
-                                      Theme.of(context).colorScheme.primary,
-                                  onChanged: (val) {
-                                    setState(() {
-                                      if (val == true) {
-                                        _selectedItemIds.add(child.id);
-                                      } else {
-                                        _selectedItemIds.remove(child.id);
-                                      }
-                                    });
-                                  },
-                                ),
-                              ),
-                              const SizedBox(width: 4),
-
-                              // Drag indicator & arrow
-                              MouseRegion(
-                                cursor: SystemMouseCursors.grab,
-                                child: Tooltip(
-                                  message: 'Drag to tag to another story',
-                                  child: Icon(
-                                    Icons.drag_indicator,
-                                    size: 16,
-                                    color: isDark
-                                        ? const Color(0xFF94A3B8)
-                                        : const Color(0xFF64748B),
-                                  ),
-                                ),
-                              ),
-                              const SizedBox(width: 4),
-                              const Icon(Icons.subdirectory_arrow_right_rounded,
-                                  size: 14, color: Color(0xFF94A3B8)),
-                              const SizedBox(width: 6),
-
-                              // Child ID
-                              SizedBox(
-                                width: 65,
-                                child: Text(
-                                  child.itemNumber,
-                                  style: TextStyle(
-                                    fontSize: 12,
-                                    fontWeight: FontWeight.w600,
-                                    color:
-                                        Theme.of(context).colorScheme.primary,
-                                  ),
-                                ),
-                              ),
-                              const SizedBox(width: 10),
-
-                              // Child Title
-                              Expanded(
-                                flex: 3,
-                                child: Row(
-                                  children: [
-                                    Flexible(
-                                      child: Text(
-                                        child.title,
-                                        style: TextStyle(
-                                          fontSize: 12.5,
-                                          color: isDark
-                                              ? const Color(0xFFE2E8F0)
-                                              : const Color(0xFF1E293B),
-                                        ),
-                                        overflow: TextOverflow.ellipsis,
-                                      ),
-                                    ),
-                                    if (isHoveredTarget) ...[
-                                      const SizedBox(width: 8),
-                                      Container(
-                                        padding: const EdgeInsets.symmetric(
-                                            horizontal: 8, vertical: 2),
-                                        decoration: BoxDecoration(
-                                          color: Theme.of(context)
-                                              .colorScheme
-                                              .primary,
-                                          borderRadius:
-                                              BorderRadius.circular(4),
-                                        ),
-                                        child: Row(
-                                          mainAxisSize: MainAxisSize.min,
-                                          children: [
-                                            const Icon(
-                                                Icons.arrow_downward_rounded,
-                                                size: 12,
-                                                color: Colors.white),
-                                            const SizedBox(width: 4),
-                                            Text(
-                                              'Tag to ${story.itemNumber}',
-                                              style: const TextStyle(
-                                                  fontSize: 10.5,
-                                                  fontWeight: FontWeight.w700,
-                                                  color: Colors.white),
-                                            ),
-                                          ],
-                                        ),
-                                      ),
-                                    ],
-                                  ],
-                                ),
-                              ),
-
-                              // Type pill
-                              SizedBox(
-                                width: 65,
-                                child: Align(
-                                  alignment: Alignment.centerLeft,
-                                  child: Container(
-                                    padding: const EdgeInsets.symmetric(
-                                        horizontal: 6, vertical: 2),
-                                    decoration: BoxDecoration(
-                                      color: const Color(0xFF3B82F6)
-                                          .withValues(alpha: 0.1),
-                                      borderRadius: BorderRadius.circular(4),
-                                    ),
-                                    child: Text(
-                                      child.workType.toUpperCase(),
-                                      style: const TextStyle(
-                                          fontSize: 10,
-                                          fontWeight: FontWeight.w700,
-                                          color: Color(0xFF3B82F6)),
-                                    ),
-                                  ),
-                                ),
-                              ),
-                              const SizedBox(width: 12),
-
-                              // Priority
-                              SizedBox(
-                                width: 75,
-                                child: Text(
-                                  '= ${child.priority}',
-                                  style: TextStyle(
-                                    fontSize: 11.5,
-                                    fontWeight: FontWeight.w600,
-                                    color: child.priority == 'HIGH'
-                                        ? const Color(0xFFEF4444)
-                                        : const Color(0xFFF59E0B),
-                                  ),
-                                ),
-                              ),
-
-                              // Estimate
-                              SizedBox(
-                                width: 50,
-                                child: Text(
-                                  '${child.estimatedHours > 0 ? child.estimatedHours.toInt() : 8}h',
-                                  style: TextStyle(
-                                    fontSize: 11.5,
-                                    color: isDark
-                                        ? const Color(0xFF94A3B8)
-                                        : const Color(0xFF64748B),
-                                  ),
-                                ),
-                              ),
-
-                              // Status
-                              SizedBox(
-                                width: 110,
-                                child: Row(
-                                  children: [
-                                    Container(
-                                      width: 6,
-                                      height: 6,
-                                      decoration: BoxDecoration(
-                                        color: child.status == 'ACTIVE'
-                                            ? const Color(0xFF3B82F6)
-                                            : (child.status == 'COMPLETED'
-                                                ? const Color(0xFF10B981)
-                                                : const Color(0xFF64748B)),
-                                        shape: BoxShape.circle,
-                                      ),
-                                    ),
-                                    const SizedBox(width: 6),
-                                    Expanded(
-                                      child: Text(
-                                        child.status.replaceAll('_', ' '),
-                                        overflow: TextOverflow.ellipsis,
-                                        style: TextStyle(
-                                          fontSize: 11.5,
-                                          color: isDark
-                                              ? Colors.white70
-                                              : const Color(0xFF475569),
-                                        ),
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-
-                              // Assignees
-                              SizedBox(
-                                width: 80,
-                                child: Align(
-                                  alignment: Alignment.centerLeft,
-                                  child: _buildAssigneesCell(child, isDark),
-                                ),
-                              ),
-
-                              // Actions
-                              _buildRowActionsMenu(child, isDark),
-                            ],
-                          ),
-                        ),
-                      );
-                    }
-
-                    return DragTarget<WorkItemModel>(
-                      onWillAcceptWithDetails: (details) {
-                        final dragged = details.data;
-                        return dragged.parentId != story.id &&
-                            dragged.parentId != story.itemNumber &&
-                            dragged.id != story.id &&
-                            dragged.id != child.id &&
-                            dragged.itemNumber.toUpperCase() !=
-                                story.itemNumber.toUpperCase();
-                      },
-                      onAcceptWithDetails: (details) {
-                        _handleReparentTask(details.data, story);
-                      },
-                      builder: (context, candidateData, rejectedData) {
-                        final isChildTargetHovered = candidateData.isNotEmpty;
-                        return Draggable<WorkItemModel>(
-                          data: child,
-                          dragAnchorStrategy: pointerDragAnchorStrategy,
-                          feedback: Material(
-                            elevation: 10,
-                            color: Colors.transparent,
-                            borderRadius: BorderRadius.circular(8),
-                            child: Container(
-                              width: 340,
-                              padding: const EdgeInsets.symmetric(
-                                  horizontal: 14, vertical: 10),
-                              decoration: BoxDecoration(
-                                color: isDark
+        if (kind == 'story') {
+          final isActive = _activeDrawerItem?.id == story.id;
+          final isStorySelected = _selectedItemIds.contains(story.id);
+          return DragTarget<WorkItemModel>(
+            onWillAcceptWithDetails: (details) {
+              final dragged = details.data;
+              return dragged.parentId != story.id &&
+                  dragged.parentId != story.itemNumber &&
+                  dragged.id != story.id &&
+                  dragged.itemNumber.toUpperCase() !=
+                      story.itemNumber.toUpperCase();
+            },
+            onAcceptWithDetails: (details) {
+              _handleReparentTask(details.data, story);
+            },
+            builder: (context, candidateData, rejectedData) {
+              final isStoryTargetHovered = candidateData.isNotEmpty;
+              return InkWell(
+                onTap: () {
+                  setState(() {
+                    _activeDrawerItem = story;
+                    _isDrawerClosedByUser = false;
+                  });
+                },
+                child: AnimatedContainer(
+                  duration: const Duration(milliseconds: 150),
+                  decoration: BoxDecoration(
+                    color: isStoryTargetHovered
+                        ? Theme.of(context)
+                            .colorScheme
+                            .primary
+                            .withValues(alpha: isDark ? 0.28 : 0.14)
+                        : (isActive
+                            ? (isDark
+                                ? const Color(0xFF1E3A8A)
+                                    .withValues(alpha: 0.3)
+                                : const Color(0xFFEFF6FF))
+                            : (isStorySelected
+                                ? (isDark
                                     ? const Color(0xFF1E3A8A)
-                                    : Colors.white,
-                                borderRadius: BorderRadius.circular(8),
-                                border: Border.all(
-                                    color:
-                                        Theme.of(context).colorScheme.primary,
-                                    width: 1.5),
-                                boxShadow: [
-                                  BoxShadow(
-                                    color: Theme.of(context)
-                                        .colorScheme
-                                        .primary
-                                        .withValues(alpha: 0.3),
-                                    blurRadius: 16,
-                                    offset: const Offset(0, 4),
-                                  ),
-                                ],
-                              ),
-                              child: Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  Icon(Icons.drag_indicator,
-                                      size: 16,
-                                      color: Theme.of(context)
-                                          .colorScheme
-                                          .primary),
-                                  const SizedBox(width: 8),
-                                  Container(
-                                    padding: const EdgeInsets.symmetric(
-                                        horizontal: 6, vertical: 2),
-                                    decoration: BoxDecoration(
-                                      color: const Color(0xFF3B82F6)
-                                          .withValues(alpha: 0.15),
-                                      borderRadius: BorderRadius.circular(4),
-                                    ),
-                                    child: Text(
-                                      child.itemNumber,
-                                      style: TextStyle(
-                                        fontSize: 11,
-                                        fontWeight: FontWeight.w700,
-                                        color: Theme.of(context)
-                                            .colorScheme
-                                            .primary,
-                                      ),
-                                    ),
-                                  ),
-                                  const SizedBox(width: 8),
-                                  Expanded(
-                                    child: Text(
-                                      child.title,
-                                      style: TextStyle(
-                                        fontSize: 12.5,
-                                        fontWeight: FontWeight.w600,
-                                        color: isDark
-                                            ? Colors.white
-                                            : const Color(0xFF0F172A),
-                                      ),
-                                      overflow: TextOverflow.ellipsis,
-                                    ),
-                                  ),
-                                  const SizedBox(width: 6),
-                                  Container(
-                                    padding: const EdgeInsets.symmetric(
-                                        horizontal: 6, vertical: 2),
-                                    decoration: BoxDecoration(
-                                      color: const Color(0xFF3B82F6)
-                                          .withValues(alpha: 0.1),
-                                      borderRadius: BorderRadius.circular(4),
-                                    ),
-                                    child: Text(
-                                      child.workType.toUpperCase(),
-                                      style: const TextStyle(
-                                          fontSize: 9.5,
-                                          fontWeight: FontWeight.w700,
-                                          color: Color(0xFF3B82F6)),
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ),
-                          childWhenDragging: Opacity(
-                            opacity: 0.3,
-                            child: buildChildRow(isDragging: true),
-                          ),
-                          child: buildChildRow(
-                              isDragging: false,
-                              isHoveredTarget: isChildTargetHovered),
-                        );
-                      },
-                    );
-                  }),
-                DragTarget<WorkItemModel>(
-                  onWillAcceptWithDetails: (details) {
-                    final dragged = details.data;
-                    return dragged.parentId != story.id &&
-                        dragged.parentId != story.itemNumber &&
-                        dragged.id != story.id &&
-                        dragged.itemNumber.toUpperCase() !=
-                            story.itemNumber.toUpperCase();
-                  },
-                  onAcceptWithDetails: (details) {
-                    _handleReparentTask(details.data, story);
-                  },
-                  builder: (context, candidateData, rejectedData) {
-                    final isHovered = candidateData.isNotEmpty;
-                    return Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        if (isHovered)
-                          Container(
-                            margin: const EdgeInsets.only(
-                                left: 44, top: 4, bottom: 4, right: 14),
-                            padding: const EdgeInsets.symmetric(
-                                horizontal: 12, vertical: 8),
-                            decoration: BoxDecoration(
-                              color: Theme.of(context)
-                                  .colorScheme
-                                  .primary
-                                  .withValues(alpha: 0.15),
-                              borderRadius: BorderRadius.circular(6),
-                              border: Border.all(
-                                  color: Theme.of(context).colorScheme.primary,
-                                  width: 1.5),
-                            ),
-                            child: Row(
-                              children: [
-                                Icon(Icons.add_task_rounded,
-                                    size: 16,
-                                    color:
-                                        Theme.of(context).colorScheme.primary),
-                                const SizedBox(width: 8),
-                                Text(
-                                  'Drop to tag task to ${story.itemNumber}',
-                                  style: TextStyle(
-                                      fontSize: 12,
-                                      fontWeight: FontWeight.w700,
-                                      color: Theme.of(context)
-                                          .colorScheme
-                                          .primary),
-                                ),
-                              ],
-                            ),
-                          ),
-                        Container(
-                          margin: const EdgeInsets.only(
-                              left: 44, top: 4, bottom: 6),
-                          child: InkWell(
-                            onTap: () => _handleCreateItem(
-                              type: 'TASK',
-                              parentId: story.id,
-                              sprintId: story.sprintId,
-                              category: story.category,
-                            ),
-                            borderRadius: BorderRadius.circular(6),
-                            child: Padding(
-                              padding: const EdgeInsets.symmetric(
-                                  horizontal: 8, vertical: 4),
-                              child: Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  Icon(Icons.add_rounded,
-                                      size: 14,
-                                      color: Theme.of(context)
-                                          .colorScheme
-                                          .primary),
-                                  const SizedBox(width: 4),
-                                  Text(
-                                    'Add Task to ${story.itemNumber}',
-                                    style: TextStyle(
-                                        fontSize: 11.5,
-                                        fontWeight: FontWeight.w600,
-                                        color: Theme.of(context)
-                                            .colorScheme
-                                            .primary),
-                                  ),
-                                ],
-                              ),
-                            ),
+                                        .withValues(alpha: 0.18)
+                                    : const Color(0xFFF0FDF4))
+                                : (isDark
+                                    ? const Color(0xFF13182C)
+                                    : Colors.white))),
+                    border: isStoryTargetHovered
+                        ? Border.all(
+                            color: Theme.of(context).colorScheme.primary,
+                            width: 1.5)
+                        : null,
+                  ),
+                  padding: const EdgeInsets.symmetric(vertical: 10),
+                  child: rowWidget,
+                ),
+              );
+            },
+          );
+        }
+
+        final child = entry['child'] as WorkItemModel;
+        final isChildActive = _activeDrawerItem?.id == child.id;
+        final isChildSelected = _selectedItemIds.contains(child.id);
+        Widget buildChildWrap({bool isHoveredTarget = false}) => InkWell(
+              onTap: () {
+                setState(() {
+                  _activeDrawerItem = child;
+                  _isDrawerClosedByUser = false;
+                });
+              },
+              child: AnimatedContainer(
+                duration: const Duration(milliseconds: 150),
+                decoration: BoxDecoration(
+                  color: isHoveredTarget
+                      ? Theme.of(context)
+                          .colorScheme
+                          .primary
+                          .withValues(alpha: isDark ? 0.28 : 0.14)
+                      : (isChildActive
+                          ? (isDark
+                              ? const Color(0xFF1E3A8A)
+                                  .withValues(alpha: 0.2)
+                              : const Color(0xFFEFF6FF))
+                          : (isChildSelected
+                              ? (isDark
+                                  ? const Color(0xFF1E3A8A)
+                                      .withValues(alpha: 0.15)
+                                  : const Color(0xFFF0FDF4))
+                              : (isDark
+                                  ? const Color(0xFF0B0F19)
+                                      .withValues(alpha: 0.6)
+                                  : const Color(0xFFF8FAFC)))),
+                  border: isHoveredTarget
+                      ? Border.all(
+                          color: Theme.of(context).colorScheme.primary,
+                          width: 1.5)
+                      : null,
+                ),
+                padding: const EdgeInsets.symmetric(vertical: 8),
+                child: rowWidget,
+              ),
+            );
+
+        return DragTarget<WorkItemModel>(
+          onWillAcceptWithDetails: (details) {
+            final dragged = details.data;
+            return dragged.parentId != story.id &&
+                dragged.parentId != story.itemNumber &&
+                dragged.id != story.id &&
+                dragged.id != child.id &&
+                dragged.itemNumber.toUpperCase() !=
+                    story.itemNumber.toUpperCase();
+          },
+          onAcceptWithDetails: (details) {
+            _handleReparentTask(details.data, story);
+          },
+          builder: (context, candidateData, rejectedData) {
+            final isChildTargetHovered = candidateData.isNotEmpty;
+            return Draggable<WorkItemModel>(
+              data: child,
+              dragAnchorStrategy: pointerDragAnchorStrategy,
+              feedback: Material(
+                elevation: 10,
+                color: Colors.transparent,
+                borderRadius: BorderRadius.circular(8),
+                child: Container(
+                  width: 340,
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                  decoration: BoxDecoration(
+                    color: isDark ? const Color(0xFF1E3A8A) : Colors.white,
+                    borderRadius: BorderRadius.circular(8),
+                    border: Border.all(
+                        color: Theme.of(context).colorScheme.primary,
+                        width: 1.5),
+                    boxShadow: [
+                      BoxShadow(
+                        color: Theme.of(context)
+                            .colorScheme
+                            .primary
+                            .withValues(alpha: 0.3),
+                        blurRadius: 16,
+                        offset: const Offset(0, 4),
+                      ),
+                    ],
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(Icons.drag_indicator,
+                          size: 16,
+                          color: Theme.of(context).colorScheme.primary),
+                      const SizedBox(width: 8),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 6, vertical: 2),
+                        decoration: BoxDecoration(
+                          color:
+                              const Color(0xFF3B82F6).withValues(alpha: 0.15),
+                          borderRadius: BorderRadius.circular(4),
+                        ),
+                        child: Text(
+                          child.itemNumber,
+                          style: TextStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.w700,
+                            color: Theme.of(context).colorScheme.primary,
                           ),
                         ),
-                      ],
-                    );
-                  },
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          child.title,
+                          style: TextStyle(
+                            fontSize: 12.5,
+                            fontWeight: FontWeight.w600,
+                            color: isDark
+                                ? Colors.white
+                                : const Color(0xFF0F172A),
+                          ),
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                      const SizedBox(width: 6),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 6, vertical: 2),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFF3B82F6).withValues(alpha: 0.1),
+                          borderRadius: BorderRadius.circular(4),
+                        ),
+                        child: Text(
+                          child.workType.toUpperCase(),
+                          style: const TextStyle(
+                              fontSize: 9.5,
+                              fontWeight: FontWeight.w700,
+                              color: Color(0xFF3B82F6)),
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
-              ],
+              ),
+              childWhenDragging: Opacity(
+                opacity: 0.3,
+                child: buildChildWrap(),
+              ),
+              child: buildChildWrap(isHoveredTarget: isChildTargetHovered),
             );
           },
-        ),
-      ],
+        );
+      },
+      rowCellsBuilder: (context, idx, widths) {
+        final entry = flatEntries[idx];
+        final kind = entry['kind'] as String;
+        if (kind == 'add_task') {
+          return List.generate(8, (_) => const SizedBox.shrink());
+        }
+        final story = entry['story'] as WorkItemModel;
+        if (kind == 'story') {
+          final isExpanded = entry['isExpanded'] as bool;
+          return [
+            Row(
+              children: [
+                InkWell(
+                  onTap: () {
+                    setState(() {
+                      if (isExpanded) {
+                        _collapsedStoryIds.add(story.itemNumber);
+                      } else {
+                        _collapsedStoryIds.remove(story.itemNumber);
+                      }
+                    });
+                  },
+                  child: Icon(
+                    isExpanded
+                        ? Icons.keyboard_arrow_down_rounded
+                        : Icons.keyboard_arrow_right_rounded,
+                    size: 18,
+                    color: const Color(0xFF64748B),
+                  ),
+                ),
+                const SizedBox(width: 4),
+                Flexible(
+                  child: Text(
+                    story.itemNumber,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w700,
+                      color: Color(0xFF8B5CF6),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            Text(
+              story.title,
+              style: TextStyle(
+                fontSize: 13,
+                fontWeight: FontWeight.w700,
+                color: isDark ? Colors.white : const Color(0xFF0F172A),
+              ),
+              overflow: TextOverflow.ellipsis,
+            ),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: Container(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                decoration: BoxDecoration(
+                  color: const Color(0xFF8B5CF6).withValues(alpha: 0.12),
+                  borderRadius: BorderRadius.circular(4),
+                ),
+                child: const Text(
+                  'STORY',
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                      fontSize: 10,
+                      fontWeight: FontWeight.w700,
+                      color: Color(0xFF8B5CF6)),
+                ),
+              ),
+            ),
+            Text(
+              '= ${story.priority}',
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontSize: 11.5,
+                fontWeight: FontWeight.w600,
+                color: story.priority == 'HIGH'
+                    ? const Color(0xFFEF4444)
+                    : const Color(0xFFF59E0B),
+              ),
+            ),
+            Text(
+              '${story.estimatedHours > 0 ? story.estimatedHours.toInt() : 40}h',
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontSize: 11.5,
+                fontWeight: FontWeight.w600,
+                color: isDark ? Colors.white70 : const Color(0xFF475569),
+              ),
+            ),
+            Row(
+              children: [
+                Container(
+                  width: 6,
+                  height: 6,
+                  decoration: BoxDecoration(
+                    color: story.status == 'ACTIVE'
+                        ? const Color(0xFF3B82F6)
+                        : (story.status == 'COMPLETED'
+                            ? const Color(0xFF10B981)
+                            : const Color(0xFF64748B)),
+                    shape: BoxShape.circle,
+                  ),
+                ),
+                const SizedBox(width: 6),
+                Expanded(
+                  child: Text(
+                    story.status.replaceAll('_', ' '),
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 11.5,
+                      color: isDark ? Colors.white : const Color(0xFF1E293B),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: _buildAssigneesCell(story, isDark),
+            ),
+            Center(child: _buildRowActionsMenu(story, isDark)),
+          ];
+        }
+
+        final child = entry['child'] as WorkItemModel;
+        return [
+          Row(
+            children: [
+              const SizedBox(width: 6),
+              MouseRegion(
+                cursor: SystemMouseCursors.grab,
+                child: Tooltip(
+                  message: 'Drag to tag to another story',
+                  child: Icon(
+                    Icons.drag_indicator,
+                    size: 14,
+                    color: isDark
+                        ? const Color(0xFF94A3B8)
+                        : const Color(0xFF64748B),
+                  ),
+                ),
+              ),
+              const Icon(Icons.subdirectory_arrow_right_rounded,
+                  size: 13, color: Color(0xFF94A3B8)),
+              const SizedBox(width: 3),
+              Flexible(
+                child: Text(
+                  child.itemNumber,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                    color: Theme.of(context).colorScheme.primary,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          Text(
+            child.title,
+            style: TextStyle(
+              fontSize: 12.5,
+              color:
+                  isDark ? const Color(0xFFE2E8F0) : const Color(0xFF1E293B),
+            ),
+            overflow: TextOverflow.ellipsis,
+          ),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+              decoration: BoxDecoration(
+                color: const Color(0xFF3B82F6).withValues(alpha: 0.1),
+                borderRadius: BorderRadius.circular(4),
+              ),
+              child: Text(
+                child.workType.toUpperCase(),
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                    fontSize: 10,
+                    fontWeight: FontWeight.w700,
+                    color: Color(0xFF3B82F6)),
+              ),
+            ),
+          ),
+          Text(
+            '= ${child.priority}',
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              fontSize: 11.5,
+              fontWeight: FontWeight.w600,
+              color: child.priority == 'HIGH'
+                  ? const Color(0xFFEF4444)
+                  : const Color(0xFFF59E0B),
+            ),
+          ),
+          Text(
+            '${child.estimatedHours > 0 ? child.estimatedHours.toInt() : 8}h',
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              fontSize: 11.5,
+              color:
+                  isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
+            ),
+          ),
+          Row(
+            children: [
+              Container(
+                width: 6,
+                height: 6,
+                decoration: BoxDecoration(
+                  color: child.status == 'ACTIVE'
+                      ? const Color(0xFF3B82F6)
+                      : (child.status == 'COMPLETED'
+                          ? const Color(0xFF10B981)
+                          : const Color(0xFF64748B)),
+                  shape: BoxShape.circle,
+                ),
+              ),
+              const SizedBox(width: 6),
+              Expanded(
+                child: Text(
+                  child.status.replaceAll('_', ' '),
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 11.5,
+                    color: isDark ? Colors.white70 : const Color(0xFF475569),
+                  ),
+                ),
+              ),
+            ],
+          ),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: _buildAssigneesCell(child, isDark),
+          ),
+          Center(child: _buildRowActionsMenu(child, isDark)),
+        ];
+      },
     );
   }
 

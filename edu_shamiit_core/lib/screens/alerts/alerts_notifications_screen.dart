@@ -12,6 +12,7 @@ import '../../utils/notification_nav_helper.dart';
 import '../../widgets/shamiit_route_link.dart';
 import '../../widgets/dropdowns/dropdowns.dart';
 import '../../widgets/pagination/app_pagination_bar.dart';
+import '../../widgets/resizable_table.dart';
 
 class AlertsNotificationsScreen extends ConsumerStatefulWidget {
   final bool isAcademicPortal;
@@ -1196,26 +1197,124 @@ class _AlertsNotificationsScreenState
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         if (_selectedIds.isNotEmpty) _buildBulkActionBar(),
-        _buildTableHeader(),
-        const Divider(height: 1),
-        if (_alerts.isEmpty)
-          Container(
+        ResizableFlexTable(
+          storageKey: 'alerts_notifications_table_${widget.isPlatformPortal ? 'platform' : (widget.isAcademicPortal ? 'academic' : 'admin')}',
+          headerHeight: 46,
+          headerColor: _isDark
+              ? Colors.white.withValues(alpha: 0.03)
+              : const Color(0xFFF8FAFC),
+          leadingWidth: 52,
+          leadingHeader: Center(
+            child: Checkbox(
+              tristate: true,
+              value: _alerts.isNotEmpty &&
+                      _alerts.every((a) => _selectedIds.contains(a['id'].toString()))
+                  ? true
+                  : (_alerts.any((a) => _selectedIds.contains(a['id'].toString()))
+                      ? null
+                      : false),
+              activeColor: Theme.of(context).colorScheme.primary,
+              onChanged: (_) {
+                final allSel = _alerts.isNotEmpty &&
+                    _alerts.every((a) => _selectedIds.contains(a['id'].toString()));
+                setState(() {
+                  if (allSel) {
+                    _selectedIds.removeAll(_alerts.map((a) => a['id'].toString()));
+                  } else {
+                    _selectedIds.addAll(_alerts.map((a) => a['id'].toString()));
+                  }
+                });
+              },
+            ),
+          ),
+          leadingCellBuilder: (_, idx) {
+            final alert = _alerts[idx];
+            final isSelected = _selectedIds.contains(alert['id']);
+            return Center(
+              child: Checkbox(
+                value: isSelected,
+                activeColor: Theme.of(context).colorScheme.primary,
+                onChanged: (val) {
+                  setState(() {
+                    if (val == true) {
+                      _selectedIds.add(alert['id']);
+                    } else {
+                      _selectedIds.remove(alert['id']);
+                    }
+                  });
+                },
+              ),
+            );
+          },
+          columns: const [
+            ResizableFlexColumn(key: 'title', flex: 3, initialWidth: 240, minWidth: 140),
+            ResizableFlexColumn(key: 'category', flex: 2, initialWidth: 130, minWidth: 90),
+            ResizableFlexColumn(key: 'slug', flex: 3, initialWidth: 210, minWidth: 110),
+            ResizableFlexColumn(key: 'priority', flex: 2, initialWidth: 110, minWidth: 82),
+            ResizableFlexColumn(key: 'created_at', flex: 2, initialWidth: 145, minWidth: 100),
+            ResizableFlexColumn(key: 'status', flex: 2, initialWidth: 118, minWidth: 86),
+            ResizableFlexColumn(key: 'action', flex: 2, initialWidth: 124, minWidth: 104, resizable: false),
+          ],
+          headerCellsBuilder: (_, __) => [
+            _buildSortableAlertHeader('Alert Title', 'title', alignLeft: true),
+            _buildSortableAlertHeader('Category', 'category'),
+            _buildSortableAlertHeader('Slug / URL', 'action_url', alignLeft: true),
+            _buildSortableAlertHeader('Priority', 'priority'),
+            _buildSortableAlertHeader('Created At', 'created_at'),
+            _buildSortableAlertHeader('Status', 'status'),
+            const Center(
+              child: Text(
+                'Action',
+                style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12),
+              ),
+            ),
+          ],
+          rowCount: _alerts.length,
+          emptyState: Container(
             height: 200,
             alignment: Alignment.center,
-            child: const Text('No alerts found matching filters.',
-                style: TextStyle(color: Colors.grey)),
-          )
-        else
-          ListView.separated(
-            shrinkWrap: true,
-            physics: const NeverScrollableScrollPhysics(),
-            itemCount: _alerts.length,
-            separatorBuilder: (context, index) => const Divider(height: 1),
-            itemBuilder: (context, index) {
-              final alert = _alerts[index];
-              return _buildAlertRow(alert);
-            },
+            child: const Text(
+              'No alerts found matching filters.',
+              style: TextStyle(color: Colors.grey),
+            ),
           ),
+          rowWrapper: (_, idx, rowWidget) {
+            final alert = _alerts[idx];
+            final isSelected = _selectedIds.contains(alert['id']);
+            final isUnread = !(alert['is_read'] ?? false);
+            final Color rowBg = isUnread
+                ? (_isDark
+                    ? Theme.of(context).colorScheme.primary.withValues(alpha: 0.10)
+                    : const Color(0xFFEEF2FF))
+                : Colors.transparent;
+            final Color accentBorder = isUnread
+                ? Theme.of(context).colorScheme.primary
+                : Colors.transparent;
+            return InkWell(
+              onTap: () => _showViewAlertDialog(alert),
+              child: Container(
+                decoration: BoxDecoration(
+                  color: isSelected
+                      ? (_isDark
+                          ? Theme.of(context).colorScheme.primary.withValues(alpha: 0.15)
+                          : const Color(0xFFE0E7FF))
+                      : rowBg,
+                  border: Border(
+                    left: BorderSide(color: accentBorder, width: 3),
+                    bottom: BorderSide(
+                      color: _isDark
+                          ? Colors.white.withValues(alpha: 0.04)
+                          : const Color(0xFFF1F5F9),
+                    ),
+                  ),
+                ),
+                padding: const EdgeInsets.symmetric(vertical: 8),
+                child: rowWidget,
+              ),
+            );
+          },
+          rowCellsBuilder: (_, idx, __) => _buildAlertCells(_alerts[idx]),
+        ),
       ],
     );
 
@@ -1228,20 +1327,7 @@ class _AlertsNotificationsScreenState
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          LayoutBuilder(
-            builder: (context, constraints) {
-              if (constraints.maxWidth < 1020) {
-                return SingleChildScrollView(
-                  scrollDirection: Axis.horizontal,
-                  child: SizedBox(
-                    width: 1020,
-                    child: tableBody,
-                  ),
-                );
-              }
-              return tableBody;
-            },
-          ),
+          tableBody,
           const Divider(height: 1),
           _buildTableFooter(),
         ],
@@ -1307,81 +1393,6 @@ class _AlertsNotificationsScreenState
     );
   }
 
-  Widget _buildTableHeader() {
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-      child: Row(
-        children: [
-          SizedBox(
-            width: 48,
-            child: Center(
-              child: Checkbox(
-                tristate: true,
-                value: _alerts.isNotEmpty &&
-                        _alerts
-                            .every((a) => _selectedIds.contains(a['id'].toString()))
-                    ? true
-                    : (_alerts
-                            .any((a) => _selectedIds.contains(a['id'].toString()))
-                        ? null
-                        : false),
-                activeColor: Theme.of(context).colorScheme.primary,
-                onChanged: (_) {
-                  final allSel = _alerts.isNotEmpty &&
-                      _alerts
-                          .every((a) => _selectedIds.contains(a['id'].toString()));
-                  setState(() {
-                    if (allSel) {
-                      _selectedIds
-                          .removeAll(_alerts.map((a) => a['id'].toString()));
-                    } else {
-                      _selectedIds
-                          .addAll(_alerts.map((a) => a['id'].toString()));
-                    }
-                  });
-                },
-              ),
-            ),
-          ),
-          const SizedBox(width: 8),
-          Expanded(
-            child: Row(
-              children: [
-                Expanded(
-                    flex: 3,
-                    child: _buildSortableAlertHeader('Alert Title', 'title',
-                        alignLeft: true)),
-                Expanded(
-                    flex: 2,
-                    child: _buildSortableAlertHeader('Category', 'category')),
-                Expanded(
-                    flex: 3,
-                    child: _buildSortableAlertHeader('Slug / URL', 'action_url',
-                        alignLeft: true)),
-                Expanded(
-                    flex: 2,
-                    child: _buildSortableAlertHeader('Priority', 'priority')),
-                Expanded(
-                    flex: 2,
-                    child:
-                        _buildSortableAlertHeader('Created At', 'created_at')),
-                Expanded(
-                    flex: 2,
-                    child: _buildSortableAlertHeader('Status', 'status')),
-              ],
-            ),
-          ),
-          const SizedBox(
-              width: 88,
-              child: Center(
-                  child: Text('Action',
-                      style: TextStyle(
-                          fontWeight: FontWeight.bold, fontSize: 12)))),
-        ],
-      ),
-    );
-  }
-
   Widget _buildSortableAlertHeader(String label, String colKey,
       {bool alignLeft = false}) {
     final isActive = _sortBy == colKey;
@@ -1430,8 +1441,7 @@ class _AlertsNotificationsScreenState
     );
   }
 
-  Widget _buildAlertRow(Map<String, dynamic> alert) {
-    final isSelected = _selectedIds.contains(alert['id']);
+  List<Widget> _buildAlertCells(Map<String, dynamic> alert) {
     final isUnread = !(alert['is_read'] ?? false);
     final displayCategory = _displayCategory(alert['category']?.toString());
     final displayPriority = _displayPriority(alert['priority']?.toString());
@@ -1528,74 +1538,16 @@ class _AlertsNotificationsScreenState
       statusText = _isDark ? Colors.white54 : const Color(0xFF64748B);
     }
 
-    // ── Row background & left accent ───────────────────────────────────
-    final Color rowBg = isUnread
-        ? (_isDark
-            ? Theme.of(context).colorScheme.primary.withValues(alpha: 0.10)
-            : const Color(0xFFEEF2FF))
-        : Colors.transparent;
-    final Color accentBorder =
-        isUnread ? Theme.of(context).colorScheme.primary : Colors.transparent;
-
     // ── Date formatting ────────────────────────────────────────────────
     final formattedTime = alert['created_at'] != null
         ? DateFormatter.formatDateTime(alert['created_at'])
         : DateFormatter.formatDateTime(DateTime.now().toUtc());
 
-    return Container(
-      decoration: BoxDecoration(
-        color: isSelected
-            ? (_isDark
-                ? Theme.of(context).colorScheme.primary.withValues(alpha: 0.15)
-                : const Color(0xFFE0E7FF))
-            : rowBg,
-        border: Border(
-          left: BorderSide(color: accentBorder, width: 3),
-          bottom: BorderSide(
-            color: _isDark
-                ? Colors.white.withValues(alpha: 0.04)
-                : const Color(0xFFF1F5F9),
-          ),
-        ),
-      ),
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.center,
-        children: [
-          SizedBox(
-            width: 48,
-            child: Center(
-              child: Checkbox(
-                value: isSelected,
-                activeColor: Theme.of(context).colorScheme.primary,
-                onChanged: (val) {
-                  setState(() {
-                    if (val == true) {
-                      _selectedIds.add(alert['id']);
-                    } else {
-                      _selectedIds.remove(alert['id']);
-                    }
-                  });
-                },
-              ),
-            ),
-          ),
-          const SizedBox(width: 8),
-
-          // ── Clickable Alert Row Content (tapping opens details & auto-marks as read) ──
-          Expanded(
-            child: InkWell(
-              onTap: () => _showViewAlertDialog(alert),
-              borderRadius: BorderRadius.circular(8),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(vertical: 4),
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.center,
-                  children: [
-                    // ── Alert Title + description ──────────────────────────────
-                    Expanded(
-                      flex: 3,
-                      child: Row(
+    return [
+      // ── Alert Title + description ──
+      Padding(
+        padding: const EdgeInsets.only(right: 8),
+        child: Row(
                         crossAxisAlignment: CrossAxisAlignment.center,
                         children: [
                           Container(
@@ -1685,12 +1637,9 @@ class _AlertsNotificationsScreenState
                           ),
                         ],
                       ),
-                    ),
-
-                    // ── Category badge (CENTER ALIGNED) ─────────────────────────
-                    Expanded(
-                      flex: 2,
-                      child: Center(
+      ),
+      // ── Category badge ──
+      Center(
                         child: Container(
                           padding: const EdgeInsets.symmetric(
                               horizontal: 10, vertical: 4),
@@ -1721,13 +1670,8 @@ class _AlertsNotificationsScreenState
                           ),
                         ),
                       ),
-                    ),
-
-                    // ── Priority badge (CENTER ALIGNED) ─────────────────────────
-                    // (Slug / URL rendered right before Priority)
-                    Expanded(
-                      flex: 3,
-                      child: Padding(
+      // ── Slug / URL ──
+      Padding(
                         padding: const EdgeInsets.only(right: 8),
                         child: Builder(builder: (_) {
                           final slugUrl = _resolveAlertTargetUrl(alert);
@@ -1808,11 +1752,8 @@ class _AlertsNotificationsScreenState
                           );
                         }),
                       ),
-                    ),
-
-                    Expanded(
-                      flex: 2,
-                      child: Center(
+      // ── Priority badge ──
+      Center(
                         child: Container(
                           padding: const EdgeInsets.symmetric(
                               horizontal: 10, vertical: 4),
@@ -1844,12 +1785,8 @@ class _AlertsNotificationsScreenState
                           ),
                         ),
                       ),
-                    ),
-
-                    // ── Created At (CENTER ALIGNED) ─────────────────────────────
-                    Expanded(
-                      flex: 2,
-                      child: Center(
+      // ── Created At ──
+      Center(
                         child: Text(
                           formattedTime,
                           textAlign: TextAlign.center,
@@ -1867,12 +1804,8 @@ class _AlertsNotificationsScreenState
                           ),
                         ),
                       ),
-                    ),
-
-                    // ── Status badge (CENTER ALIGNED) ───────────────────────────
-                    Expanded(
-                      flex: 2,
-                      child: Center(
+      // ── Status badge ──
+      Center(
                         child: Container(
                           padding: const EdgeInsets.symmetric(
                               horizontal: 10, vertical: 4),
@@ -1904,17 +1837,8 @@ class _AlertsNotificationsScreenState
                           ),
                         ),
                       ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ),
-
-          // ── Actions (CENTER ALIGNED) ────────────────────────────────
-          SizedBox(
-            width: 118,
-            child: Row(
+      // ── Actions ──
+      Row(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
                 if (_hasSpecificTarget(alert)) ...[
@@ -2057,10 +1981,7 @@ class _AlertsNotificationsScreenState
                 ),
               ],
             ),
-          ),
-        ],
-      ),
-    );
+    ];
   }
 
   Widget _buildTableFooter() {

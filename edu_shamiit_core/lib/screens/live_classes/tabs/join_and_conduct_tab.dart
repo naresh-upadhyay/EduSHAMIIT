@@ -25,6 +25,7 @@ import '../../../utils/browser_fullscreen.dart';
 import '../utils/live_class_theme.dart';
 
 import 'package:edu_shamiit_core/widgets/resizable_data_table.dart';
+import 'package:edu_shamiit_core/widgets/resizable_table.dart';
 class JoinAndConductTab extends ConsumerStatefulWidget {
   const JoinAndConductTab({super.key});
 
@@ -5559,213 +5560,195 @@ class _JoinAndConductTabState extends ConsumerState<JoinAndConductTab> {
                   );
                 }
 
-                return Column(
-                  children: [
-                    // Header Row
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 10, vertical: 8),
-                      decoration: BoxDecoration(
-                        color: headerRowBg,
-                        borderRadius: BorderRadius.circular(6),
-                      ),
-                      child: Row(
+                return ResizableFlexTable(
+                  storageKey: 'live_class_upcoming_guest_sessions_table',
+                  columns: const [
+                    ResizableFlexColumn(key: 'class_subject', flex: 3, minWidth: 150),
+                    ResizableFlexColumn(key: 'topic', flex: 4, minWidth: 170),
+                    ResizableFlexColumn(key: 'datetime', flex: 3, minWidth: 140),
+                    ResizableFlexColumn(key: 'host', flex: 2, minWidth: 110),
+                    ResizableFlexColumn(
+                        key: 'action',
+                        flex: 0,
+                        initialWidth: 132,
+                        minWidth: 132,
+                        resizable: false),
+                  ],
+                  headerColor: headerRowBg,
+                  headerHeight: 36,
+                  divider: Divider(
+                    height: 1,
+                    color: isDark
+                        ? const Color(0xFF334155)
+                        : const Color(0xFFE2E8F0),
+                  ),
+                  headerCellsBuilder: (ctx, widths) => [
+                    Text('Class / Subject',
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.bold,
+                            color: textSecondary)),
+                    Text('Topic',
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.bold,
+                            color: textSecondary)),
+                    Text('Date & Time',
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.bold,
+                            color: textSecondary)),
+                    Text('Host',
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.bold,
+                            color: textSecondary)),
+                    SizedBox(
+                      width: double.infinity,
+                      child: Text('Action',
+                          textAlign: TextAlign.center,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                              fontSize: 11,
+                              fontWeight: FontWeight.bold,
+                              color: textSecondary)),
+                    ),
+                  ],
+                  rowCount: state.upcomingGuestSessions.length,
+                  rowWrapper: (ctx, idx, rowWidget) => Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 8),
+                    child: rowWidget,
+                  ),
+                  rowCellsBuilder: (ctx, idx, widths) {
+                    final session = state.upcomingGuestSessions[idx];
+                    return [
+                      Row(
                         children: [
+                          Icon(Icons.calendar_today_outlined,
+                              size: 14,
+                              color: Theme.of(context).colorScheme.primary),
+                          const SizedBox(width: 6),
                           Expanded(
-                              flex: 3,
-                              child: Text('Class / Subject',
-                                  style: TextStyle(
-                                      fontSize: 11,
-                                      fontWeight: FontWeight.bold,
-                                      color: textSecondary))),
-                          Expanded(
-                              flex: 4,
-                              child: Text('Topic',
-                                  style: TextStyle(
-                                      fontSize: 11,
-                                      fontWeight: FontWeight.bold,
-                                      color: textSecondary))),
-                          Expanded(
-                              flex: 3,
-                              child: Text('Date & Time',
-                                  style: TextStyle(
-                                      fontSize: 11,
-                                      fontWeight: FontWeight.bold,
-                                      color: textSecondary))),
-                          Expanded(
-                              flex: 2,
-                              child: Text('Host',
-                                  style: TextStyle(
-                                      fontSize: 11,
-                                      fontWeight: FontWeight.bold,
-                                      color: textSecondary))),
-                          SizedBox(
-                              width: 124,
-                              child: Text('Action',
-                                  style: TextStyle(
-                                      fontSize: 11,
-                                      fontWeight: FontWeight.bold,
-                                      color: textSecondary),
-                                  textAlign: TextAlign.center)),
+                            child: Text(
+                              session.classSubject,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w600,
+                                  color: textPrimary),
+                            ),
+                          ),
                         ],
                       ),
-                    ),
-                    const SizedBox(height: 4),
-                    // Rows
-                    for (final session in state.upcomingGuestSessions)
-                      Padding(
-                        padding: const EdgeInsets.symmetric(
-                            horizontal: 10, vertical: 8),
-                        child: Row(
-                          children: [
-                            // Class / Subject
-                            Expanded(
-                              flex: 3,
-                              child: Row(
-                                children: [
-                                  Icon(Icons.calendar_today_outlined,
-                                      size: 14,
-                                      color: Theme.of(context)
-                                          .colorScheme
-                                          .primary),
-                                  const SizedBox(width: 6),
-                                  Expanded(
-                                    child: Text(
-                                      session.classSubject,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: TextStyle(
-                                          fontSize: 12,
-                                          fontWeight: FontWeight.w600,
-                                          color: textPrimary),
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                            // Topic
-                            Expanded(
-                              flex: 4,
-                              child: Text(
-                                session.topic,
-                                overflow: TextOverflow.ellipsis,
-                                style: TextStyle(
-                                    fontSize: 12,
-                                    color: isDark
-                                        ? const Color(0xFFCBD5E1)
-                                        : const Color(0xFF334155)),
-                              ),
-                            ),
-                            // Date & Time
-                            Expanded(
-                              flex: 3,
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(session.scheduledDateStr,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: TextStyle(
-                                          fontSize: 11,
-                                          fontWeight: FontWeight.w600,
-                                          color: textPrimary)),
-                                  Text(session.scheduledTimeStr,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: TextStyle(
-                                          fontSize: 10, color: textSecondary)),
-                                ],
-                              ),
-                            ),
-                            // Host
-                            Expanded(
-                              flex: 2,
-                              child: Row(
-                                children: [
-                                  Icon(Icons.person_pin_outlined,
-                                      size: 14, color: textSecondary),
-                                  const SizedBox(width: 4),
-                                  Expanded(
-                                    child: Text(
-                                      session.hostName,
-                                      style: TextStyle(
-                                          fontSize: 12, color: textSecondary),
-                                      overflow: TextOverflow.ellipsis,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                            // Action (matches header width: 124px — zero overflow!)
-                            SizedBox(
-                              width: 124,
-                              child: Row(
-                                mainAxisAlignment: MainAxisAlignment.end,
-                                children: [
-                                  OutlinedButton.icon(
-                                    onPressed: () {
-                                      _guestCodeCtrl.text = session.roomCode;
-                                      _handleGuestJoinSubmit();
-                                    },
-                                    icon: const Icon(Icons.play_arrow_rounded,
-                                        size: 14),
-                                    label: const Text('Join',
-                                        style: TextStyle(
-                                            fontSize: 11,
-                                            fontWeight: FontWeight.w600)),
-                                    style: OutlinedButton.styleFrom(
-                                      foregroundColor:
-                                          Theme.of(context).colorScheme.primary,
-                                      side: const BorderSide(
-                                          color: Color(0xFFBFDBFE)),
-                                      padding: const EdgeInsets.symmetric(
-                                          horizontal: 8, vertical: 4),
-                                      minimumSize: Size.zero,
-                                      tapTargetSize:
-                                          MaterialTapTargetSize.shrinkWrap,
-                                      shape: RoundedRectangleBorder(
-                                          borderRadius:
-                                              BorderRadius.circular(6)),
-                                    ),
-                                  ),
-                                  const SizedBox(width: 2),
-                                  PopupMenuButton<String>(
-                                    icon: Icon(Icons.more_vert,
-                                        size: 16, color: textSecondary),
-                                    padding: EdgeInsets.zero,
-                                    constraints: const BoxConstraints(minWidth: 168, maxWidth: 280),
-                  style: IconButton.styleFrom(minimumSize: const Size(28, 28), fixedSize: const Size(28, 28), tapTargetSize: MaterialTapTargetSize.shrinkWrap),
-                                    onSelected: (val) {
-                                      if (val == 'copy_code') {
-                                        Clipboard.setData(ClipboardData(
-                                            text: session.roomCode));
-                                        ScaffoldMessenger.of(context)
-                                            .showSnackBar(
-                                          SnackBar(
-                                              content: Text(
-                                                  'Room code ${session.roomCode} copied')),
-                                        );
-                                      }
-                                    },
-                                    itemBuilder: (ctx) => [
-                                      PopupMenuItem(
-                                        value: 'copy_code',
-                                        child: Row(
-                                          children: [
-                                            Icon(Icons.copy_rounded,
-                                                size: 14, color: textSecondary),
-                                            const SizedBox(width: 8),
-                                            const Text('Copy Code',
-                                                style: TextStyle(fontSize: 12)),
-                                          ],
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ],
-                        ),
+                      Text(
+                        session.topic,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                            fontSize: 12,
+                            color: isDark
+                                ? const Color(0xFFCBD5E1)
+                                : const Color(0xFF334155)),
                       ),
-                  ],
+                      Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(session.scheduledDateStr,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w600,
+                                  color: textPrimary)),
+                          Text(session.scheduledTimeStr,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                  fontSize: 10, color: textSecondary)),
+                        ],
+                      ),
+                      Row(
+                        children: [
+                          Icon(Icons.person_pin_outlined,
+                              size: 14, color: textSecondary),
+                          const SizedBox(width: 4),
+                          Expanded(
+                            child: Text(
+                              session.hostName,
+                              style: TextStyle(
+                                  fontSize: 12, color: textSecondary),
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                        ],
+                      ),
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.end,
+                        children: [
+                          OutlinedButton.icon(
+                            onPressed: () {
+                              _guestCodeCtrl.text = session.roomCode;
+                              _handleGuestJoinSubmit();
+                            },
+                            icon: const Icon(Icons.play_arrow_rounded, size: 14),
+                            label: const Text('Join',
+                                style: TextStyle(
+                                    fontSize: 11, fontWeight: FontWeight.w600)),
+                            style: OutlinedButton.styleFrom(
+                              foregroundColor:
+                                  Theme.of(context).colorScheme.primary,
+                              side: const BorderSide(color: Color(0xFFBFDBFE)),
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 8, vertical: 4),
+                              minimumSize: Size.zero,
+                              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                              shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(6)),
+                            ),
+                          ),
+                          const SizedBox(width: 2),
+                          PopupMenuButton<String>(
+                            icon: Icon(Icons.more_vert,
+                                size: 16, color: textSecondary),
+                            padding: EdgeInsets.zero,
+                            constraints: const BoxConstraints(
+                                minWidth: 168, maxWidth: 280),
+                            style: IconButton.styleFrom(
+                                minimumSize: const Size(28, 28),
+                                fixedSize: const Size(28, 28),
+                                tapTargetSize: MaterialTapTargetSize.shrinkWrap),
+                            onSelected: (val) {
+                              if (val == 'copy_code') {
+                                Clipboard.setData(
+                                    ClipboardData(text: session.roomCode));
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  SnackBar(
+                                      content: Text(
+                                          'Room code ${session.roomCode} copied')),
+                                );
+                              }
+                            },
+                            itemBuilder: (ctx) => [
+                              PopupMenuItem(
+                                value: 'copy_code',
+                                child: Row(
+                                  children: [
+                                    Icon(Icons.copy_rounded,
+                                        size: 14, color: textSecondary),
+                                    const SizedBox(width: 8),
+                                    const Text('Copy Code',
+                                        style: TextStyle(fontSize: 12)),
+                                  ],
+                                ),
+                              ),
+                            ],
+                          ),
+                        ],
+                      ),
+                    ];
+                  },
                 );
               },
             ),

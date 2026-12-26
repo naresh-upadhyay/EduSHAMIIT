@@ -1,5 +1,5 @@
 import 'package:edu_shamiit_core/widgets/dropdowns/dropdowns.dart';
-import 'dart:math' as math;
+import 'package:edu_shamiit_core/widgets/resizable_table.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../models/visitor_models.dart';
@@ -708,560 +708,486 @@ class _BlacklistedVisitorsTabState
           // Scrollable Table Content with responsive dynamic width
           LayoutBuilder(
             builder: (context, tableConstraints) {
-              const minWidth = 1180.0;
-              final tableWidth = math.max(tableConstraints.maxWidth, minWidth);
-              final extra =
-                  tableWidth > minWidth ? (tableWidth - minWidth) : 0.0;
-              final nameWidth = 140.0 + (extra * 0.25);
-              final idWidth = 125.0 + (extra * 0.20);
-              final phoneWidth = 125.0 + (extra * 0.20);
-              final reasonWidth = 140.0 + (extra * 0.20);
-              final locationWidth = 105.0 + (extra * 0.15);
+              final allSel = restrictions.isNotEmpty &&
+                  restrictions
+                      .every((r) => _selectedRestrictionIds.contains(r.id));
+              final someSel = restrictions
+                      .any((r) => _selectedRestrictionIds.contains(r.id)) &&
+                  !allSel;
 
-              return SingleChildScrollView(
-                scrollDirection: Axis.horizontal,
-                child: SizedBox(
-                  width: tableWidth,
-                  child: Column(
-                    children: [
-                      // Table Column Header
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                            horizontal: 14, vertical: 10),
-                        color: isDark
-                            ? const Color(0xFF0F172A)
-                            : const Color(0xFFF8FAFC),
-                        child: Row(
-                          children: [
-                            SizedBox(
-                              width: 34,
-                              child: Checkbox(
-                                tristate: true,
-                                value: restrictions.isNotEmpty &&
-                                        restrictions.every((r) =>
-                                            _selectedRestrictionIds.contains(r.id))
-                                    ? true
-                                    : (restrictions.any((r) =>
-                                            _selectedRestrictionIds.contains(r.id))
-                                        ? null
-                                        : false),
-                                onChanged: (_) {
-                                  final allSel = restrictions.isNotEmpty &&
-                                      restrictions.every((r) =>
-                                          _selectedRestrictionIds.contains(r.id));
-                                  setState(() {
-                                    if (allSel) {
-                                      _selectedRestrictionIds.removeAll(
-                                          restrictions.map((r) => r.id));
-                                    } else {
-                                      _selectedRestrictionIds
-                                          .addAll(restrictions.map((r) => r.id));
-                                    }
-                                  });
-                                },
-                                materialTapTargetSize:
-                                    MaterialTapTargetSize.shrinkWrap,
-                              ),
-                            ),
-                            _buildSortableHeaderCell(
-                              title: '#',
-                              sortKey: 'created_at',
-                              width: 30,
-                              currentSortBy: state.restrictionsSortBy,
-                              currentSortOrder: state.restrictionsSortOrder,
-                              isDark: isDark,
-                              onTap: () =>
-                                  notifier.sortRestrictions('created_at'),
-                            ),
-                            if (_isColVisible('Photo'))
-                              SizedBox(
-                                  width: 44,
-                                  child: Text('Photo',
-                                      style: TextStyle(
-                                          fontSize: 12,
-                                          fontWeight: FontWeight.w700,
-                                          color: isDark
-                                              ? const Color(0xFFF8FAFC)
-                                              : const Color(0xFF1E293B)))),
-                            if (_isColVisible('Name'))
-                              _buildSortableHeaderCell(
-                                title: 'Name',
-                                sortKey: 'visitor_name',
-                                width: nameWidth,
-                                currentSortBy: state.restrictionsSortBy,
-                                currentSortOrder: state.restrictionsSortOrder,
-                                isDark: isDark,
-                                onTap: () =>
-                                    notifier.sortRestrictions('visitor_name'),
-                              ),
-                            if (_isColVisible('ID Type & Number'))
-                              _buildSortableHeaderCell(
-                                title: 'ID Type & Number',
-                                sortKey: 'id_number_masked',
-                                width: idWidth,
-                                currentSortBy: state.restrictionsSortBy,
-                                currentSortOrder: state.restrictionsSortOrder,
-                                isDark: isDark,
-                                onTap: () => notifier
-                                    .sortRestrictions('id_number_masked'),
-                              ),
-                            if (_isColVisible('Mobile No.'))
-                              _buildSortableHeaderCell(
-                                title: 'Mobile No.',
-                                sortKey: 'phone',
-                                width: phoneWidth,
-                                currentSortBy: state.restrictionsSortBy,
-                                currentSortOrder: state.restrictionsSortOrder,
-                                isDark: isDark,
-                                onTap: () => notifier.sortRestrictions('phone'),
-                              ),
-                            if (_isColVisible('Block Reason'))
-                              _buildSortableHeaderCell(
-                                title: 'Block Reason',
-                                sortKey: 'reason_category',
-                                width: reasonWidth,
-                                currentSortBy: state.restrictionsSortBy,
-                                currentSortOrder: state.restrictionsSortOrder,
-                                isDark: isDark,
-                                onTap: () => notifier
-                                    .sortRestrictions('reason_category'),
-                              ),
-                            if (_isColVisible('Location(s)'))
-                              _buildSortableHeaderCell(
-                                title: 'Location(s)',
-                                sortKey: 'scope_name',
-                                width: locationWidth,
-                                currentSortBy: state.restrictionsSortBy,
-                                currentSortOrder: state.restrictionsSortOrder,
-                                isDark: isDark,
-                                onTap: () =>
-                                    notifier.sortRestrictions('scope_name'),
-                              ),
-                            if (_isColVisible('Blocked On'))
-                              _buildSortableHeaderCell(
-                                title: 'Blocked On',
-                                sortKey: 'blocked_on',
-                                width: 95,
-                                currentSortBy: state.restrictionsSortBy,
-                                currentSortOrder: state.restrictionsSortOrder,
-                                isDark: isDark,
-                                onTap: () =>
-                                    notifier.sortRestrictions('blocked_on'),
-                              ),
-                            if (_isColVisible('Valid Till'))
-                              _buildSortableHeaderCell(
-                                title: 'Valid Till',
-                                sortKey: 'valid_till',
-                                width: 95,
-                                currentSortBy: state.restrictionsSortBy,
-                                currentSortOrder: state.restrictionsSortOrder,
-                                isDark: isDark,
-                                onTap: () =>
-                                    notifier.sortRestrictions('valid_till'),
-                              ),
-                            if (_isColVisible('Status'))
-                              _buildSortableHeaderCell(
-                                title: 'Status',
-                                sortKey: 'status',
-                                width: 80,
-                                currentSortBy: state.restrictionsSortBy,
-                                currentSortOrder: state.restrictionsSortOrder,
-                                isDark: isDark,
-                                onTap: () =>
-                                    notifier.sortRestrictions('status'),
-                              ),
-                            SizedBox(
-                                width: 115,
-                                child: Text('Actions',
-                                    style: TextStyle(
-                                        fontSize: 12,
-                                        fontWeight: FontWeight.w700,
-                                        color: isDark
-                                            ? const Color(0xFFF8FAFC)
-                                            : const Color(0xFF1E293B)))),
-                          ],
-                        ),
-                      ),
-                      Divider(
-                          height: 1,
-                          color: isDark
-                              ? const Color(0xFF334155)
-                              : const Color(0xFFE2E8F0)),
+              final cols = <ResizableFlexColumn>[
+                const ResizableFlexColumn(key: 'idx', flex: 4, initialWidth: 42, minWidth: 36),
+                if (_isColVisible('Photo'))
+                  const ResizableFlexColumn(key: 'photo', flex: 5, initialWidth: 52, minWidth: 44, resizable: false),
+                if (_isColVisible('Name'))
+                  const ResizableFlexColumn(key: 'name', flex: 15, initialWidth: 150, minWidth: 100),
+                if (_isColVisible('ID Type & Number'))
+                  const ResizableFlexColumn(key: 'id_num', flex: 13, initialWidth: 132, minWidth: 96),
+                if (_isColVisible('Mobile No.'))
+                  const ResizableFlexColumn(key: 'phone', flex: 12, initialWidth: 124, minWidth: 92),
+                if (_isColVisible('Block Reason'))
+                  const ResizableFlexColumn(key: 'reason', flex: 14, initialWidth: 140, minWidth: 96),
+                if (_isColVisible('Location(s)'))
+                  const ResizableFlexColumn(key: 'location', flex: 11, initialWidth: 112, minWidth: 80),
+                if (_isColVisible('Blocked On'))
+                  const ResizableFlexColumn(key: 'blocked_on', flex: 10, initialWidth: 100, minWidth: 76),
+                if (_isColVisible('Valid Till'))
+                  const ResizableFlexColumn(key: 'valid_till', flex: 10, initialWidth: 100, minWidth: 76),
+                if (_isColVisible('Status'))
+                  const ResizableFlexColumn(key: 'status', flex: 9, initialWidth: 86, minWidth: 68),
+                const ResizableFlexColumn(key: 'actions', flex: 11, initialWidth: 118, minWidth: 98, resizable: false),
+              ];
 
-                      // Table Rows
-                      if (restrictions.isEmpty)
-                        const Padding(
-                          padding: EdgeInsets.all(40),
-                          child: Center(
-                              child: Text(
-                                  'No restricted or blacklisted visitors found.')),
-                        )
-                      else
-                        ...List.generate(restrictions.length, (idx) {
-                          final item = restrictions[idx];
-                          final isSelected = selectedRest?.id == item.id;
-                          final isActive =
-                              item.status.toLowerCase() == 'active';
-
-                          return InkWell(
-                            onTap: () => notifier.openRestrictionDetail(item),
-                            child: Container(
-                              padding: const EdgeInsets.symmetric(
-                                  horizontal: 14, vertical: 10),
-                              decoration: BoxDecoration(
-                                color: isSelected
-                                    ? (isDark
-                                        ? const Color(0xFF1E3A8A)
-                                            .withValues(alpha: 0.2)
-                                        : const Color(0xFFEFF6FF))
-                                    : (idx.isEven
-                                        ? Colors.transparent
-                                        : (isDark
-                                            ? const Color(0xFF0F172A)
-                                                .withValues(alpha: 0.3)
-                                            : const Color(0xFFFAFAFA))),
-                                border: Border(
-                                  bottom: BorderSide(
-                                      color: isDark
-                                          ? const Color(0xFF334155)
-                                          : const Color(0xFFF1F5F9)),
-                                ),
-                              ),
-                              child: Row(
-                                children: [
-                                  SizedBox(
-                                    width: 34,
-                                    child: Checkbox(
-                                      value: _selectedRestrictionIds
-                                          .contains(item.id),
-                                      onChanged: (v) {
-                                        setState(() {
-                                          if (v == true) {
-                                            _selectedRestrictionIds
-                                                .add(item.id);
-                                          } else {
-                                            _selectedRestrictionIds
-                                                .remove(item.id);
-                                          }
-                                        });
-                                      },
-                                      materialTapTargetSize:
-                                          MaterialTapTargetSize.shrinkWrap,
-                                    ),
-                                  ),
-                                  SizedBox(
-                                    width: 25,
-                                    child: Text('${idx + 1}',
-                                        style: const TextStyle(
-                                            fontSize: 12,
-                                            color: Color(0xFF64748B))),
-                                  ),
-                                  if (_isColVisible('Photo'))
-                                    SizedBox(
-                                      width: 44,
-                                      child: VisitorAvatar(
-                                        photoUrl: item.photoUrl,
-                                        name: item.visitorName,
-                                        radius: 15,
-                                        fontSize: 11,
-                                      ),
-                                    ),
-                                  if (_isColVisible('Name'))
-                                    SizedBox(
-                                      width: nameWidth,
-                                      child: Text(
-                                        item.visitorName,
-                                        style: TextStyle(
-                                          fontSize: 13,
-                                          fontWeight: FontWeight.w600,
-                                          color: isDark
-                                              ? Colors.white
-                                              : const Color(0xFF0F172A),
-                                        ),
-                                        overflow: TextOverflow.ellipsis,
-                                      ),
-                                    ),
-                                  if (_isColVisible('ID Type & Number'))
-                                    SizedBox(
-                                      width: idWidth,
-                                      child: Column(
-                                        crossAxisAlignment:
-                                            CrossAxisAlignment.start,
-                                        mainAxisSize: MainAxisSize.min,
-                                        children: [
-                                          Text(item.idType,
-                                              style: TextStyle(
-                                                  fontSize: 11,
-                                                  fontWeight: FontWeight.w600,
-                                                  color: isDark
-                                                      ? Colors.white
-                                                      : const Color(
-                                                          0xFF0F172A))),
-                                          Text(item.idNumberMasked,
-                                              style: TextStyle(
-                                                  fontSize: 11,
-                                                  color: isDark
-                                                      ? const Color(0xFF94A3B8)
-                                                      : const Color(
-                                                          0xFF64748B))),
-                                        ],
-                                      ),
-                                    ),
-                                  if (_isColVisible('Mobile No.'))
-                                    SizedBox(
-                                      width: phoneWidth,
-                                      child: Text(
-                                        item.mobileNo,
-                                        style: TextStyle(
-                                            fontSize: 12,
-                                            color: isDark
-                                                ? const Color(0xFFCBD5E1)
-                                                : const Color(0xFF475569)),
-                                      ),
-                                    ),
-                                  if (_isColVisible('Block Reason'))
-                                    SizedBox(
-                                      width: reasonWidth,
-                                      child:
-                                          _buildReasonPill(item.reasonCategory),
-                                    ),
-                                  if (_isColVisible('Location(s)'))
-                                    SizedBox(
-                                      width: locationWidth,
-                                      child: Container(
-                                        padding: const EdgeInsets.symmetric(
-                                            horizontal: 8, vertical: 2),
-                                        decoration: BoxDecoration(
-                                          color: isDark
-                                              ? const Color(0xFF1E3A8A)
-                                                  .withValues(alpha: 0.3)
-                                              : const Color(0xFFEFF6FF),
-                                          borderRadius:
-                                              BorderRadius.circular(10),
-                                        ),
-                                        child: Text(
-                                          item.scopeName,
-                                          style: TextStyle(
-                                              fontSize: 11,
-                                              fontWeight: FontWeight.w600,
-                                              color: Theme.of(context)
-                                                  .colorScheme
-                                                  .primary),
-                                          textAlign: TextAlign.center,
-                                          overflow: TextOverflow.ellipsis,
-                                        ),
-                                      ),
-                                    ),
-                                  if (_isColVisible('Blocked On'))
-                                    SizedBox(
-                                      width: 95,
-                                      child: Text(
-                                        item.blockedOnText.isNotEmpty
-                                            ? item.blockedOnText
-                                            : item.effectiveFrom,
-                                        style: TextStyle(
-                                            fontSize: 12,
-                                            color: isDark
-                                                ? const Color(0xFF94A3B8)
-                                                : const Color(0xFF64748B)),
-                                      ),
-                                    ),
-                                  if (_isColVisible('Valid Till'))
-                                    SizedBox(
-                                      width: 95,
-                                      child: Text(
-                                        item.validTillText,
-                                        style: TextStyle(
-                                          fontSize: 12,
-                                          fontWeight: item.validTillText
-                                                      .toLowerCase() ==
-                                                  'permanent'
-                                              ? FontWeight.w600
-                                              : FontWeight.normal,
-                                          color: item.validTillText
-                                                      .toLowerCase() ==
-                                                  'permanent'
-                                              ? const Color(0xFFEF4444)
-                                              : (isDark
-                                                  ? const Color(0xFF94A3B8)
-                                                  : const Color(0xFF64748B)),
-                                        ),
-                                      ),
-                                    ),
-                                  if (_isColVisible('Status'))
-                                    SizedBox(
-                                      width: 80,
-                                      child: Container(
-                                        padding: const EdgeInsets.symmetric(
-                                            horizontal: 8, vertical: 3),
-                                        decoration: BoxDecoration(
-                                          color: isActive
-                                              ? const Color(0xFFFEE2E2)
-                                              : (isDark
-                                                  ? const Color(0xFF334155)
-                                                  : const Color(0xFFF1F5F9)),
-                                          borderRadius:
-                                              BorderRadius.circular(12),
-                                        ),
-                                        child: Text(
-                                          item.status,
-                                          style: TextStyle(
-                                            fontSize: 11,
-                                            fontWeight: FontWeight.w600,
-                                            color: isActive
-                                                ? const Color(0xFFDC2626)
-                                                : (isDark
-                                                    ? const Color(0xFF94A3B8)
-                                                    : const Color(0xFF64748B)),
-                                          ),
-                                          textAlign: TextAlign.center,
-                                        ),
-                                      ),
-                                    ),
-                                  SizedBox(
-                                    width: 115,
-                                    child: Row(
-                                      children: [
-                                        SizedBox(
-                                          width: 32,
-                                          height: 32,
-                                          child: IconButton(
-                                            padding: EdgeInsets.zero,
-                                            icon: Icon(
-                                                Icons.visibility_outlined,
-                                                size: 16,
-                                                color: isDark
-                                                    ? const Color(0xFF94A3B8)
-                                                    : const Color(0xFF64748B)),
-                                            tooltip: 'View Details',
-                                            onPressed: () => notifier
-                                                .openRestrictionDetail(item),
-                                          ),
-                                        ),
-                                        SizedBox(
-                                          width: 32,
-                                          height: 32,
-                                          child: IconButton(
-                                            padding: EdgeInsets.zero,
-                                            icon: Icon(Icons.edit_outlined,
-                                                size: 16,
-                                                color: isDark
-                                                    ? const Color(0xFF94A3B8)
-                                                    : const Color(0xFF64748B)),
-                                            tooltip: 'Update Details',
-                                            onPressed: () {
-                                              showDialog(
-                                                context: context,
-                                                builder: (ctx) =>
-                                                    RestrictionUpdateDialog(
-                                                        restriction: item),
-                                              );
-                                            },
-                                          ),
-                                        ),
-                                        SizedBox(
-                                          width: 32,
-                                          height: 32,
-                                          child: PopupMenuButton<String>(
-                                            padding: EdgeInsets.zero,
-                                            icon: Icon(Icons.more_vert,
-                                                size: 16,
-                                                color: isDark
-                                                    ? const Color(0xFF94A3B8)
-                                                    : const Color(0xFF64748B)),
-                                            onSelected: (val) {
-                                              if (val == 'lift') {
-                                                showDialog(
-                                                  context: context,
-                                                  builder: (ctx) =>
-                                                      RestrictionLiftDialog(
-                                                          restriction: item),
-                                                );
-                                              } else if (val == 'block') {
-                                                showDialog(
-                                                  context: context,
-                                                  builder: (ctx) =>
-                                                      VisitorRestrictionDialog(
-                                                    initialProfile:
-                                                        VisitorProfileItem(
-                                                      id: item.visitorId,
-                                                      instituteId: '',
-                                                      fullName:
-                                                          item.visitorName,
-                                                      phone: item.visitorPhone,
-                                                      photoUrl: item.photoUrl,
-                                                      idType: item.idType,
-                                                      idNumberMasked:
-                                                          item.idNumberMasked,
-                                                    ),
-                                                  ),
-                                                );
-                                              } else if (val == 'update') {
-                                                showDialog(
-                                                  context: context,
-                                                  builder: (ctx) =>
-                                                      RestrictionUpdateDialog(
-                                                          restriction: item),
-                                                );
-                                              }
-                                            },
-                                            itemBuilder: (ctx) => [
-                                              const PopupMenuItem(
-                                                  value: 'update',
-                                                  child:
-                                                      Text('Update Details')),
-                                              if (item.status.toUpperCase() !=
-                                                  'LIFTED')
-                                                const PopupMenuItem(
-                                                  value: 'lift',
-                                                  child: Row(
-                                                    children: [
-                                                      Icon(
-                                                          Icons
-                                                              .remove_circle_outline,
-                                                          size: 16,
-                                                          color: Color(
-                                                              0xFFDC2626)),
-                                                      SizedBox(width: 8),
-                                                      Text(
-                                                          'Remove from Blocklist',
-                                                          style: TextStyle(
-                                                              color: Color(
-                                                                  0xFFDC2626))),
-                                                    ],
-                                                  ),
-                                                )
-                                              else
-                                                const PopupMenuItem(
-                                                  value: 'block',
-                                                  child: Row(
-                                                    children: [
-                                                      Icon(Icons.block_rounded,
-                                                          size: 16,
-                                                          color: Color(
-                                                              0xFFDC2626)),
-                                                      SizedBox(width: 8),
-                                                      Text('Block Visitor',
-                                                          style: TextStyle(
-                                                              color: Color(
-                                                                  0xFFDC2626))),
-                                                    ],
-                                                  ),
-                                                ),
-                                            ],
-                                          ),
-                                        ),
-                                      ],
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          );
-                        }),
-                    ],
+              return ResizableFlexTable(
+                storageKey: 'visitors_blacklisted_table',
+                headerHeight: 42,
+                leadingWidth: 42,
+                headerColor:
+                    isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC),
+                divider: Divider(
+                    height: 1,
+                    color: isDark
+                        ? const Color(0xFF334155)
+                        : const Color(0xFFE2E8F0)),
+                leadingHeader: Center(
+                  child: Checkbox(
+                    tristate: true,
+                    value: allSel ? true : (someSel ? null : false),
+                    onChanged: (_) {
+                      setState(() {
+                        if (allSel) {
+                          _selectedRestrictionIds
+                              .removeAll(restrictions.map((r) => r.id));
+                        } else {
+                          _selectedRestrictionIds
+                              .addAll(restrictions.map((r) => r.id));
+                        }
+                      });
+                    },
+                    materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
                   ),
                 ),
+                leadingCellBuilder: (context, idx) {
+                  final item = restrictions[idx];
+                  return Center(
+                    child: Checkbox(
+                      value: _selectedRestrictionIds.contains(item.id),
+                      onChanged: (v) {
+                        setState(() {
+                          if (v == true) {
+                            _selectedRestrictionIds.add(item.id);
+                          } else {
+                            _selectedRestrictionIds.remove(item.id);
+                          }
+                        });
+                      },
+                      materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    ),
+                  );
+                },
+                columns: cols,
+                headerCellsBuilder: (context, widths) => [
+                  _buildSortableHeaderCell(
+                    title: '#',
+                    sortKey: 'created_at',
+                    width: widths[0],
+                    currentSortBy: state.restrictionsSortBy,
+                    currentSortOrder: state.restrictionsSortOrder,
+                    isDark: isDark,
+                    onTap: () => notifier.sortRestrictions('created_at'),
+                  ),
+                  if (_isColVisible('Photo'))
+                    Text('Photo',
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w700,
+                            color: isDark
+                                ? const Color(0xFFF8FAFC)
+                                : const Color(0xFF1E293B))),
+                  if (_isColVisible('Name'))
+                    _buildSortableHeaderCell(
+                      title: 'Name',
+                      sortKey: 'visitor_name',
+                      width: 140,
+                      currentSortBy: state.restrictionsSortBy,
+                      currentSortOrder: state.restrictionsSortOrder,
+                      isDark: isDark,
+                      onTap: () => notifier.sortRestrictions('visitor_name'),
+                    ),
+                  if (_isColVisible('ID Type & Number'))
+                    _buildSortableHeaderCell(
+                      title: 'ID Type & Number',
+                      sortKey: 'id_number_masked',
+                      width: 125,
+                      currentSortBy: state.restrictionsSortBy,
+                      currentSortOrder: state.restrictionsSortOrder,
+                      isDark: isDark,
+                      onTap: () =>
+                          notifier.sortRestrictions('id_number_masked'),
+                    ),
+                  if (_isColVisible('Mobile No.'))
+                    _buildSortableHeaderCell(
+                      title: 'Mobile No.',
+                      sortKey: 'phone',
+                      width: 125,
+                      currentSortBy: state.restrictionsSortBy,
+                      currentSortOrder: state.restrictionsSortOrder,
+                      isDark: isDark,
+                      onTap: () => notifier.sortRestrictions('phone'),
+                    ),
+                  if (_isColVisible('Block Reason'))
+                    _buildSortableHeaderCell(
+                      title: 'Block Reason',
+                      sortKey: 'reason_category',
+                      width: 140,
+                      currentSortBy: state.restrictionsSortBy,
+                      currentSortOrder: state.restrictionsSortOrder,
+                      isDark: isDark,
+                      onTap: () => notifier.sortRestrictions('reason_category'),
+                    ),
+                  if (_isColVisible('Location(s)'))
+                    _buildSortableHeaderCell(
+                      title: 'Location(s)',
+                      sortKey: 'scope_name',
+                      width: 105,
+                      currentSortBy: state.restrictionsSortBy,
+                      currentSortOrder: state.restrictionsSortOrder,
+                      isDark: isDark,
+                      onTap: () => notifier.sortRestrictions('scope_name'),
+                    ),
+                  if (_isColVisible('Blocked On'))
+                    _buildSortableHeaderCell(
+                      title: 'Blocked On',
+                      sortKey: 'blocked_on',
+                      width: 95,
+                      currentSortBy: state.restrictionsSortBy,
+                      currentSortOrder: state.restrictionsSortOrder,
+                      isDark: isDark,
+                      onTap: () => notifier.sortRestrictions('blocked_on'),
+                    ),
+                  if (_isColVisible('Valid Till'))
+                    _buildSortableHeaderCell(
+                      title: 'Valid Till',
+                      sortKey: 'valid_till',
+                      width: 95,
+                      currentSortBy: state.restrictionsSortBy,
+                      currentSortOrder: state.restrictionsSortOrder,
+                      isDark: isDark,
+                      onTap: () => notifier.sortRestrictions('valid_till'),
+                    ),
+                  if (_isColVisible('Status'))
+                    _buildSortableHeaderCell(
+                      title: 'Status',
+                      sortKey: 'status',
+                      width: 80,
+                      currentSortBy: state.restrictionsSortBy,
+                      currentSortOrder: state.restrictionsSortOrder,
+                      isDark: isDark,
+                      onTap: () => notifier.sortRestrictions('status'),
+                    ),
+                  Text('Actions',
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w700,
+                          color: isDark
+                              ? const Color(0xFFF8FAFC)
+                              : const Color(0xFF1E293B))),
+                ],
+                emptyState: const Padding(
+                  padding: EdgeInsets.all(40),
+                  child: Center(
+                      child:
+                          Text('No restricted or blacklisted visitors found.')),
+                ),
+                rowCount: restrictions.length,
+                rowWrapper: (context, idx, rowWidget) {
+                  final item = restrictions[idx];
+                  final isSelected = selectedRest?.id == item.id;
+                  return InkWell(
+                    onTap: () => notifier.openRestrictionDetail(item),
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(vertical: 10),
+                      decoration: BoxDecoration(
+                        color: isSelected
+                            ? (isDark
+                                ? const Color(0xFF1E3A8A)
+                                    .withValues(alpha: 0.2)
+                                : const Color(0xFFEFF6FF))
+                            : (idx.isEven
+                                ? Colors.transparent
+                                : (isDark
+                                    ? const Color(0xFF0F172A)
+                                        .withValues(alpha: 0.3)
+                                    : const Color(0xFFFAFAFA))),
+                        border: Border(
+                          bottom: BorderSide(
+                              color: isDark
+                                  ? const Color(0xFF334155)
+                                  : const Color(0xFFF1F5F9)),
+                        ),
+                      ),
+                      child: rowWidget,
+                    ),
+                  );
+                },
+                rowCellsBuilder: (context, idx, widths) {
+                  final item = restrictions[idx];
+                  final isActive = item.status.toLowerCase() == 'active';
+                  return [
+                    Text('${idx + 1}',
+                        style: const TextStyle(
+                            fontSize: 12, color: Color(0xFF64748B))),
+                    if (_isColVisible('Photo'))
+                      Align(
+                        alignment: Alignment.centerLeft,
+                        child: VisitorAvatar(
+                          photoUrl: item.photoUrl,
+                          name: item.visitorName,
+                          radius: 15,
+                          fontSize: 11,
+                        ),
+                      ),
+                    if (_isColVisible('Name'))
+                      Text(
+                        item.visitorName,
+                        style: TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w600,
+                          color: isDark
+                              ? Colors.white
+                              : const Color(0xFF0F172A),
+                        ),
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    if (_isColVisible('ID Type & Number'))
+                      Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(item.idType,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w600,
+                                  color: isDark
+                                      ? Colors.white
+                                      : const Color(0xFF0F172A))),
+                          Text(item.idNumberMasked,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                  fontSize: 11,
+                                  color: isDark
+                                      ? const Color(0xFF94A3B8)
+                                      : const Color(0xFF64748B))),
+                        ],
+                      ),
+                    if (_isColVisible('Mobile No.'))
+                      Text(
+                        item.mobileNo,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                            fontSize: 12,
+                            color: isDark
+                                ? const Color(0xFFCBD5E1)
+                                : const Color(0xFF475569)),
+                      ),
+                    if (_isColVisible('Block Reason'))
+                      _buildReasonPill(item.reasonCategory),
+                    if (_isColVisible('Location(s)'))
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 8, vertical: 2),
+                        decoration: BoxDecoration(
+                          color: isDark
+                              ? const Color(0xFF1E3A8A).withValues(alpha: 0.3)
+                              : const Color(0xFFEFF6FF),
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                        child: Text(
+                          item.scopeName,
+                          style: TextStyle(
+                              fontSize: 11,
+                              fontWeight: FontWeight.w600,
+                              color: Theme.of(context).colorScheme.primary),
+                          textAlign: TextAlign.center,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                    if (_isColVisible('Blocked On'))
+                      Text(
+                        item.blockedOnText.isNotEmpty
+                            ? item.blockedOnText
+                            : item.effectiveFrom,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                            fontSize: 12,
+                            color: isDark
+                                ? const Color(0xFF94A3B8)
+                                : const Color(0xFF64748B)),
+                      ),
+                    if (_isColVisible('Valid Till'))
+                      Text(
+                        item.validTillText,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 12,
+                          fontWeight:
+                              item.validTillText.toLowerCase() == 'permanent'
+                                  ? FontWeight.w600
+                                  : FontWeight.normal,
+                          color:
+                              item.validTillText.toLowerCase() == 'permanent'
+                                  ? const Color(0xFFEF4444)
+                                  : (isDark
+                                      ? const Color(0xFF94A3B8)
+                                      : const Color(0xFF64748B)),
+                        ),
+                      ),
+                    if (_isColVisible('Status'))
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 8, vertical: 3),
+                        decoration: BoxDecoration(
+                          color: isActive
+                              ? const Color(0xFFFEE2E2)
+                              : (isDark
+                                  ? const Color(0xFF334155)
+                                  : const Color(0xFFF1F5F9)),
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        child: Text(
+                          item.status,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.w600,
+                            color: isActive
+                                ? const Color(0xFFDC2626)
+                                : (isDark
+                                    ? const Color(0xFF94A3B8)
+                                    : const Color(0xFF64748B)),
+                          ),
+                          textAlign: TextAlign.center,
+                        ),
+                      ),
+                    Row(
+                      children: [
+                        SizedBox(
+                          width: 32,
+                          height: 32,
+                          child: IconButton(
+                            padding: EdgeInsets.zero,
+                            icon: Icon(Icons.visibility_outlined,
+                                size: 16,
+                                color: isDark
+                                    ? const Color(0xFF94A3B8)
+                                    : const Color(0xFF64748B)),
+                            tooltip: 'View Details',
+                            onPressed: () =>
+                                notifier.openRestrictionDetail(item),
+                          ),
+                        ),
+                        SizedBox(
+                          width: 32,
+                          height: 32,
+                          child: IconButton(
+                            padding: EdgeInsets.zero,
+                            icon: Icon(Icons.edit_outlined,
+                                size: 16,
+                                color: isDark
+                                    ? const Color(0xFF94A3B8)
+                                    : const Color(0xFF64748B)),
+                            tooltip: 'Update Details',
+                            onPressed: () {
+                              showDialog(
+                                context: context,
+                                builder: (ctx) =>
+                                    RestrictionUpdateDialog(restriction: item),
+                              );
+                            },
+                          ),
+                        ),
+                        SizedBox(
+                          width: 32,
+                          height: 32,
+                          child: PopupMenuButton<String>(
+                            padding: EdgeInsets.zero,
+                            icon: Icon(Icons.more_vert,
+                                size: 16,
+                                color: isDark
+                                    ? const Color(0xFF94A3B8)
+                                    : const Color(0xFF64748B)),
+                            onSelected: (val) {
+                              if (val == 'lift') {
+                                showDialog(
+                                  context: context,
+                                  builder: (ctx) =>
+                                      RestrictionLiftDialog(restriction: item),
+                                );
+                              } else if (val == 'block') {
+                                showDialog(
+                                  context: context,
+                                  builder: (ctx) => VisitorRestrictionDialog(
+                                    initialProfile: VisitorProfileItem(
+                                      id: item.visitorId,
+                                      instituteId: '',
+                                      fullName: item.visitorName,
+                                      phone: item.visitorPhone,
+                                      photoUrl: item.photoUrl,
+                                      idType: item.idType,
+                                      idNumberMasked: item.idNumberMasked,
+                                    ),
+                                  ),
+                                );
+                              } else if (val == 'update') {
+                                showDialog(
+                                  context: context,
+                                  builder: (ctx) => RestrictionUpdateDialog(
+                                      restriction: item),
+                                );
+                              }
+                            },
+                            itemBuilder: (ctx) => [
+                              const PopupMenuItem(
+                                  value: 'update',
+                                  child: Text('Update Details')),
+                              if (item.status.toUpperCase() != 'LIFTED')
+                                const PopupMenuItem(
+                                  value: 'lift',
+                                  child: Row(
+                                    children: [
+                                      Icon(Icons.remove_circle_outline,
+                                          size: 16, color: Color(0xFFDC2626)),
+                                      SizedBox(width: 8),
+                                      Text('Remove from Blocklist',
+                                          style: TextStyle(
+                                              color: Color(0xFFDC2626))),
+                                    ],
+                                  ),
+                                )
+                              else
+                                const PopupMenuItem(
+                                  value: 'block',
+                                  child: Row(
+                                    children: [
+                                      Icon(Icons.block_rounded,
+                                          size: 16, color: Color(0xFFDC2626)),
+                                      SizedBox(width: 8),
+                                      Text('Block Visitor',
+                                          style: TextStyle(
+                                              color: Color(0xFFDC2626))),
+                                    ],
+                                  ),
+                                ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                  ];
+                },
               );
             },
           ),

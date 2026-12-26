@@ -1290,439 +1290,363 @@ class _AdminRolesScreenState extends ConsumerState<AdminRolesScreen> {
     return Column(
       children: [
         Expanded(
-          child: LayoutBuilder(
-            builder: (context, constraints) {
-              final tableContent = Column(
-                children: [
-                  // Table Header
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                        horizontal: 16, vertical: 10),
-                    decoration: BoxDecoration(
-                      color: _scaffoldBg.withValues(alpha: 0.5),
-                      border: Border(bottom: BorderSide(color: _borderColor)),
-                    ),
-          child: Row(
-            children: [
-              Expanded(
-                  flex: 4,
-                  child: _buildSortableRoleHeader('ROLE NAME', 'name')),
-              Expanded(
-                  flex: 3,
-                  child: _buildSortableRoleHeader('ROLE CODE', 'code')),
-              Expanded(
-                  flex: 2,
-                  child: _buildSortableRoleHeader('TYPE', 'role_type')),
-              Expanded(
-                  flex: 2,
-                  child: _buildSortableRoleHeader('USERS', 'user_count')),
-              Expanded(
-                  flex: 2,
-                  child: _buildSortableRoleHeader('STATUS', 'status')),
-              SizedBox(
-                  width: 80,
+          child: SingleChildScrollView(
+            controller: _leftScrollController,
+            child: ResizableFlexTable(
+              storageKey: 'admin_roles_directory_table',
+              headerHeight: 40,
+              headerColor: _scaffoldBg.withValues(alpha: 0.5),
+              divider: Divider(height: 1, color: _borderColor),
+              columns: const [
+                ResizableFlexColumn(key: 'name', flex: 4, initialWidth: 210, minWidth: 120),
+                ResizableFlexColumn(key: 'code', flex: 3, initialWidth: 150, minWidth: 90),
+                ResizableFlexColumn(key: 'type', flex: 2, initialWidth: 100, minWidth: 72),
+                ResizableFlexColumn(key: 'users', flex: 2, initialWidth: 96, minWidth: 68),
+                ResizableFlexColumn(key: 'status', flex: 2, initialWidth: 96, minWidth: 70),
+                ResizableFlexColumn(key: 'actions', flex: 2, initialWidth: 88, minWidth: 72, resizable: false),
+              ],
+              headerCellsBuilder: (context, widths) => [
+                _buildSortableRoleHeader('ROLE NAME', 'name'),
+                _buildSortableRoleHeader('ROLE CODE', 'code'),
+                _buildSortableRoleHeader('TYPE', 'role_type'),
+                _buildSortableRoleHeader('USERS', 'user_count'),
+                _buildSortableRoleHeader('STATUS', 'status'),
+                SizedBox(
+                  width: double.infinity,
                   child: Text('ACTIONS',
                       textAlign: TextAlign.right,
                       style: TextStyle(
                           color: _textMuted,
                           fontSize: 10.5,
                           fontWeight: FontWeight.bold,
-                          letterSpacing: 0.5))),
-            ],
-          ),
-        ),
-
-        // Table Rows
-        Expanded(
-          child: pageRoles.isEmpty
-              ? Center(
+                          letterSpacing: 0.5)),
+                ),
+              ],
+              emptyState: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 48),
+                child: Center(
                   child: Text('No roles match your search filters.',
-                      style: TextStyle(color: _textSecondary, fontSize: 12)))
-              : ListView.builder(
-                  controller: _leftScrollController,
-                  itemCount: pageRoles.length,
-                  itemBuilder: (context, idx) {
-                    final role = pageRoles[idx] as Map<String, dynamic>;
-                    final isSelected = _selectedRole != null &&
-                        _selectedRole!['id'] == role['id'];
-                    final isCustom = role['is_custom'] == true ||
-                        (role['role_type'] ?? '').toString().toUpperCase() ==
-                            'CUSTOM';
-                    final status = role['status'] ?? 'Active';
-                    final isActive =
-                        status.toString().toLowerCase() == 'active';
-                    final userCount = role['user_count'] ?? 0;
-                    final displayName = (role['display_name'] ??
-                            role['name']
-                                ?.toString()
-                                .replaceAll('_', ' ')
-                                .toUpperCase())
-                        .toString();
-                    final code = role['code'] ?? '';
-
-                    return InkWell(
-                      onTap: () {
-                        setState(() {
-                          _selectedRole = role;
-                          _loadRolePermissions();
-                          CacheService()
-                              .set('selected_role_id', role['id'].toString());
-                        });
-                      },
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(
-                            horizontal: 16, vertical: 10),
-                        decoration: BoxDecoration(
+                      style: TextStyle(color: _textSecondary, fontSize: 12)),
+                ),
+              ),
+              rowCount: pageRoles.length,
+              rowWrapper: (context, idx, rowWidget) {
+                final role = pageRoles[idx] as Map<String, dynamic>;
+                final isSelected = _selectedRole != null &&
+                    _selectedRole!['id'] == role['id'];
+                return InkWell(
+                  onTap: () {
+                    setState(() {
+                      _selectedRole = role;
+                      _loadRolePermissions();
+                      CacheService()
+                          .set('selected_role_id', role['id'].toString());
+                    });
+                  },
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(vertical: 10),
+                    decoration: BoxDecoration(
+                      color: isSelected
+                          ? Theme.of(context)
+                              .colorScheme
+                              .primary
+                              .withValues(alpha: 0.08)
+                          : null,
+                      border: Border(
+                        left: BorderSide(
                           color: isSelected
-                              ? Theme.of(context)
-                                  .colorScheme
-                                  .primary
-                                  .withValues(alpha: 0.08)
-                              : null,
-                          border: Border(
-                            left: BorderSide(
-                              color: isSelected
-                                  ? Theme.of(context).colorScheme.primary
-                                  : Colors.transparent,
-                              width: 3,
-                            ),
-                            bottom: BorderSide(
-                                color: _borderColor.withValues(alpha: 0.5)),
-                          ),
+                              ? Theme.of(context).colorScheme.primary
+                              : Colors.transparent,
+                          width: 3,
                         ),
-                        child: Row(
+                        bottom: BorderSide(
+                            color: _borderColor.withValues(alpha: 0.5)),
+                      ),
+                    ),
+                    child: rowWidget,
+                  ),
+                );
+              },
+              rowCellsBuilder: (context, idx, widths) {
+                final role = pageRoles[idx] as Map<String, dynamic>;
+                final isSelected = _selectedRole != null &&
+                    _selectedRole!['id'] == role['id'];
+                final isCustom = role['is_custom'] == true ||
+                    (role['role_type'] ?? '').toString().toUpperCase() ==
+                        'CUSTOM';
+                final status = role['status'] ?? 'Active';
+                final isActive = status.toString().toLowerCase() == 'active';
+                final userCount = role['user_count'] ?? 0;
+                final displayName = (role['display_name'] ??
+                        role['name']
+                            ?.toString()
+                            .replaceAll('_', ' ')
+                            .toUpperCase())
+                    .toString();
+                final code = role['code'] ?? '';
+
+                return [
+                  Row(
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.all(6),
+                        decoration: BoxDecoration(
+                          color: (isCustom
+                                  ? const Color(0xFF38BDF8)
+                                  : const Color(0xFF818CF8))
+                              .withValues(alpha: 0.1),
+                          borderRadius: BorderRadius.circular(6),
+                        ),
+                        child: Icon(
+                          isCustom
+                              ? Icons.badge_outlined
+                              : Icons.shield_outlined,
+                          size: 14,
+                          color: isCustom
+                              ? const Color(0xFF38BDF8)
+                              : const Color(0xFF818CF8),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            // Role Name
-                            Expanded(
-                              flex: 4,
-                              child: Row(
-                                children: [
-                                  Container(
-                                    padding: const EdgeInsets.all(6),
-                                    decoration: BoxDecoration(
-                                      color: (isCustom
-                                              ? const Color(0xFF38BDF8)
-                                              : const Color(0xFF818CF8))
-                                          .withValues(alpha: 0.1),
-                                      borderRadius: BorderRadius.circular(6),
-                                    ),
-                                    child: Icon(
-                                      isCustom
-                                          ? Icons.badge_outlined
-                                          : Icons.shield_outlined,
-                                      size: 14,
-                                      color: isCustom
-                                          ? const Color(0xFF38BDF8)
-                                          : const Color(0xFF818CF8),
-                                    ),
-                                  ),
-                                  const SizedBox(width: 8),
-                                  Expanded(
-                                    child: Column(
-                                      crossAxisAlignment:
-                                          CrossAxisAlignment.start,
-                                      children: [
-                                        Text(
-                                          displayName,
-                                          style: TextStyle(
-                                            color: isSelected
-                                                ? const Color(0xFF818CF8)
-                                                : _textPrimary,
-                                            fontSize: 12.5,
-                                            fontWeight: FontWeight.bold,
-                                            fontFamily: 'Outfit',
-                                          ),
-                                        ),
-                                        if (role['description'] != null)
-                                          Text(
-                                            role['description'],
-                                            maxLines: 1,
-                                            overflow: TextOverflow.ellipsis,
-                                            style: TextStyle(
-                                                color: _textMuted,
-                                                fontSize: 10.5),
-                                          ),
-                                      ],
-                                    ),
-                                  ),
-                                ],
+                            Text(
+                              displayName,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                color: isSelected
+                                    ? const Color(0xFF818CF8)
+                                    : _textPrimary,
+                                fontSize: 12.5,
+                                fontWeight: FontWeight.bold,
+                                fontFamily: 'Outfit',
                               ),
                             ),
-
-                            // Role Code
-                            Expanded(
-                              flex: 3,
-                              child: Text(
-                                code,
-                                style: TextStyle(
-                                    color: _textSecondary,
-                                    fontSize: 11.5,
-                                    fontFamily: 'monospace'),
+                            if (role['description'] != null)
+                              Text(
+                                role['description'],
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style:
+                                    TextStyle(color: _textMuted, fontSize: 10.5),
                               ),
-                            ),
-
-                            // Role Type
-                            Expanded(
-                              flex: 2,
-                              child: Align(
-                                alignment: Alignment.centerLeft,
-                                child: Container(
-                                  padding: const EdgeInsets.symmetric(
-                                      horizontal: 6, vertical: 2),
-                                  decoration: BoxDecoration(
-                                    color: (isCustom
-                                            ? const Color(0xFF38BDF8)
-                                            : const Color(0xFF818CF8))
-                                        .withValues(alpha: 0.12),
-                                    borderRadius: BorderRadius.circular(4),
-                                    border: Border.all(
-                                        color: (isCustom
-                                                ? const Color(0xFF38BDF8)
-                                                : const Color(0xFF818CF8))
-                                            .withValues(alpha: 0.3),
-                                        width: 0.5),
-                                  ),
-                                  child: Text(
-                                    isCustom ? 'CUSTOM' : 'SYSTEM',
-                                    style: TextStyle(
-                                      color: isCustom
-                                          ? const Color(0xFF38BDF8)
-                                          : const Color(0xFF818CF8),
-                                      fontSize: 9.5,
-                                      fontWeight: FontWeight.bold,
-                                    ),
-                                  ),
-                                ),
-                              ),
-                            ),
-
-                            // Users Assigned
-                            Expanded(
-                              flex: 2,
-                              child: Text(
-                                '$userCount users',
-                                style: TextStyle(
-                                    color: _textPrimary,
-                                    fontSize: 11.5,
-                                    fontWeight: FontWeight.w600),
-                              ),
-                            ),
-
-                            // Status
-                            Expanded(
-                              flex: 2,
-                              child: Align(
-                                alignment: Alignment.centerLeft,
-                                child: Container(
-                                  padding: const EdgeInsets.symmetric(
-                                      horizontal: 6, vertical: 2),
-                                  decoration: BoxDecoration(
-                                    color: (isActive
-                                            ? const Color(0xFF10B981)
-                                            : const Color(0xFFEF4444))
-                                        .withValues(alpha: 0.1),
-                                    borderRadius: BorderRadius.circular(4),
-                                  ),
-                                  child: Text(
-                                    isActive ? 'ACTIVE' : 'INACTIVE',
-                                    style: TextStyle(
-                                      color: isActive
-                                          ? const Color(0xFF10B981)
-                                          : const Color(0xFFEF4444),
-                                      fontSize: 9.5,
-                                      fontWeight: FontWeight.bold,
-                                    ),
-                                  ),
-                                ),
-                              ),
-                            ),
-
-                            // Actions
-                            SizedBox(
-                              width: 80,
-                              child: Row(
-                                mainAxisAlignment: MainAxisAlignment.end,
-                                children: [
-                                  InkWell(
-                                    onTap: () => _openRoleFormModal(role: role),
-                                    borderRadius: BorderRadius.circular(4),
-                                    child: Padding(
-                                      padding: const EdgeInsets.all(4.0),
-                                      child: Icon(Icons.edit_outlined,
-                                          size: 14, color: _textSecondary),
-                                    ),
-                                  ),
-                                  const SizedBox(width: 4),
-                                  PopupMenuButton<String>(
-                                    padding: EdgeInsets.zero,
-                                    color: _dialogBg,
-                                    icon: Icon(Icons.more_horiz_rounded,
-                                        size: 16, color: _textSecondary),
-                                    onSelected: (action) =>
-                                        _handleRoleRowAction(action, role),
-                                    itemBuilder: (context) => [
-                                      const PopupMenuItem(
-                                        value: 'view_users',
-                                        child: Row(
-                                          children: [
-                                            Icon(Icons.people_outline_rounded,
-                                                size: 14),
-                                            SizedBox(width: 8),
-                                            Text('View Users',
-                                                style:
-                                                    TextStyle(fontSize: 11.5)),
-                                          ],
-                                        ),
-                                      ),
-                                      const PopupMenuItem(
-                                        value: 'manage_perms',
-                                        child: Row(
-                                          children: [
-                                            Icon(Icons.vpn_key_outlined,
-                                                size: 14),
-                                            SizedBox(width: 8),
-                                            Text('Manage Permissions',
-                                                style:
-                                                    TextStyle(fontSize: 11.5)),
-                                          ],
-                                        ),
-                                      ),
-                                      const PopupMenuItem(
-                                        value: 'clone_role',
-                                        child: Row(
-                                          children: [
-                                            Icon(Icons.copy_all_rounded,
-                                                size: 14),
-                                            SizedBox(width: 8),
-                                            Text('Clone Role',
-                                                style:
-                                                    TextStyle(fontSize: 11.5)),
-                                          ],
-                                        ),
-                                      ),
-                                      const PopupMenuItem(
-                                        value: 'simulate',
-                                        child: Row(
-                                          children: [
-                                            Icon(Icons.visibility_outlined,
-                                                size: 14),
-                                            SizedBox(width: 8),
-                                            Text('Simulate Access',
-                                                style:
-                                                    TextStyle(fontSize: 11.5)),
-                                          ],
-                                        ),
-                                      ),
-                                      const PopupMenuItem(
-                                        value: 'versions',
-                                        child: Row(
-                                          children: [
-                                            Icon(Icons.restore_rounded,
-                                                size: 14),
-                                            SizedBox(width: 8),
-                                            Text('Versions & Rollback',
-                                                style:
-                                                    TextStyle(fontSize: 11.5)),
-                                          ],
-                                        ),
-                                      ),
-                                      const PopupMenuItem(
-                                        value: 'add_child',
-                                        child: Row(
-                                          children: [
-                                            Icon(Icons.account_tree_outlined,
-                                                size: 14),
-                                            SizedBox(width: 8),
-                                            Text('Add Sub Role',
-                                                style:
-                                                    TextStyle(fontSize: 11.5)),
-                                          ],
-                                        ),
-                                      ),
-                                      const PopupMenuItem(
-                                        value: 'audit_logs',
-                                        child: Row(
-                                          children: [
-                                            Icon(Icons.history_rounded,
-                                                size: 14),
-                                            SizedBox(width: 8),
-                                            Text('Audit Logs',
-                                                style:
-                                                    TextStyle(fontSize: 11.5)),
-                                          ],
-                                        ),
-                                      ),
-                                      PopupMenuItem(
-                                        value: 'toggle_status',
-                                        child: Row(
-                                          children: [
-                                            Icon(
-                                                isActive
-                                                    ? Icons.block_rounded
-                                                    : Icons
-                                                        .check_circle_outline,
-                                                size: 14),
-                                            const SizedBox(width: 8),
-                                            Text(
-                                                isActive
-                                                    ? 'Deactivate'
-                                                    : 'Activate',
-                                                style: const TextStyle(
-                                                    fontSize: 11.5)),
-                                          ],
-                                        ),
-                                      ),
-                                      if (isCustom)
-                                        const PopupMenuItem(
-                                          value: 'delete',
-                                          child: Row(
-                                            children: [
-                                              Icon(Icons.delete_outline,
-                                                  size: 14,
-                                                  color: Color(0xFFEF4444)),
-                                              SizedBox(width: 8),
-                                              Text('Delete Role',
-                                                  style: TextStyle(
-                                                      fontSize: 11.5,
-                                                      color:
-                                                          Color(0xFFEF4444))),
-                                            ],
-                                          ),
-                                        ),
-                                    ],
-                                  ),
-                                ],
-                              ),
-                            ),
                           ],
                         ),
                       ),
-                    );
-                  },
-                ),
-        ),
-                ],
-              );
-              final effectiveHeight =
-                  constraints.maxHeight < 220 ? 220.0 : constraints.maxHeight;
-              final Widget view = constraints.maxWidth < 720
-                  ? SingleChildScrollView(
-                      scrollDirection: Axis.horizontal,
-                      child: SizedBox(
-                        width: 720,
-                        height: effectiveHeight,
-                        child: tableContent,
+                    ],
+                  ),
+                  Text(
+                    code,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                        color: _textSecondary,
+                        fontSize: 11.5,
+                        fontFamily: 'monospace'),
+                  ),
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 6, vertical: 2),
+                      decoration: BoxDecoration(
+                        color: (isCustom
+                                ? const Color(0xFF38BDF8)
+                                : const Color(0xFF818CF8))
+                            .withValues(alpha: 0.12),
+                        borderRadius: BorderRadius.circular(4),
+                        border: Border.all(
+                            color: (isCustom
+                                    ? const Color(0xFF38BDF8)
+                                    : const Color(0xFF818CF8))
+                                .withValues(alpha: 0.3),
+                            width: 0.5),
                       ),
-                    )
-                  : SizedBox(
-                      height: effectiveHeight,
-                      child: tableContent,
-                    );
-              if (constraints.maxHeight < 220) {
-                return SingleChildScrollView(child: view);
-              }
-              return view;
-            },
+                      child: Text(
+                        isCustom ? 'CUSTOM' : 'SYSTEM',
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          color: isCustom
+                              ? const Color(0xFF38BDF8)
+                              : const Color(0xFF818CF8),
+                          fontSize: 9.5,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                    ),
+                  ),
+                  Text(
+                    '$userCount users',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                        color: _textPrimary,
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w600),
+                  ),
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 6, vertical: 2),
+                      decoration: BoxDecoration(
+                        color: (isActive
+                                ? const Color(0xFF10B981)
+                                : const Color(0xFFEF4444))
+                            .withValues(alpha: 0.1),
+                        borderRadius: BorderRadius.circular(4),
+                      ),
+                      child: Text(
+                        isActive ? 'ACTIVE' : 'INACTIVE',
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          color: isActive
+                              ? const Color(0xFF10B981)
+                              : const Color(0xFFEF4444),
+                          fontSize: 9.5,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                    ),
+                  ),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.end,
+                    children: [
+                      InkWell(
+                        onTap: () => _openRoleFormModal(role: role),
+                        borderRadius: BorderRadius.circular(4),
+                        child: Padding(
+                          padding: const EdgeInsets.all(4.0),
+                          child: Icon(Icons.edit_outlined,
+                              size: 14, color: _textSecondary),
+                        ),
+                      ),
+                      const SizedBox(width: 4),
+                      PopupMenuButton<String>(
+                        padding: EdgeInsets.zero,
+                        color: _dialogBg,
+                        icon: Icon(Icons.more_horiz_rounded,
+                            size: 16, color: _textSecondary),
+                        onSelected: (action) =>
+                            _handleRoleRowAction(action, role),
+                        itemBuilder: (context) => [
+                          const PopupMenuItem(
+                            value: 'view_users',
+                            child: Row(
+                              children: [
+                                Icon(Icons.people_outline_rounded, size: 14),
+                                SizedBox(width: 8),
+                                Text('View Users',
+                                    style: TextStyle(fontSize: 11.5)),
+                              ],
+                            ),
+                          ),
+                          const PopupMenuItem(
+                            value: 'manage_perms',
+                            child: Row(
+                              children: [
+                                Icon(Icons.vpn_key_outlined, size: 14),
+                                SizedBox(width: 8),
+                                Text('Manage Permissions',
+                                    style: TextStyle(fontSize: 11.5)),
+                              ],
+                            ),
+                          ),
+                          const PopupMenuItem(
+                            value: 'clone_role',
+                            child: Row(
+                              children: [
+                                Icon(Icons.copy_all_rounded, size: 14),
+                                SizedBox(width: 8),
+                                Text('Clone Role',
+                                    style: TextStyle(fontSize: 11.5)),
+                              ],
+                            ),
+                          ),
+                          const PopupMenuItem(
+                            value: 'simulate',
+                            child: Row(
+                              children: [
+                                Icon(Icons.visibility_outlined, size: 14),
+                                SizedBox(width: 8),
+                                Text('Simulate Access',
+                                    style: TextStyle(fontSize: 11.5)),
+                              ],
+                            ),
+                          ),
+                          const PopupMenuItem(
+                            value: 'versions',
+                            child: Row(
+                              children: [
+                                Icon(Icons.restore_rounded, size: 14),
+                                SizedBox(width: 8),
+                                Text('Versions & Rollback',
+                                    style: TextStyle(fontSize: 11.5)),
+                              ],
+                            ),
+                          ),
+                          const PopupMenuItem(
+                            value: 'add_child',
+                            child: Row(
+                              children: [
+                                Icon(Icons.account_tree_outlined, size: 14),
+                                SizedBox(width: 8),
+                                Text('Add Sub Role',
+                                    style: TextStyle(fontSize: 11.5)),
+                              ],
+                            ),
+                          ),
+                          const PopupMenuItem(
+                            value: 'audit_logs',
+                            child: Row(
+                              children: [
+                                Icon(Icons.history_rounded, size: 14),
+                                SizedBox(width: 8),
+                                Text('Audit Logs',
+                                    style: TextStyle(fontSize: 11.5)),
+                              ],
+                            ),
+                          ),
+                          PopupMenuItem(
+                            value: 'toggle_status',
+                            child: Row(
+                              children: [
+                                Icon(
+                                    isActive
+                                        ? Icons.block_rounded
+                                        : Icons.check_circle_outline,
+                                    size: 14),
+                                const SizedBox(width: 8),
+                                Text(isActive ? 'Deactivate' : 'Activate',
+                                    style: const TextStyle(fontSize: 11.5)),
+                              ],
+                            ),
+                          ),
+                          if (isCustom)
+                            const PopupMenuItem(
+                              value: 'delete',
+                              child: Row(
+                                children: [
+                                  Icon(Icons.delete_outline,
+                                      size: 14, color: Color(0xFFEF4444)),
+                                  SizedBox(width: 8),
+                                  Text('Delete Role',
+                                      style: TextStyle(
+                                          fontSize: 11.5,
+                                          color: Color(0xFFEF4444))),
+                                ],
+                              ),
+                            ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ];
+              },
+            ),
           ),
         ),
 
@@ -2655,389 +2579,283 @@ class _AdminRolesScreenState extends ConsumerState<AdminRolesScreen> {
           ),
           Divider(height: 1, color: _borderColor),
 
-          // Horizontal Scrollbar Container for Grid Content
-          DesktopHorizontalScrollbar(
-            controller: _tableHorizController,
-            child: SingleChildScrollView(
-              controller: _tableHorizController,
-              scrollDirection: Axis.horizontal,
-              child: SizedBox(
-                width: 1080,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    // Table Header
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 16, vertical: 10),
-                      decoration: BoxDecoration(
-                        color: _scaffoldBg.withValues(alpha: 0.5),
-                        border: Border(bottom: BorderSide(color: _borderColor)),
-                      ),
-                      child: Row(
-                        children: [
-                          SizedBox(
-                              width: 190,
-                              child: _buildSortableRoleHeader(
-                                  'ROLE NAME', 'name')),
-                          SizedBox(
-                              width: 140,
-                              child: _buildSortableRoleHeader(
-                                  'ROLE CODE', 'code')),
-                          SizedBox(
-                              width: 95,
-                              child: _buildSortableRoleHeader(
-                                  'TYPE', 'role_type')),
-                          SizedBox(
-                              width: 70,
-                              child:
-                                  _buildSortableRoleHeader('LEVEL', 'level')),
-                          SizedBox(
-                              width: 150,
-                              child: Text('PARENT ROLE',
-                                  style: TextStyle(
-                                      color: _textMuted,
-                                      fontSize: 10.5,
-                                      fontWeight: FontWeight.bold,
-                                      letterSpacing: 0.5))),
-                          SizedBox(
-                              width: 80,
-                              child: _buildSortableRoleHeader(
-                                  'USERS', 'user_count')),
-                          SizedBox(
-                              width: 110,
-                              child: _buildSortableRoleHeader(
-                                  'PERMISSIONS', 'direct_permissions_count')),
-                          SizedBox(
-                              width: 95,
-                              child: _buildSortableRoleHeader(
-                                  'STATUS', 'status')),
-                          SizedBox(
-                              width: 80,
-                              child: Text('ACTIONS',
-                                  textAlign: TextAlign.right,
-                                  style: TextStyle(
-                                      color: _textMuted,
-                                      fontSize: 10.5,
-                                      fontWeight: FontWeight.bold,
-                                      letterSpacing: 0.5))),
-                        ],
-                      ),
-                    ),
-
-                    // Table Rows
-                    if (pageRoles.isEmpty)
-                      Container(
-                        width: 1080,
-                        padding: const EdgeInsets.symmetric(vertical: 36),
-                        alignment: Alignment.center,
-                        child: Text(
-                          'No active roles found matching the hierarchy filter.',
-                          style: TextStyle(color: _textMuted, fontSize: 12),
-                        ),
-                      )
-                    else
-                      ListView.builder(
-                        shrinkWrap: true,
-                        physics: const NeverScrollableScrollPhysics(),
-                        itemCount: pageRoles.length,
-                        itemBuilder: (context, idx) {
-                          final role = pageRoles[idx] as Map<String, dynamic>;
-                          final isSelected = _selectedRole != null &&
-                              _selectedRole!['id'] == role['id'];
-                          final isCustom = role['is_custom'] == true ||
-                              (role['role_type'] ?? '')
-                                      .toString()
-                                      .toUpperCase() ==
-                                  'CUSTOM';
-                          final status = role['status'] ?? 'Active';
-                          final isActive =
-                              status.toString().toLowerCase() == 'active';
-                          final userCount = role['user_count'] ?? 0;
-                          final permsCount = role['permissions_count'] ??
-                              (role['permissions'] as List<dynamic>?)?.length ??
-                              0;
-                          final level = role['level'] ?? 1;
-                          final parentName =
-                              role['parent_role_display_name'] ?? '—';
-                          final displayName = (role['display_name'] ??
-                                  role['name']
-                                      ?.toString()
-                                      .replaceAll('_', ' ')
-                                      .toUpperCase())
-                              .toString();
-                          final code = role['code'] ?? '';
-
-                          return InkWell(
-                            onTap: () {
-                              setState(() {
-                                _selectedRole = role;
-                                _loadRolePermissions();
-                                CacheService().set(
-                                    'selected_role_id', role['id'].toString());
-                              });
-                            },
-                            child: Container(
-                              padding: const EdgeInsets.symmetric(
-                                  horizontal: 16, vertical: 10),
-                              decoration: BoxDecoration(
-                                color: isSelected
-                                    ? Theme.of(context)
-                                        .colorScheme
-                                        .primary
-                                        .withValues(alpha: 0.08)
-                                    : null,
-                                border: Border(
-                                  left: BorderSide(
-                                    color: isSelected
-                                        ? Theme.of(context).colorScheme.primary
-                                        : Colors.transparent,
-                                    width: 3,
-                                  ),
-                                  bottom: BorderSide(
-                                      color:
-                                          _borderColor.withValues(alpha: 0.5)),
-                                ),
-                              ),
-                              child: Row(
-                                children: [
-                                  // Role Name
-                                  SizedBox(
-                                    width: 190,
-                                    child: Text(
-                                      displayName,
-                                      style: TextStyle(
-                                        color: isSelected
-                                            ? const Color(0xFF818CF8)
-                                            : _textPrimary,
-                                        fontSize: 12,
-                                        fontWeight: FontWeight.bold,
-                                        fontFamily: 'Outfit',
-                                      ),
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                    ),
-                                  ),
-
-                                  // Code
-                                  SizedBox(
-                                    width: 140,
-                                    child: Text(
-                                      code,
-                                      style: TextStyle(
-                                          color: _textSecondary,
-                                          fontSize: 11,
-                                          fontFamily: 'monospace'),
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                    ),
-                                  ),
-
-                                  // Type
-                                  SizedBox(
-                                    width: 95,
-                                    child: Align(
-                                      alignment: Alignment.centerLeft,
-                                      child: Container(
-                                        padding: const EdgeInsets.symmetric(
-                                            horizontal: 5, vertical: 1.5),
-                                        decoration: BoxDecoration(
-                                          color: (isCustom
-                                                  ? const Color(0xFF38BDF8)
-                                                  : const Color(0xFF818CF8))
-                                              .withValues(alpha: 0.12),
-                                          borderRadius:
-                                              BorderRadius.circular(4),
-                                        ),
-                                        child: Text(
-                                          isCustom ? 'Custom' : 'System',
-                                          style: TextStyle(
-                                            color: isCustom
-                                                ? const Color(0xFF38BDF8)
-                                                : const Color(0xFF818CF8),
-                                            fontSize: 9.5,
-                                            fontWeight: FontWeight.bold,
-                                          ),
-                                        ),
-                                      ),
-                                    ),
-                                  ),
-
-                                  // Level
-                                  SizedBox(
-                                    width: 70,
-                                    child: Text('L$level',
-                                        style: TextStyle(
-                                            color: _textSecondary,
-                                            fontSize: 11,
-                                            fontWeight: FontWeight.bold)),
-                                  ),
-
-                                  // Parent Role
-                                  SizedBox(
-                                    width: 150,
-                                    child: Text(
-                                      parentName,
-                                      style: TextStyle(
-                                          color: _textSecondary, fontSize: 11),
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                    ),
-                                  ),
-
-                                  // Users
-                                  SizedBox(
-                                    width: 80,
-                                    child: Text('$userCount',
-                                        style: TextStyle(
-                                            color: _textPrimary,
-                                            fontSize: 11,
-                                            fontWeight: FontWeight.bold)),
-                                  ),
-
-                                  // Permissions
-                                  SizedBox(
-                                    width: 110,
-                                    child: Text('$permsCount',
-                                        style: TextStyle(
-                                            color: _textSecondary,
-                                            fontSize: 11)),
-                                  ),
-
-                                  // Status
-                                  SizedBox(
-                                    width: 95,
-                                    child: Align(
-                                      alignment: Alignment.centerLeft,
-                                      child: Container(
-                                        padding: const EdgeInsets.symmetric(
-                                            horizontal: 5, vertical: 1.5),
-                                        decoration: BoxDecoration(
-                                          color: (isActive
-                                                  ? const Color(0xFF10B981)
-                                                  : const Color(0xFFEF4444))
-                                              .withValues(alpha: 0.1),
-                                          borderRadius:
-                                              BorderRadius.circular(4),
-                                        ),
-                                        child: Text(
-                                          isActive ? 'ACTIVE' : 'INACTIVE',
-                                          style: TextStyle(
-                                            color: isActive
-                                                ? const Color(0xFF10B981)
-                                                : const Color(0xFFEF4444),
-                                            fontSize: 9,
-                                            fontWeight: FontWeight.bold,
-                                          ),
-                                        ),
-                                      ),
-                                    ),
-                                  ),
-
-                                  // Actions
-                                  SizedBox(
-                                    width: 80,
-                                    child: Row(
-                                      mainAxisAlignment: MainAxisAlignment.end,
-                                      children: [
-                                        InkWell(
-                                          onTap: () =>
-                                              _openRoleFormModal(role: role),
-                                          borderRadius:
-                                              BorderRadius.circular(4),
-                                          child: Padding(
-                                            padding: const EdgeInsets.all(4.0),
-                                            child: Icon(Icons.edit_outlined,
-                                                size: 14,
-                                                color: _textSecondary),
-                                          ),
-                                        ),
-                                        const SizedBox(width: 4),
-                                        SizedBox(
-                                          width: 24,
-                                          height: 24,
-                                          child: PopupMenuButton<String>(
-                                            padding: EdgeInsets.zero,
-                                            color: _dialogBg,
-                                            icon: Icon(Icons.more_horiz_rounded,
-                                                size: 16,
-                                                color: _textSecondary),
-                                            onSelected: (action) =>
-                                                _handleRoleRowAction(
-                                                    action, role),
-                                            itemBuilder: (context) => [
-                                              const PopupMenuItem(
-                                                value: 'view_users',
-                                                child: Row(
-                                                  children: [
-                                                    Icon(
-                                                        Icons
-                                                            .people_outline_rounded,
-                                                        size: 14),
-                                                    SizedBox(width: 8),
-                                                    Text('View Users',
-                                                        style: TextStyle(
-                                                            fontSize: 11.5)),
-                                                  ],
-                                                ),
-                                              ),
-                                              const PopupMenuItem(
-                                                value: 'manage_perms',
-                                                child: Row(
-                                                  children: [
-                                                    Icon(Icons.vpn_key_outlined,
-                                                        size: 14),
-                                                    SizedBox(width: 8),
-                                                    Text('Manage Permissions',
-                                                        style: TextStyle(
-                                                            fontSize: 11.5)),
-                                                  ],
-                                                ),
-                                              ),
-                                              const PopupMenuItem(
-                                                value: 'add_child',
-                                                child: Row(
-                                                  children: [
-                                                    Icon(
-                                                        Icons
-                                                            .account_tree_outlined,
-                                                        size: 14),
-                                                    SizedBox(width: 8),
-                                                    Text('Add Sub Role',
-                                                        style: TextStyle(
-                                                            fontSize: 11.5)),
-                                                  ],
-                                                ),
-                                              ),
-                                              const PopupMenuItem(
-                                                value: 'audit_logs',
-                                                child: Row(
-                                                  children: [
-                                                    Icon(Icons.history_rounded,
-                                                        size: 14),
-                                                    SizedBox(width: 8),
-                                                    Text('Audit Logs',
-                                                        style: TextStyle(
-                                                            fontSize: 11.5)),
-                                                  ],
-                                                ),
-                                              ),
-                                            ],
-                                          ),
-                                        ),
-                                      ],
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          );
-                        },
-                      ),
-                  ],
+          // Resizable Hierarchy Table
+          ResizableFlexTable(
+            storageKey: 'admin_roles_hierarchy_table',
+            headerHeight: 40,
+            headerColor: _scaffoldBg.withValues(alpha: 0.5),
+            divider: Divider(height: 1, color: _borderColor),
+            columns: const [
+              ResizableFlexColumn(key: 'name', flex: 19, initialWidth: 190, minWidth: 110),
+              ResizableFlexColumn(key: 'code', flex: 14, initialWidth: 140, minWidth: 90),
+              ResizableFlexColumn(key: 'type', flex: 10, initialWidth: 95, minWidth: 70),
+              ResizableFlexColumn(key: 'level', flex: 7, initialWidth: 70, minWidth: 56),
+              ResizableFlexColumn(key: 'parent', flex: 15, initialWidth: 150, minWidth: 90),
+              ResizableFlexColumn(key: 'users', flex: 8, initialWidth: 80, minWidth: 64),
+              ResizableFlexColumn(key: 'perms', flex: 11, initialWidth: 110, minWidth: 80),
+              ResizableFlexColumn(key: 'status', flex: 10, initialWidth: 95, minWidth: 70),
+              ResizableFlexColumn(key: 'actions', flex: 8, initialWidth: 84, minWidth: 70, resizable: false),
+            ],
+            headerCellsBuilder: (context, widths) => [
+              _buildSortableRoleHeader('ROLE NAME', 'name'),
+              _buildSortableRoleHeader('ROLE CODE', 'code'),
+              _buildSortableRoleHeader('TYPE', 'role_type'),
+              _buildSortableRoleHeader('LEVEL', 'level'),
+              Text('PARENT ROLE',
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                      color: _textMuted,
+                      fontSize: 10.5,
+                      fontWeight: FontWeight.bold,
+                      letterSpacing: 0.5)),
+              _buildSortableRoleHeader('USERS', 'user_count'),
+              _buildSortableRoleHeader('PERMISSIONS', 'direct_permissions_count'),
+              _buildSortableRoleHeader('STATUS', 'status'),
+              SizedBox(
+                width: double.infinity,
+                child: Text('ACTIONS',
+                    textAlign: TextAlign.right,
+                    style: TextStyle(
+                        color: _textMuted,
+                        fontSize: 10.5,
+                        fontWeight: FontWeight.bold,
+                        letterSpacing: 0.5)),
+              ),
+            ],
+            emptyState: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 36),
+              child: Center(
+                child: Text(
+                  'No active roles found matching the hierarchy filter.',
+                  style: TextStyle(color: _textMuted, fontSize: 12),
                 ),
               ),
             ),
+            rowCount: pageRoles.length,
+            rowWrapper: (context, idx, rowWidget) {
+              final role = pageRoles[idx] as Map<String, dynamic>;
+              final isSelected = _selectedRole != null &&
+                  _selectedRole!['id'] == role['id'];
+              return InkWell(
+                onTap: () {
+                  setState(() {
+                    _selectedRole = role;
+                    _loadRolePermissions();
+                    CacheService()
+                        .set('selected_role_id', role['id'].toString());
+                  });
+                },
+                child: Container(
+                  padding: const EdgeInsets.symmetric(vertical: 10),
+                  decoration: BoxDecoration(
+                    color: isSelected
+                        ? Theme.of(context)
+                            .colorScheme
+                            .primary
+                            .withValues(alpha: 0.08)
+                        : null,
+                    border: Border(
+                      left: BorderSide(
+                        color: isSelected
+                            ? Theme.of(context).colorScheme.primary
+                            : Colors.transparent,
+                        width: 3,
+                      ),
+                      bottom: BorderSide(
+                          color: _borderColor.withValues(alpha: 0.5)),
+                    ),
+                  ),
+                  child: rowWidget,
+                ),
+              );
+            },
+            rowCellsBuilder: (context, idx, widths) {
+              final role = pageRoles[idx] as Map<String, dynamic>;
+              final isSelected = _selectedRole != null &&
+                  _selectedRole!['id'] == role['id'];
+              final isCustom = role['is_custom'] == true ||
+                  (role['role_type'] ?? '').toString().toUpperCase() ==
+                      'CUSTOM';
+              final status = role['status'] ?? 'Active';
+              final isActive = status.toString().toLowerCase() == 'active';
+              final userCount = role['user_count'] ?? 0;
+              final permsCount = role['permissions_count'] ??
+                  (role['permissions'] as List<dynamic>?)?.length ??
+                  0;
+              final level = role['level'] ?? 1;
+              final parentName = role['parent_role_display_name'] ?? '—';
+              final displayName = (role['display_name'] ??
+                      role['name']
+                          ?.toString()
+                          .replaceAll('_', ' ')
+                          .toUpperCase())
+                  .toString();
+              final code = role['code'] ?? '';
+
+              return [
+                Text(
+                  displayName,
+                  style: TextStyle(
+                    color: isSelected ? const Color(0xFF818CF8) : _textPrimary,
+                    fontSize: 12,
+                    fontWeight: FontWeight.bold,
+                    fontFamily: 'Outfit',
+                  ),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+                Text(
+                  code,
+                  style: TextStyle(
+                      color: _textSecondary,
+                      fontSize: 11,
+                      fontFamily: 'monospace'),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: 5, vertical: 1.5),
+                    decoration: BoxDecoration(
+                      color: (isCustom
+                              ? const Color(0xFF38BDF8)
+                              : const Color(0xFF818CF8))
+                          .withValues(alpha: 0.12),
+                      borderRadius: BorderRadius.circular(4),
+                    ),
+                    child: Text(
+                      isCustom ? 'Custom' : 'System',
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        color: isCustom
+                            ? const Color(0xFF38BDF8)
+                            : const Color(0xFF818CF8),
+                        fontSize: 9.5,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                  ),
+                ),
+                Text('L$level',
+                    style: TextStyle(
+                        color: _textSecondary,
+                        fontSize: 11,
+                        fontWeight: FontWeight.bold)),
+                Text(
+                  parentName,
+                  style: TextStyle(color: _textSecondary, fontSize: 11),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+                Text('$userCount',
+                    style: TextStyle(
+                        color: _textPrimary,
+                        fontSize: 11,
+                        fontWeight: FontWeight.bold)),
+                Text('$permsCount',
+                    style: TextStyle(color: _textSecondary, fontSize: 11)),
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: 5, vertical: 1.5),
+                    decoration: BoxDecoration(
+                      color: (isActive
+                              ? const Color(0xFF10B981)
+                              : const Color(0xFFEF4444))
+                          .withValues(alpha: 0.1),
+                      borderRadius: BorderRadius.circular(4),
+                    ),
+                    child: Text(
+                      isActive ? 'ACTIVE' : 'INACTIVE',
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        color: isActive
+                            ? const Color(0xFF10B981)
+                            : const Color(0xFFEF4444),
+                        fontSize: 9,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                  ),
+                ),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.end,
+                  children: [
+                    InkWell(
+                      onTap: () => _openRoleFormModal(role: role),
+                      borderRadius: BorderRadius.circular(4),
+                      child: Padding(
+                        padding: const EdgeInsets.all(4.0),
+                        child: Icon(Icons.edit_outlined,
+                            size: 14, color: _textSecondary),
+                      ),
+                    ),
+                    const SizedBox(width: 4),
+                    SizedBox(
+                      width: 24,
+                      height: 24,
+                      child: PopupMenuButton<String>(
+                        padding: EdgeInsets.zero,
+                        color: _dialogBg,
+                        icon: Icon(Icons.more_horiz_rounded,
+                            size: 16, color: _textSecondary),
+                        onSelected: (action) =>
+                            _handleRoleRowAction(action, role),
+                        itemBuilder: (context) => [
+                          const PopupMenuItem(
+                            value: 'view_users',
+                            child: Row(
+                              children: [
+                                Icon(Icons.people_outline_rounded, size: 14),
+                                SizedBox(width: 8),
+                                Text('View Users',
+                                    style: TextStyle(fontSize: 11.5)),
+                              ],
+                            ),
+                          ),
+                          const PopupMenuItem(
+                            value: 'manage_perms',
+                            child: Row(
+                              children: [
+                                Icon(Icons.vpn_key_outlined, size: 14),
+                                SizedBox(width: 8),
+                                Text('Manage Permissions',
+                                    style: TextStyle(fontSize: 11.5)),
+                              ],
+                            ),
+                          ),
+                          const PopupMenuItem(
+                            value: 'add_child',
+                            child: Row(
+                              children: [
+                                Icon(Icons.account_tree_outlined, size: 14),
+                                SizedBox(width: 8),
+                                Text('Add Sub Role',
+                                    style: TextStyle(fontSize: 11.5)),
+                              ],
+                            ),
+                          ),
+                          const PopupMenuItem(
+                            value: 'audit_logs',
+                            child: Row(
+                              children: [
+                                Icon(Icons.history_rounded, size: 14),
+                                SizedBox(width: 8),
+                                Text('Audit Logs',
+                                    style: TextStyle(fontSize: 11.5)),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ];
+            },
           ),
 
           // Pagination Footer with Rows Per Page Selection

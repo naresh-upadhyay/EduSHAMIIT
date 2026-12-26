@@ -1,4 +1,5 @@
 import 'package:edu_shamiit_core/widgets/pagination/app_pagination_bar.dart';
+import 'package:edu_shamiit_core/widgets/resizable_table.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../models/request_models.dart';
@@ -238,35 +239,113 @@ class RequestTable extends ConsumerWidget {
               ],
             ),
           ),
-        // Main Responsive Data Table
-        LayoutBuilder(
-          builder: (context, constraints) {
-            const minTableWidth = 1060.0;
-            final tableWidth = constraints.maxWidth > minTableWidth
-                ? constraints.maxWidth
-                : minTableWidth;
-
-            return SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
-              child: SizedBox(
-                width: tableWidth,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    _buildTableHeader(state, notifier, isDark, isLibraryAdmin),
-                    Divider(
-                        height: 1,
-                        thickness: 1,
-                        color: isDark
-                            ? const Color(0xFF1E293B)
-                            : const Color(0xFFE2E8F0)),
-                    ...state.items.map((item) => _buildTableRow(context, item,
-                        ref, notifier, isLibraryAdmin, currentUserId, isDark)),
-                  ],
+        // Main Responsive Resizable Data Table
+        ResizableFlexTable(
+          storageKey: 'library_requests_table',
+          headerHeight: 46,
+          leadingWidth: isLibraryAdmin ? 44 : 0,
+          headerColor: isDark
+              ? const Color(0xFF0F172A).withValues(alpha: 0.6)
+              : const Color(0xFFF8FAFC),
+          divider: Divider(
+              height: 1,
+              thickness: 1,
+              color:
+                  isDark ? const Color(0xFF1E293B) : const Color(0xFFE2E8F0)),
+          leadingHeader: isLibraryAdmin
+              ? Center(
+                  child: Checkbox(
+                    value: state.items.isNotEmpty &&
+                        state.items
+                            .every((item) => state.selectedIds.contains(item.id)),
+                    onChanged: (val) => notifier.toggleSelectAll(val ?? false),
+                  ),
+                )
+              : null,
+          leadingCellBuilder: isLibraryAdmin
+              ? (context, idx) {
+                  final item = state.items[idx];
+                  final isSelected = state.selectedIds.contains(item.id);
+                  return Center(
+                    child: Checkbox(
+                      value: isSelected,
+                      onChanged: (_) => notifier.toggleSelectId(item.id),
+                    ),
+                  );
+                }
+              : null,
+          columns: const [
+            ResizableFlexColumn(key: 'req_id', flex: 12, initialWidth: 112, minWidth: 80),
+            ResizableFlexColumn(key: 'title', flex: 22, initialWidth: 200, minWidth: 120),
+            ResizableFlexColumn(key: 'type', flex: 12, initialWidth: 110, minWidth: 80),
+            ResizableFlexColumn(key: 'requester', flex: 18, initialWidth: 170, minWidth: 110),
+            ResizableFlexColumn(key: 'priority', flex: 10, initialWidth: 92, minWidth: 70),
+            ResizableFlexColumn(key: 'status', flex: 11, initialWidth: 104, minWidth: 76),
+            ResizableFlexColumn(key: 'created_at', flex: 14, initialWidth: 128, minWidth: 90),
+            ResizableFlexColumn(key: 'updated_at', flex: 14, initialWidth: 128, minWidth: 90),
+            ResizableFlexColumn(key: 'actions', flex: 12, initialWidth: 140, minWidth: 106, resizable: false),
+          ],
+          headerCellsBuilder: (context, widths) => [
+            _buildSortHeaderCell('Request ID', 'request_number', state, notifier, isDark),
+            _buildSortHeaderCell('Title / Item', 'title', state, notifier, isDark),
+            _buildSortHeaderCell('Request Type', 'request_type', state, notifier, isDark),
+            _buildSortHeaderCell('Requested By', 'requester_name', state, notifier, isDark),
+            _buildSortHeaderCell('Priority', 'priority', state, notifier, isDark),
+            _buildSortHeaderCell('Status', 'status', state, notifier, isDark),
+            _buildSortHeaderCell('Date Requested', 'created_at', state, notifier, isDark),
+            _buildSortHeaderCell('Last Updated', 'updated_at', state, notifier, isDark),
+            SizedBox(
+              width: double.infinity,
+              child: Align(
+                alignment: Alignment.centerRight,
+                child: Text('Actions',
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                      color: isDark
+                          ? const Color(0xFF94A3B8)
+                          : const Color(0xFF475569),
+                    )),
+              ),
+            ),
+          ],
+          rowCount: state.items.length,
+          rowWrapper: (context, idx, rowWidget) {
+            final item = state.items[idx];
+            final isSelected = state.selectedIds.contains(item.id);
+            return Container(
+              decoration: BoxDecoration(
+                color: isSelected
+                    ? Theme.of(context)
+                        .colorScheme
+                        .primary
+                        .withValues(alpha: isDark ? 0.14 : 0.05)
+                    : (isDark ? const Color(0xFF131B2E) : Colors.white),
+                border: Border(
+                  bottom: BorderSide(
+                      color: isDark
+                          ? const Color(0xFF1E293B)
+                          : const Color(0xFFF1F5F9)),
+                ),
+              ),
+              child: Material(
+                color: Colors.transparent,
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 12),
+                  child: rowWidget,
                 ),
               ),
             );
           },
+          rowCellsBuilder: (context, idx, widths) => _buildTableRowCells(
+              context,
+              state.items[idx],
+              ref,
+              notifier,
+              isLibraryAdmin,
+              currentUserId,
+              isDark),
         ),
 
         Divider(
@@ -403,6 +482,352 @@ class RequestTable extends ConsumerWidget {
         ],
       ),
     );
+  }
+
+  List<Widget> _buildTableRowCells(
+    BuildContext context,
+    LibraryRequestItem item,
+    WidgetRef ref,
+    RequestNotifier notifier,
+    bool isLibraryAdmin,
+    String? currentUserId,
+    bool isDark,
+  ) {
+    final isPendingWithoutAction =
+        item.status == 'NEW' || item.status == 'PENDING';
+    final isCreator = currentUserId != null &&
+        item.requesterId != null &&
+        currentUserId.trim().isNotEmpty &&
+        item.requesterId!.trim().toLowerCase() ==
+            currentUserId.trim().toLowerCase();
+    final canDelete = isPendingWithoutAction && isCreator;
+
+    return [
+      InkWell(
+        onTap: () {
+          notifier.openRequestDetail(item.id);
+          onViewRequest?.call(item.id);
+        },
+        child: Align(
+          alignment: Alignment.centerLeft,
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+            decoration: BoxDecoration(
+              color: isDark ? const Color(0xFF1E293B) : const Color(0xFFF1F5F9),
+              borderRadius: BorderRadius.circular(6),
+              border: Border.all(
+                  color: isDark
+                      ? const Color(0xFF334155)
+                      : const Color(0xFFCBD5E1)),
+            ),
+            child: Text(
+              item.requestNumber,
+              style: TextStyle(
+                fontFamily: 'monospace',
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+                color: isDark ? Colors.white : const Color(0xFF0F172A),
+              ),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
+          ),
+        ),
+      ),
+      InkWell(
+        onTap: () {
+          notifier.openRequestDetail(item.id);
+          onViewRequest?.call(item.id);
+        },
+        child: Row(
+          children: [
+            _buildItemThumbnail(item, isDark),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Text(
+                    item.title,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w600,
+                      color: isDark ? Colors.white : const Color(0xFF1E293B),
+                    ),
+                  ),
+                  if (item.author != null && item.author!.isNotEmpty) ...[
+                    const SizedBox(height: 2),
+                    Text(
+                      item.author!,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 11.5,
+                        color: isDark
+                            ? const Color(0xFF94A3B8)
+                            : Colors.grey.shade500,
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+      Align(
+        alignment: Alignment.centerLeft,
+        child: _buildTypeBadge(item.requestType, isDark),
+      ),
+      Row(
+        children: [
+          CircleAvatar(
+            radius: 14,
+            backgroundColor: _getRoleBgColor(item.requesterRole, isDark),
+            child: Text(
+              item.requesterName.isNotEmpty
+                  ? item.requesterName[0].toUpperCase()
+                  : 'U',
+              style: TextStyle(
+                fontSize: 11,
+                fontWeight: FontWeight.w600,
+                color: _getRoleTextColor(item.requesterRole),
+              ),
+            ),
+          ),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Text(
+                  item.requesterName,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w500,
+                    color: isDark ? Colors.white : const Color(0xFF0F172A),
+                  ),
+                ),
+                Text(
+                  item.requesterClass.isNotEmpty &&
+                          item.requesterClass != 'N/A'
+                      ? item.requesterClass
+                      : (item.requesterRole.toUpperCase()),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 10.5,
+                    color: isDark
+                        ? const Color(0xFF94A3B8)
+                        : Colors.grey.shade500,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+      Align(
+        alignment: Alignment.centerLeft,
+        child: _buildPriorityBadge(item.priority, isDark),
+      ),
+      Align(
+        alignment: Alignment.centerLeft,
+        child: _buildStatusBadge(item.status, isDark),
+      ),
+      Text(
+        DateFormatter.formatDateTime(item.createdAt),
+        style: TextStyle(
+            fontSize: 11.5,
+            color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF475569)),
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+      ),
+      Text(
+        DateFormatter.formatDateTime(item.updatedAt),
+        style: TextStyle(
+            fontSize: 11.5,
+            color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF475569)),
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+      ),
+      Row(
+        mainAxisAlignment: MainAxisAlignment.end,
+        children: [
+          IconButton(
+            icon: Icon(Icons.visibility_outlined,
+                size: 18,
+                color:
+                    isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B)),
+            tooltip: 'View Request Details',
+            padding: EdgeInsets.zero,
+            constraints: const BoxConstraints(minWidth: 28, minHeight: 28),
+            onPressed: () {
+              notifier.openRequestDetail(item.id);
+              onViewRequest?.call(item.id);
+            },
+          ),
+          if (canDelete)
+            IconButton(
+              icon: const Icon(Icons.delete_outline_rounded,
+                  size: 18, color: Color(0xFFEF4444)),
+              tooltip: 'Delete Request',
+              padding: EdgeInsets.zero,
+              constraints: const BoxConstraints(minWidth: 28, minHeight: 28),
+              onPressed: () => _confirmDeleteRequest(context, item, notifier),
+            ),
+          if (isLibraryAdmin) ...[
+            IconButton(
+              icon: Icon(Icons.edit_note_rounded,
+                  size: 20,
+                  color: isDark
+                      ? const Color(0xFF60A5FA)
+                      : Theme.of(context).colorScheme.primary),
+              tooltip: 'Process Request Status',
+              padding: EdgeInsets.zero,
+              constraints: const BoxConstraints(minWidth: 28, minHeight: 28),
+              onPressed: () {
+                showDialog(
+                  context: context,
+                  builder: (ctx) => ProcessRequestDialog(request: item),
+                );
+              },
+            ),
+            PopupMenuButton<String>(
+              icon: Icon(Icons.more_vert_rounded,
+                  size: 18,
+                  color: isDark
+                      ? const Color(0xFF94A3B8)
+                      : const Color(0xFF64748B)),
+              color: isDark ? const Color(0xFF1E293B) : Colors.white,
+              padding: EdgeInsets.zero,
+              constraints: const BoxConstraints(minWidth: 168, maxWidth: 280),
+              style: IconButton.styleFrom(
+                  minimumSize: const Size(26, 26),
+                  fixedSize: const Size(26, 26),
+                  tapTargetSize: MaterialTapTargetSize.shrinkWrap),
+              shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(8)),
+              onSelected: (val) async {
+                if (val == 'view') {
+                  notifier.openRequestDetail(item.id);
+                  onViewRequest?.call(item.id);
+                } else if (val == 'activate') {
+                  await notifier.transitionStatus(
+                      requestId: item.id, toStatus: 'ACTIVE');
+                } else if (val == 'resolve') {
+                  await notifier.transitionStatus(
+                      requestId: item.id,
+                      toStatus: 'RESOLVED',
+                      comment: 'Resource ready for pickup');
+                } else if (val == 'reject') {
+                  showDialog(
+                    context: context,
+                    builder: (ctx) => ProcessRequestDialog(
+                        request: item, initialAction: 'REJECT'),
+                  );
+                } else if (val == 'cancel') {
+                  await notifier.transitionStatus(
+                      requestId: item.id,
+                      toStatus: 'CANCELED',
+                      reason: 'Canceled by staff');
+                } else if (val == 'delete') {
+                  _confirmDeleteRequest(context, item, notifier);
+                }
+              },
+              itemBuilder: (ctx) => [
+                const PopupMenuItem(
+                  value: 'view',
+                  child: Row(
+                    children: [
+                      Icon(Icons.visibility_rounded,
+                          size: 16, color: Color(0xFF475569)),
+                      SizedBox(width: 8),
+                      Text('View Details', style: TextStyle(fontSize: 13)),
+                    ],
+                  ),
+                ),
+                if (item.status == 'NEW' || item.status == 'PENDING') ...[
+                  PopupMenuItem(
+                    value: 'activate',
+                    child: Row(
+                      children: [
+                        Icon(Icons.play_arrow_rounded,
+                            size: 16,
+                            color: Theme.of(context).colorScheme.primary),
+                        const SizedBox(width: 8),
+                        const Text('Mark Active',
+                            style: TextStyle(fontSize: 13)),
+                      ],
+                    ),
+                  ),
+                  if (canDelete)
+                    const PopupMenuItem(
+                      value: 'delete',
+                      child: Row(
+                        children: [
+                          Icon(Icons.delete_outline_rounded,
+                              size: 16, color: Color(0xFFEF4444)),
+                          SizedBox(width: 8),
+                          Text('Delete Request',
+                              style: TextStyle(
+                                  fontSize: 13, color: Color(0xFFEF4444))),
+                        ],
+                      ),
+                    ),
+                ],
+                if (item.status == 'ACTIVE' || item.status == 'IN_PROGRESS')
+                  const PopupMenuItem(
+                    value: 'resolve',
+                    child: Row(
+                      children: [
+                        Icon(Icons.check_circle_outline_rounded,
+                            size: 16, color: Color(0xFF10B981)),
+                        SizedBox(width: 8),
+                        Text('Mark Resolved', style: TextStyle(fontSize: 13)),
+                      ],
+                    ),
+                  ),
+                if (item.status != 'COMPLETED' &&
+                    item.status != 'REJECTED' &&
+                    item.status != 'CANCELED') ...[
+                  const PopupMenuItem(
+                    value: 'reject',
+                    child: Row(
+                      children: [
+                        Icon(Icons.block_rounded,
+                            size: 16, color: Color(0xFFEF4444)),
+                        SizedBox(width: 8),
+                        Text('Reject Request',
+                            style: TextStyle(
+                                fontSize: 13, color: Color(0xFFEF4444))),
+                      ],
+                    ),
+                  ),
+                  const PopupMenuItem(
+                    value: 'cancel',
+                    child: Row(
+                      children: [
+                        Icon(Icons.cancel_outlined,
+                            size: 16, color: Color(0xFF64748B)),
+                        SizedBox(width: 8),
+                        Text('Cancel Request', style: TextStyle(fontSize: 13)),
+                      ],
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ],
+        ],
+      ),
+    ];
   }
 
   Widget _buildTableRow(

@@ -1,5 +1,5 @@
 import 'package:edu_shamiit_core/widgets/dropdowns/dropdowns.dart';
-import 'dart:math' as math;
+import 'package:edu_shamiit_core/widgets/resizable_table.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../models/visitor_models.dart';
@@ -401,720 +401,584 @@ class _VisitorsDataTableState extends ConsumerState<VisitorsDataTable> {
               color:
                   isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
 
-          // 2. Scrollable Table Header & Rows with dynamic responsive width
+          // 2. Resizable Table Header & Rows
           LayoutBuilder(
             builder: (context, constraints) {
-              const minWidth = 1220.0;
-              final tableWidth = math.max(constraints.maxWidth, minWidth);
-              final extra =
-                  tableWidth > minWidth ? (tableWidth - minWidth) : 0.0;
-              final nameWidth = 140.0 + (extra * 0.35);
-              final purposeWidth = 130.0 + (extra * 0.25);
-              final hostWidth = 140.0 + (extra * 0.40);
               final headerStyle = _getHeaderStyle(isDark);
+              final currentIds = visits.map((v) => v.id).toSet();
+              final allCurrentSelected = visits.isNotEmpty &&
+                  currentIds.every((id) => _selectedIds.contains(id));
+              final someCurrentSelected = visits.isNotEmpty &&
+                  currentIds.any((id) => _selectedIds.contains(id));
 
-              return SingleChildScrollView(
-                scrollDirection: Axis.horizontal,
-                child: SizedBox(
-                  width: tableWidth,
+              final cols = <ResizableFlexColumn>[
+                const ResizableFlexColumn(key: 'idx', flex: 4, initialWidth: 42, minWidth: 36),
+                if (_visibleColumns.contains('Photo'))
+                  const ResizableFlexColumn(key: 'photo', flex: 5, initialWidth: 52, minWidth: 44, resizable: false),
+                const ResizableFlexColumn(key: 'name', flex: 15, initialWidth: 150, minWidth: 100),
+                if (_visibleColumns.contains('Type'))
+                  const ResizableFlexColumn(key: 'type', flex: 9, initialWidth: 92, minWidth: 70),
+                if (_visibleColumns.contains('Purpose'))
+                  const ResizableFlexColumn(key: 'purpose', flex: 13, initialWidth: 134, minWidth: 92),
+                if (_visibleColumns.contains('Location'))
+                  const ResizableFlexColumn(key: 'location', flex: 10, initialWidth: 100, minWidth: 74),
+                if (_visibleColumns.contains('Host'))
+                  const ResizableFlexColumn(key: 'host', flex: 15, initialWidth: 148, minWidth: 100),
+                if (_visibleColumns.contains('Check In'))
+                  const ResizableFlexColumn(key: 'check_in', flex: 12, initialWidth: 128, minWidth: 92),
+                if (_visibleColumns.contains('Expected Out'))
+                  const ResizableFlexColumn(key: 'expected_out', flex: 12, initialWidth: 128, minWidth: 92),
+                if (_visibleColumns.contains('Status'))
+                  const ResizableFlexColumn(key: 'status', flex: 9, initialWidth: 90, minWidth: 70),
+                const ResizableFlexColumn(key: 'actions', flex: 11, initialWidth: 112, minWidth: 94, resizable: false),
+              ];
+
+              return ResizableFlexTable(
+                storageKey: 'visitors_active_table',
+                headerHeight: 42,
+                leadingWidth: 42,
+                headerColor:
+                    isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC),
+                divider: Divider(
+                    height: 1,
+                    thickness: 1,
+                    color: isDark
+                        ? const Color(0xFF334155)
+                        : const Color(0xFFE2E8F0)),
+                leadingHeader: Center(
+                  child: Checkbox(
+                    tristate: true,
+                    value: allCurrentSelected
+                        ? true
+                        : (someCurrentSelected ? null : false),
+                    onChanged: (val) {
+                      setState(() {
+                        if (allCurrentSelected) {
+                          _selectedIds.removeAll(currentIds);
+                        } else {
+                          _selectedIds.addAll(currentIds);
+                        }
+                      });
+                    },
+                    materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                  ),
+                ),
+                leadingCellBuilder: (context, index) {
+                  final item = visits[index];
+                  final isSelected = _selectedIds.contains(item.id);
+                  return Center(
+                    child: Checkbox(
+                      value: isSelected,
+                      onChanged: (val) {
+                        setState(() {
+                          if (val == true) {
+                            _selectedIds.add(item.id);
+                          } else {
+                            _selectedIds.remove(item.id);
+                          }
+                        });
+                      },
+                      materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    ),
+                  );
+                },
+                columns: cols,
+                headerCellsBuilder: (context, widths) => [
+                  _buildSortableHeaderCell(
+                    title: '#',
+                    sortKey: 'created_at',
+                    width: widths[0],
+                    currentSortBy: state.visitsSortBy,
+                    currentSortOrder: state.visitsSortOrder,
+                    baseStyle: headerStyle,
+                    onTap: () => notifier.sortVisits('created_at'),
+                  ),
+                  if (_visibleColumns.contains('Photo'))
+                    Text('Photo', overflow: TextOverflow.ellipsis, style: headerStyle),
+                  _buildSortableHeaderCell(
+                    title: 'Visitor Name',
+                    sortKey: 'visitor_name',
+                    width: 140,
+                    currentSortBy: state.visitsSortBy,
+                    currentSortOrder: state.visitsSortOrder,
+                    baseStyle: headerStyle,
+                    onTap: () => notifier.sortVisits('visitor_name'),
+                  ),
+                  if (_visibleColumns.contains('Type'))
+                    _buildSortableHeaderCell(
+                      title: 'Type',
+                      sortKey: 'visitor_type',
+                      width: 85,
+                      currentSortBy: state.visitsSortBy,
+                      currentSortOrder: state.visitsSortOrder,
+                      baseStyle: headerStyle,
+                      onTap: () => notifier.sortVisits('visitor_type'),
+                    ),
+                  if (_visibleColumns.contains('Purpose'))
+                    _buildSortableHeaderCell(
+                      title: 'Purpose',
+                      sortKey: 'purpose',
+                      width: 130,
+                      currentSortBy: state.visitsSortBy,
+                      currentSortOrder: state.visitsSortOrder,
+                      baseStyle: headerStyle,
+                      onTap: () => notifier.sortVisits('purpose'),
+                    ),
+                  if (_visibleColumns.contains('Location'))
+                    _buildSortableHeaderCell(
+                      title: 'Location',
+                      sortKey: 'destination',
+                      width: 95,
+                      currentSortBy: state.visitsSortBy,
+                      currentSortOrder: state.visitsSortOrder,
+                      baseStyle: headerStyle,
+                      onTap: () => notifier.sortVisits('destination'),
+                    ),
+                  if (_visibleColumns.contains('Host'))
+                    _buildSortableHeaderCell(
+                      title: 'Host / Person to Meet',
+                      sortKey: 'host_name',
+                      width: 140,
+                      currentSortBy: state.visitsSortBy,
+                      currentSortOrder: state.visitsSortOrder,
+                      baseStyle: headerStyle,
+                      onTap: () => notifier.sortVisits('host_name'),
+                    ),
+                  if (_visibleColumns.contains('Check In'))
+                    _buildSortableHeaderCell(
+                      title: 'Check In',
+                      sortKey: 'check_in_at',
+                      width: 125,
+                      currentSortBy: state.visitsSortBy,
+                      currentSortOrder: state.visitsSortOrder,
+                      baseStyle: headerStyle,
+                      onTap: () => notifier.sortVisits('check_in_at'),
+                    ),
+                  if (_visibleColumns.contains('Expected Out'))
+                    _buildSortableHeaderCell(
+                      title: 'Expected Out',
+                      sortKey: 'expected_out_at',
+                      width: 125,
+                      currentSortBy: state.visitsSortBy,
+                      currentSortOrder: state.visitsSortOrder,
+                      baseStyle: headerStyle,
+                      onTap: () => notifier.sortVisits('expected_out_at'),
+                    ),
+                  if (_visibleColumns.contains('Status'))
+                    _buildSortableHeaderCell(
+                      title: 'Status',
+                      sortKey: 'status',
+                      width: 85,
+                      currentSortBy: state.visitsSortBy,
+                      currentSortOrder: state.visitsSortOrder,
+                      baseStyle: headerStyle,
+                      onTap: () => notifier.sortVisits('status'),
+                    ),
+                  SizedBox(
+                    width: double.infinity,
+                    child: Text('Actions',
+                        overflow: TextOverflow.ellipsis,
+                        style: headerStyle,
+                        textAlign: TextAlign.center),
+                  ),
+                ],
+                emptyState: Container(
+                  padding: const EdgeInsets.symmetric(vertical: 40),
+                  alignment: Alignment.center,
                   child: Column(
                     children: [
-                      // Table Header
-                      Container(
-                        color: isDark
-                            ? const Color(0xFF0F172A)
-                            : const Color(0xFFF8FAFC),
-                        padding: const EdgeInsets.symmetric(
-                            horizontal: 14, vertical: 10),
-                        child: Row(
-                          children: [
-                            Builder(
-                              builder: (context) {
-                                final currentIds =
-                                    visits.map((v) => v.id).toSet();
-                                final allCurrentSelected = visits.isNotEmpty &&
-                                    currentIds.every(
-                                        (id) => _selectedIds.contains(id));
-                                final someCurrentSelected = visits.isNotEmpty &&
-                                    currentIds
-                                        .any((id) => _selectedIds.contains(id));
-
-                                return SizedBox(
-                                  width: 34,
-                                  child: Checkbox(
-                                    tristate: true,
-                                    value: allCurrentSelected
-                                        ? true
-                                        : (someCurrentSelected ? null : false),
-                                    onChanged: (val) {
-                                      setState(() {
-                                        if (allCurrentSelected) {
-                                          _selectedIds.removeAll(currentIds);
-                                        } else {
-                                          _selectedIds.addAll(currentIds);
-                                        }
-                                      });
-                                    },
-                                    materialTapTargetSize:
-                                        MaterialTapTargetSize.shrinkWrap,
-                                  ),
-                                );
-                              },
-                            ),
-                            _buildSortableHeaderCell(
-                              title: '#',
-                              sortKey: 'created_at',
-                              width: 32,
-                              currentSortBy: state.visitsSortBy,
-                              currentSortOrder: state.visitsSortOrder,
-                              baseStyle: headerStyle,
-                              onTap: () => notifier.sortVisits('created_at'),
-                            ),
-                            if (_visibleColumns.contains('Photo'))
-                              SizedBox(
-                                  width: 46,
-                                  child: Text('Photo', style: headerStyle)),
-                            _buildSortableHeaderCell(
-                              title: 'Visitor Name',
-                              sortKey: 'visitor_name',
-                              width: nameWidth,
-                              currentSortBy: state.visitsSortBy,
-                              currentSortOrder: state.visitsSortOrder,
-                              baseStyle: headerStyle,
-                              onTap: () => notifier.sortVisits('visitor_name'),
-                            ),
-                            if (_visibleColumns.contains('Type'))
-                              _buildSortableHeaderCell(
-                                title: 'Type',
-                                sortKey: 'visitor_type',
-                                width: 85,
-                                currentSortBy: state.visitsSortBy,
-                                currentSortOrder: state.visitsSortOrder,
-                                baseStyle: headerStyle,
-                                onTap: () =>
-                                    notifier.sortVisits('visitor_type'),
-                              ),
-                            if (_visibleColumns.contains('Purpose'))
-                              _buildSortableHeaderCell(
-                                title: 'Purpose',
-                                sortKey: 'purpose',
-                                width: purposeWidth,
-                                currentSortBy: state.visitsSortBy,
-                                currentSortOrder: state.visitsSortOrder,
-                                baseStyle: headerStyle,
-                                onTap: () => notifier.sortVisits('purpose'),
-                              ),
-                            if (_visibleColumns.contains('Location'))
-                              _buildSortableHeaderCell(
-                                title: 'Location',
-                                sortKey: 'destination',
-                                width: 95,
-                                currentSortBy: state.visitsSortBy,
-                                currentSortOrder: state.visitsSortOrder,
-                                baseStyle: headerStyle,
-                                onTap: () => notifier.sortVisits('destination'),
-                              ),
-                            if (_visibleColumns.contains('Host'))
-                              _buildSortableHeaderCell(
-                                title: 'Host / Person to Meet',
-                                sortKey: 'host_name',
-                                width: hostWidth,
-                                currentSortBy: state.visitsSortBy,
-                                currentSortOrder: state.visitsSortOrder,
-                                baseStyle: headerStyle,
-                                onTap: () => notifier.sortVisits('host_name'),
-                              ),
-                            if (_visibleColumns.contains('Check In'))
-                              _buildSortableHeaderCell(
-                                title: 'Check In',
-                                sortKey: 'check_in_at',
-                                width: 125,
-                                currentSortBy: state.visitsSortBy,
-                                currentSortOrder: state.visitsSortOrder,
-                                baseStyle: headerStyle,
-                                onTap: () => notifier.sortVisits('check_in_at'),
-                              ),
-                            if (_visibleColumns.contains('Expected Out'))
-                              _buildSortableHeaderCell(
-                                title: 'Expected Out',
-                                sortKey: 'expected_out_at',
-                                width: 125,
-                                currentSortBy: state.visitsSortBy,
-                                currentSortOrder: state.visitsSortOrder,
-                                baseStyle: headerStyle,
-                                onTap: () =>
-                                    notifier.sortVisits('expected_out_at'),
-                              ),
-                            if (_visibleColumns.contains('Status'))
-                              _buildSortableHeaderCell(
-                                title: 'Status',
-                                sortKey: 'status',
-                                width: 85,
-                                currentSortBy: state.visitsSortBy,
-                                currentSortOrder: state.visitsSortOrder,
-                                baseStyle: headerStyle,
-                                onTap: () => notifier.sortVisits('status'),
-                              ),
-                            SizedBox(
-                                width: 110,
-                                child: Text('Actions',
-                                    style: headerStyle,
-                                    textAlign: TextAlign.center)),
-                          ],
+                      Icon(Icons.person_search_outlined,
+                          size: 40,
+                          color: isDark
+                              ? const Color(0xFF475569)
+                              : const Color(0xFF94A3B8)),
+                      const SizedBox(height: 10),
+                      Text(
+                        'No visitor records found',
+                        style: TextStyle(
+                          fontSize: 14,
+                          fontWeight: FontWeight.w600,
+                          color: isDark
+                              ? const Color(0xFF94A3B8)
+                              : const Color(0xFF64748B),
                         ),
                       ),
-                      Divider(
-                          height: 1,
-                          thickness: 1,
+                      const SizedBox(height: 4),
+                      Text(
+                        'Try adjusting your filters or register a new visitor.',
+                        style: TextStyle(
+                          fontSize: 12,
                           color: isDark
-                              ? const Color(0xFF334155)
-                              : const Color(0xFFE2E8F0)),
-
-                      // Table Rows
-                      if (visits.isEmpty)
-                        Container(
-                          padding: const EdgeInsets.symmetric(vertical: 40),
-                          alignment: Alignment.center,
-                          child: Column(
-                            children: [
-                              Icon(Icons.person_search_outlined,
-                                  size: 40,
-                                  color: isDark
-                                      ? const Color(0xFF475569)
-                                      : const Color(0xFF94A3B8)),
-                              const SizedBox(height: 10),
-                              Text(
-                                'No visitor records found',
-                                style: TextStyle(
-                                  fontSize: 14,
-                                  fontWeight: FontWeight.w600,
-                                  color: isDark
-                                      ? const Color(0xFF94A3B8)
-                                      : const Color(0xFF64748B),
-                                ),
-                              ),
-                              const SizedBox(height: 4),
-                              Text(
-                                'Try adjusting your filters or register a new visitor.',
-                                style: TextStyle(
-                                  fontSize: 12,
-                                  color: isDark
-                                      ? const Color(0xFF64748B)
-                                      : const Color(0xFF94A3B8),
-                                ),
-                              ),
-                            ],
-                          ),
-                        )
-                      else
-                        ListView.separated(
-                          itemCount: visits.length,
-                          shrinkWrap: true,
-                          physics: const NeverScrollableScrollPhysics(),
-                          separatorBuilder: (_, __) => Divider(
-                            height: 1,
-                            thickness: 1,
+                              ? const Color(0xFF64748B)
+                              : const Color(0xFF94A3B8),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                rowCount: visits.length,
+                rowWrapper: (context, index, rowWidget) {
+                  final item = visits[index];
+                  final isSelected = _selectedIds.contains(item.id);
+                  final isCurrentInspected = state.selectedVisit?.id == item.id;
+                  return InkWell(
+                    onTap: () => widget.onSelectVisitor(item),
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(vertical: 10),
+                      decoration: BoxDecoration(
+                        color: isCurrentInspected
+                            ? (isDark
+                                ? const Color(0xFF1E3A8A)
+                                    .withValues(alpha: 0.3)
+                                : const Color(0xFFEFF6FF))
+                            : (isSelected
+                                ? (isDark
+                                    ? const Color(0xFF334155)
+                                        .withValues(alpha: 0.2)
+                                    : const Color(0xFFF8FAFC))
+                                : Colors.transparent),
+                        border: Border(
+                          bottom: BorderSide(
                             color: isDark
                                 ? const Color(0xFF334155)
                                 : const Color(0xFFF1F5F9),
                           ),
-                          itemBuilder: (context, index) {
-                            final item = visits[index];
-                            final isSelected = _selectedIds.contains(item.id);
-                            final isCurrentInspected =
-                                state.selectedVisit?.id == item.id;
+                        ),
+                      ),
+                      child: rowWidget,
+                    ),
+                  );
+                },
+                rowCellsBuilder: (context, index, widths) {
+                  final item = visits[index];
+                  return [
+                    Text(
+                      '${(pagination.page - 1) * pagination.pageSize + index + 1}',
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: isDark
+                            ? const Color(0xFF94A3B8)
+                            : const Color(0xFF64748B),
+                      ),
+                    ),
+                    if (_visibleColumns.contains('Photo'))
+                      Align(
+                        alignment: Alignment.centerLeft,
+                        child: VisitorAvatar(
+                          photoUrl: item.photoUrl,
+                          name: item.visitorName,
+                          radius: 15,
+                          fontSize: 11,
+                        ),
+                      ),
+                    Text(
+                      item.visitorName,
+                      style: TextStyle(
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w600,
+                        color: isDark ? Colors.white : const Color(0xFF0F172A),
+                      ),
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    if (_visibleColumns.contains('Type'))
+                      Align(
+                        alignment: Alignment.centerLeft,
+                        child: _buildTypeBadge(item.category),
+                      ),
+                    if (_visibleColumns.contains('Purpose'))
+                      Text(
+                        item.purpose,
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: isDark
+                              ? const Color(0xFF94A3B8)
+                              : const Color(0xFF334155),
+                        ),
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    if (_visibleColumns.contains('Location'))
+                      Text(
+                        item.location,
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: isDark
+                              ? const Color(0xFF94A3B8)
+                              : const Color(0xFF64748B),
+                        ),
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    if (_visibleColumns.contains('Host'))
+                      Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Text(
+                            item.hostName,
+                            style: TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w600,
+                              color: isDark
+                                  ? Colors.white
+                                  : const Color(0xFF0F172A),
+                            ),
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                          if (item.hostDepartment != null &&
+                              item.hostDepartment!.isNotEmpty)
+                            Text(
+                              item.hostDepartment!,
+                              style: TextStyle(
+                                fontSize: 11,
+                                color: isDark
+                                    ? const Color(0xFF64748B)
+                                    : const Color(0xFF94A3B8),
+                              ),
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                        ],
+                      ),
+                    if (_visibleColumns.contains('Check In'))
+                      Text(
+                        _formatDateTime(item.checkInAt),
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 11.5,
+                          color: isDark
+                              ? const Color(0xFF94A3B8)
+                              : const Color(0xFF475569),
+                        ),
+                      ),
+                    if (_visibleColumns.contains('Expected Out'))
+                      Text(
+                        _formatDateTime(item.expectedOutAt),
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 11.5,
+                          color: isDark
+                              ? const Color(0xFF94A3B8)
+                              : const Color(0xFF475569),
+                        ),
+                      ),
+                    if (_visibleColumns.contains('Status'))
+                      Align(
+                        alignment: Alignment.centerLeft,
+                        child: _buildStatusBadge(item.status, isDark),
+                      ),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        InkWell(
+                          onTap: () => widget.onSelectVisitor(item),
+                          borderRadius: BorderRadius.circular(4),
+                          child: Padding(
+                            padding: const EdgeInsets.all(4.0),
+                            child: Icon(Icons.visibility_outlined,
+                                size: 16,
+                                color: isDark
+                                    ? const Color(0xFF94A3B8)
+                                    : const Color(0xFF64748B)),
+                          ),
+                        ),
+                        const SizedBox(width: 6),
+                        InkWell(
+                          onTap: () => widget.onEditVisitor?.call(item),
+                          borderRadius: BorderRadius.circular(4),
+                          child: Padding(
+                            padding: const EdgeInsets.all(4.0),
+                            child: Icon(Icons.edit_outlined,
+                                size: 16,
+                                color: Theme.of(context).colorScheme.primary),
+                          ),
+                        ),
+                        const SizedBox(width: 4),
+                        Builder(
+                          builder: (ctx) {
+                            final isBlocked = item.status.toLowerCase() ==
+                                    'blocked' ||
+                                item.status.toLowerCase() == 'blacklisted' ||
+                                item.status.toLowerCase() == 'restricted';
 
-                            return InkWell(
-                              onTap: () => widget.onSelectVisitor(item),
-                              child: Container(
-                                color: isCurrentInspected
-                                    ? (isDark
-                                        ? const Color(0xFF1E3A8A)
-                                            .withValues(alpha: 0.3)
-                                        : const Color(0xFFEFF6FF))
-                                    : (isSelected
-                                        ? (isDark
-                                            ? const Color(0xFF334155)
-                                                .withValues(alpha: 0.2)
-                                            : const Color(0xFFF8FAFC))
-                                        : Colors.transparent),
-                                padding: const EdgeInsets.symmetric(
-                                    horizontal: 14, vertical: 10),
-                                child: Row(
-                                  children: [
-                                    // Checkbox
-                                    SizedBox(
-                                      width: 34,
-                                      child: Checkbox(
-                                        value: isSelected,
-                                        onChanged: (val) {
-                                          setState(() {
-                                            if (val == true) {
-                                              _selectedIds.add(item.id);
-                                            } else {
-                                              _selectedIds.remove(item.id);
-                                            }
-                                          });
-                                        },
-                                        materialTapTargetSize:
-                                            MaterialTapTargetSize.shrinkWrap,
-                                      ),
+                            return PopupMenuButton<String>(
+                              icon: Icon(Icons.more_vert,
+                                  size: 16,
+                                  color: isDark
+                                      ? const Color(0xFF94A3B8)
+                                      : const Color(0xFF64748B)),
+                              padding: EdgeInsets.zero,
+                              constraints: const BoxConstraints(
+                                  minWidth: 168, maxWidth: 280),
+                              onSelected: (val) async {
+                                if (val == 'unblock') {
+                                  final confirm = await showDialog<bool>(
+                                    context: context,
+                                    builder: (dialogCtx) => AlertDialog(
+                                      title: const Text('Unblock Visitor'),
+                                      content: Text(
+                                          'Lift security restriction and unblock access for ${item.visitorName}?'),
+                                      actions: [
+                                        TextButton(
+                                            onPressed: () =>
+                                                Navigator.pop(dialogCtx, false),
+                                            child: const Text('Cancel')),
+                                        ElevatedButton(
+                                          onPressed: () =>
+                                              Navigator.pop(dialogCtx, true),
+                                          style: ElevatedButton.styleFrom(
+                                            backgroundColor:
+                                                const Color(0xFF16A34A),
+                                            foregroundColor: Colors.white,
+                                          ),
+                                          child: const Text('Confirm Unblock'),
+                                        ),
+                                      ],
                                     ),
-                                    // Index
-                                    SizedBox(
-                                      width: 28,
-                                      child: Text(
-                                        '${(pagination.page - 1) * pagination.pageSize + index + 1}',
-                                        style: TextStyle(
-                                          fontSize: 12,
-                                          color: isDark
-                                              ? const Color(0xFF94A3B8)
-                                              : const Color(0xFF64748B),
-                                        ),
-                                      ),
-                                    ),
-                                    // Photo
-                                    if (_visibleColumns.contains('Photo'))
-                                      SizedBox(
-                                        width: 46,
-                                        child: VisitorAvatar(
-                                          photoUrl: item.photoUrl,
-                                          name: item.visitorName,
-                                          radius: 15,
-                                          fontSize: 11,
-                                        ),
-                                      ),
-                                    // Visitor Name
-                                    SizedBox(
-                                      width: nameWidth,
-                                      child: Text(
-                                        item.visitorName,
-                                        style: TextStyle(
-                                          fontSize: 12.5,
-                                          fontWeight: FontWeight.w600,
-                                          color: isDark
-                                              ? Colors.white
-                                              : const Color(0xFF0F172A),
-                                        ),
-                                        overflow: TextOverflow.ellipsis,
-                                      ),
-                                    ),
-                                    // Type
-                                    if (_visibleColumns.contains('Type'))
-                                      SizedBox(
-                                        width: 85,
-                                        child: _buildTypeBadge(item.category),
-                                      ),
-                                    // Purpose
-                                    if (_visibleColumns.contains('Purpose'))
-                                      SizedBox(
-                                        width: purposeWidth,
-                                        child: Text(
-                                          item.purpose,
-                                          style: TextStyle(
-                                            fontSize: 12,
-                                            color: isDark
-                                                ? const Color(0xFF94A3B8)
-                                                : const Color(0xFF334155),
-                                          ),
-                                          overflow: TextOverflow.ellipsis,
-                                        ),
-                                      ),
-                                    // Location
-                                    if (_visibleColumns.contains('Location'))
-                                      SizedBox(
-                                        width: 95,
-                                        child: Text(
-                                          item.location,
-                                          style: TextStyle(
-                                            fontSize: 12,
-                                            color: isDark
-                                                ? const Color(0xFF94A3B8)
-                                                : const Color(0xFF64748B),
-                                          ),
-                                          overflow: TextOverflow.ellipsis,
-                                        ),
-                                      ),
-                                    // Host / Person to Meet
-                                    if (_visibleColumns.contains('Host'))
-                                      SizedBox(
-                                        width: hostWidth,
-                                        child: Column(
-                                          crossAxisAlignment:
-                                              CrossAxisAlignment.start,
-                                          mainAxisAlignment:
-                                              MainAxisAlignment.center,
-                                          children: [
-                                            Text(
-                                              item.hostName,
-                                              style: TextStyle(
-                                                fontSize: 12,
-                                                fontWeight: FontWeight.w600,
-                                                color: isDark
-                                                    ? Colors.white
-                                                    : const Color(0xFF0F172A),
-                                              ),
-                                              overflow: TextOverflow.ellipsis,
-                                            ),
-                                            if (item.hostDepartment != null &&
-                                                item.hostDepartment!.isNotEmpty)
-                                              Text(
-                                                item.hostDepartment!,
-                                                style: TextStyle(
-                                                  fontSize: 11,
-                                                  color: isDark
-                                                      ? const Color(0xFF64748B)
-                                                      : const Color(0xFF94A3B8),
-                                                ),
-                                                overflow: TextOverflow.ellipsis,
-                                              ),
-                                          ],
-                                        ),
-                                      ),
-                                    // Check In
-                                    if (_visibleColumns.contains('Check In'))
-                                      SizedBox(
-                                        width: 125,
-                                        child: Text(
-                                          _formatDateTime(item.checkInAt),
-                                          style: TextStyle(
-                                            fontSize: 11.5,
-                                            color: isDark
-                                                ? const Color(0xFF94A3B8)
-                                                : const Color(0xFF475569),
-                                          ),
-                                        ),
-                                      ),
-                                    // Expected Out
-                                    if (_visibleColumns
-                                        .contains('Expected Out'))
-                                      SizedBox(
-                                        width: 125,
-                                        child: Text(
-                                          _formatDateTime(item.expectedOutAt),
-                                          style: TextStyle(
-                                            fontSize: 11.5,
-                                            color: isDark
-                                                ? const Color(0xFF94A3B8)
-                                                : const Color(0xFF475569),
-                                          ),
-                                        ),
-                                      ),
-                                    // Status
-                                    if (_visibleColumns.contains('Status'))
-                                      SizedBox(
-                                        width: 85,
-                                        child: _buildStatusBadge(
-                                            item.status, isDark),
-                                      ),
-                                    // Actions
-                                    SizedBox(
-                                      width: 110,
+                                  );
+                                  if (confirm == true) {
+                                    await notifier.unblockVisitor(
+                                        item.visitorId.isNotEmpty
+                                            ? item.visitorId
+                                            : item.id);
+                                  }
+                                } else if (val == 'view_details') {
+                                  widget.onSelectVisitor(item);
+                                } else if (val == 'gate_pass') {
+                                  showDialog(
+                                    context: context,
+                                    builder: (ctx) =>
+                                        VisitorGatePassDialog(visit: item),
+                                  );
+                                } else if (val == 'extend') {
+                                  showDialog(
+                                    context: context,
+                                    builder: (ctx) =>
+                                        VisitorExtendDialog(visit: item),
+                                  );
+                                } else if (val == 'checkout') {
+                                  notifier.checkOutVisit(item.id);
+                                } else if (val == 'schedule') {
+                                  showDialog(
+                                    context: context,
+                                    builder: (ctx) => VisitorScheduleDialog(
+                                        initialVisitor: item),
+                                  );
+                                } else if (val == 'blacklist') {
+                                  showDialog(
+                                    context: context,
+                                    builder: (ctx) => VisitorRestrictionDialog(
+                                        initialVisitor: item),
+                                  );
+                                }
+                              },
+                              itemBuilder: (ctx) {
+                                if (isBlocked) {
+                                  return [
+                                    const PopupMenuItem(
+                                      value: 'unblock',
                                       child: Row(
-                                        mainAxisAlignment:
-                                            MainAxisAlignment.center,
                                         children: [
-                                          InkWell(
-                                            onTap: () =>
-                                                widget.onSelectVisitor(item),
-                                            borderRadius:
-                                                BorderRadius.circular(4),
-                                            child: Padding(
-                                              padding:
-                                                  const EdgeInsets.all(4.0),
-                                              child: Icon(
-                                                  Icons.visibility_outlined,
-                                                  size: 16,
-                                                  color: isDark
-                                                      ? const Color(0xFF94A3B8)
-                                                      : const Color(
-                                                          0xFF64748B)),
-                                            ),
-                                          ),
-                                          const SizedBox(width: 6),
-                                          InkWell(
-                                            onTap: () => widget.onEditVisitor
-                                                ?.call(item),
-                                            borderRadius:
-                                                BorderRadius.circular(4),
-                                            child: Padding(
-                                              padding:
-                                                  const EdgeInsets.all(4.0),
-                                              child: Icon(Icons.edit_outlined,
-                                                  size: 16,
-                                                  color: Theme.of(context)
-                                                      .colorScheme
-                                                      .primary),
-                                            ),
-                                          ),
-                                          const SizedBox(width: 4),
-                                          Builder(
-                                            builder: (ctx) {
-                                              final isBlocked = item.status
-                                                          .toLowerCase() ==
-                                                      'blocked' ||
-                                                  item.status.toLowerCase() ==
-                                                      'blacklisted' ||
-                                                  item.status.toLowerCase() ==
-                                                      'restricted';
-
-                                              return PopupMenuButton<String>(
-                                                icon: Icon(Icons.more_vert,
-                                                    size: 16,
-                                                    color: isDark
-                                                        ? const Color(
-                                                            0xFF94A3B8)
-                                                        : const Color(
-                                                            0xFF64748B)),
-                                                padding: EdgeInsets.zero,
-                                                constraints: const BoxConstraints(minWidth: 168, maxWidth: 280),
-                                                onSelected: (val) async {
-                                                  if (val == 'unblock') {
-                                                    final confirm =
-                                                        await showDialog<bool>(
-                                                      context: context,
-                                                      builder: (dialogCtx) =>
-                                                          AlertDialog(
-                                                        title: const Text(
-                                                            'Unblock Visitor'),
-                                                        content: Text(
-                                                            'Lift security restriction and unblock access for ${item.visitorName}?'),
-                                                        actions: [
-                                                          TextButton(
-                                                              onPressed: () =>
-                                                                  Navigator.pop(
-                                                                      dialogCtx,
-                                                                      false),
-                                                              child: const Text(
-                                                                  'Cancel')),
-                                                          ElevatedButton(
-                                                            onPressed: () =>
-                                                                Navigator.pop(
-                                                                    dialogCtx,
-                                                                    true),
-                                                            style:
-                                                                ElevatedButton
-                                                                    .styleFrom(
-                                                              backgroundColor:
-                                                                  const Color(
-                                                                      0xFF16A34A),
-                                                              foregroundColor:
-                                                                  Colors.white,
-                                                            ),
-                                                            child: const Text(
-                                                                'Confirm Unblock'),
-                                                          ),
-                                                        ],
-                                                      ),
-                                                    );
-                                                    if (confirm == true) {
-                                                      await notifier
-                                                          .unblockVisitor(item
-                                                                  .visitorId
-                                                                  .isNotEmpty
-                                                              ? item.visitorId
-                                                              : item.id);
-                                                    }
-                                                  } else if (val ==
-                                                      'view_details') {
-                                                    widget
-                                                        .onSelectVisitor(item);
-                                                  } else if (val ==
-                                                      'gate_pass') {
-                                                    showDialog(
-                                                      context: context,
-                                                      builder: (ctx) =>
-                                                          VisitorGatePassDialog(
-                                                              visit: item),
-                                                    );
-                                                  } else if (val == 'extend') {
-                                                    showDialog(
-                                                      context: context,
-                                                      builder: (ctx) =>
-                                                          VisitorExtendDialog(
-                                                              visit: item),
-                                                    );
-                                                  } else if (val ==
-                                                      'checkout') {
-                                                    notifier
-                                                        .checkOutVisit(item.id);
-                                                  } else if (val ==
-                                                      'schedule') {
-                                                    showDialog(
-                                                      context: context,
-                                                      builder: (ctx) =>
-                                                          VisitorScheduleDialog(
-                                                              initialVisitor:
-                                                                  item),
-                                                    );
-                                                  } else if (val ==
-                                                      'blacklist') {
-                                                    showDialog(
-                                                      context: context,
-                                                      builder: (ctx) =>
-                                                          VisitorRestrictionDialog(
-                                                              initialVisitor:
-                                                                  item),
-                                                    );
-                                                  }
-                                                },
-                                                itemBuilder: (ctx) {
-                                                  if (isBlocked) {
-                                                    return [
-                                                      const PopupMenuItem(
-                                                        value: 'unblock',
-                                                        child: Row(
-                                                          children: [
-                                                            Icon(
-                                                                Icons
-                                                                    .lock_open_rounded,
-                                                                size: 16,
-                                                                color: Color(
-                                                                    0xFF16A34A)),
-                                                            SizedBox(width: 8),
-                                                            Text(
-                                                                'Unblock Visitor',
-                                                                style: TextStyle(
-                                                                    color: Color(
-                                                                        0xFF16A34A),
-                                                                    fontWeight:
-                                                                        FontWeight
-                                                                            .w600)),
-                                                          ],
-                                                        ),
-                                                      ),
-                                                      PopupMenuItem(
-                                                        value: 'view_details',
-                                                        child: Row(
-                                                          children: [
-                                                            Icon(
-                                                                Icons
-                                                                    .visibility_outlined,
-                                                                size: 16,
-                                                                color: Theme.of(
-                                                                        context)
-                                                                    .colorScheme
-                                                                    .primary),
-                                                            const SizedBox(
-                                                                width: 8),
-                                                            const Text(
-                                                                'View Details'),
-                                                          ],
-                                                        ),
-                                                      ),
-                                                    ];
-                                                  }
-                                                  return [
-                                                    const PopupMenuItem(
-                                                      value: 'gate_pass',
-                                                      child: Row(
-                                                        children: [
-                                                          Icon(
-                                                              Icons
-                                                                  .badge_outlined,
-                                                              size: 16,
-                                                              color: Color(
-                                                                  0xFF0284C7)),
-                                                          SizedBox(width: 8),
-                                                          Text(
-                                                              'Print Gate Pass'),
-                                                        ],
-                                                      ),
-                                                    ),
-                                                    const PopupMenuItem(
-                                                      value: 'schedule',
-                                                      child: Row(
-                                                        children: [
-                                                          Icon(
-                                                              Icons
-                                                                  .event_available_rounded,
-                                                              size: 16,
-                                                              color: Color(
-                                                                  0xFF9333EA)),
-                                                          SizedBox(width: 8),
-                                                          Text(
-                                                              'Schedule Appointment'),
-                                                        ],
-                                                      ),
-                                                    ),
-                                                    if (item.status
-                                                                .toLowerCase() ==
-                                                            'inside' ||
-                                                        item.status
-                                                                .toLowerCase() ==
-                                                            'overstay') ...[
-                                                      PopupMenuItem(
-                                                        value: 'extend',
-                                                        child: Row(
-                                                          children: [
-                                                            Icon(
-                                                                Icons
-                                                                    .more_time_rounded,
-                                                                size: 16,
-                                                                color: Theme.of(
-                                                                        context)
-                                                                    .colorScheme
-                                                                    .primary),
-                                                            const SizedBox(
-                                                                width: 8),
-                                                            const Text(
-                                                                'Extend Visit'),
-                                                          ],
-                                                        ),
-                                                      ),
-                                                      const PopupMenuItem(
-                                                        value: 'checkout',
-                                                        child: Row(
-                                                          children: [
-                                                            Icon(
-                                                                Icons
-                                                                    .exit_to_app_rounded,
-                                                                size: 16,
-                                                                color: Color(
-                                                                    0xFF16A34A)),
-                                                            SizedBox(width: 8),
-                                                            Text('Check Out'),
-                                                          ],
-                                                        ),
-                                                      ),
-                                                    ],
-                                                    const PopupMenuDivider(),
-                                                    const PopupMenuItem(
-                                                      value: 'blacklist',
-                                                      child: Row(
-                                                        children: [
-                                                          Icon(
-                                                              Icons
-                                                                  .block_rounded,
-                                                              size: 16,
-                                                              color: Color(
-                                                                  0xFFDC2626)),
-                                                          SizedBox(width: 8),
-                                                          Text(
-                                                              'Blacklist Visitor',
-                                                              style: TextStyle(
-                                                                  color: Color(
-                                                                      0xFFDC2626))),
-                                                        ],
-                                                      ),
-                                                    ),
-                                                  ];
-                                                },
-                                              );
-                                            },
-                                          ),
+                                          Icon(Icons.lock_open_rounded,
+                                              size: 16,
+                                              color: Color(0xFF16A34A)),
+                                          SizedBox(width: 8),
+                                          Text('Unblock Visitor',
+                                              style: TextStyle(
+                                                  color: Color(0xFF16A34A),
+                                                  fontWeight: FontWeight.w600)),
+                                        ],
+                                      ),
+                                    ),
+                                    PopupMenuItem(
+                                      value: 'view_details',
+                                      child: Row(
+                                        children: [
+                                          Icon(Icons.visibility_outlined,
+                                              size: 16,
+                                              color: Theme.of(context)
+                                                  .colorScheme
+                                                  .primary),
+                                          const SizedBox(width: 8),
+                                          const Text('View Details'),
+                                        ],
+                                      ),
+                                    ),
+                                  ];
+                                }
+                                return [
+                                  const PopupMenuItem(
+                                    value: 'gate_pass',
+                                    child: Row(
+                                      children: [
+                                        Icon(Icons.badge_outlined,
+                                            size: 16, color: Color(0xFF0284C7)),
+                                        SizedBox(width: 8),
+                                        Text('Print Gate Pass'),
+                                      ],
+                                    ),
+                                  ),
+                                  const PopupMenuItem(
+                                    value: 'schedule',
+                                    child: Row(
+                                      children: [
+                                        Icon(Icons.event_available_rounded,
+                                            size: 16, color: Color(0xFF9333EA)),
+                                        SizedBox(width: 8),
+                                        Text('Schedule Appointment'),
+                                      ],
+                                    ),
+                                  ),
+                                  if (item.status.toLowerCase() == 'inside' ||
+                                      item.status.toLowerCase() ==
+                                          'overstay') ...[
+                                    PopupMenuItem(
+                                      value: 'extend',
+                                      child: Row(
+                                        children: [
+                                          Icon(Icons.more_time_rounded,
+                                              size: 16,
+                                              color: Theme.of(context)
+                                                  .colorScheme
+                                                  .primary),
+                                          const SizedBox(width: 8),
+                                          const Text('Extend Visit'),
+                                        ],
+                                      ),
+                                    ),
+                                    const PopupMenuItem(
+                                      value: 'checkout',
+                                      child: Row(
+                                        children: [
+                                          Icon(Icons.exit_to_app_rounded,
+                                              size: 16,
+                                              color: Color(0xFF16A34A)),
+                                          SizedBox(width: 8),
+                                          Text('Check Out'),
                                         ],
                                       ),
                                     ),
                                   ],
-                                ),
-                              ),
+                                  const PopupMenuDivider(),
+                                  const PopupMenuItem(
+                                    value: 'blacklist',
+                                    child: Row(
+                                      children: [
+                                        Icon(Icons.block_rounded,
+                                            size: 16, color: Color(0xFFDC2626)),
+                                        SizedBox(width: 8),
+                                        Text('Blacklist Visitor',
+                                            style: TextStyle(
+                                                color: Color(0xFFDC2626))),
+                                      ],
+                                    ),
+                                  ),
+                                ];
+                              },
                             );
                           },
                         ),
-                    ],
-                  ),
-                ),
+                      ],
+                    ),
+                  ];
+                },
               );
             },
           ),

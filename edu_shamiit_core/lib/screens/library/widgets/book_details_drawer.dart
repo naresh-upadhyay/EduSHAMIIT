@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:edu_shamiit_core/widgets/resizable_table.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../models/book_models.dart';
 import '../providers/book_provider.dart';
@@ -707,243 +708,219 @@ class _BookDetailsDrawerState extends ConsumerState<BookDetailsDrawer> {
                       ? const Color(0xFF334155)
                       : const Color(0xFFE2E8F0)),
             ),
-            child: Column(
-              children: [
-                // Table Header
-                Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-                  decoration: BoxDecoration(
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(8),
+              child: ResizableFlexTable(
+                storageKey: 'library_book_copies_table',
+                headerHeight: 34,
+                headerColor: isDark
+                    ? const Color(0xFF0F172A).withValues(alpha: 0.5)
+                    : const Color(0xFFF1F5F9),
+                divider: Divider(
+                    height: 1,
                     color: isDark
-                        ? const Color(0xFF0F172A).withValues(alpha: 0.5)
-                        : const Color(0xFFF1F5F9),
-                    borderRadius:
-                        const BorderRadius.vertical(top: Radius.circular(8)),
+                        ? const Color(0xFF334155)
+                        : const Color(0xFFE2E8F0)),
+                columns: [
+                  const ResizableFlexColumn(key: 'barcode', flex: 30, initialWidth: 112, minWidth: 80),
+                  const ResizableFlexColumn(key: 'location', flex: 26, initialWidth: 96, minWidth: 68),
+                  const ResizableFlexColumn(key: 'status', flex: 22, initialWidth: 88, minWidth: 64),
+                  if (isLibraryAdmin)
+                    const ResizableFlexColumn(key: 'actions', flex: 16, initialWidth: 68, minWidth: 56, resizable: false),
+                ],
+                headerCellsBuilder: (context, widths) => [
+                  const Text('Barcode / Acc',
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w600,
+                          color: Color(0xFF64748B))),
+                  const Text('Location',
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w600,
+                          color: Color(0xFF64748B))),
+                  const Text('Status',
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w600,
+                          color: Color(0xFF64748B))),
+                  if (isLibraryAdmin)
+                    const SizedBox(
+                      width: double.infinity,
+                      child: Text('Actions',
+                          textAlign: TextAlign.right,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                              fontSize: 11,
+                              fontWeight: FontWeight.w600,
+                              color: Color(0xFF64748B))),
+                    ),
+                ],
+                rowCount: copies.length,
+                rowWrapper: (ctx, idx, rowWidget) => Container(
+                  padding: const EdgeInsets.symmetric(vertical: 8),
+                  decoration: BoxDecoration(
+                    border: Border(
+                      bottom: BorderSide(
+                          color: isDark
+                              ? const Color(0xFF334155)
+                              : const Color(0xFFE2E8F0)),
+                    ),
                   ),
-                  child: Row(
-                    children: [
-                      const Expanded(
-                          flex: 30,
-                          child: Text('Barcode / Acc',
-                              style: TextStyle(
-                                  fontSize: 11,
-                                  fontWeight: FontWeight.w600,
-                                  color: Color(0xFF64748B)))),
-                      const Expanded(
-                          flex: 26,
-                          child: Text('Location',
-                              style: TextStyle(
-                                  fontSize: 11,
-                                  fontWeight: FontWeight.w600,
-                                  color: Color(0xFF64748B)))),
-                      const Expanded(
-                          flex: 22,
-                          child: Text('Status',
-                              style: TextStyle(
-                                  fontSize: 11,
-                                  fontWeight: FontWeight.w600,
-                                  color: Color(0xFF64748B)))),
-                      if (isLibraryAdmin)
-                        const SizedBox(
-                            width: 60,
-                            child: Text('Actions',
-                                textAlign: TextAlign.right,
-                                style: TextStyle(
-                                    fontSize: 11,
-                                    fontWeight: FontWeight.w600,
-                                    color: Color(0xFF64748B)))),
-                    ],
-                  ),
+                  child: rowWidget,
                 ),
-                // Table Rows
-                ListView.separated(
-                  shrinkWrap: true,
-                  physics: const NeverScrollableScrollPhysics(),
-                  itemCount: copies.length,
-                  separatorBuilder: (_, __) => Divider(
-                      height: 1,
-                      color: isDark
-                          ? const Color(0xFF334155)
-                          : const Color(0xFFE2E8F0)),
-                  itemBuilder: (ctx, idx) {
-                    final copy = copies[idx];
-                    final statusColor = copy.isOverdue
-                        ? const Color(0xFFEF4444)
-                        : (copy.isIssued
-                            ? const Color(0xFF3B82F6)
-                            : (copy.isAvailable
-                                ? const Color(0xFF10B981)
-                                : const Color(0xFFF59E0B)));
+                rowCellsBuilder: (ctx, idx, widths) {
+                  final copy = copies[idx];
+                  final statusColor = copy.isOverdue
+                      ? const Color(0xFFEF4444)
+                      : (copy.isIssued
+                          ? const Color(0xFF3B82F6)
+                          : (copy.isAvailable
+                              ? const Color(0xFF10B981)
+                              : const Color(0xFFF59E0B)));
 
-                    return Padding(
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 10, vertical: 8),
-                      child: Row(
-                        children: [
-                          // Barcode + Accession No (flex: 30)
-                          Expanded(
-                            flex: 30,
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  copy.barcode,
-                                  style: TextStyle(
-                                    fontSize: 11,
-                                    fontFamily: 'monospace',
-                                    fontWeight: FontWeight.w600,
-                                    color: isDark
-                                        ? Colors.white
-                                        : const Color(0xFF0F172A),
-                                  ),
-                                ),
-                                const SizedBox(height: 1),
-                                Text(
-                                  copy.accessionNumber,
-                                  style: TextStyle(
-                                    fontSize: 9.5,
+                  return [
+                    Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          copy.barcode,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: 11,
+                            fontFamily: 'monospace',
+                            fontWeight: FontWeight.w600,
+                            color: isDark
+                                ? Colors.white
+                                : const Color(0xFF0F172A),
+                          ),
+                        ),
+                        const SizedBox(height: 1),
+                        Text(
+                          copy.accessionNumber,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: 9.5,
+                            color: isDark
+                                ? const Color(0xFF94A3B8)
+                                : const Color(0xFF64748B),
+                          ),
+                        ),
+                        if (copy.borrowerName != null) ...[
+                          const SizedBox(height: 2),
+                          Text(
+                            copy.borrowerName!,
+                            style: const TextStyle(
+                                fontSize: 9,
+                                color: Color(0xFF3B82F6),
+                                fontWeight: FontWeight.w500),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ],
+                      ],
+                    ),
+                    Text(
+                      copy.location ??
+                          '${copy.rack ?? "Rack A"} - ${copy.shelf ?? "Shelf 1"}',
+                      style: TextStyle(
+                        fontSize: 10.5,
+                        color: isDark
+                            ? const Color(0xFFCBD5E1)
+                            : const Color(0xFF334155),
+                      ),
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    Align(
+                      alignment: Alignment.centerLeft,
+                      child:
+                          _buildStatusPill(copy.status, statusColor, isDark),
+                    ),
+                    if (isLibraryAdmin)
+                      FittedBox(
+                        fit: BoxFit.scaleDown,
+                        alignment: Alignment.centerRight,
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.end,
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Tooltip(
+                              message: 'Edit Copy',
+                              child: InkWell(
+                                borderRadius: BorderRadius.circular(4),
+                                onTap: () {
+                                  showDialog(
+                                    context: context,
+                                    builder: (_) =>
+                                        EditCopyDialog(book: book, copy: copy),
+                                  );
+                                },
+                                child: Padding(
+                                  padding: const EdgeInsets.all(2),
+                                  child: Icon(
+                                    Icons.edit_outlined,
+                                    size: 14,
                                     color: isDark
                                         ? const Color(0xFF94A3B8)
                                         : const Color(0xFF64748B),
                                   ),
                                 ),
-                                if (copy.borrowerName != null) ...[
-                                  const SizedBox(height: 2),
-                                  Text(
-                                    copy.borrowerName!,
-                                    style: const TextStyle(
-                                        fontSize: 9,
-                                        color: Color(0xFF3B82F6),
-                                        fontWeight: FontWeight.w500),
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                  ),
-                                ],
-                              ],
-                            ),
-                          ),
-
-                          // Location (flex: 26)
-                          Expanded(
-                            flex: 26,
-                            child: Text(
-                              copy.location ??
-                                  '${copy.rack ?? "Rack A"} - ${copy.shelf ?? "Shelf 1"}',
-                              style: TextStyle(
-                                fontSize: 10.5,
-                                color: isDark
-                                    ? const Color(0xFFCBD5E1)
-                                    : const Color(0xFF334155),
                               ),
-                              maxLines: 2,
-                              overflow: TextOverflow.ellipsis,
                             ),
-                          ),
-
-                          // Status (flex: 22)
-                          Expanded(
-                            flex: 22,
-                            child: Align(
-                              alignment: Alignment.centerLeft,
-                              child: _buildStatusPill(
-                                  copy.status, statusColor, isDark),
-                            ),
-                          ),
-
-                          // Actions - Zero Overflow Custom Action Icons
-                          if (isLibraryAdmin)
-                            SizedBox(
-                              width: 60,
-                              child: FittedBox(
-                                fit: BoxFit.scaleDown,
-                                alignment: Alignment.centerRight,
-                                child: Row(
-                                  mainAxisAlignment: MainAxisAlignment.end,
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    // Edit Copy
-                                    Tooltip(
-                                      message: 'Edit Copy',
-                                      child: InkWell(
-                                        borderRadius: BorderRadius.circular(4),
-                                        onTap: () {
-                                          showDialog(
-                                            context: context,
-                                            builder: (_) => EditCopyDialog(
-                                                book: book, copy: copy),
-                                          );
-                                        },
-                                        child: Padding(
-                                          padding: const EdgeInsets.all(2),
-                                          child: Icon(
-                                            Icons.edit_outlined,
-                                            size: 14,
-                                            color: isDark
-                                                ? const Color(0xFF94A3B8)
-                                                : const Color(0xFF64748B),
-                                          ),
-                                        ),
-                                      ),
+                            const SizedBox(width: 2),
+                            Tooltip(
+                              message: 'Print Barcode',
+                              child: InkWell(
+                                borderRadius: BorderRadius.circular(4),
+                                onTap: () {
+                                  showDialog(
+                                    context: context,
+                                    builder: (_) => BarcodeQrDialog(
+                                      title:
+                                          '${book.title} (Copy #${copy.copyNumber})',
+                                      isbn: book.displayIsbn,
+                                      barcode: copy.barcode,
+                                      accessionNumber: copy.accessionNumber,
                                     ),
-                                    const SizedBox(width: 2),
-
-                                    // Print Barcode / QR Label
-                                    Tooltip(
-                                      message: 'Print Barcode',
-                                      child: InkWell(
-                                        borderRadius: BorderRadius.circular(4),
-                                        onTap: () {
-                                          showDialog(
-                                            context: context,
-                                            builder: (_) => BarcodeQrDialog(
-                                              title:
-                                                  '${book.title} (Copy #${copy.copyNumber})',
-                                              isbn: book.displayIsbn,
-                                              barcode: copy.barcode,
-                                              accessionNumber:
-                                                  copy.accessionNumber,
-                                            ),
-                                          );
-                                        },
-                                        child: const Padding(
-                                          padding: EdgeInsets.all(2),
-                                          child: Icon(
-                                            Icons.qr_code_rounded,
-                                            size: 14,
-                                            color: Color(0xFF3B82F6),
-                                          ),
-                                        ),
-                                      ),
-                                    ),
-                                    const SizedBox(width: 2),
-
-                                    // Delete / Archive Copy
-                                    Tooltip(
-                                      message: 'Delete Copy',
-                                      child: InkWell(
-                                        borderRadius: BorderRadius.circular(4),
-                                        onTap: () => _confirmDeleteCopy(
-                                            context, book, copy, notifier),
-                                        child: const Padding(
-                                          padding: EdgeInsets.all(2),
-                                          child: Icon(
-                                            Icons.delete_outline_rounded,
-                                            size: 14,
-                                            color: Color(0xFFEF4444),
-                                          ),
-                                        ),
-                                      ),
-                                    ),
-                                  ],
+                                  );
+                                },
+                                child: const Padding(
+                                  padding: EdgeInsets.all(2),
+                                  child: Icon(
+                                    Icons.qr_code_rounded,
+                                    size: 14,
+                                    color: Color(0xFF3B82F6),
+                                  ),
                                 ),
                               ),
                             ),
-                        ],
+                            const SizedBox(width: 2),
+                            Tooltip(
+                              message: 'Delete Copy',
+                              child: InkWell(
+                                borderRadius: BorderRadius.circular(4),
+                                onTap: () => _confirmDeleteCopy(
+                                    context, book, copy, notifier),
+                                child: const Padding(
+                                  padding: EdgeInsets.all(2),
+                                  child: Icon(
+                                    Icons.delete_outline_rounded,
+                                    size: 14,
+                                    color: Color(0xFFEF4444),
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
                       ),
-                    );
-                  },
-                ),
-              ],
+                  ];
+                },
+              ),
             ),
           ),
       ],

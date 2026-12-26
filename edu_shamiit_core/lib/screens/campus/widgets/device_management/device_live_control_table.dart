@@ -3,6 +3,7 @@ import '../../models/device_management_models.dart';
 import '../common/campus_pagination_bar.dart';
 
 import 'package:edu_shamiit_core/services/system_lookup_service.dart';
+import 'package:edu_shamiit_core/widgets/resizable_table.dart';
 /// Lightweight, high-performance interactive level bar for table cells.
 /// Replaces Material Slider to completely eliminate gesture arena collisions,
 /// overlay entry leaks, and "child.owner == owner" assertions in scrollable tables.
@@ -438,41 +439,158 @@ class DeviceLiveControlTable extends StatelessWidget {
                           ],
                         ),
                       )
-                    : LayoutBuilder(
-                        builder: (context, constraints) {
-                          final tableWidth = (constraints.maxWidth.isFinite &&
-                                  constraints.maxWidth > 980)
-                              ? constraints.maxWidth
-                              : 980.0;
-                          return SingleChildScrollView(
-                            scrollDirection: Axis.vertical,
-                            child: SingleChildScrollView(
-                              scrollDirection: Axis.horizontal,
-                              child: SizedBox(
-                                width: tableWidth,
-                                child: Column(
-                                  crossAxisAlignment:
-                                      CrossAxisAlignment.stretch,
-                                  children: [
-                                    // Table Header Row with dynamic database sorting
-                                    _buildTableHeader(
-                                        context, isDark, isAllSelected),
-                                    const Divider(
-                                        height: 1, color: Color(0xFFE2E8F0)),
-
-                                    // Table Data Rows
-                                    ...devices.map((d) {
-                                      final isSelected =
-                                          selectedDeviceIds.contains(d.id);
-                                      return _buildDeviceRow(
-                                          context, d, isSelected, isDark);
-                                    }),
-                                  ],
+                    : SingleChildScrollView(
+                        child: ResizableFlexTable(
+                          storageKey: 'device_live_control_table',
+                          headerHeight: 38,
+                          leadingWidth: 44,
+                          headerColor: isDark
+                              ? const Color(0xFF0F172A)
+                              : const Color(0xFFF8FAFC),
+                          divider: const Divider(
+                              height: 1, color: Color(0xFFE2E8F0)),
+                          leadingHeader: Center(
+                            child: Checkbox(
+                              value: isAllSelected,
+                              onChanged: (val) =>
+                                  onToggleSelectAll(val ?? false),
+                            ),
+                          ),
+                          leadingCellBuilder: (context, idx) {
+                            final d = devices[idx];
+                            final isSelected =
+                                selectedDeviceIds.contains(d.id);
+                            return Center(
+                              child: Checkbox(
+                                key: ValueKey('chk_${d.id}'),
+                                value: isSelected,
+                                onChanged: (_) => onToggleSelect(d.id),
+                              ),
+                            );
+                          },
+                          columns: const [
+                            ResizableFlexColumn(key: 'name', flex: 16, initialWidth: 170, minWidth: 110),
+                            ResizableFlexColumn(key: 'type', flex: 10, initialWidth: 110, minWidth: 76),
+                            ResizableFlexColumn(key: 'location', flex: 18, initialWidth: 190, minWidth: 110),
+                            ResizableFlexColumn(key: 'status', flex: 10, initialWidth: 100, minWidth: 76),
+                            ResizableFlexColumn(key: 'controls', flex: 28, initialWidth: 280, minWidth: 160),
+                            ResizableFlexColumn(key: 'actions', flex: 6, initialWidth: 64, minWidth: 54, resizable: false),
+                          ],
+                          headerCellsBuilder: (context, widths) => [
+                            _buildSortableHeaderCell(
+                              label: 'Device Name',
+                              columnKey: 'device_name',
+                              isDark: isDark,
+                            ),
+                            _buildSortableHeaderCell(
+                              label: 'Type',
+                              columnKey: 'type_name',
+                              isDark: isDark,
+                            ),
+                            _buildSortableHeaderCell(
+                              label: 'Location (Building > Floor > Room)',
+                              columnKey: 'location_path',
+                              isDark: isDark,
+                            ),
+                            _buildSortableHeaderCell(
+                              label: 'Status',
+                              columnKey: 'is_online',
+                              isDark: isDark,
+                            ),
+                            Text(
+                              'Control / Current State',
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontSize: 11.5,
+                                fontWeight: FontWeight.w700,
+                                color: isDark
+                                    ? const Color(0xFF94A3B8)
+                                    : const Color(0xFF475569),
+                              ),
+                            ),
+                            SizedBox(
+                              width: double.infinity,
+                              child: Text(
+                                'Actions',
+                                overflow: TextOverflow.ellipsis,
+                                textAlign: TextAlign.center,
+                                style: TextStyle(
+                                  fontSize: 11.5,
+                                  fontWeight: FontWeight.w700,
+                                  color: isDark
+                                      ? const Color(0xFF94A3B8)
+                                      : const Color(0xFF475569),
                                 ),
                               ),
                             ),
-                          );
-                        },
+                          ],
+                          rowCount: devices.length,
+                          rowWrapper: (context, idx, rowWidget) {
+                            final d = devices[idx];
+                            final isSelected =
+                                selectedDeviceIds.contains(d.id);
+                            final rowBg = isSelected
+                                ? (isDark
+                                    ? const Color(0xFF1E3A8A)
+                                        .withValues(alpha: 0.3)
+                                    : const Color(0xFFEFF6FF))
+                                : (isDark
+                                    ? const Color(0xFF1E293B)
+                                    : Colors.white);
+                            return Container(
+                              key: ValueKey('row_${d.id}'),
+                              padding: const EdgeInsets.symmetric(vertical: 6),
+                              decoration: BoxDecoration(
+                                color: rowBg,
+                                border: Border(
+                                  bottom: BorderSide(
+                                    color: isDark
+                                        ? const Color(0xFF334155)
+                                        : const Color(0xFFF1F5F9),
+                                    width: 1,
+                                  ),
+                                ),
+                              ),
+                              child: rowWidget,
+                            );
+                          },
+                          rowCellsBuilder: (context, idx, widths) {
+                            final d = devices[idx];
+                            return [
+                              InkWell(
+                                onTap: () => onInspectDevice(d),
+                                borderRadius: BorderRadius.circular(4),
+                                child: _buildDeviceNameCell(d, isDark),
+                              ),
+                              Text(
+                                d.typeName,
+                                style: TextStyle(
+                                  fontSize: 11.5,
+                                  color: isDark
+                                      ? const Color(0xFFCBD5E1)
+                                      : const Color(0xFF334155),
+                                ),
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                              Text(
+                                d.locationDisplay,
+                                style: TextStyle(
+                                  fontSize: 11.5,
+                                  color: isDark
+                                      ? const Color(0xFF94A3B8)
+                                      : const Color(0xFF64748B),
+                                ),
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                              Align(
+                                alignment: Alignment.centerLeft,
+                                child: _buildStatusBadge(d.isOnline),
+                              ),
+                              _buildCapabilityControls(context, d, isDark),
+                              Center(child: _buildActionsMenu(d)),
+                            ];
+                          },
+                        ),
                       ),
           ),
 

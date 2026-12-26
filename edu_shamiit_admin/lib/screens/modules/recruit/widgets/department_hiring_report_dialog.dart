@@ -2,6 +2,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:edu_shamiit_core/theme/responsive_dialog_padding.dart';
+import 'package:edu_shamiit_core/widgets/resizable_table.dart';
 import '../../../../core/file_download_helper.dart';
 import 'stage_details_dialog.dart';
 
@@ -391,88 +392,107 @@ class _DepartmentHiringReportDialogState
             ),
             const SizedBox(height: 16),
 
-            // Department Table Header
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-              decoration: BoxDecoration(
-                color:
-                    isDark ? const Color(0xFF1E293B) : const Color(0xFFF1F5F9),
-                borderRadius: BorderRadius.circular(8),
-              ),
-              child: const Row(
-                children: [
-                  Expanded(
-                      flex: 28,
-                      child: Text('Department',
-                          style: TextStyle(
-                              fontSize: 12,
-                              fontWeight: FontWeight.bold,
-                              color: Color(0xFF475569)))),
-                  Expanded(
-                      flex: 12,
+            // Department Resizable Table
+            Expanded(
+              child: SingleChildScrollView(
+                child: ResizableFlexTable(
+                  storageKey: 'dept_hiring_report_table',
+                  headerHeight: 40,
+                  headerColor: isDark
+                      ? const Color(0xFF1E293B)
+                      : const Color(0xFFF1F5F9),
+                  divider: const Divider(height: 1, color: Color(0xFFE2E8F0)),
+                  columns: const [
+                    ResizableFlexColumn(key: 'department', flex: 28, initialWidth: 220, minWidth: 130),
+                    ResizableFlexColumn(key: 'vacancies', flex: 12, initialWidth: 96, minWidth: 72),
+                    ResizableFlexColumn(key: 'hired', flex: 12, initialWidth: 84, minWidth: 64),
+                    ResizableFlexColumn(key: 'applicants', flex: 14, initialWidth: 100, minWidth: 76),
+                    ResizableFlexColumn(key: 'share', flex: 14, initialWidth: 108, minWidth: 80),
+                    ResizableFlexColumn(key: 'fulfillment', flex: 20, initialWidth: 150, minWidth: 100),
+                    ResizableFlexColumn(key: 'status', flex: 14, initialWidth: 108, minWidth: 80),
+                    ResizableFlexColumn(key: 'action', flex: 16, initialWidth: 126, minWidth: 96, resizable: false),
+                  ],
+                  headerCellsBuilder: (context, widths) => const [
+                    Text('Department',
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.bold,
+                            color: Color(0xFF475569))),
+                    SizedBox(
+                      width: double.infinity,
                       child: Text('Vacancies',
                           textAlign: TextAlign.center,
+                          overflow: TextOverflow.ellipsis,
                           style: TextStyle(
                               fontSize: 12,
                               fontWeight: FontWeight.bold,
-                              color: Color(0xFF475569)))),
-                  Expanded(
-                      flex: 12,
+                              color: Color(0xFF475569))),
+                    ),
+                    SizedBox(
+                      width: double.infinity,
                       child: Text('Hired',
                           textAlign: TextAlign.center,
+                          overflow: TextOverflow.ellipsis,
                           style: TextStyle(
                               fontSize: 12,
                               fontWeight: FontWeight.bold,
-                              color: Color(0xFF475569)))),
-                  Expanded(
-                      flex: 14,
+                              color: Color(0xFF475569))),
+                    ),
+                    SizedBox(
+                      width: double.infinity,
                       child: Text('Applicants',
                           textAlign: TextAlign.center,
+                          overflow: TextOverflow.ellipsis,
                           style: TextStyle(
                               fontSize: 12,
                               fontWeight: FontWeight.bold,
-                              color: Color(0xFF475569)))),
-                  Expanded(
-                      flex: 14,
+                              color: Color(0xFF475569))),
+                    ),
+                    SizedBox(
+                      width: double.infinity,
                       child: Text('Hiring Share',
                           textAlign: TextAlign.center,
+                          overflow: TextOverflow.ellipsis,
                           style: TextStyle(
                               fontSize: 12,
                               fontWeight: FontWeight.bold,
-                              color: Color(0xFF475569)))),
-                  Expanded(
-                      flex: 20,
+                              color: Color(0xFF475569))),
+                    ),
+                    SizedBox(
+                      width: double.infinity,
                       child: Text('Fulfillment',
                           textAlign: TextAlign.center,
+                          overflow: TextOverflow.ellipsis,
                           style: TextStyle(
                               fontSize: 12,
                               fontWeight: FontWeight.bold,
-                              color: Color(0xFF475569)))),
-                  Expanded(
-                      flex: 14,
+                              color: Color(0xFF475569))),
+                    ),
+                    SizedBox(
+                      width: double.infinity,
                       child: Text('Status',
                           textAlign: TextAlign.center,
+                          overflow: TextOverflow.ellipsis,
                           style: TextStyle(
                               fontSize: 12,
                               fontWeight: FontWeight.bold,
-                              color: Color(0xFF475569)))),
-                  Expanded(
-                      flex: 16,
+                              color: Color(0xFF475569))),
+                    ),
+                    SizedBox(
+                      width: double.infinity,
                       child: Text('Action',
                           textAlign: TextAlign.end,
+                          overflow: TextOverflow.ellipsis,
                           style: TextStyle(
                               fontSize: 12,
                               fontWeight: FontWeight.bold,
-                              color: Color(0xFF475569)))),
-                ],
-              ),
-            ),
-            const SizedBox(height: 8),
-
-            // Department Table Rows
-            Expanded(
-              child: filteredDepts.isEmpty
-                  ? Center(
+                              color: Color(0xFF475569))),
+                    ),
+                  ],
+                  emptyState: Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 48),
+                    child: Center(
                       child: Column(
                         mainAxisSize: MainAxisSize.min,
                         children: [
@@ -483,228 +503,187 @@ class _DepartmentHiringReportDialogState
                               style: const TextStyle(color: Color(0xFF64748B))),
                         ],
                       ),
-                    )
-                  : ListView.separated(
-                      itemCount: filteredDepts.length,
-                      separatorBuilder: (ctx, i) =>
-                          const Divider(height: 1, color: Color(0xFFE2E8F0)),
-                      itemBuilder: (ctx, idx) {
-                        final d = filteredDepts[idx];
-                        final name = d['name'] as String;
-                        final vac = d['vacancies'] as int;
-                        final hired = d['hired'] as int;
-                        final applicants = d['applicants'] as int;
-                        final share = d['share_pct'] as double;
-                        final fulfillment = d['fulfillment_pct'] as double;
-                        final status = d['status'] as String;
-                        final deptColor = _getDepartmentColor(idx);
-
-                        Color statusColor;
-                        Color statusBg;
-                        if (status == 'Completed') {
-                          statusColor = const Color(0xFF16A34A);
-                          statusBg = const Color(0xFFDCFCE7);
-                        } else if (status == 'Pending') {
-                          statusColor = const Color(0xFFD97706);
-                          statusBg = const Color(0xFFFEF3C7);
-                        } else {
-                          statusColor = Theme.of(context).colorScheme.primary;
-                          statusBg = const Color(0xFFEEF2FF);
-                        }
-
-                        return Padding(
-                          padding: const EdgeInsets.symmetric(
-                              horizontal: 16, vertical: 12),
-                          child: Row(
-                            children: [
-                              // Department Name + Icon
-                              Expanded(
-                                flex: 28,
-                                child: Row(
-                                  children: [
-                                    Container(
-                                      padding: const EdgeInsets.all(7),
-                                      decoration: BoxDecoration(
-                                        color: deptColor.withValues(alpha: 0.1),
-                                        borderRadius: BorderRadius.circular(6),
-                                      ),
-                                      child: Icon(_getDepartmentIcon(name),
-                                          size: 16, color: deptColor),
-                                    ),
-                                    const SizedBox(width: 10),
-                                    Expanded(
-                                      child: Text(
-                                        name,
-                                        style: TextStyle(
-                                          fontSize: 13,
-                                          fontWeight: FontWeight.w600,
-                                          color: isDark
-                                              ? Colors.white
-                                              : const Color(0xFF1E293B),
-                                        ),
-                                        overflow: TextOverflow.ellipsis,
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-
-                              // Vacancies
-                              Expanded(
-                                flex: 12,
-                                child: Text(
-                                  '$vac',
-                                  textAlign: TextAlign.center,
-                                  style: TextStyle(
-                                      fontSize: 13,
-                                      fontWeight: FontWeight.w600,
-                                      color: isDark
-                                          ? Colors.white70
-                                          : const Color(0xFF334155)),
-                                ),
-                              ),
-
-                              // Hired
-                              Expanded(
-                                flex: 12,
-                                child: Text(
-                                  '$hired',
-                                  textAlign: TextAlign.center,
-                                  style: const TextStyle(
-                                      fontSize: 13,
-                                      fontWeight: FontWeight.bold,
-                                      color: Color(0xFF10B981)),
-                                ),
-                              ),
-
-                              // Active Applicants
-                              Expanded(
-                                flex: 14,
-                                child: Text(
-                                  '$applicants',
-                                  textAlign: TextAlign.center,
-                                  style: TextStyle(
-                                      fontSize: 13,
-                                      color: isDark
-                                          ? const Color(0xFF94A3B8)
-                                          : const Color(0xFF64748B)),
-                                ),
-                              ),
-
-                              // Hiring Share
-                              Expanded(
-                                flex: 14,
-                                child: Text(
-                                  '${share.toStringAsFixed(1)}%',
-                                  textAlign: TextAlign.center,
-                                  style: TextStyle(
-                                      fontSize: 12,
-                                      fontWeight: FontWeight.w600,
-                                      color: isDark
-                                          ? const Color(0xFFCBD5E1)
-                                          : const Color(0xFF475569)),
-                                ),
-                              ),
-
-                              // Fulfillment Progress
-                              Expanded(
-                                flex: 20,
-                                child: Padding(
-                                  padding:
-                                      const EdgeInsets.symmetric(horizontal: 8),
-                                  child: Column(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.start,
-                                    mainAxisSize: MainAxisSize.min,
-                                    children: [
-                                      Text(
-                                        '${fulfillment.toStringAsFixed(1)}%',
-                                        style: TextStyle(
-                                            fontSize: 11,
-                                            fontWeight: FontWeight.bold,
-                                            color: deptColor),
-                                      ),
-                                      const SizedBox(height: 3),
-                                      ClipRRect(
-                                        borderRadius: BorderRadius.circular(3),
-                                        child: LinearProgressIndicator(
-                                          value: (fulfillment / 100.0)
-                                              .clamp(0.0, 1.0),
-                                          backgroundColor: isDark
-                                              ? const Color(0xFF334155)
-                                              : const Color(0xFFE2E8F0),
-                                          valueColor:
-                                              AlwaysStoppedAnimation<Color>(
-                                                  deptColor),
-                                          minHeight: 5,
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                              ),
-
-                              // Status Badge
-                              Expanded(
-                                flex: 14,
-                                child: Center(
-                                  child: Container(
-                                    padding: const EdgeInsets.symmetric(
-                                        horizontal: 8, vertical: 3),
-                                    decoration: BoxDecoration(
-                                      color: statusBg,
-                                      borderRadius: BorderRadius.circular(12),
-                                    ),
-                                    child: Text(
-                                      status,
-                                      style: TextStyle(
-                                          fontSize: 10,
-                                          fontWeight: FontWeight.bold,
-                                          color: statusColor),
-                                    ),
-                                  ),
-                                ),
-                              ),
-
-                              // Action: View Candidates
-                              Expanded(
-                                flex: 16,
-                                child: Align(
-                                  alignment: Alignment.centerRight,
-                                  child: TextButton(
-                                    onPressed: () {
-                                      Navigator.pop(context);
-                                      showDialog(
-                                        context: context,
-                                        barrierDismissible: true,
-                                        builder: (c) => StageDetailsDialog(
-                                          stage: 'All',
-                                          initialDepartment: name,
-                                          candidateCount: applicants,
-                                          onDataChanged:
-                                              widget.onDataChanged ?? () {},
-                                        ),
-                                      );
-                                    },
-                                    style: TextButton.styleFrom(
-                                      foregroundColor:
-                                          Theme.of(context).colorScheme.primary,
-                                      padding: const EdgeInsets.symmetric(
-                                          horizontal: 8, vertical: 4),
-                                      minimumSize: const Size(0, 28),
-                                    ),
-                                    child: const Text('Candidates →',
-                                        style: TextStyle(
-                                            fontSize: 12,
-                                            fontWeight: FontWeight.w600)),
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                        );
-                      },
                     ),
+                  ),
+                  rowCount: filteredDepts.length,
+                  rowWrapper: (ctx, idx, rowWidget) => Container(
+                    padding: const EdgeInsets.symmetric(vertical: 12),
+                    decoration: const BoxDecoration(
+                      border: Border(
+                        bottom: BorderSide(color: Color(0xFFE2E8F0)),
+                      ),
+                    ),
+                    child: rowWidget,
+                  ),
+                  rowCellsBuilder: (ctx, idx, widths) {
+                    final d = filteredDepts[idx];
+                    final name = d['name'] as String;
+                    final vac = d['vacancies'] as int;
+                    final hired = d['hired'] as int;
+                    final applicants = d['applicants'] as int;
+                    final share = d['share_pct'] as double;
+                    final fulfillment = d['fulfillment_pct'] as double;
+                    final status = d['status'] as String;
+                    final deptColor = _getDepartmentColor(idx);
+
+                    Color statusColor;
+                    Color statusBg;
+                    if (status == 'Completed') {
+                      statusColor = const Color(0xFF16A34A);
+                      statusBg = const Color(0xFFDCFCE7);
+                    } else if (status == 'Pending') {
+                      statusColor = const Color(0xFFD97706);
+                      statusBg = const Color(0xFFFEF3C7);
+                    } else {
+                      statusColor = Theme.of(context).colorScheme.primary;
+                      statusBg = const Color(0xFFEEF2FF);
+                    }
+
+                    return [
+                      Row(
+                        children: [
+                          Container(
+                            padding: const EdgeInsets.all(7),
+                            decoration: BoxDecoration(
+                              color: deptColor.withValues(alpha: 0.1),
+                              borderRadius: BorderRadius.circular(6),
+                            ),
+                            child: Icon(_getDepartmentIcon(name),
+                                size: 16, color: deptColor),
+                          ),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: Text(
+                              name,
+                              style: TextStyle(
+                                fontSize: 13,
+                                fontWeight: FontWeight.w600,
+                                color: isDark
+                                    ? Colors.white
+                                    : const Color(0xFF1E293B),
+                              ),
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                        ],
+                      ),
+                      Text(
+                        '$vac',
+                        textAlign: TextAlign.center,
+                        style: TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w600,
+                            color: isDark
+                                ? Colors.white70
+                                : const Color(0xFF334155)),
+                      ),
+                      Text(
+                        '$hired',
+                        textAlign: TextAlign.center,
+                        style: const TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.bold,
+                            color: Color(0xFF10B981)),
+                      ),
+                      Text(
+                        '$applicants',
+                        textAlign: TextAlign.center,
+                        style: TextStyle(
+                            fontSize: 13,
+                            color: isDark
+                                ? const Color(0xFF94A3B8)
+                                : const Color(0xFF64748B)),
+                      ),
+                      Text(
+                        '${share.toStringAsFixed(1)}%',
+                        textAlign: TextAlign.center,
+                        style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
+                            color: isDark
+                                ? const Color(0xFFCBD5E1)
+                                : const Color(0xFF475569)),
+                      ),
+                      Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 4),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(
+                              '${fulfillment.toStringAsFixed(1)}%',
+                              style: TextStyle(
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.bold,
+                                  color: deptColor),
+                            ),
+                            const SizedBox(height: 3),
+                            ClipRRect(
+                              borderRadius: BorderRadius.circular(3),
+                              child: LinearProgressIndicator(
+                                value: (fulfillment / 100.0).clamp(0.0, 1.0),
+                                backgroundColor: isDark
+                                    ? const Color(0xFF334155)
+                                    : const Color(0xFFE2E8F0),
+                                valueColor:
+                                    AlwaysStoppedAnimation<Color>(deptColor),
+                                minHeight: 5,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      Center(
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 8, vertical: 3),
+                          decoration: BoxDecoration(
+                            color: statusBg,
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                          child: Text(
+                            status,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                                fontSize: 10,
+                                fontWeight: FontWeight.bold,
+                                color: statusColor),
+                          ),
+                        ),
+                      ),
+                      Align(
+                        alignment: Alignment.centerRight,
+                        child: TextButton(
+                          onPressed: () {
+                            Navigator.pop(context);
+                            showDialog(
+                              context: context,
+                              barrierDismissible: true,
+                              builder: (c) => StageDetailsDialog(
+                                stage: 'All',
+                                initialDepartment: name,
+                                candidateCount: applicants,
+                                onDataChanged: widget.onDataChanged ?? () {},
+                              ),
+                            );
+                          },
+                          style: TextButton.styleFrom(
+                            foregroundColor:
+                                Theme.of(context).colorScheme.primary,
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 8, vertical: 4),
+                            minimumSize: const Size(0, 28),
+                          ),
+                          child: const Text('Candidates →',
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                  fontSize: 12, fontWeight: FontWeight.w600)),
+                        ),
+                      ),
+                    ];
+                  },
+                ),
+              ),
             ),
           ],
         ),

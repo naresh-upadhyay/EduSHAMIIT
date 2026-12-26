@@ -1,8 +1,8 @@
 import 'dart:math' as math;
 import 'package:edu_shamiit_core/widgets/dropdowns/dropdowns.dart';
+import 'package:edu_shamiit_core/widgets/resizable_table.dart';
 import 'package:edu_shamiit_core/widgets/pagination/app_pagination_bar.dart';
 import 'package:edu_shamiit_core/utils/download_helper.dart';
-import 'package:edu_shamiit_core/theme/app_scroll_behavior.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../providers/auth_provider.dart';
@@ -1252,388 +1252,259 @@ class _RecordingsTabState extends ConsumerState<RecordingsTab> {
               ),
             ),
           ] else ...[
-            // Scrollable Table Area with Responsive Dynamic Width & Scrollbar
-            LayoutBuilder(
-              builder: (context, tableConstraints) {
-                const minTableWidth = 1095.0;
-                final tableWidth =
-                    math.max(tableConstraints.maxWidth, minTableWidth);
-                final extraWidth = math.max(0.0, tableWidth - minTableWidth);
-                final titleWidth = 210.0 + extraWidth;
-
-                return DesktopHorizontalScrollbar(
-                  controller: _tableScrollController,
-                  child: SingleChildScrollView(
-                    controller: _tableScrollController,
-                    scrollDirection: Axis.horizontal,
-                    child: SizedBox(
-                      width: tableWidth,
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          // Table Header
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                                horizontal: 16, vertical: 8),
-                            color: headerRowBg,
-                            child: Row(
-                              children: [
-                                SizedBox(
-                                  width: 24,
-                                  child: InkWell(
-                                    onTap: () {
-                                      setState(() {
-                                        final allVisibleSelected =
-                                            filteredRecordings.isNotEmpty &&
-                                                filteredRecordings.every((r) =>
-                                                    _selectedIds
-                                                        .contains(r.id));
-                                        if (allVisibleSelected) {
-                                          for (final r in filteredRecordings) {
-                                            _selectedIds.remove(r.id);
-                                          }
-                                        } else {
-                                          for (final r in filteredRecordings) {
-                                            _selectedIds.add(r.id);
-                                          }
-                                        }
-                                      });
-                                    },
-                                    child: Icon(
-                                      (filteredRecordings.isNotEmpty &&
-                                              filteredRecordings.every((r) =>
-                                                  _selectedIds.contains(r.id)))
-                                          ? Icons.check_box_rounded
-                                          : Icons.check_box_outline_blank,
-                                      size: 16,
-                                      color: (filteredRecordings.isNotEmpty &&
-                                              filteredRecordings.every((r) =>
-                                                  _selectedIds.contains(r.id)))
-                                          ? const Color(0xFF3B82F6)
-                                          : textSecondary,
-                                    ),
-                                  ),
-                                ),
-                                const SizedBox(width: 8),
-                                SizedBox(
-                                    width: titleWidth,
-                                    child: _buildSortableRecHeader(
-                                        'Recording Title', 'title', state)),
-                                const SizedBox(width: 8),
-                                SizedBox(
-                                    width: 95,
-                                    child: _buildSortableRecHeader(
-                                        'Class / Section',
-                                        'class_section',
-                                        state)),
-                                const SizedBox(width: 8),
-                                SizedBox(
-                                    width: 100,
-                                    child: _buildSortableRecHeader(
-                                        'Subject', 'subject_name', state)),
-                                const SizedBox(width: 8),
-                                SizedBox(
-                                    width: 130,
-                                    child: _buildSortableRecHeader(
-                                        'Date & Time', 'created_at', state)),
-                                const SizedBox(width: 8),
-                                SizedBox(
-                                    width: 65,
-                                    child: _buildSortableRecHeader(
-                                        'Duration', 'duration', state)),
-                                const SizedBox(width: 8),
-                                SizedBox(
-                                    width: 50,
-                                    child: _buildSortableRecHeader(
-                                        'Views', 'views', state)),
-                                const SizedBox(width: 8),
-                                SizedBox(
-                                    width: 60,
-                                    child: _buildSortableRecHeader(
-                                        'Size', 'file_size', state)),
-                                const SizedBox(width: 8),
-                                SizedBox(
-                                    width: 90,
-                                    child: _buildSortableRecHeader(
-                                        'Audience', 'visibility', state)),
-                                const SizedBox(width: 8),
-                                SizedBox(
-                                    width: 70,
-                                    child: _buildSortableRecHeader(
-                                        'Status', 'status', state)),
-                                const SizedBox(width: 8),
-                                SizedBox(
-                                    width: 65,
-                                    child: Text('Actions',
-                                        textAlign: TextAlign.right,
-                                        style: TextStyle(
-                                            fontSize: 11,
-                                            fontWeight: FontWeight.bold,
-                                            color: textSecondary))),
-                              ],
-                            ),
-                          ),
-                          Divider(height: 1, color: cardBorder),
-
-                          // Table Rows
-                          ListView.separated(
-                            shrinkWrap: true,
-                            physics: const NeverScrollableScrollPhysics(),
-                            itemCount: filteredRecordings.length,
-                            separatorBuilder: (_, __) =>
-                                Divider(height: 1, color: cardDivider),
-                            itemBuilder: (context, index) {
-                              final rec = filteredRecordings[index];
-                              final isSelected = currentSelected?.id == rec.id;
-
-                              return InkWell(
-                                onTap: () {
-                                  setState(() => _selectedRecording = rec);
-                                },
-                                child: Container(
-                                  color: isSelected
-                                      ? selectedRowBg
-                                      : Colors.transparent,
-                                  padding: const EdgeInsets.symmetric(
-                                      horizontal: 16, vertical: 10),
-                                  child: Row(
-                                    children: [
-                                      SizedBox(
-                                        width: 24,
-                                        child: InkWell(
-                                          onTap: () {
-                                            setState(() {
-                                              if (_selectedIds
-                                                  .contains(rec.id)) {
-                                                _selectedIds.remove(rec.id);
-                                              } else {
-                                                _selectedIds.add(rec.id);
-                                              }
-                                            });
-                                          },
-                                          child: Icon(
-                                            _selectedIds.contains(rec.id)
-                                                ? Icons.check_box_rounded
-                                                : Icons.check_box_outline_blank,
-                                            size: 16,
-                                            color: _selectedIds.contains(rec.id)
-                                                ? const Color(0xFF3B82F6)
-                                                : (isDark
-                                                    ? const Color(0xFF475569)
-                                                    : const Color(0xFFCBD5E1)),
-                                          ),
-                                        ),
-                                      ),
-                                      const SizedBox(width: 8),
-                                      // Title with Play Icon
-                                      SizedBox(
-                                        width: titleWidth,
-                                        child: Row(
-                                          children: [
-                                            Icon(Icons.play_circle_fill_rounded,
-                                                size: 16,
-                                                color: Theme.of(context)
-                                                    .colorScheme
-                                                    .primary),
-                                            const SizedBox(width: 6),
-                                            Expanded(
-                                              child: Text(
-                                                rec.title,
-                                                style: TextStyle(
-                                                    fontSize: 12,
-                                                    fontWeight: FontWeight.w600,
-                                                    color: textPrimary),
-                                                overflow: TextOverflow.ellipsis,
-                                              ),
-                                            ),
-                                          ],
-                                        ),
-                                      ),
-                                      const SizedBox(width: 8),
-                                      SizedBox(
-                                          width: 95,
-                                          child: Text(rec.classSection,
-                                              style: TextStyle(
-                                                  fontSize: 11,
-                                                  color: textSecondary),
-                                              overflow: TextOverflow.ellipsis)),
-                                      const SizedBox(width: 8),
-                                      SizedBox(
-                                          width: 100,
-                                          child: Text(rec.subjectName,
-                                              style: TextStyle(
-                                                  fontSize: 11,
-                                                  color: textSecondary),
-                                              overflow: TextOverflow.ellipsis)),
-                                      const SizedBox(width: 8),
-                                      SizedBox(
-                                        width: 130,
-                                        child: Text(
-                                          rec.dateTimeStr,
-                                          style: TextStyle(
-                                              fontSize: 10,
-                                              color: textSecondary),
-                                          overflow: TextOverflow.ellipsis,
-                                        ),
-                                      ),
-                                      const SizedBox(width: 8),
-                                      SizedBox(
-                                          width: 65,
-                                          child: Text(rec.durationStr,
-                                              style: TextStyle(
-                                                  fontSize: 11,
-                                                  color: textSecondary))),
-                                      const SizedBox(width: 8),
-                                      SizedBox(
-                                          width: 50,
-                                          child: Text('${rec.views}',
-                                              style: TextStyle(
-                                                  fontSize: 11,
-                                                  color: textSecondary))),
-                                      const SizedBox(width: 8),
-                                      SizedBox(
-                                          width: 60,
-                                          child: Text(rec.sizeStr,
-                                              style: TextStyle(
-                                                  fontSize: 11,
-                                                  color: textSecondary))),
-                                      const SizedBox(width: 8),
-                                      SizedBox(
-                                        width: 90,
-                                        child: _buildAudienceBadge(
-                                            rec.visibility, isDark),
-                                      ),
-                                      const SizedBox(width: 8),
-                                      SizedBox(
-                                        width: 70,
-                                        child: Container(
-                                          padding: const EdgeInsets.symmetric(
-                                              horizontal: 6, vertical: 2),
-                                          decoration: BoxDecoration(
-                                            color: isDark
-                                                ? const Color(0xFF064E3B)
-                                                : const Color(0xFFDCFCE7),
-                                            borderRadius:
-                                                BorderRadius.circular(4),
-                                          ),
-                                          child: Text(
-                                            rec.status,
-                                            textAlign: TextAlign.center,
-                                            style: TextStyle(
-                                                fontSize: 9,
-                                                fontWeight: FontWeight.bold,
-                                                color: isDark
-                                                    ? const Color(0xFF34D399)
-                                                    : const Color(0xFF16A34A)),
-                                          ),
-                                        ),
-                                      ),
-                                      const SizedBox(width: 8),
-                                      SizedBox(
-                                        width: 65,
-                                        child: Row(
-                                          mainAxisAlignment:
-                                              MainAxisAlignment.end,
-                                          children: [
-                                            InkWell(
-                                              onTap: () =>
-                                                  _downloadRecording(rec),
-                                              child: Icon(
-                                                  Icons.file_download_outlined,
-                                                  size: 16,
-                                                  color: Theme.of(context)
-                                                      .colorScheme
-                                                      .primary),
-                                            ),
-                                            const SizedBox(width: 4),
-                                            SizedBox(
-                                              width: 24,
-                                              height: 24,
-                                              child: PopupMenuButton<String>(
-                                                icon: Icon(Icons.more_vert,
-                                                    size: 16,
-                                                    color: textSecondary),
-                                                padding: EdgeInsets.zero,
-                                                constraints: const BoxConstraints(minWidth: 168, maxWidth: 280),
-                  style: IconButton.styleFrom(minimumSize: const Size(28, 28), fixedSize: const Size(28, 28), tapTargetSize: MaterialTapTargetSize.shrinkWrap),
-                                                onSelected: (val) {
-                                                  if (val == 'play') {
-                                                    setState(() =>
-                                                        _selectedRecording =
-                                                            rec);
-                                                    _openFullscreenPlayer(rec);
-                                                  } else if (val == 'share') {
-                                                    _showShareDialog(rec);
-                                                  } else if (val == 'edit') {
-                                                    _showEditDialog(rec);
-                                                  } else if (val ==
-                                                      'download') {
-                                                    _downloadRecording(rec);
-                                                  } else if (val == 'details') {
-                                                    _showDetailsDialog(rec);
-                                                  } else if (val == 'delete') {
-                                                    _confirmDeleteRecording(
-                                                        rec);
-                                                  }
-                                                },
-                                                itemBuilder: (ctx) => [
-                                                  const PopupMenuItem(
-                                                      value: 'play',
-                                                      child: Text(
-                                                          'Play Fullscreen',
-                                                          style: TextStyle(
-                                                              fontSize: 12))),
-                                                  const PopupMenuItem(
-                                                      value: 'share',
-                                                      child: Text(
-                                                          'Share Recording',
-                                                          style: TextStyle(
-                                                              fontSize: 12))),
-                                                  if (!_isStudentOrParent)
-                                                    const PopupMenuItem(
-                                                        value: 'edit',
-                                                        child: Text(
-                                                            'Edit Details',
-                                                            style: TextStyle(
-                                                                fontSize: 12))),
-                                                  const PopupMenuItem(
-                                                      value: 'download',
-                                                      child: Text(
-                                                          'Download Video',
-                                                          style: TextStyle(
-                                                              fontSize: 12))),
-                                                  const PopupMenuItem(
-                                                      value: 'details',
-                                                      child: Text(
-                                                          'View Details',
-                                                          style: TextStyle(
-                                                              fontSize: 12))),
-                                                  if (!_isStudentOrParent)
-                                                    const PopupMenuItem(
-                                                        value: 'delete',
-                                                        child: Text(
-                                                            'Delete Recording',
-                                                            style: TextStyle(
-                                                                fontSize: 12,
-                                                                color: Colors
-                                                                    .red))),
-                                                ],
-                                              ),
-                                            ),
-                                          ],
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                              );
-                            },
-                          ),
-                        ],
-                      ),
+            // Resizable Table Area
+            ResizableFlexTable(
+              storageKey: 'live_class_recordings_table',
+              headerHeight: 38,
+              leadingWidth: 42,
+              headerColor: headerRowBg,
+              divider: Divider(height: 1, color: cardBorder),
+              leadingHeader: Center(
+                child: InkWell(
+                  onTap: () {
+                    setState(() {
+                      final allVisibleSelected =
+                          filteredRecordings.isNotEmpty &&
+                              filteredRecordings
+                                  .every((r) => _selectedIds.contains(r.id));
+                      if (allVisibleSelected) {
+                        for (final r in filteredRecordings) {
+                          _selectedIds.remove(r.id);
+                        }
+                      } else {
+                        for (final r in filteredRecordings) {
+                          _selectedIds.add(r.id);
+                        }
+                      }
+                    });
+                  },
+                  child: Icon(
+                    (filteredRecordings.isNotEmpty &&
+                            filteredRecordings
+                                .every((r) => _selectedIds.contains(r.id)))
+                        ? Icons.check_box_rounded
+                        : Icons.check_box_outline_blank,
+                    size: 16,
+                    color: (filteredRecordings.isNotEmpty &&
+                            filteredRecordings
+                                .every((r) => _selectedIds.contains(r.id)))
+                        ? const Color(0xFF3B82F6)
+                        : textSecondary,
+                  ),
+                ),
+              ),
+              leadingCellBuilder: (context, index) {
+                final rec = filteredRecordings[index];
+                return Center(
+                  child: InkWell(
+                    onTap: () {
+                      setState(() {
+                        if (_selectedIds.contains(rec.id)) {
+                          _selectedIds.remove(rec.id);
+                        } else {
+                          _selectedIds.add(rec.id);
+                        }
+                      });
+                    },
+                    child: Icon(
+                      _selectedIds.contains(rec.id)
+                          ? Icons.check_box_rounded
+                          : Icons.check_box_outline_blank,
+                      size: 16,
+                      color: _selectedIds.contains(rec.id)
+                          ? const Color(0xFF3B82F6)
+                          : (isDark
+                              ? const Color(0xFF475569)
+                              : const Color(0xFFCBD5E1)),
                     ),
                   ),
                 );
+              },
+              columns: const [
+                ResizableFlexColumn(key: 'title', flex: 22, initialWidth: 210, minWidth: 130),
+                ResizableFlexColumn(key: 'class_section', flex: 10, initialWidth: 105, minWidth: 76),
+                ResizableFlexColumn(key: 'subject', flex: 10, initialWidth: 110, minWidth: 76),
+                ResizableFlexColumn(key: 'date', flex: 13, initialWidth: 135, minWidth: 96),
+                ResizableFlexColumn(key: 'duration', flex: 7, initialWidth: 76, minWidth: 60),
+                ResizableFlexColumn(key: 'views', flex: 6, initialWidth: 64, minWidth: 50),
+                ResizableFlexColumn(key: 'size', flex: 7, initialWidth: 72, minWidth: 54),
+                ResizableFlexColumn(key: 'audience', flex: 9, initialWidth: 96, minWidth: 74),
+                ResizableFlexColumn(key: 'status', flex: 8, initialWidth: 80, minWidth: 64),
+                ResizableFlexColumn(key: 'actions', flex: 7, initialWidth: 72, minWidth: 62, resizable: false),
+              ],
+              headerCellsBuilder: (context, widths) => [
+                _buildSortableRecHeader('Recording Title', 'title', state),
+                _buildSortableRecHeader('Class / Section', 'class_section', state),
+                _buildSortableRecHeader('Subject', 'subject_name', state),
+                _buildSortableRecHeader('Date & Time', 'created_at', state),
+                _buildSortableRecHeader('Duration', 'duration', state),
+                _buildSortableRecHeader('Views', 'views', state),
+                _buildSortableRecHeader('Size', 'file_size', state),
+                _buildSortableRecHeader('Audience', 'visibility', state),
+                _buildSortableRecHeader('Status', 'status', state),
+                SizedBox(
+                  width: double.infinity,
+                  child: Text('Actions',
+                      textAlign: TextAlign.right,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.bold,
+                          color: textSecondary)),
+                ),
+              ],
+              rowCount: filteredRecordings.length,
+              rowWrapper: (context, index, rowWidget) {
+                final rec = filteredRecordings[index];
+                final isSelected = currentSelected?.id == rec.id;
+                return InkWell(
+                  onTap: () => setState(() => _selectedRecording = rec),
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(vertical: 10),
+                    decoration: BoxDecoration(
+                      color: isSelected ? selectedRowBg : Colors.transparent,
+                      border: Border(
+                        bottom: BorderSide(color: cardDivider),
+                      ),
+                    ),
+                    child: rowWidget,
+                  ),
+                );
+              },
+              rowCellsBuilder: (context, index, widths) {
+                final rec = filteredRecordings[index];
+                return [
+                  Row(
+                    children: [
+                      Icon(Icons.play_circle_fill_rounded,
+                          size: 16,
+                          color: Theme.of(context).colorScheme.primary),
+                      const SizedBox(width: 6),
+                      Expanded(
+                        child: Text(
+                          rec.title,
+                          style: TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w600,
+                              color: textPrimary),
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                    ],
+                  ),
+                  Text(rec.classSection,
+                      style: TextStyle(fontSize: 11, color: textSecondary),
+                      overflow: TextOverflow.ellipsis),
+                  Text(rec.subjectName,
+                      style: TextStyle(fontSize: 11, color: textSecondary),
+                      overflow: TextOverflow.ellipsis),
+                  Text(rec.dateTimeStr,
+                      style: TextStyle(fontSize: 10, color: textSecondary),
+                      overflow: TextOverflow.ellipsis),
+                  Text(rec.durationStr,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(fontSize: 11, color: textSecondary)),
+                  Text('${rec.views}',
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(fontSize: 11, color: textSecondary)),
+                  Text(rec.sizeStr,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(fontSize: 11, color: textSecondary)),
+                  _buildAudienceBadge(rec.visibility, isDark),
+                  Container(
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                    decoration: BoxDecoration(
+                      color: isDark
+                          ? const Color(0xFF064E3B)
+                          : const Color(0xFFDCFCE7),
+                      borderRadius: BorderRadius.circular(4),
+                    ),
+                    child: Text(
+                      rec.status,
+                      textAlign: TextAlign.center,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                          fontSize: 9,
+                          fontWeight: FontWeight.bold,
+                          color: isDark
+                              ? const Color(0xFF34D399)
+                              : const Color(0xFF16A34A)),
+                    ),
+                  ),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.end,
+                    children: [
+                      InkWell(
+                        onTap: () => _downloadRecording(rec),
+                        child: Icon(Icons.file_download_outlined,
+                            size: 16,
+                            color: Theme.of(context).colorScheme.primary),
+                      ),
+                      const SizedBox(width: 4),
+                      SizedBox(
+                        width: 24,
+                        height: 24,
+                        child: PopupMenuButton<String>(
+                          icon: Icon(Icons.more_vert,
+                              size: 16, color: textSecondary),
+                          padding: EdgeInsets.zero,
+                          constraints: const BoxConstraints(
+                              minWidth: 168, maxWidth: 280),
+                          style: IconButton.styleFrom(
+                              minimumSize: const Size(28, 28),
+                              fixedSize: const Size(28, 28),
+                              tapTargetSize: MaterialTapTargetSize.shrinkWrap),
+                          onSelected: (val) {
+                            if (val == 'play') {
+                              setState(() => _selectedRecording = rec);
+                              _openFullscreenPlayer(rec);
+                            } else if (val == 'share') {
+                              _showShareDialog(rec);
+                            } else if (val == 'edit') {
+                              _showEditDialog(rec);
+                            } else if (val == 'download') {
+                              _downloadRecording(rec);
+                            } else if (val == 'details') {
+                              _showDetailsDialog(rec);
+                            } else if (val == 'delete') {
+                              _confirmDeleteRecording(rec);
+                            }
+                          },
+                          itemBuilder: (ctx) => [
+                            const PopupMenuItem(
+                                value: 'play',
+                                child: Text('Play Fullscreen',
+                                    style: TextStyle(fontSize: 12))),
+                            const PopupMenuItem(
+                                value: 'share',
+                                child: Text('Share Recording',
+                                    style: TextStyle(fontSize: 12))),
+                            if (!_isStudentOrParent)
+                              const PopupMenuItem(
+                                  value: 'edit',
+                                  child: Text('Edit Details',
+                                      style: TextStyle(fontSize: 12))),
+                            const PopupMenuItem(
+                                value: 'download',
+                                child: Text('Download Video',
+                                    style: TextStyle(fontSize: 12))),
+                            const PopupMenuItem(
+                                value: 'details',
+                                child: Text('View Details',
+                                    style: TextStyle(fontSize: 12))),
+                            if (!_isStudentOrParent)
+                              const PopupMenuItem(
+                                  value: 'delete',
+                                  child: Text('Delete Recording',
+                                      style: TextStyle(
+                                          fontSize: 12, color: Colors.red))),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                ];
               },
             ),
           ],

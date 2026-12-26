@@ -2,6 +2,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:edu_shamiit_core/theme/responsive_dialog_padding.dart';
+import 'package:edu_shamiit_core/widgets/resizable_table.dart';
 import 'package:edu_shamiit_core/utils/date_formatter.dart';
 import '../../../../core/file_download_helper.dart';
 import 'stage_details_dialog.dart';
@@ -429,232 +430,210 @@ class _RecruitmentAnalyticsReportDialogState
       return name != 'applications' && name != 'selected candidates';
     }).toList();
 
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        // Table Header
-        Container(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-          decoration: BoxDecoration(
-            color: isDark ? const Color(0xFF1E293B) : const Color(0xFFF1F5F9),
-            borderRadius: BorderRadius.circular(8),
+    return Expanded(
+      child: SingleChildScrollView(
+        child: ResizableFlexTable(
+          storageKey: 'recruitment_funnel_report_table',
+          headerHeight: 40,
+          headerColor:
+              isDark ? const Color(0xFF1E293B) : const Color(0xFFF1F5F9),
+          divider: const Divider(height: 1, color: Color(0xFFE2E8F0)),
+          columns: const [
+            ResizableFlexColumn(key: 'stage', flex: 30, initialWidth: 220, minWidth: 130),
+            ResizableFlexColumn(key: 'candidates', flex: 15, initialWidth: 110, minWidth: 80),
+            ResizableFlexColumn(key: 'conversion', flex: 20, initialWidth: 150, minWidth: 100),
+            ResizableFlexColumn(key: 'dropoff', flex: 20, initialWidth: 140, minWidth: 96),
+            ResizableFlexColumn(key: 'action', flex: 15, initialWidth: 100, minWidth: 76, resizable: false),
+          ],
+          headerCellsBuilder: (context, widths) => const [
+            Text('Pipeline Stage',
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.bold,
+                    color: Color(0xFF475569))),
+            SizedBox(
+              width: double.infinity,
+              child: Text('Candidates',
+                  textAlign: TextAlign.center,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.bold,
+                      color: Color(0xFF475569))),
+            ),
+            SizedBox(
+              width: double.infinity,
+              child: Text('Conversion Rate',
+                  textAlign: TextAlign.center,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.bold,
+                      color: Color(0xFF475569))),
+            ),
+            SizedBox(
+              width: double.infinity,
+              child: Text('Drop-off Rate',
+                  textAlign: TextAlign.center,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.bold,
+                      color: Color(0xFF475569))),
+            ),
+            SizedBox(
+              width: double.infinity,
+              child: Text('Action',
+                  textAlign: TextAlign.end,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.bold,
+                      color: Color(0xFF475569))),
+            ),
+          ],
+          rowCount: filteredStages.length,
+          rowWrapper: (ctx, idx, rowWidget) => Container(
+            padding: const EdgeInsets.symmetric(vertical: 10),
+            decoration: const BoxDecoration(
+              border: Border(
+                bottom: BorderSide(color: Color(0xFFE2E8F0)),
+              ),
+            ),
+            child: rowWidget,
           ),
-          child: const Row(
-            children: [
-              Expanded(
-                  flex: 30,
-                  child: Text('Pipeline Stage',
-                      style: TextStyle(
-                          fontSize: 12,
-                          fontWeight: FontWeight.bold,
-                          color: Color(0xFF475569)))),
-              Expanded(
-                  flex: 15,
-                  child: Text('Candidates',
-                      textAlign: TextAlign.center,
-                      style: TextStyle(
-                          fontSize: 12,
-                          fontWeight: FontWeight.bold,
-                          color: Color(0xFF475569)))),
-              Expanded(
-                  flex: 20,
-                  child: Text('Conversion Rate',
-                      textAlign: TextAlign.center,
-                      style: TextStyle(
-                          fontSize: 12,
-                          fontWeight: FontWeight.bold,
-                          color: Color(0xFF475569)))),
-              Expanded(
-                  flex: 20,
-                  child: Text('Drop-off Rate',
-                      textAlign: TextAlign.center,
-                      style: TextStyle(
-                          fontSize: 12,
-                          fontWeight: FontWeight.bold,
-                          color: Color(0xFF475569)))),
-              Expanded(
-                  flex: 15,
-                  child: Text('Action',
-                      textAlign: TextAlign.end,
-                      style: TextStyle(
-                          fontSize: 12,
-                          fontWeight: FontWeight.bold,
-                          color: Color(0xFF475569)))),
-            ],
-          ),
-        ),
-        const SizedBox(height: 8),
+          rowCellsBuilder: (ctx, idx, widths) {
+            final stageData = filteredStages[idx];
+            final stageName = stageData['stage']?.toString() ?? 'Stage';
+            final count = (stageData['count'] as num?)?.toInt() ?? 0;
+            final conv =
+                (stageData['conversion_rate'] as num?)?.toDouble() ?? 100.0;
+            final drop = (100.0 - conv).clamp(0.0, 100.0);
+            final stageColor = _getStageColor(stageName);
 
-        // Funnel List
-        Expanded(
-          child: ListView.separated(
-            itemCount: filteredStages.length,
-            separatorBuilder: (ctx, i) =>
-                const Divider(height: 1, color: Color(0xFFE2E8F0)),
-            itemBuilder: (ctx, idx) {
-              final stageData = filteredStages[idx];
-              final stageName = stageData['stage']?.toString() ?? 'Stage';
-              final count = (stageData['count'] as num?)?.toInt() ?? 0;
-              final conv =
-                  (stageData['conversion_rate'] as num?)?.toDouble() ?? 100.0;
-              final drop = (100.0 - conv).clamp(0.0, 100.0);
-
-              final stageColor = _getStageColor(stageName);
-
-              return Padding(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-                child: Row(
+            return [
+              Row(
+                children: [
+                  Container(
+                    padding: const EdgeInsets.all(6),
+                    decoration: BoxDecoration(
+                      color: stageColor.withValues(alpha: 0.1),
+                      borderRadius: BorderRadius.circular(6),
+                    ),
+                    child: Icon(_getStageIcon(stageName),
+                        size: 16, color: stageColor),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Text(
+                      stageName,
+                      style: TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w600,
+                        color: isDark
+                            ? Colors.white
+                            : const Color(0xFF1E293B),
+                      ),
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                ],
+              ),
+              Text(
+                '$count',
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  fontSize: 14,
+                  fontWeight: FontWeight.bold,
+                  color: isDark ? Colors.white : const Color(0xFF0F172A),
+                ),
+              ),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 4),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
                   children: [
-                    // Stage Name & Icon
-                    Expanded(
-                      flex: 30,
-                      child: Row(
-                        children: [
-                          Container(
-                            padding: const EdgeInsets.all(6),
-                            decoration: BoxDecoration(
-                              color: stageColor.withValues(alpha: 0.1),
-                              borderRadius: BorderRadius.circular(6),
-                            ),
-                            child: Icon(_getStageIcon(stageName),
-                                size: 16, color: stageColor),
-                          ),
-                          const SizedBox(width: 10),
-                          Expanded(
-                            child: Text(
-                              stageName,
-                              style: TextStyle(
-                                fontSize: 13,
-                                fontWeight: FontWeight.w600,
-                                color: isDark
-                                    ? Colors.white
-                                    : const Color(0xFF1E293B),
-                              ),
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-
-                    // Candidate Count
-                    Expanded(
-                      flex: 15,
-                      child: Text(
-                        '$count',
-                        textAlign: TextAlign.center,
-                        style: TextStyle(
-                          fontSize: 14,
+                    Text(
+                      '${conv.toStringAsFixed(1)}%',
+                      style: TextStyle(
+                          fontSize: 11,
                           fontWeight: FontWeight.bold,
-                          color:
-                              isDark ? Colors.white : const Color(0xFF0F172A),
-                        ),
-                      ),
+                          color: stageColor),
                     ),
-
-                    // Conversion Rate Bar
-                    Expanded(
-                      flex: 20,
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 8),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Text(
-                              '${conv.toStringAsFixed(1)}%',
-                              style: TextStyle(
-                                  fontSize: 11,
-                                  fontWeight: FontWeight.bold,
-                                  color: stageColor),
-                            ),
-                            const SizedBox(height: 3),
-                            ClipRRect(
-                              borderRadius: BorderRadius.circular(3),
-                              child: LinearProgressIndicator(
-                                value: (conv / 100.0).clamp(0.0, 1.0),
-                                backgroundColor: isDark
-                                    ? const Color(0xFF334155)
-                                    : const Color(0xFFE2E8F0),
-                                valueColor:
-                                    AlwaysStoppedAnimation<Color>(stageColor),
-                                minHeight: 5,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-
-                    // Drop-off Rate
-                    Expanded(
-                      flex: 20,
-                      child: Center(
-                        child: Text(
-                          drop > 0 ? '${drop.toStringAsFixed(1)}%' : '0.0%',
-                          style: TextStyle(
-                            fontSize: 12,
-                            fontWeight: FontWeight.w500,
-                            color: drop > 40
-                                ? const Color(0xFFEF4444)
-                                : (isDark
-                                    ? const Color(0xFF94A3B8)
-                                    : const Color(0xFF64748B)),
-                          ),
-                        ),
-                      ),
-                    ),
-
-                    // Action: View Stage Candidates
-                    Expanded(
-                      flex: 15,
-                      child: Align(
-                        alignment: Alignment.centerRight,
-                        child: TextButton(
-                          onPressed: () {
-                            Navigator.pop(context);
-                            if (stageName.toLowerCase() == 'job openings') {
-                              showDialog(
-                                context: context,
-                                barrierDismissible: true,
-                                builder: (c) => JobOpeningsListDialog(
-                                  initialJobs: widget.jobs,
-                                  onDataChanged: widget.onDataChanged ?? () {},
-                                ),
-                              );
-                            } else {
-                              showDialog(
-                                context: context,
-                                barrierDismissible: true,
-                                builder: (c) => StageDetailsDialog(
-                                  stage: stageName,
-                                  candidateCount: count,
-                                  onDataChanged: widget.onDataChanged ?? () {},
-                                ),
-                              );
-                            }
-                          },
-                          style: TextButton.styleFrom(
-                            foregroundColor:
-                                Theme.of(context).colorScheme.primary,
-                            padding: const EdgeInsets.symmetric(
-                                horizontal: 8, vertical: 4),
-                            minimumSize: const Size(0, 28),
-                          ),
-                          child: const Text('View →',
-                              style: TextStyle(
-                                  fontSize: 12, fontWeight: FontWeight.w600)),
-                        ),
+                    const SizedBox(height: 3),
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(3),
+                      child: LinearProgressIndicator(
+                        value: (conv / 100.0).clamp(0.0, 1.0),
+                        backgroundColor: isDark
+                            ? const Color(0xFF334155)
+                            : const Color(0xFFE2E8F0),
+                        valueColor:
+                            AlwaysStoppedAnimation<Color>(stageColor),
+                        minHeight: 5,
                       ),
                     ),
                   ],
                 ),
-              );
-            },
-          ),
+              ),
+              Center(
+                child: Text(
+                  drop > 0 ? '${drop.toStringAsFixed(1)}%' : '0.0%',
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w500,
+                    color: drop > 40
+                        ? const Color(0xFFEF4444)
+                        : (isDark
+                            ? const Color(0xFF94A3B8)
+                            : const Color(0xFF64748B)),
+                  ),
+                ),
+              ),
+              Align(
+                alignment: Alignment.centerRight,
+                child: TextButton(
+                  onPressed: () {
+                    Navigator.pop(context);
+                    if (stageName.toLowerCase() == 'job openings') {
+                      showDialog(
+                        context: context,
+                        barrierDismissible: true,
+                        builder: (c) => JobOpeningsListDialog(
+                          initialJobs: widget.jobs,
+                          onDataChanged: widget.onDataChanged ?? () {},
+                        ),
+                      );
+                    } else {
+                      showDialog(
+                        context: context,
+                        barrierDismissible: true,
+                        builder: (c) => StageDetailsDialog(
+                          stage: stageName,
+                          candidateCount: count,
+                          onDataChanged: widget.onDataChanged ?? () {},
+                        ),
+                      );
+                    }
+                  },
+                  style: TextButton.styleFrom(
+                    foregroundColor: Theme.of(context).colorScheme.primary,
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                    minimumSize: const Size(0, 28),
+                  ),
+                  child: const Text('View →',
+                      overflow: TextOverflow.ellipsis,
+                      style:
+                          TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
+                ),
+              ),
+            ];
+          },
         ),
-      ],
+      ),
     );
   }
 

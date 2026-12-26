@@ -1,6 +1,7 @@
 import 'package:edu_shamiit_core/widgets/dropdowns/dropdowns.dart';
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
+import 'package:edu_shamiit_core/widgets/resizable_table.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../config/app_config.dart';
 import '../../../../constants/app_fonts.dart';
@@ -1919,360 +1920,315 @@ class _DailyAttendanceTabState extends ConsumerState<DailyAttendanceTab> {
       ),
       child: ClipRRect(
         borderRadius: BorderRadius.circular(12),
-        child: Column(
-          children: [
-            // Table Header Row
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-              color: isDark
-                  ? const Color(0xFF1E293B).withValues(alpha: 0.5)
-                  : const Color(0xFFF8FAFC),
-              child: Row(
-                children: [
-                  SizedBox(
-                    width: 28,
-                    height: 28,
-                    child: Checkbox(
-                      value: isAllSelected,
-                      onChanged: (val) =>
-                          notifier.selectAllStudents(val ?? false),
-                      materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  SizedBox(
-                    width: 65,
-                    child: _buildSortableDailyHeader(
-                        'Roll No.', 'roll_number', state, notifier, isDark),
-                  ),
-                  Expanded(
-                    flex: 3,
-                    child: _buildSortableDailyHeader(
-                        'Student Name', 'full_name', state, notifier, isDark),
-                  ),
-                  Expanded(
-                    flex: 4,
-                    child: Row(
-                      children: [
-                        Icon(Icons.view_timeline_rounded,
-                            size: 14,
-                            color: Theme.of(context).colorScheme.primary),
-                        const SizedBox(width: 5),
-                        Text(
-                          'Periods Breakdown',
-                          style: TextStyle(
-                            fontWeight: FontWeight.w700,
-                            fontSize: 11.5,
-                            color: isDark
-                                ? const Color(0xFF94A3B8)
-                                : const Color(0xFF64748B),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  Expanded(
-                    flex: 3,
-                    child: _buildSortableDailyHeader(
-                        'Status', 'status', state, notifier, isDark),
-                  ),
-                  Expanded(
-                    flex: 3,
-                    child: Text(
-                      'Remarks (Optional)',
-                      style: TextStyle(
-                        fontWeight: FontWeight.w700,
-                        fontSize: 11.5,
-                        color: isDark
-                            ? const Color(0xFF94A3B8)
-                            : const Color(0xFF64748B),
-                      ),
-                    ),
-                  ),
-                  Expanded(
-                    flex: 3,
-                    child: _buildSortableDailyHeader(
-                        'Last Updated', 'last_updated_at', state, notifier, isDark),
-                  ),
-                  const SizedBox(width: 32),
-                ],
+        child: ResizableFlexTable(
+          storageKey: 'daily_attendance_roster_table',
+          headerHeight: 44,
+          leadingWidth: 42,
+          headerColor: isDark
+              ? const Color(0xFF1E293B).withValues(alpha: 0.5)
+              : const Color(0xFFF8FAFC),
+          divider: Divider(
+              height: 1,
+              color:
+                  isDark ? const Color(0xFF1E293B) : const Color(0xFFE2E8F0)),
+          leadingHeader: Center(
+            child: SizedBox(
+              width: 28,
+              height: 28,
+              child: Checkbox(
+                value: isAllSelected,
+                onChanged: (val) => notifier.selectAllStudents(val ?? false),
+                materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
               ),
             ),
-            Divider(
-                height: 1,
+          ),
+          leadingCellBuilder: (context, index) {
+            final student = roster[index];
+            final isSelected =
+                state.selectedStudentIds.contains(student.studentId);
+            return Center(
+              child: SizedBox(
+                width: 28,
+                height: 28,
+                child: Checkbox(
+                  value: isSelected,
+                  onChanged: (_) =>
+                      notifier.toggleStudentSelection(student.studentId),
+                  materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                ),
+              ),
+            );
+          },
+          columns: const [
+            ResizableFlexColumn(key: 'roll_no', flex: 8, initialWidth: 74, minWidth: 56),
+            ResizableFlexColumn(key: 'student', flex: 20, initialWidth: 190, minWidth: 120),
+            ResizableFlexColumn(key: 'periods', flex: 24, initialWidth: 220, minWidth: 130),
+            ResizableFlexColumn(key: 'status', flex: 16, initialWidth: 145, minWidth: 100),
+            ResizableFlexColumn(key: 'remarks', flex: 17, initialWidth: 160, minWidth: 100),
+            ResizableFlexColumn(key: 'updated', flex: 15, initialWidth: 140, minWidth: 96),
+            ResizableFlexColumn(key: 'actions', flex: 5, initialWidth: 46, minWidth: 40, resizable: false),
+          ],
+          headerCellsBuilder: (context, widths) => [
+            _buildSortableDailyHeader(
+                'Roll No.', 'roll_number', state, notifier, isDark),
+            _buildSortableDailyHeader(
+                'Student Name', 'full_name', state, notifier, isDark),
+            Row(
+              children: [
+                Icon(Icons.view_timeline_rounded,
+                    size: 14, color: Theme.of(context).colorScheme.primary),
+                const SizedBox(width: 5),
+                Flexible(
+                  child: Text(
+                    'Periods Breakdown',
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontWeight: FontWeight.w700,
+                      fontSize: 11.5,
+                      color: isDark
+                          ? const Color(0xFF94A3B8)
+                          : const Color(0xFF64748B),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            _buildSortableDailyHeader(
+                'Status', 'status', state, notifier, isDark),
+            Text(
+              'Remarks (Optional)',
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontWeight: FontWeight.w700,
+                fontSize: 11.5,
                 color:
-                    isDark ? const Color(0xFF1E293B) : const Color(0xFFE2E8F0)),
+                    isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
+              ),
+            ),
+            _buildSortableDailyHeader(
+                'Last Updated', 'last_updated_at', state, notifier, isDark),
+            const SizedBox.shrink(),
+          ],
+          rowCount: roster.length,
+          rowWrapper: (context, index, rowWidget) {
+            final student = roster[index];
+            final isSelected =
+                state.selectedStudentIds.contains(student.studentId);
+            return Container(
+              padding: const EdgeInsets.symmetric(vertical: 10),
+              decoration: BoxDecoration(
+                color: isSelected
+                    ? (isDark
+                        ? const Color(0xFF1E1B4B).withValues(alpha: 0.4)
+                        : const Color(0xFFEEF2FF))
+                    : Colors.transparent,
+                border: Border(
+                  bottom: BorderSide(
+                      color: isDark
+                          ? const Color(0xFF1E293B)
+                          : const Color(0xFFF1F5F9)),
+                ),
+              ),
+              child: rowWidget,
+            );
+          },
+          rowCellsBuilder: (context, index, widths) {
+            final student = roster[index];
+            final currentStatus =
+                state.draftStatuses[student.studentId] ?? student.status;
+            final rollStr = student.rollNumber.isNotEmpty
+                ? student.rollNumber
+                : '${index + 1}';
 
-            // Student Rows
-            ListView.separated(
-              shrinkWrap: true,
-              physics: const NeverScrollableScrollPhysics(),
-              itemCount: roster.length,
-              separatorBuilder: (_, __) => Divider(
-                  height: 1,
+            return [
+              Text(
+                rollStr,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontWeight: FontWeight.w600,
+                  fontSize: 12.5,
                   color: isDark
-                      ? const Color(0xFF1E293B)
-                      : const Color(0xFFF1F5F9)),
-              itemBuilder: (context, index) {
-                final student = roster[index];
-                final currentStatus =
-                    state.draftStatuses[student.studentId] ?? student.status;
-                final isSelected =
-                    state.selectedStudentIds.contains(student.studentId);
-                final rollStr = student.rollNumber.isNotEmpty
-                    ? student.rollNumber
-                    : '${index + 1}';
-
-                return Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-                  color: isSelected
-                      ? (isDark
-                          ? const Color(0xFF1E1B4B).withValues(alpha: 0.4)
-                          : const Color(0xFFEEF2FF))
-                      : Colors.transparent,
-                  child: Row(
-                    children: [
-                      // Checkbox
-                      SizedBox(
-                        width: 28,
-                        height: 28,
-                        child: Checkbox(
-                          value: isSelected,
-                          onChanged: (_) => notifier
-                              .toggleStudentSelection(student.studentId),
-                          materialTapTargetSize:
-                              MaterialTapTargetSize.shrinkWrap,
-                        ),
+                      ? const Color(0xFFCBD5E1)
+                      : const Color(0xFF334155),
+                ),
+              ),
+              InkWell(
+                onTap: () {
+                  setState(() => _selectedDrawerStudent = student);
+                  widget.onSelectStudent?.call(student);
+                },
+                child: Row(
+                  children: [
+                    Container(
+                      width: 32,
+                      height: 32,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: Theme.of(context)
+                            .colorScheme
+                            .primary
+                            .withValues(alpha: 0.12),
+                        border: Border.all(
+                            color: Theme.of(context)
+                                .colorScheme
+                                .primary
+                                .withValues(alpha: 0.2)),
                       ),
-                      const SizedBox(width: 8),
-
-                      // Roll Number
-                      SizedBox(
-                        width: 55,
-                        child: Text(
-                          rollStr,
-                          style: TextStyle(
-                            fontWeight: FontWeight.w600,
-                            fontSize: 12.5,
-                            color: isDark
-                                ? const Color(0xFFCBD5E1)
-                                : const Color(0xFF334155),
-                          ),
-                        ),
-                      ),
-
-                      // Student Photo Avatar + Full Name
-                      Expanded(
-                        flex: 3,
-                        child: InkWell(
-                          onTap: () {
-                            setState(() => _selectedDrawerStudent = student);
-                            widget.onSelectStudent?.call(student);
-                          },
-                          child: Row(
-                            children: [
-                              Container(
-                                width: 32,
-                                height: 32,
-                                decoration: BoxDecoration(
-                                  shape: BoxShape.circle,
-                                  color: Theme.of(context)
-                                      .colorScheme
-                                      .primary
-                                      .withValues(alpha: 0.12),
-                                  border: Border.all(
+                      child: ClipOval(
+                        child: AppConfig.resolveUrl(student.avatarUrl).isNotEmpty
+                            ? Image.network(
+                                AppConfig.resolveUrl(student.avatarUrl),
+                                fit: BoxFit.cover,
+                                errorBuilder: (_, __, ___) => Center(
+                                  child: Text(
+                                    student.fullName.isNotEmpty
+                                        ? student.fullName[0].toUpperCase()
+                                        : 'S',
+                                    style: TextStyle(
+                                        fontWeight: FontWeight.bold,
+                                        fontSize: 12,
+                                        color: Theme.of(context)
+                                            .colorScheme
+                                            .primary),
+                                  ),
+                                ),
+                              )
+                            : Center(
+                                child: Text(
+                                  student.fullName.isNotEmpty
+                                      ? student.fullName[0].toUpperCase()
+                                      : 'S',
+                                  style: TextStyle(
+                                      fontWeight: FontWeight.bold,
+                                      fontSize: 12,
                                       color: Theme.of(context)
                                           .colorScheme
-                                          .primary
-                                          .withValues(alpha: 0.2)),
-                                ),
-                                child: ClipOval(
-                                  child: AppConfig.resolveUrl(student.avatarUrl)
-                                          .isNotEmpty
-                                      ? Image.network(
-                                          AppConfig.resolveUrl(
-                                              student.avatarUrl),
-                                          fit: BoxFit.cover,
-                                          errorBuilder: (_, __, ___) => Center(
-                                            child: Text(
-                                              student.fullName.isNotEmpty
-                                                  ? student.fullName[0]
-                                                      .toUpperCase()
-                                                  : 'S',
-                                              style: TextStyle(
-                                                  fontWeight: FontWeight.bold,
-                                                  fontSize: 12,
-                                                  color: Theme.of(context)
-                                                      .colorScheme
-                                                      .primary),
-                                            ),
-                                          ),
-                                        )
-                                      : Center(
-                                          child: Text(
-                                            student.fullName.isNotEmpty
-                                                ? student.fullName[0]
-                                                    .toUpperCase()
-                                                : 'S',
-                                            style: TextStyle(
-                                                fontWeight: FontWeight.bold,
-                                                fontSize: 12,
-                                                color: Theme.of(context)
-                                                    .colorScheme
-                                                    .primary),
-                                          ),
-                                        ),
+                                          .primary),
                                 ),
                               ),
-                              const SizedBox(width: 10),
-                              Expanded(
-                                child: Text(
-                                  student.fullName,
-                                  style: TextStyle(
-                                    fontWeight: FontWeight.w700,
-                                    fontSize: 12.5,
-                                    color: isDark
-                                        ? Colors.white
-                                        : const Color(0xFF0F172A),
-                                  ),
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                ),
-                              ),
-                            ],
-                          ),
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Text(
+                        student.fullName,
+                        style: TextStyle(
+                          fontWeight: FontWeight.w700,
+                          fontSize: 12.5,
+                          color: isDark
+                              ? Colors.white
+                              : const Color(0xFF0F172A),
                         ),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
                       ),
-
-                      // Periods Attendance Breakdown (Interactive Period Chips)
-                      Expanded(
-                        flex: 4,
-                        child: _buildStudentPeriodsCell(
-                            student, state, notifier, isDark),
-                      ),
-
-                      // Interactive Status Pill (with 1-click mode-aware dropdown & rich hover breakdown)
-                      Expanded(
-                        flex: 3,
-                        child: Align(
-                          alignment: Alignment.centerLeft,
-                          child: _buildInteractiveStatusPill(
-                              student, currentStatus, state, notifier, isDark),
-                        ),
-                      ),
-
-                      // Remarks Field / Interactive Editable Box
-                      Expanded(
-                        flex: 3,
-                        child: _buildEditableRemarksCell(
-                            student, state, notifier, isDark),
-                      ),
-
-                      // Last Updated (09:15 AM by Neha Sharma)
-                      Expanded(
-                        flex: 3,
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Text(
-                              student.lastUpdatedAt != null
-                                  ? '${student.lastUpdatedAt!.hour.toString().padLeft(2, '0')}:${student.lastUpdatedAt!.minute.toString().padLeft(2, '0')} AM'
-                                  : '09:15 AM',
-                              style: TextStyle(
-                                fontSize: 11.5,
-                                fontWeight: FontWeight.w600,
-                                color: isDark
-                                    ? Colors.white
-                                    : const Color(0xFF0F172A),
-                              ),
-                            ),
-                            Text(
-                              'by ${student.updatedByName ?? "Neha Sharma"}',
-                              style: TextStyle(
-                                fontSize: 10,
-                                color: isDark
-                                    ? const Color(0xFF94A3B8)
-                                    : const Color(0xFF64748B),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-
-                      // Row Action Menu ⋮
-                      PopupMenuButton<String>(
-                        icon: Icon(Icons.more_vert_rounded,
-                            size: 18,
-                            color: isDark
-                                ? const Color(0xFF94A3B8)
-                                : const Color(0xFF64748B)),
-                        padding: EdgeInsets.zero,
-                        constraints: const BoxConstraints(minWidth: 168, maxWidth: 280),
-                  style: IconButton.styleFrom(minimumSize: const Size(28, 28), fixedSize: const Size(28, 28), tapTargetSize: MaterialTapTargetSize.shrinkWrap),
-                        onSelected: (val) {
-                          if (val == 'view') {
-                            setState(() => _selectedDrawerStudent = student);
-                          } else if (val == 'remark') {
-                            final curRem =
-                                state.draftRemarks[student.studentId] ??
-                                    student.remarks;
-                            _showEditRemarkDialog(student, curRem, notifier);
-                          } else if (val == 'override') {
-                            _showOverrideDialog(
-                                student, currentStatus, notifier);
-                          }
-                        },
-                        itemBuilder: (context) => [
-                          PopupMenuItem(
-                            value: 'view',
-                            child: Row(
-                              children: [
-                                Icon(Icons.visibility_rounded,
-                                    size: 16,
-                                    color:
-                                        Theme.of(context).colorScheme.primary),
-                                const SizedBox(width: 8),
-                                const Text('View Details & History',
-                                    style: TextStyle(fontSize: 12)),
-                              ],
-                            ),
-                          ),
-                          PopupMenuItem(
-                            value: 'remark',
-                            child: Row(
-                              children: [
-                                Icon(Icons.edit_note_rounded,
-                                    size: 16,
-                                    color:
-                                        Theme.of(context).colorScheme.primary),
-                                const SizedBox(width: 8),
-                                const Text('Add / Edit Remark',
-                                    style: TextStyle(fontSize: 12)),
-                              ],
-                            ),
-                          ),
-                          const PopupMenuItem(
-                            value: 'override',
-                            child: Row(
-                              children: [
-                                Icon(Icons.lock_reset_rounded,
-                                    size: 16, color: Color(0xFFD97706)),
-                                SizedBox(width: 8),
-                                Text('Override Lock with Reason',
-                                    style: TextStyle(fontSize: 12)),
-                              ],
-                            ),
-                          ),
+                    ),
+                  ],
+                ),
+              ),
+              _buildStudentPeriodsCell(student, state, notifier, isDark),
+              Align(
+                alignment: Alignment.centerLeft,
+                child: _buildInteractiveStatusPill(
+                    student, currentStatus, state, notifier, isDark),
+              ),
+              _buildEditableRemarksCell(student, state, notifier, isDark),
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    student.lastUpdatedAt != null
+                        ? '${student.lastUpdatedAt!.hour.toString().padLeft(2, '0')}:${student.lastUpdatedAt!.minute.toString().padLeft(2, '0')} AM'
+                        : '09:15 AM',
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 11.5,
+                      fontWeight: FontWeight.w600,
+                      color: isDark ? Colors.white : const Color(0xFF0F172A),
+                    ),
+                  ),
+                  Text(
+                    'by ${student.updatedByName ?? "Neha Sharma"}',
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 10,
+                      color: isDark
+                          ? const Color(0xFF94A3B8)
+                          : const Color(0xFF64748B),
+                    ),
+                  ),
+                ],
+              ),
+              Center(
+                child: PopupMenuButton<String>(
+                  icon: Icon(Icons.more_vert_rounded,
+                      size: 18,
+                      color: isDark
+                          ? const Color(0xFF94A3B8)
+                          : const Color(0xFF64748B)),
+                  padding: EdgeInsets.zero,
+                  constraints:
+                      const BoxConstraints(minWidth: 168, maxWidth: 280),
+                  style: IconButton.styleFrom(
+                      minimumSize: const Size(28, 28),
+                      fixedSize: const Size(28, 28),
+                      tapTargetSize: MaterialTapTargetSize.shrinkWrap),
+                  onSelected: (val) {
+                    if (val == 'view') {
+                      setState(() => _selectedDrawerStudent = student);
+                    } else if (val == 'remark') {
+                      final curRem = state.draftRemarks[student.studentId] ??
+                          student.remarks;
+                      _showEditRemarkDialog(student, curRem, notifier);
+                    } else if (val == 'override') {
+                      _showOverrideDialog(student, currentStatus, notifier);
+                    }
+                  },
+                  itemBuilder: (context) => [
+                    PopupMenuItem(
+                      value: 'view',
+                      child: Row(
+                        children: [
+                          Icon(Icons.visibility_rounded,
+                              size: 16,
+                              color: Theme.of(context).colorScheme.primary),
+                          const SizedBox(width: 8),
+                          const Text('View Details & History',
+                              style: TextStyle(fontSize: 12)),
                         ],
                       ),
-                    ],
-                  ),
-                );
-              },
-            ),
-          ],
+                    ),
+                    PopupMenuItem(
+                      value: 'remark',
+                      child: Row(
+                        children: [
+                          Icon(Icons.edit_note_rounded,
+                              size: 16,
+                              color: Theme.of(context).colorScheme.primary),
+                          const SizedBox(width: 8),
+                          const Text('Add / Edit Remark',
+                              style: TextStyle(fontSize: 12)),
+                        ],
+                      ),
+                    ),
+                    const PopupMenuItem(
+                      value: 'override',
+                      child: Row(
+                        children: [
+                          Icon(Icons.lock_reset_rounded,
+                              size: 16, color: Color(0xFFD97706)),
+                          SizedBox(width: 8),
+                          Text('Override Lock with Reason',
+                              style: TextStyle(fontSize: 12)),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ];
+          },
         ),
       ),
     );

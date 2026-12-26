@@ -1,4 +1,5 @@
 import 'package:edu_shamiit_core/widgets/dropdowns/dropdowns.dart';
+import 'package:edu_shamiit_core/widgets/resizable_table.dart';
 import 'dart:convert';
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
@@ -918,350 +919,307 @@ class _HostelCenterTableState extends ConsumerState<HostelCenterTable> {
     HostelNotifier notifier,
     bool isDark,
   ) {
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final tableWidth = math.max(constraints.maxWidth, 840.0);
-        final allSelected =
-            rooms.isNotEmpty && _selectedRoomIds.length == rooms.length;
+    final allSelected =
+        rooms.isNotEmpty && _selectedRoomIds.length == rooms.length;
 
-        return SingleChildScrollView(
-          scrollDirection: Axis.horizontal,
-          child: SizedBox(
-            width: tableWidth,
-            child: ListView.separated(
-              itemCount: rooms.length + 1,
-              separatorBuilder: (ctx, i) => Divider(
-                height: 1,
-                color:
-                    isDark ? const Color(0xFF334155) : const Color(0xFFF1F5F9),
-              ),
-              itemBuilder: (context, index) {
-                if (index == 0) {
-                  // Table Header Row
-                  return Container(
-                    color: isDark
-                        ? const Color(0xFF0F172A)
-                        : const Color(0xFFF8FAFC),
-                    padding: const EdgeInsets.symmetric(
-                        horizontal: 14, vertical: 10),
-                    child: Row(
-                      children: [
-                        SizedBox(
-                          width: 36,
-                          child: InkWell(
-                            onTap: () {
-                              setState(() {
-                                if (allSelected) {
-                                  _selectedRoomIds.clear();
-                                } else {
-                                  _selectedRoomIds
-                                      .addAll(rooms.map((r) => r.id));
-                                }
-                              });
-                            },
-                            child: Icon(
-                              allSelected
-                                  ? Icons.check_box
-                                  : (_selectedRoomIds.isNotEmpty
-                                      ? Icons.indeterminate_check_box
-                                      : Icons.check_box_outline_blank),
-                              size: 18,
-                              color: _selectedRoomIds.isNotEmpty
-                                  ? Theme.of(context).colorScheme.primary
-                                  : const Color(0xFF94A3B8),
-                            ),
-                          ),
-                        ),
-                        _buildSortableHeader('Room No.', 'room_number', 95),
-                        _buildSortableHeader('Room Type', 'room_type', 130),
-                        _buildSortableHeader('Capacity', 'capacity', 90),
-                        _buildSortableHeader('Occupied', 'occupied', 90),
-                        _buildSortableHeader('Status', 'status', 105),
-                        _buildSortableHeader('Facilities', 'facilities', null,
-                            isExpanded: true),
-                        const SizedBox(
-                            width: 90,
-                            child: Text('Actions', style: _headerStyle)),
-                      ],
-                    ),
-                  );
+    return SingleChildScrollView(
+      child: ResizableFlexTable(
+        storageKey: 'hostel_rooms_table',
+        headerHeight: 42,
+        leadingWidth: 44,
+        headerColor: isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC),
+        divider: Divider(
+          height: 1,
+          color: isDark ? const Color(0xFF334155) : const Color(0xFFF1F5F9),
+        ),
+        leadingHeader: Center(
+          child: InkWell(
+            onTap: () {
+              setState(() {
+                if (allSelected) {
+                  _selectedRoomIds.clear();
+                } else {
+                  _selectedRoomIds.addAll(rooms.map((r) => r.id));
                 }
-
-                final room = rooms[index - 1];
-                final isRowChecked = _selectedRoomIds.contains(room.id);
-                final isSelected = state.selectedRoomId == room.id;
-
-                return InkWell(
-                  onTap: () => notifier.selectRoom(room.id),
-                  hoverColor: isDark
-                      ? const Color(0xFF334155).withValues(alpha: 0.5)
-                      : const Color(0xFFF8FAFC),
-                  child: Container(
-                    color: isSelected
-                        ? (isDark
-                            ? const Color(0xFF1E3A8A).withValues(alpha: 0.2)
-                            : const Color(0xFFEFF6FF).withValues(alpha: 0.6))
-                        : (isRowChecked
-                            ? (isDark
-                                ? const Color(0xFF1E293B)
-                                : const Color(0xFFF1F5F9))
-                            : Colors.transparent),
-                    padding: const EdgeInsets.symmetric(
-                        horizontal: 14, vertical: 10),
-                    child: Row(
-                      children: [
-                        SizedBox(
-                          width: 36,
-                          child: InkWell(
-                            onTap: () {
-                              setState(() {
-                                if (isRowChecked) {
-                                  _selectedRoomIds.remove(room.id);
-                                } else {
-                                  _selectedRoomIds.add(room.id);
-                                }
-                              });
-                            },
-                            child: Icon(
-                              isRowChecked
-                                  ? Icons.check_box
-                                  : Icons.check_box_outline_blank,
-                              size: 18,
-                              color: isRowChecked
-                                  ? Theme.of(context).colorScheme.primary
-                                  : const Color(0xFFCBD5E1),
-                            ),
-                          ),
-                        ),
-                        // Room No.
-                        SizedBox(
-                          width: 95,
-                          child: Text(
-                            room.roomNumber,
-                            style: TextStyle(
-                              fontSize: 13,
-                              fontWeight: FontWeight.w700,
-                              color: isSelected
-                                  ? Theme.of(context).colorScheme.primary
-                                  : (isDark
-                                      ? Colors.white
-                                      : const Color(0xFF0F172A)),
-                            ),
-                          ),
-                        ),
-                        // Room Type
-                        SizedBox(
-                          width: 130,
-                          child: Text(
-                            room.roomType,
-                            style: TextStyle(
-                              fontSize: 12.5,
-                              color: isDark
-                                  ? const Color(0xFFCBD5E1)
-                                  : const Color(0xFF475569),
-                            ),
-                          ),
-                        ),
-                        // Capacity
-                        SizedBox(
-                          width: 90,
-                          child: Text(
-                            room.capacityLabel,
-                            style: TextStyle(
-                              fontSize: 12.5,
-                              color: isDark
-                                  ? const Color(0xFFCBD5E1)
-                                  : const Color(0xFF475569),
-                            ),
-                          ),
-                        ),
-                        // Occupied
-                        SizedBox(
-                          width: 90,
-                          child: Text(
-                            room.occupiedLabel,
-                            style: TextStyle(
-                              fontSize: 12.5,
-                              color: isDark
-                                  ? const Color(0xFFCBD5E1)
-                                  : const Color(0xFF475569),
-                            ),
-                          ),
-                        ),
-                        // Status Badge
-                        SizedBox(
-                          width: 105,
-                          child: _buildStatusBadge(room.status),
-                        ),
-                        // Facilities Icons
-                        Expanded(
-                          child: _buildFacilitiesRow(room),
-                        ),
-                        // Actions
-                        SizedBox(
-                          width: 90,
-                          child: Row(
-                            children: [
-                              Tooltip(
-                                message: 'View Room Details',
-                                child: InkWell(
-                                  onTap: () => notifier.selectRoom(room.id),
-                                  child: const Padding(
-                                    padding: EdgeInsets.all(4),
-                                    child: Icon(Icons.visibility_outlined,
-                                        size: 16, color: Color(0xFF64748B)),
-                                  ),
-                                ),
-                              ),
-                              Tooltip(
-                                message: 'Edit Room',
-                                child: InkWell(
-                                  onTap: () {
-                                    showDialog(
-                                      context: context,
-                                      builder: (ctx) =>
-                                          AddEditRoomDialog(room: room),
-                                    );
-                                  },
-                                  child: const Padding(
-                                    padding: EdgeInsets.all(4),
-                                    child: Icon(Icons.edit_outlined,
-                                        size: 16, color: Color(0xFF64748B)),
-                                  ),
-                                ),
-                              ),
-                              PopupMenuButton<String>(
-                                padding: EdgeInsets.zero,
-                                icon: const Icon(Icons.more_vert,
-                                    size: 16, color: Color(0xFF94A3B8)),
-                                tooltip: 'More Room Actions',
-                                onSelected: (val) async {
-                                  if (val == 'assign_student') {
-                                    showDialog(
-                                      context: context,
-                                      builder: (ctx) => AssignStudentDialog(
-                                          preselectedRoomItem: room),
-                                    );
-                                  } else if (val == 'add_bed') {
-                                    showDialog(
-                                      context: context,
-                                      builder: (ctx) => AddEditBedDialog(
-                                        roomId: room.id,
-                                        roomNumber: room.roomNumber,
-                                      ),
-                                    );
-                                  } else if (val == 'edit_room') {
-                                    showDialog(
-                                      context: context,
-                                      builder: (ctx) =>
-                                          AddEditRoomDialog(room: room),
-                                    );
-                                  } else if (val == 'delete_room') {
-                                    final ok = await showDialog<bool>(
-                                      context: context,
-                                      builder: (ctx) => AlertDialog(
-                                        title: Text(
-                                            'Delete Room ${room.roomNumber}'),
-                                        content: const Text(
-                                          'Are you sure you want to delete this room? This will also remove associated beds and allocations.',
-                                        ),
-                                        actions: [
-                                          TextButton(
-                                            onPressed: () =>
-                                                Navigator.pop(ctx, false),
-                                            child: const Text('Cancel'),
-                                          ),
-                                          ElevatedButton(
-                                            style: ElevatedButton.styleFrom(
-                                                backgroundColor:
-                                                    const Color(0xFFDC2626)),
-                                            onPressed: () =>
-                                                Navigator.pop(ctx, true),
-                                            child: const Text('Delete',
-                                                style: TextStyle(
-                                                    color: Colors.white)),
-                                          ),
-                                        ],
-                                      ),
-                                    );
-                                    if (ok == true) {
-                                      await notifier.service
-                                          .deleteRoom(room.id);
-                                      notifier.showSuccess(
-                                          'Room ${room.roomNumber} deleted');
-                                      notifier.refreshAll();
-                                    }
-                                  }
-                                },
-                                itemBuilder: (ctx) => [
-                                  PopupMenuItem(
-                                    value: 'assign_student',
-                                    child: Row(
-                                      children: [
-                                        Icon(Icons.person_add_alt_1_outlined,
-                                            size: 16,
-                                            color: Theme.of(context)
-                                                .colorScheme
-                                                .primary),
-                                        const SizedBox(width: 8),
-                                        const Text('Assign Student',
-                                            style: TextStyle(fontSize: 12.5)),
-                                      ],
-                                    ),
-                                  ),
-                                  const PopupMenuItem(
-                                    value: 'add_bed',
-                                    child: Row(
-                                      children: [
-                                        Icon(Icons.single_bed_outlined,
-                                            size: 16, color: Color(0xFF0D9488)),
-                                        SizedBox(width: 8),
-                                        Text('Add Bed',
-                                            style: TextStyle(fontSize: 12.5)),
-                                      ],
-                                    ),
-                                  ),
-                                  const PopupMenuItem(
-                                    value: 'edit_room',
-                                    child: Row(
-                                      children: [
-                                        Icon(Icons.edit_outlined,
-                                            size: 16, color: Color(0xFF64748B)),
-                                        SizedBox(width: 8),
-                                        Text('Edit Room',
-                                            style: TextStyle(fontSize: 12.5)),
-                                      ],
-                                    ),
-                                  ),
-                                  const PopupMenuDivider(),
-                                  const PopupMenuItem(
-                                    value: 'delete_room',
-                                    child: Row(
-                                      children: [
-                                        Icon(Icons.delete_outline,
-                                            size: 16, color: Color(0xFFDC2626)),
-                                        SizedBox(width: 8),
-                                        Text('Delete Room',
-                                            style: TextStyle(
-                                                fontSize: 12.5,
-                                                color: Color(0xFFDC2626))),
-                                      ],
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ],
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                );
-              },
+              });
+            },
+            child: Icon(
+              allSelected
+                  ? Icons.check_box
+                  : (_selectedRoomIds.isNotEmpty
+                      ? Icons.indeterminate_check_box
+                      : Icons.check_box_outline_blank),
+              size: 18,
+              color: _selectedRoomIds.isNotEmpty
+                  ? Theme.of(context).colorScheme.primary
+                  : const Color(0xFF94A3B8),
             ),
           ),
-        );
-      },
+        ),
+        leadingCellBuilder: (context, index) {
+          final room = rooms[index];
+          final isRowChecked = _selectedRoomIds.contains(room.id);
+          return Center(
+            child: InkWell(
+              onTap: () {
+                setState(() {
+                  if (isRowChecked) {
+                    _selectedRoomIds.remove(room.id);
+                  } else {
+                    _selectedRoomIds.add(room.id);
+                  }
+                });
+              },
+              child: Icon(
+                isRowChecked ? Icons.check_box : Icons.check_box_outline_blank,
+                size: 18,
+                color: isRowChecked
+                    ? Theme.of(context).colorScheme.primary
+                    : const Color(0xFFCBD5E1),
+              ),
+            ),
+          );
+        },
+        columns: const [
+          ResizableFlexColumn(key: 'room_number', flex: 10, initialWidth: 104, minWidth: 78),
+          ResizableFlexColumn(key: 'room_type', flex: 13, initialWidth: 134, minWidth: 92),
+          ResizableFlexColumn(key: 'capacity', flex: 9, initialWidth: 96, minWidth: 72),
+          ResizableFlexColumn(key: 'occupied', flex: 9, initialWidth: 96, minWidth: 72),
+          ResizableFlexColumn(key: 'status', flex: 11, initialWidth: 110, minWidth: 78),
+          ResizableFlexColumn(key: 'facilities', flex: 26, initialWidth: 210, minWidth: 120),
+          ResizableFlexColumn(key: 'actions', flex: 10, initialWidth: 98, minWidth: 82, resizable: false),
+        ],
+        headerCellsBuilder: (context, widths) => [
+          _buildSortableHeader('Room No.', 'room_number', null, isExpanded: true),
+          _buildSortableHeader('Room Type', 'room_type', null, isExpanded: true),
+          _buildSortableHeader('Capacity', 'capacity', null, isExpanded: true),
+          _buildSortableHeader('Occupied', 'occupied', null, isExpanded: true),
+          _buildSortableHeader('Status', 'status', null, isExpanded: true),
+          _buildSortableHeader('Facilities', 'facilities', null, isExpanded: true),
+          const Text('Actions', overflow: TextOverflow.ellipsis, style: _headerStyle),
+        ],
+        rowCount: rooms.length,
+        rowWrapper: (context, index, rowWidget) {
+          final room = rooms[index];
+          final isRowChecked = _selectedRoomIds.contains(room.id);
+          final isSelected = state.selectedRoomId == room.id;
+          return InkWell(
+            onTap: () => notifier.selectRoom(room.id),
+            hoverColor: isDark
+                ? const Color(0xFF334155).withValues(alpha: 0.5)
+                : const Color(0xFFF8FAFC),
+            child: Container(
+              padding: const EdgeInsets.symmetric(vertical: 10),
+              decoration: BoxDecoration(
+                color: isSelected
+                    ? (isDark
+                        ? const Color(0xFF1E3A8A).withValues(alpha: 0.2)
+                        : const Color(0xFFEFF6FF).withValues(alpha: 0.6))
+                    : (isRowChecked
+                        ? (isDark
+                            ? const Color(0xFF1E293B)
+                            : const Color(0xFFF1F5F9))
+                        : Colors.transparent),
+                border: Border(
+                  bottom: BorderSide(
+                    color: isDark
+                        ? const Color(0xFF334155)
+                        : const Color(0xFFF1F5F9),
+                  ),
+                ),
+              ),
+              child: rowWidget,
+            ),
+          );
+        },
+        rowCellsBuilder: (context, index, widths) {
+          final room = rooms[index];
+          final isSelected = state.selectedRoomId == room.id;
+          return [
+            Text(
+              room.roomNumber,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontSize: 13,
+                fontWeight: FontWeight.w700,
+                color: isSelected
+                    ? Theme.of(context).colorScheme.primary
+                    : (isDark ? Colors.white : const Color(0xFF0F172A)),
+              ),
+            ),
+            Text(
+              room.roomType,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontSize: 12.5,
+                color:
+                    isDark ? const Color(0xFFCBD5E1) : const Color(0xFF475569),
+              ),
+            ),
+            Text(
+              room.capacityLabel,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontSize: 12.5,
+                color:
+                    isDark ? const Color(0xFFCBD5E1) : const Color(0xFF475569),
+              ),
+            ),
+            Text(
+              room.occupiedLabel,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontSize: 12.5,
+                color:
+                    isDark ? const Color(0xFFCBD5E1) : const Color(0xFF475569),
+              ),
+            ),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: _buildStatusBadge(room.status),
+            ),
+            _buildFacilitiesRow(room),
+            Row(
+              children: [
+                Tooltip(
+                  message: 'View Room Details',
+                  child: InkWell(
+                    onTap: () => notifier.selectRoom(room.id),
+                    child: const Padding(
+                      padding: EdgeInsets.all(4),
+                      child: Icon(Icons.visibility_outlined,
+                          size: 16, color: Color(0xFF64748B)),
+                    ),
+                  ),
+                ),
+                Tooltip(
+                  message: 'Edit Room',
+                  child: InkWell(
+                    onTap: () {
+                      showDialog(
+                        context: context,
+                        builder: (ctx) => AddEditRoomDialog(room: room),
+                      );
+                    },
+                    child: const Padding(
+                      padding: EdgeInsets.all(4),
+                      child: Icon(Icons.edit_outlined,
+                          size: 16, color: Color(0xFF64748B)),
+                    ),
+                  ),
+                ),
+                PopupMenuButton<String>(
+                  padding: EdgeInsets.zero,
+                  icon: const Icon(Icons.more_vert,
+                      size: 16, color: Color(0xFF94A3B8)),
+                  tooltip: 'More Room Actions',
+                  onSelected: (val) async {
+                    if (val == 'assign_student') {
+                      showDialog(
+                        context: context,
+                        builder: (ctx) =>
+                            AssignStudentDialog(preselectedRoomItem: room),
+                      );
+                    } else if (val == 'add_bed') {
+                      showDialog(
+                        context: context,
+                        builder: (ctx) => AddEditBedDialog(
+                          roomId: room.id,
+                          roomNumber: room.roomNumber,
+                        ),
+                      );
+                    } else if (val == 'edit_room') {
+                      showDialog(
+                        context: context,
+                        builder: (ctx) => AddEditRoomDialog(room: room),
+                      );
+                    } else if (val == 'delete_room') {
+                      final ok = await showDialog<bool>(
+                        context: context,
+                        builder: (ctx) => AlertDialog(
+                          title: Text('Delete Room ${room.roomNumber}'),
+                          content: const Text(
+                            'Are you sure you want to delete this room? This will also remove associated beds and allocations.',
+                          ),
+                          actions: [
+                            TextButton(
+                              onPressed: () => Navigator.pop(ctx, false),
+                              child: const Text('Cancel'),
+                            ),
+                            ElevatedButton(
+                              style: ElevatedButton.styleFrom(
+                                  backgroundColor: const Color(0xFFDC2626)),
+                              onPressed: () => Navigator.pop(ctx, true),
+                              child: const Text('Delete',
+                                  style: TextStyle(color: Colors.white)),
+                            ),
+                          ],
+                        ),
+                      );
+                      if (ok == true) {
+                        await notifier.service.deleteRoom(room.id);
+                        notifier.showSuccess('Room ${room.roomNumber} deleted');
+                        notifier.refreshAll();
+                      }
+                    }
+                  },
+                  itemBuilder: (ctx) => [
+                    PopupMenuItem(
+                      value: 'assign_student',
+                      child: Row(
+                        children: [
+                          Icon(Icons.person_add_alt_1_outlined,
+                              size: 16,
+                              color: Theme.of(context).colorScheme.primary),
+                          const SizedBox(width: 8),
+                          const Text('Assign Student',
+                              style: TextStyle(fontSize: 12.5)),
+                        ],
+                      ),
+                    ),
+                    const PopupMenuItem(
+                      value: 'add_bed',
+                      child: Row(
+                        children: [
+                          Icon(Icons.single_bed_outlined,
+                              size: 16, color: Color(0xFF0D9488)),
+                          SizedBox(width: 8),
+                          Text('Add Bed', style: TextStyle(fontSize: 12.5)),
+                        ],
+                      ),
+                    ),
+                    const PopupMenuItem(
+                      value: 'edit_room',
+                      child: Row(
+                        children: [
+                          Icon(Icons.edit_outlined,
+                              size: 16, color: Color(0xFF64748B)),
+                          SizedBox(width: 8),
+                          Text('Edit Room', style: TextStyle(fontSize: 12.5)),
+                        ],
+                      ),
+                    ),
+                    const PopupMenuDivider(),
+                    const PopupMenuItem(
+                      value: 'delete_room',
+                      child: Row(
+                        children: [
+                          Icon(Icons.delete_outline,
+                              size: 16, color: Color(0xFFDC2626)),
+                          SizedBox(width: 8),
+                          Text('Delete Room',
+                              style: TextStyle(
+                                  fontSize: 12.5, color: Color(0xFFDC2626))),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ];
+        },
+      ),
     );
   }
 

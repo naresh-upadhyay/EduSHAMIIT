@@ -1,4 +1,5 @@
 import 'package:edu_shamiit_core/widgets/pagination/app_pagination_bar.dart';
+import 'package:edu_shamiit_core/widgets/resizable_table.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:edu_shamiit_core/providers/role_provider.dart';
@@ -689,11 +690,6 @@ class _BookTableState extends ConsumerState<BookTable> {
       ),
       child: LayoutBuilder(
         builder: (context, constraints) {
-          const minTableWidth = 1140.0;
-          final tableWidth = constraints.maxWidth > minTableWidth
-              ? constraints.maxWidth
-              : minTableWidth;
-
           return Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
@@ -774,30 +770,112 @@ class _BookTableState extends ConsumerState<BookTable> {
                     ],
                   ),
                 ),
-              DesktopHorizontalScrollbar(
-                controller: _horizontalScrollCtrl,
-                child: SingleChildScrollView(
-                  controller: _horizontalScrollCtrl,
-                  scrollDirection: Axis.horizontal,
-                  child: SizedBox(
-                    width: tableWidth,
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        _buildTableHeader(
-                            state, notifier, isDark, isLibraryAdmin),
-                        Divider(
-                            height: 1,
-                            thickness: 1,
-                            color: isDark
-                                ? const Color(0xFF1E293B)
-                                : const Color(0xFFE2E8F0)),
-                        ...state.books.map((book) =>
-                            _buildTableRow(book, state, notifier, isDark)),
-                      ],
+              ResizableFlexTable(
+                storageKey: 'library_books_table',
+                headerHeight: 46,
+                leadingWidth: isLibraryAdmin ? 44 : 0,
+                headerColor: isDark
+                    ? const Color(0xFF0F172A).withValues(alpha: 0.6)
+                    : const Color(0xFFF8FAFC),
+                divider: Divider(
+                    height: 1,
+                    thickness: 1,
+                    color: isDark
+                        ? const Color(0xFF1E293B)
+                        : const Color(0xFFE2E8F0)),
+                leadingHeader: isLibraryAdmin
+                    ? Center(
+                        child: Checkbox(
+                          value: state.books.isNotEmpty &&
+                              state.books.every(
+                                  (b) => state.selectedBookIds.contains(b.id)),
+                          onChanged: (_) => notifier.selectAllCurrentPage(),
+                        ),
+                      )
+                    : null,
+                leadingCellBuilder: isLibraryAdmin
+                    ? (context, idx) {
+                        final book = state.books[idx];
+                        final isSelected =
+                            state.selectedBookIds.contains(book.id);
+                        return Center(
+                          child: Checkbox(
+                            value: isSelected,
+                            onChanged: (_) =>
+                                notifier.toggleBookSelection(book.id),
+                          ),
+                        );
+                      }
+                    : null,
+                columns: const [
+                  ResizableFlexColumn(key: 'title', flex: 32, initialWidth: 260, minWidth: 150),
+                  ResizableFlexColumn(key: 'author', flex: 16, initialWidth: 140, minWidth: 90),
+                  ResizableFlexColumn(key: 'category', flex: 14, initialWidth: 130, minWidth: 88),
+                  ResizableFlexColumn(key: 'access', flex: 16, initialWidth: 135, minWidth: 96),
+                  ResizableFlexColumn(key: 'copies', flex: 8, initialWidth: 74, minWidth: 56),
+                  ResizableFlexColumn(key: 'available', flex: 8, initialWidth: 80, minWidth: 60),
+                  ResizableFlexColumn(key: 'status', flex: 10, initialWidth: 96, minWidth: 72),
+                  ResizableFlexColumn(key: 'actions', flex: 16, initialWidth: 195, minWidth: 140, resizable: false),
+                ],
+                headerCellsBuilder: (context, widths) => [
+                  _buildSortableHeaderCell(
+                      'Book Title & Format', 'title', state, notifier, isDark),
+                  _buildSortableHeaderCell(
+                      'Author', 'author', state, notifier, isDark),
+                  _buildSortableHeaderCell(
+                      'Category / Subject', 'category', state, notifier, isDark),
+                  _buildHeaderCell('Access / DRM', isDark),
+                  _buildSortableHeaderCell(
+                      'Copies', 'total_copies', state, notifier, isDark),
+                  _buildSortableHeaderCell(
+                      'Available', 'available_copies', state, notifier, isDark),
+                  _buildHeaderCell('Status', isDark),
+                  _buildHeaderCell('Actions', isDark,
+                      alignment: Alignment.centerRight),
+                ],
+                rowCount: state.books.length,
+                rowWrapper: (context, idx, rowWidget) {
+                  final book = state.books[idx];
+                  final isDrawerActive =
+                      state.selectedBook?.id == book.id && state.isDrawerOpen;
+                  final isSelected = state.selectedBookIds.contains(book.id);
+                  return Container(
+                    decoration: BoxDecoration(
+                      color: isSelected
+                          ? Theme.of(context)
+                              .colorScheme
+                              .primary
+                              .withValues(alpha: isDark ? 0.14 : 0.05)
+                          : (isDrawerActive
+                              ? Theme.of(context)
+                                  .colorScheme
+                                  .primary
+                                  .withValues(alpha: isDark ? 0.16 : 0.06)
+                              : Colors.transparent),
+                      border: Border(
+                          bottom: BorderSide(
+                              color: isDark
+                                  ? const Color(0xFF1E293B)
+                                  : const Color(0xFFF1F5F9))),
                     ),
-                  ),
-                ),
+                    child: Material(
+                      color: Colors.transparent,
+                      child: InkWell(
+                        hoverColor: Theme.of(context)
+                            .colorScheme
+                            .primary
+                            .withValues(alpha: isDark ? 0.08 : 0.03),
+                        onTap: () => notifier.selectBookForDrawer(book.id),
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 12),
+                          child: rowWidget,
+                        ),
+                      ),
+                    ),
+                  );
+                },
+                rowCellsBuilder: (context, idx, widths) => _buildTableRowCells(
+                    state.books[idx], state, notifier, isDark, isLibraryAdmin),
               ),
               Divider(
                   height: 1,
@@ -941,6 +1019,306 @@ class _BookTableState extends ConsumerState<BookTable> {
         ),
       ),
     );
+  }
+
+  List<Widget> _buildTableRowCells(BookModel book, BookState state,
+      BookNotifier notifier, bool isDark, bool isLibraryAdmin) {
+    final isDrawerActive =
+        state.selectedBook?.id == book.id && state.isDrawerOpen;
+    Color formatColor = const Color(0xFF6366F1);
+    if (book.isAudiobook) {
+      formatColor = const Color(0xFF9333EA);
+    } else if (book.isVideoBook) {
+      formatColor = const Color(0xFFEF4444);
+    } else if (book.isEBook) {
+      formatColor = const Color(0xFF10B981);
+    }
+
+    return [
+      Row(
+        children: [
+          _buildCoverThumbnail(book, isDark),
+          const SizedBox(width: 14),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  book.title,
+                  style: TextStyle(
+                    fontSize: 13.5,
+                    fontWeight: FontWeight.w600,
+                    color: isDark ? Colors.white : const Color(0xFF0F172A),
+                  ),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+                const SizedBox(height: 3),
+                Row(
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 6, vertical: 2),
+                      decoration: BoxDecoration(
+                        color: formatColor.withValues(alpha: 0.12),
+                        borderRadius: BorderRadius.circular(4),
+                      ),
+                      child: Text(
+                        book.bookTypeName,
+                        style: TextStyle(
+                            fontSize: 10,
+                            fontWeight: FontWeight.w700,
+                            color: formatColor),
+                      ),
+                    ),
+                    if (book.rating > 0) ...[
+                      const SizedBox(width: 6),
+                      const Icon(Icons.star, size: 12, color: Colors.amber),
+                      const SizedBox(width: 2),
+                      Text(book.rating.toStringAsFixed(1),
+                          style: const TextStyle(
+                              fontSize: 11, fontWeight: FontWeight.w700)),
+                    ],
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+      Text(
+        book.author,
+        style: TextStyle(
+          fontSize: 13,
+          color: isDark ? const Color(0xFFCBD5E1) : const Color(0xFF334155),
+        ),
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+      ),
+      Text(
+        book.categoryName,
+        style: TextStyle(
+          fontSize: 12.5,
+          color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
+        ),
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+      ),
+      Container(
+        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+        decoration: BoxDecoration(
+          color: book.requiresPermission
+              ? Colors.amber.withValues(alpha: 0.15)
+              : const Color(0xFF10B981).withValues(alpha: 0.15),
+          borderRadius: BorderRadius.circular(4),
+        ),
+        child: Text(
+          book.requiresPermission ? '🔒 Permission Req.' : '🌐 Open Access',
+          style: TextStyle(
+            fontSize: 10.5,
+            fontWeight: FontWeight.w700,
+            color: book.requiresPermission
+                ? Colors.amber[800]
+                : const Color(0xFF10B981),
+          ),
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+        ),
+      ),
+      Text(
+        '${book.totalCopies}',
+        style: TextStyle(
+          fontSize: 12.5,
+          fontWeight: FontWeight.w600,
+          color: isDark ? Colors.white : const Color(0xFF0F172A),
+        ),
+      ),
+      Row(
+        children: [
+          Container(
+            width: 7,
+            height: 7,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              color: book.availableCopies > 0
+                  ? const Color(0xFF10B981)
+                  : const Color(0xFFEF4444),
+            ),
+          ),
+          const SizedBox(width: 5),
+          Text(
+            '${book.availableCopies}',
+            style: TextStyle(
+              fontSize: 12.5,
+              fontWeight: FontWeight.w700,
+              color: book.availableCopies > 0
+                  ? const Color(0xFF10B981)
+                  : const Color(0xFFEF4444),
+            ),
+          ),
+        ],
+      ),
+      _buildStatusPill(book, isDark),
+      Row(
+        mainAxisAlignment: MainAxisAlignment.end,
+        children: [
+          IconButton(
+            icon: const Icon(Icons.visibility_outlined, size: 18),
+            tooltip: 'View Details',
+            color: isDrawerActive
+                ? Theme.of(context).colorScheme.primary
+                : (isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B)),
+            onPressed: () => notifier.selectBookForDrawer(book.id),
+            splashRadius: 18,
+            constraints: const BoxConstraints(minWidth: 30, minHeight: 30),
+            padding: EdgeInsets.zero,
+          ),
+          if (book.hasDigitalEdition &&
+              (book.isUnrestrictedDigital || isLibraryAdmin))
+            IconButton(
+              icon: Icon(
+                book.isAudiobook
+                    ? Icons.headphones
+                    : (book.isVideoBook
+                        ? Icons.play_circle_fill
+                        : Icons.menu_book),
+                size: 18,
+                color: Theme.of(context).colorScheme.primary,
+              ),
+              tooltip: book.isAudiobook
+                  ? 'Direct Access: Listen In-App'
+                  : (book.isVideoBook
+                      ? 'Direct Access: Watch In-App'
+                      : 'Direct Access: Read eBook In-App'),
+              onPressed: () => _openDigitalViewer(context, book),
+              splashRadius: 18,
+              constraints: const BoxConstraints(minWidth: 30, minHeight: 30),
+              padding: EdgeInsets.zero,
+            ),
+          if (isLibraryAdmin) ...[
+            IconButton(
+              icon: const Icon(Icons.admin_panel_settings_outlined, size: 18),
+              tooltip: 'Manage Digital Permissions',
+              color:
+                  isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
+              onPressed: () => notifier.openAccessDrawer(book),
+              splashRadius: 18,
+              constraints: const BoxConstraints(minWidth: 30, minHeight: 30),
+              padding: EdgeInsets.zero,
+            ),
+            IconButton(
+              icon: const Icon(Icons.edit_outlined, size: 18),
+              tooltip: 'Edit Publication',
+              color:
+                  isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
+              onPressed: () {
+                showDialog(
+                  context: context,
+                  builder: (_) => AddEditBookDialog(book: book),
+                );
+              },
+              splashRadius: 18,
+              constraints: const BoxConstraints(minWidth: 30, minHeight: 30),
+              padding: EdgeInsets.zero,
+            ),
+            PopupMenuButton<String>(
+              padding: EdgeInsets.zero,
+              constraints: const BoxConstraints(minWidth: 168, maxWidth: 280),
+              style: IconButton.styleFrom(
+                  minimumSize: const Size(30, 30),
+                  fixedSize: const Size(30, 30),
+                  tapTargetSize: MaterialTapTargetSize.shrinkWrap),
+              icon: Icon(Icons.more_vert_rounded,
+                  size: 18,
+                  color: isDark
+                      ? const Color(0xFF94A3B8)
+                      : const Color(0xFF64748B)),
+              shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(8)),
+              color: isDark ? const Color(0xFF1E293B) : Colors.white,
+              onSelected: (val) {
+                if (val == 'copies') {
+                  showDialog(
+                      context: context,
+                      builder: (_) => AddCopyDialog(book: book));
+                } else if (val == 'barcode') {
+                  showDialog(
+                    context: context,
+                    builder: (_) => BarcodeQrDialog(
+                      title: book.title,
+                      isbn: book.displayIsbn,
+                      barcode: book.primaryBarcode ??
+                          (book.primaryAccessionNumber ?? 'BC000001'),
+                      accessionNumber: book.primaryAccessionNumber ??
+                          (book.primaryBarcode ?? 'ACC-0001'),
+                    ),
+                  );
+                } else if (val == 'archive') {
+                  notifier.archiveBook(book.id);
+                }
+              },
+              itemBuilder: (context) => [
+                const PopupMenuItem(
+                    value: 'copies', child: Text('Manage Physical Copies')),
+                const PopupMenuItem(
+                    value: 'barcode', child: Text('Print Barcodes / Labels')),
+                const PopupMenuItem(
+                    value: 'archive',
+                    child: Text('Archive Title',
+                        style: TextStyle(color: Colors.red))),
+              ],
+            ),
+          ] else ...[
+            if (book.hasPhysicalEdition)
+              Flexible(
+                child: ElevatedButton.icon(
+                  icon: const Icon(Icons.bookmark_add_rounded, size: 14),
+                  label: const Text('Request Hardcopy',
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(fontSize: 11)),
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: Theme.of(context).colorScheme.primary,
+                    foregroundColor: Colors.white,
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+                    minimumSize: const Size(0, 30),
+                    shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(6)),
+                  ),
+                  onPressed: () {
+                    showDialog(
+                      context: context,
+                      builder: (_) => RaiseBookIssueRequestDialog(book: book),
+                    );
+                  },
+                ),
+              )
+            else if (book.hasDigitalEdition && !book.isUnrestrictedDigital)
+              Flexible(
+                child: OutlinedButton.icon(
+                  icon: const Icon(Icons.lock_open_rounded, size: 14),
+                  label: const Text('Request Access',
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(fontSize: 11)),
+                  style: OutlinedButton.styleFrom(
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+                    minimumSize: const Size(0, 30),
+                    shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(6)),
+                  ),
+                  onPressed: () {
+                    showDialog(
+                      context: context,
+                      builder: (_) => RaiseBookIssueRequestDialog(book: book),
+                    );
+                  },
+                ),
+              ),
+          ],
+        ],
+      ),
+    ];
   }
 
   Widget _buildTableRow(

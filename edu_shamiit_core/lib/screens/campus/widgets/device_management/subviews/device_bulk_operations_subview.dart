@@ -3,12 +3,12 @@ import 'package:edu_shamiit_core/widgets/dropdowns/dropdowns.dart';
 import 'dart:convert';
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
+import 'package:edu_shamiit_core/widgets/resizable_table.dart';
 import 'package:http/http.dart' as http;
 import 'package:edu_shamiit_core/config/app_config.dart';
 import '../../../models/device_management_models.dart';
 import '../../../services/device_management_api_service.dart';
 
-import 'package:edu_shamiit_core/widgets/resizable_table.dart';
 import 'package:edu_shamiit_core/services/system_lookup_service.dart';
 /// Enterprise Bulk Operations Subview matching canonical Reference Design (Image 8)
 /// Campus Management -> Device Management & Control -> Bulk Operations
@@ -2057,46 +2057,42 @@ class _DeviceBulkOperationsSubviewState
     );
   }
 
-  Widget _buildSortableHeader(
-      String title, String column, int flex, bool isDark) {
+  Widget _buildSortableHeaderLabel(String title, String column, bool isDark) {
     final isSorted = _sortBy == column;
     final primaryColor = Theme.of(context).colorScheme.primary;
-    return Expanded(
-      flex: flex,
-      child: InkWell(
-        onTap: () => _toggleSort(column),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Flexible(
-              child: Text(
-                title,
-                style: TextStyle(
-                  fontSize: 11,
-                  fontWeight: FontWeight.w700,
-                  color: isSorted
-                      ? primaryColor
-                      : (isDark ? Colors.white : const Color(0xFF0F172A)),
-                ),
-                overflow: TextOverflow.ellipsis,
+    return InkWell(
+      onTap: () => _toggleSort(column),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Flexible(
+            child: Text(
+              title,
+              style: TextStyle(
+                fontSize: 11,
+                fontWeight: FontWeight.w700,
+                color: isSorted
+                    ? primaryColor
+                    : (isDark ? Colors.white : const Color(0xFF0F172A)),
               ),
+              overflow: TextOverflow.ellipsis,
             ),
-            const SizedBox(width: 4),
-            Icon(
-              isSorted
-                  ? (_sortOrder == 'asc'
-                      ? Icons.arrow_upward
-                      : Icons.arrow_downward)
-                  : Icons.unfold_more,
-              size: 13,
-              color: isSorted
-                  ? primaryColor
-                  : (isDark
-                      ? const Color(0xFF64748B)
-                      : const Color(0xFF94A3B8)),
-            ),
-          ],
-        ),
+          ),
+          const SizedBox(width: 4),
+          Icon(
+            isSorted
+                ? (_sortOrder == 'asc'
+                    ? Icons.arrow_upward
+                    : Icons.arrow_downward)
+                : Icons.unfold_more,
+            size: 13,
+            color: isSorted
+                ? primaryColor
+                : (isDark
+                    ? const Color(0xFF64748B)
+                    : const Color(0xFF94A3B8)),
+          ),
+        ],
       ),
     );
   }
@@ -2436,9 +2432,6 @@ class _DeviceBulkOperationsSubviewState
 
     return LayoutBuilder(
       builder: (context, constraints) {
-        final tableWidth =
-            constraints.maxWidth < 720 ? 720.0 : constraints.maxWidth;
-
         return Container(
           decoration: BoxDecoration(
             color: isDark ? const Color(0xFF1E293B) : Colors.white,
@@ -2447,221 +2440,194 @@ class _DeviceBulkOperationsSubviewState
                 color:
                     isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
           ),
-          child: SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            physics: const ClampingScrollPhysics(),
-            child: SizedBox(
-              width: tableWidth,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              ResizableFlexTable(
+            storageKey: 'device_bulk_ops_selection_table',
+            headerHeight: 38,
+            leadingWidth: 40,
+            headerColor:
+                isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC),
+            divider: Divider(
+                height: 1,
+                color: isDark
+                    ? const Color(0xFF334155)
+                    : const Color(0xFFF1F5F9)),
+            leadingHeader: Center(
+              child: Checkbox(
+                value: allOnPageSelected,
+                onChanged: (val) {
+                  setState(() {
+                    if (val == true) {
+                      _selectedDeviceIds
+                          .addAll(pagedDevices.map((d) => d.id));
+                    } else {
+                      for (var d in pagedDevices) {
+                        _selectedDeviceIds.remove(d.id);
+                      }
+                    }
+                  });
+                },
+                materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+              ),
+            ),
+            leadingCellBuilder: (context, index) {
+              final dev = pagedDevices[index];
+              final isChecked = _selectedDeviceIds.contains(dev.id);
+              return Center(
+                child: Checkbox(
+                  value: isChecked,
+                  onChanged: (val) {
+                    setState(() {
+                      if (val == true) {
+                        _selectedDeviceIds.add(dev.id);
+                      } else {
+                        _selectedDeviceIds.remove(dev.id);
+                      }
+                    });
+                  },
+                  materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                ),
+              );
+            },
+            columns: const [
+              ResizableFlexColumn(key: 'name', flex: 4, initialWidth: 190, minWidth: 120),
+              ResizableFlexColumn(key: 'type', flex: 3, initialWidth: 130, minWidth: 88),
+              ResizableFlexColumn(key: 'location', flex: 4, initialWidth: 200, minWidth: 120),
+              ResizableFlexColumn(key: 'status', flex: 2, initialWidth: 96, minWidth: 72),
+            ],
+            headerCellsBuilder: (context, widths) => [
+              _buildSortableHeaderLabel('Device Name', 'device_name', isDark),
+              _buildSortableHeaderLabel('Type', 'device_type', isDark),
+              _buildSortableHeaderLabel(
+                  'Location (Building > Room)', 'location', isDark),
+              _buildSortableHeaderLabel('Status', 'status', isDark),
+            ],
+            emptyState: Container(
+              height: 140,
+              alignment: Alignment.center,
               child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  // Table Header
-                  Container(
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-                    decoration: BoxDecoration(
+                  Icon(Icons.search_off_rounded,
+                      size: 28,
                       color: isDark
-                          ? const Color(0xFF0F172A)
-                          : const Color(0xFFF8FAFC),
-                      borderRadius:
-                          const BorderRadius.vertical(top: Radius.circular(8)),
-                      border: Border(
-                          bottom: BorderSide(
-                              color: isDark
-                                  ? const Color(0xFF334155)
-                                  : const Color(0xFFE2E8F0))),
-                    ),
-                    child: Row(
-                      children: [
-                        SizedBox(
-                          width: 28,
-                          child: Checkbox(
-                            value: allOnPageSelected,
-                            onChanged: (val) {
-                              setState(() {
-                                if (val == true) {
-                                  _selectedDeviceIds
-                                      .addAll(pagedDevices.map((d) => d.id));
-                                } else {
-                                  for (var d in pagedDevices) {
-                                    _selectedDeviceIds.remove(d.id);
-                                  }
-                                }
-                              });
-                            },
-                            materialTapTargetSize:
-                                MaterialTapTargetSize.shrinkWrap,
-                          ),
-                        ),
-                        const SizedBox(width: 6),
-                        _buildSortableHeader(
-                            'Device Name', 'device_name', 4, isDark),
-                        _buildSortableHeader('Type', 'device_type', 3, isDark),
-                        _buildSortableHeader('Location (Building > Room)',
-                            'location', 4, isDark),
-                        _buildSortableHeader('Status', 'status', 2, isDark),
-                      ],
+                          ? const Color(0xFF64748B)
+                          : const Color(0xFF94A3B8)),
+                  const SizedBox(height: 6),
+                  Text(
+                    'No devices match the applied filters.',
+                    style: TextStyle(
+                      fontSize: 12,
+                      color: isDark
+                          ? const Color(0xFF94A3B8)
+                          : const Color(0xFF64748B),
                     ),
                   ),
-
-                  // Table Rows
-                  if (pagedDevices.isEmpty)
-                    Container(
-                      height: 140,
-                      alignment: Alignment.center,
-                      child: Column(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          Icon(Icons.search_off_rounded,
-                              size: 28,
-                              color: isDark
-                                  ? const Color(0xFF64748B)
-                                  : const Color(0xFF94A3B8)),
-                          const SizedBox(height: 6),
-                          Text(
-                            'No devices match the applied filters.',
-                            style: TextStyle(
-                              fontSize: 12,
-                              color: isDark
-                                  ? const Color(0xFF94A3B8)
-                                  : const Color(0xFF64748B),
-                            ),
-                          ),
-                        ],
-                      ),
-                    )
-                  else
-                    ListView.separated(
-                      shrinkWrap: true,
-                      physics: const NeverScrollableScrollPhysics(),
-                      itemCount: pagedDevices.length,
-                      separatorBuilder: (_, __) => Divider(
-                          height: 1,
+                ],
+              ),
+            ),
+            rowCount: pagedDevices.length,
+            rowWrapper: (context, index, rowWidget) {
+              final dev = pagedDevices[index];
+              final isChecked = _selectedDeviceIds.contains(dev.id);
+              return InkWell(
+                onTap: () {
+                  setState(() {
+                    if (isChecked) {
+                      _selectedDeviceIds.remove(dev.id);
+                    } else {
+                      _selectedDeviceIds.add(dev.id);
+                    }
+                  });
+                },
+                child: Container(
+                  padding: const EdgeInsets.symmetric(vertical: 7),
+                  decoration: BoxDecoration(
+                    color: isChecked
+                        ? (primaryColor.withValues(alpha: isDark ? 0.15 : 0.05))
+                        : Colors.transparent,
+                    border: Border(
+                      bottom: BorderSide(
                           color: isDark
                               ? const Color(0xFF334155)
                               : const Color(0xFFF1F5F9)),
-                      itemBuilder: (context, index) {
-                        final dev = pagedDevices[index];
-                        final isChecked = _selectedDeviceIds.contains(dev.id);
-
-                        return InkWell(
-                          onTap: () {
-                            setState(() {
-                              if (isChecked) {
-                                _selectedDeviceIds.remove(dev.id);
-                              } else {
-                                _selectedDeviceIds.add(dev.id);
-                              }
-                            });
-                          },
-                          child: Container(
-                            color: isChecked
-                                ? (primaryColor.withValues(
-                                    alpha: isDark ? 0.15 : 0.05))
-                                : Colors.transparent,
-                            padding: const EdgeInsets.symmetric(
-                                horizontal: 10, vertical: 7),
-                            child: Row(
-                              children: [
-                                SizedBox(
-                                  width: 28,
-                                  child: Checkbox(
-                                    value: isChecked,
-                                    onChanged: (val) {
-                                      setState(() {
-                                        if (val == true) {
-                                          _selectedDeviceIds.add(dev.id);
-                                        } else {
-                                          _selectedDeviceIds.remove(dev.id);
-                                        }
-                                      });
-                                    },
-                                    materialTapTargetSize:
-                                        MaterialTapTargetSize.shrinkWrap,
-                                  ),
-                                ),
-                                const SizedBox(width: 6),
-                                // Device Name + Type Icon
-                                Expanded(
-                                  flex: 4,
-                                  child: Row(
-                                    children: [
-                                      _getDeviceTypeIcon(dev.typeCode),
-                                      const SizedBox(width: 6),
-                                      Expanded(
-                                        child: Text(
-                                          dev.deviceName,
-                                          style: const TextStyle(
-                                              fontSize: 11,
-                                              fontWeight: FontWeight.w600),
-                                          overflow: TextOverflow.ellipsis,
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                                // Type Name
-                                Expanded(
-                                  flex: 3,
-                                  child: Text(
-                                    dev.typeName,
-                                    style: TextStyle(
-                                      fontSize: 11,
-                                      color: isDark
-                                          ? const Color(0xFF94A3B8)
-                                          : const Color(0xFF64748B),
-                                    ),
-                                    overflow: TextOverflow.ellipsis,
-                                  ),
-                                ),
-                                // Location Display
-                                Expanded(
-                                  flex: 4,
-                                  child: Text(
-                                    dev.location,
-                                    style: TextStyle(
-                                      fontSize: 11,
-                                      color: isDark
-                                          ? const Color(0xFF94A3B8)
-                                          : const Color(0xFF64748B),
-                                    ),
-                                    overflow: TextOverflow.ellipsis,
-                                  ),
-                                ),
-                                // Online / Offline Badge
-                                Expanded(
-                                  flex: 2,
-                                  child: Row(
-                                    children: [
-                                      Container(
-                                        width: 6,
-                                        height: 6,
-                                        decoration: BoxDecoration(
-                                          shape: BoxShape.circle,
-                                          color: dev.isOnline
-                                              ? const Color(0xFF16A34A)
-                                              : const Color(0xFFDC2626),
-                                        ),
-                                      ),
-                                      const SizedBox(width: 4),
-                                      Text(
-                                        dev.isOnline ? 'Online' : 'Offline',
-                                        style: TextStyle(
-                                          fontSize: 10,
-                                          fontWeight: FontWeight.w600,
-                                          color: dev.isOnline
-                                              ? const Color(0xFF16A34A)
-                                              : const Color(0xFFDC2626),
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        );
-                      },
                     ),
+                  ),
+                  child: rowWidget,
+                ),
+              );
+            },
+            rowCellsBuilder: (context, index, widths) {
+              final dev = pagedDevices[index];
+              return [
+                Row(
+                  children: [
+                    _getDeviceTypeIcon(dev.typeCode),
+                    const SizedBox(width: 6),
+                    Expanded(
+                      child: Text(
+                        dev.deviceName,
+                        style: const TextStyle(
+                            fontSize: 11, fontWeight: FontWeight.w600),
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                  ],
+                ),
+                Text(
+                  dev.typeName,
+                  style: TextStyle(
+                    fontSize: 11,
+                    color: isDark
+                        ? const Color(0xFF94A3B8)
+                        : const Color(0xFF64748B),
+                  ),
+                  overflow: TextOverflow.ellipsis,
+                ),
+                Text(
+                  dev.location,
+                  style: TextStyle(
+                    fontSize: 11,
+                    color: isDark
+                        ? const Color(0xFF94A3B8)
+                        : const Color(0xFF64748B),
+                  ),
+                  overflow: TextOverflow.ellipsis,
+                ),
+                Row(
+                  children: [
+                    Container(
+                      width: 6,
+                      height: 6,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: dev.isOnline
+                            ? const Color(0xFF16A34A)
+                            : const Color(0xFFDC2626),
+                      ),
+                    ),
+                    const SizedBox(width: 4),
+                    Flexible(
+                      child: Text(
+                        dev.isOnline ? 'Online' : 'Offline',
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 10,
+                          fontWeight: FontWeight.w600,
+                          color: dev.isOnline
+                              ? const Color(0xFF16A34A)
+                              : const Color(0xFFDC2626),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ];
+            },
+          ),
 
                   // Table Footer: Selected Count & Database Pagination
                   Container(
@@ -2896,12 +2862,10 @@ class _DeviceBulkOperationsSubviewState
                   ),
                 ],
               ),
-            ),
-          ),
+            );
+          },
         );
-      },
-    );
-  }
+      }
 
   Widget _getDeviceTypeIcon(String typeCode) {
     switch (typeCode.toLowerCase()) {

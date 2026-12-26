@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:edu_shamiit_core/widgets/resizable_table.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import '../../../../providers/auth_provider.dart';
@@ -506,90 +507,86 @@ class InventoryDetailDrawer extends ConsumerWidget {
             borderRadius: BorderRadius.circular(10),
             border: Border.all(color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
           ),
-          child: Column(
-            children: [
-              // Table Header
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-                decoration: BoxDecoration(
-                  color: isDark ? const Color(0xFF0F172A) : const Color(0xFFF1F5F9),
-                  borderRadius: const BorderRadius.vertical(top: Radius.circular(9)),
-                ),
-                child: const Row(
-                  children: [
-                    SizedBox(width: 28, child: Text('#', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 12))),
-                    Expanded(flex: 3, child: Text('Item Name & Description', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 12))),
-                    SizedBox(width: 90, child: Text('SKU / Code', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 12))),
-                    SizedBox(width: 50, child: Text('Qty', textAlign: TextAlign.center, style: TextStyle(fontWeight: FontWeight.w700, fontSize: 12))),
-                    SizedBox(width: 45, child: Text('Unit', textAlign: TextAlign.center, style: TextStyle(fontWeight: FontWeight.w700, fontSize: 12))),
-                    SizedBox(width: 75, child: Text('Rate (₹)', textAlign: TextAlign.right, style: TextStyle(fontWeight: FontWeight.w700, fontSize: 12))),
-                    SizedBox(width: 55, child: Text('Tax %', textAlign: TextAlign.right, style: TextStyle(fontWeight: FontWeight.w700, fontSize: 12))),
-                    SizedBox(width: 85, child: Text('Total (₹)', textAlign: TextAlign.right, style: TextStyle(fontWeight: FontWeight.w700, fontSize: 12))),
-                  ],
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(9),
+            child: ResizableFlexTable(
+              storageKey: 'inventory_po_line_items_table',
+              headerHeight: 38,
+              headerColor: isDark ? const Color(0xFF0F172A) : const Color(0xFFF1F5F9),
+              divider: Divider(height: 1, color: isDark ? const Color(0xFF334155) : const Color(0xFFF1F5F9)),
+              columns: const [
+                ResizableFlexColumn(key: 'idx', flex: 5, initialWidth: 40, minWidth: 34),
+                ResizableFlexColumn(key: 'name', flex: 30, initialWidth: 200, minWidth: 120),
+                ResizableFlexColumn(key: 'sku', flex: 12, initialWidth: 96, minWidth: 70),
+                ResizableFlexColumn(key: 'qty', flex: 8, initialWidth: 58, minWidth: 46),
+                ResizableFlexColumn(key: 'unit', flex: 7, initialWidth: 54, minWidth: 44),
+                ResizableFlexColumn(key: 'rate', flex: 11, initialWidth: 82, minWidth: 64),
+                ResizableFlexColumn(key: 'tax', flex: 9, initialWidth: 64, minWidth: 50),
+                ResizableFlexColumn(key: 'total', flex: 12, initialWidth: 92, minWidth: 70),
+              ],
+              headerCellsBuilder: (context, widths) => const [
+                Text('#', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 12)),
+                Text('Item Name & Description', overflow: TextOverflow.ellipsis, style: TextStyle(fontWeight: FontWeight.w700, fontSize: 12)),
+                Text('SKU / Code', overflow: TextOverflow.ellipsis, style: TextStyle(fontWeight: FontWeight.w700, fontSize: 12)),
+                SizedBox(width: double.infinity, child: Text('Qty', textAlign: TextAlign.center, overflow: TextOverflow.ellipsis, style: TextStyle(fontWeight: FontWeight.w700, fontSize: 12))),
+                SizedBox(width: double.infinity, child: Text('Unit', textAlign: TextAlign.center, overflow: TextOverflow.ellipsis, style: TextStyle(fontWeight: FontWeight.w700, fontSize: 12))),
+                SizedBox(width: double.infinity, child: Text('Rate (₹)', textAlign: TextAlign.right, overflow: TextOverflow.ellipsis, style: TextStyle(fontWeight: FontWeight.w700, fontSize: 12))),
+                SizedBox(width: double.infinity, child: Text('Tax %', textAlign: TextAlign.right, overflow: TextOverflow.ellipsis, style: TextStyle(fontWeight: FontWeight.w700, fontSize: 12))),
+                SizedBox(width: double.infinity, child: Text('Total (₹)', textAlign: TextAlign.right, overflow: TextOverflow.ellipsis, style: TextStyle(fontWeight: FontWeight.w700, fontSize: 12))),
+              ],
+              emptyState: const Padding(
+                padding: EdgeInsets.all(20),
+                child: Center(
+                  child: Text('No item details recorded for this purchase order.', style: TextStyle(fontSize: 12, color: Color(0xFF64748B))),
                 ),
               ),
-
-              // Items Rows
-              if (po.items.isEmpty)
-                const Padding(
-                  padding: EdgeInsets.all(20),
-                  child: Text('No item details recorded for this purchase order.', style: TextStyle(fontSize: 12, color: Color(0xFF64748B))),
-                )
-              else
-                ...po.items.asMap().entries.map((entry) {
-                  final idx = entry.key;
-                  final it = entry.value;
-                  final isEven = idx % 2 == 0;
-
-                  return Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-                    decoration: BoxDecoration(
-                      color: isEven
-                          ? (isDark ? const Color(0xFF1E293B) : Colors.white)
-                          : (isDark ? const Color(0xFF1E293B).withValues(alpha: 0.5) : const Color(0xFFF8FAFC)),
-                      border: Border(
-                        top: BorderSide(color: isDark ? const Color(0xFF334155) : const Color(0xFFF1F5F9)),
-                      ),
+              rowCount: po.items.length,
+              rowWrapper: (ctx, idx, rowWidget) {
+                final isEven = idx % 2 == 0;
+                return Container(
+                  padding: const EdgeInsets.symmetric(vertical: 10),
+                  decoration: BoxDecoration(
+                    color: isEven
+                        ? (isDark ? const Color(0xFF1E293B) : Colors.white)
+                        : (isDark ? const Color(0xFF1E293B).withValues(alpha: 0.5) : const Color(0xFFF8FAFC)),
+                    border: Border(
+                      top: BorderSide(color: isDark ? const Color(0xFF334155) : const Color(0xFFF1F5F9)),
                     ),
-                    child: Row(
-                      children: [
-                        SizedBox(width: 28, child: Text('${idx + 1}', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w500))),
-                        Expanded(
-                          flex: 3,
-                          child: Text(
-                            it.itemName,
-                            style: TextStyle(
-                              fontSize: 12.5,
-                              fontWeight: FontWeight.w600,
-                              color: isDark ? const Color(0xFFF1F5F9) : const Color(0xFF0F172A),
-                            ),
-                          ),
-                        ),
-                        SizedBox(
-                          width: 90,
-                          child: Text(
-                            it.sku.isNotEmpty ? it.sku : '-',
-                            style: const TextStyle(fontSize: 11, fontFamily: 'monospace', color: Color(0xFF64748B)),
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                        ),
-                        SizedBox(width: 50, child: Text('${it.quantity.toInt()}', textAlign: TextAlign.center, style: const TextStyle(fontSize: 12))),
-                        SizedBox(width: 45, child: Text(it.unit, textAlign: TextAlign.center, style: const TextStyle(fontSize: 12, color: Color(0xFF64748B)))),
-                        SizedBox(width: 75, child: Text(currencyFmt.format(it.unitPrice), textAlign: TextAlign.right, style: const TextStyle(fontSize: 12))),
-                        SizedBox(width: 55, child: Text('${it.taxRate.toInt()}%', textAlign: TextAlign.right, style: const TextStyle(fontSize: 12, color: Color(0xFF64748B)))),
-                        SizedBox(
-                          width: 85,
-                          child: Text(
-                            currencyFmt.format(it.totalPrice),
-                            textAlign: TextAlign.right,
-                            style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700),
-                          ),
-                        ),
-                      ],
+                  ),
+                  child: rowWidget,
+                );
+              },
+              rowCellsBuilder: (ctx, idx, widths) {
+                final it = po.items[idx];
+                return [
+                  Text('${idx + 1}', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w500)),
+                  Text(
+                    it.itemName,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w600,
+                      color: isDark ? const Color(0xFFF1F5F9) : const Color(0xFF0F172A),
                     ),
-                  );
-                }),
-            ],
+                  ),
+                  Text(
+                    it.sku.isNotEmpty ? it.sku : '-',
+                    style: const TextStyle(fontSize: 11, fontFamily: 'monospace', color: Color(0xFF64748B)),
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                  Text('${it.quantity.toInt()}', textAlign: TextAlign.center, style: const TextStyle(fontSize: 12)),
+                  Text(it.unit, textAlign: TextAlign.center, style: const TextStyle(fontSize: 12, color: Color(0xFF64748B))),
+                  Text(currencyFmt.format(it.unitPrice), textAlign: TextAlign.right, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12)),
+                  Text('${it.taxRate.toInt()}%', textAlign: TextAlign.right, style: const TextStyle(fontSize: 12, color: Color(0xFF64748B))),
+                  Text(
+                    currencyFmt.format(it.totalPrice),
+                    textAlign: TextAlign.right,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700),
+                  ),
+                ];
+              },
+            ),
           ),
         ),
         const SizedBox(height: 16),
@@ -982,90 +979,86 @@ class InventoryDetailDrawer extends ConsumerWidget {
             borderRadius: BorderRadius.circular(10),
             border: Border.all(color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
           ),
-          child: Column(
-            children: [
-              // Table Header
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-                decoration: BoxDecoration(
-                  color: isDark ? const Color(0xFF0F172A) : const Color(0xFFF1F5F9),
-                  borderRadius: const BorderRadius.vertical(top: Radius.circular(9)),
-                ),
-                child: const Row(
-                  children: [
-                    SizedBox(width: 28, child: Text('#', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 12))),
-                    Expanded(flex: 3, child: Text('Item Name & Description', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 12))),
-                    SizedBox(width: 90, child: Text('SKU / Code', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 12))),
-                    SizedBox(width: 50, child: Text('Qty', textAlign: TextAlign.center, style: TextStyle(fontWeight: FontWeight.w700, fontSize: 12))),
-                    SizedBox(width: 45, child: Text('Unit', textAlign: TextAlign.center, style: TextStyle(fontWeight: FontWeight.w700, fontSize: 12))),
-                    SizedBox(width: 75, child: Text('Rate (₹)', textAlign: TextAlign.right, style: TextStyle(fontWeight: FontWeight.w700, fontSize: 12))),
-                    SizedBox(width: 55, child: Text('Tax %', textAlign: TextAlign.right, style: TextStyle(fontWeight: FontWeight.w700, fontSize: 12))),
-                    SizedBox(width: 85, child: Text('Total (₹)', textAlign: TextAlign.right, style: TextStyle(fontWeight: FontWeight.w700, fontSize: 12))),
-                  ],
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(9),
+            child: ResizableFlexTable(
+              storageKey: 'inventory_so_line_items_table',
+              headerHeight: 38,
+              headerColor: isDark ? const Color(0xFF0F172A) : const Color(0xFFF1F5F9),
+              divider: Divider(height: 1, color: isDark ? const Color(0xFF334155) : const Color(0xFFF1F5F9)),
+              columns: const [
+                ResizableFlexColumn(key: 'idx', flex: 5, initialWidth: 40, minWidth: 34),
+                ResizableFlexColumn(key: 'name', flex: 30, initialWidth: 200, minWidth: 120),
+                ResizableFlexColumn(key: 'sku', flex: 12, initialWidth: 96, minWidth: 70),
+                ResizableFlexColumn(key: 'qty', flex: 8, initialWidth: 58, minWidth: 46),
+                ResizableFlexColumn(key: 'unit', flex: 7, initialWidth: 54, minWidth: 44),
+                ResizableFlexColumn(key: 'rate', flex: 11, initialWidth: 82, minWidth: 64),
+                ResizableFlexColumn(key: 'tax', flex: 9, initialWidth: 64, minWidth: 50),
+                ResizableFlexColumn(key: 'total', flex: 12, initialWidth: 92, minWidth: 70),
+              ],
+              headerCellsBuilder: (context, widths) => const [
+                Text('#', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 12)),
+                Text('Item Name & Description', overflow: TextOverflow.ellipsis, style: TextStyle(fontWeight: FontWeight.w700, fontSize: 12)),
+                Text('SKU / Code', overflow: TextOverflow.ellipsis, style: TextStyle(fontWeight: FontWeight.w700, fontSize: 12)),
+                SizedBox(width: double.infinity, child: Text('Qty', textAlign: TextAlign.center, overflow: TextOverflow.ellipsis, style: TextStyle(fontWeight: FontWeight.w700, fontSize: 12))),
+                SizedBox(width: double.infinity, child: Text('Unit', textAlign: TextAlign.center, overflow: TextOverflow.ellipsis, style: TextStyle(fontWeight: FontWeight.w700, fontSize: 12))),
+                SizedBox(width: double.infinity, child: Text('Rate (₹)', textAlign: TextAlign.right, overflow: TextOverflow.ellipsis, style: TextStyle(fontWeight: FontWeight.w700, fontSize: 12))),
+                SizedBox(width: double.infinity, child: Text('Tax %', textAlign: TextAlign.right, overflow: TextOverflow.ellipsis, style: TextStyle(fontWeight: FontWeight.w700, fontSize: 12))),
+                SizedBox(width: double.infinity, child: Text('Total (₹)', textAlign: TextAlign.right, overflow: TextOverflow.ellipsis, style: TextStyle(fontWeight: FontWeight.w700, fontSize: 12))),
+              ],
+              emptyState: const Padding(
+                padding: EdgeInsets.all(20),
+                child: Center(
+                  child: Text('No item details recorded for this sales order.', style: TextStyle(fontSize: 12, color: Color(0xFF64748B))),
                 ),
               ),
-
-              // Items Rows
-              if (so.items.isEmpty)
-                const Padding(
-                  padding: EdgeInsets.all(20),
-                  child: Text('No item details recorded for this sales order.', style: TextStyle(fontSize: 12, color: Color(0xFF64748B))),
-                )
-              else
-                ...so.items.asMap().entries.map((entry) {
-                  final idx = entry.key;
-                  final it = entry.value;
-                  final isEven = idx % 2 == 0;
-
-                  return Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-                    decoration: BoxDecoration(
-                      color: isEven
-                          ? (isDark ? const Color(0xFF1E293B) : Colors.white)
-                          : (isDark ? const Color(0xFF1E293B).withValues(alpha: 0.5) : const Color(0xFFF8FAFC)),
-                      border: Border(
-                        top: BorderSide(color: isDark ? const Color(0xFF334155) : const Color(0xFFF1F5F9)),
-                      ),
+              rowCount: so.items.length,
+              rowWrapper: (ctx, idx, rowWidget) {
+                final isEven = idx % 2 == 0;
+                return Container(
+                  padding: const EdgeInsets.symmetric(vertical: 10),
+                  decoration: BoxDecoration(
+                    color: isEven
+                        ? (isDark ? const Color(0xFF1E293B) : Colors.white)
+                        : (isDark ? const Color(0xFF1E293B).withValues(alpha: 0.5) : const Color(0xFFF8FAFC)),
+                    border: Border(
+                      top: BorderSide(color: isDark ? const Color(0xFF334155) : const Color(0xFFF1F5F9)),
                     ),
-                    child: Row(
-                      children: [
-                        SizedBox(width: 28, child: Text('${idx + 1}', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w500))),
-                        Expanded(
-                          flex: 3,
-                          child: Text(
-                            it.itemName,
-                            style: TextStyle(
-                              fontSize: 12.5,
-                              fontWeight: FontWeight.w600,
-                              color: isDark ? const Color(0xFFF1F5F9) : const Color(0xFF0F172A),
-                            ),
-                          ),
-                        ),
-                        SizedBox(
-                          width: 90,
-                          child: Text(
-                            it.sku.isNotEmpty ? it.sku : '-',
-                            style: const TextStyle(fontSize: 11, fontFamily: 'monospace', color: Color(0xFF64748B)),
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                        ),
-                        SizedBox(width: 50, child: Text('${it.quantity.toInt()}', textAlign: TextAlign.center, style: const TextStyle(fontSize: 12))),
-                        SizedBox(width: 45, child: Text(it.unit, textAlign: TextAlign.center, style: const TextStyle(fontSize: 12, color: Color(0xFF64748B)))),
-                        SizedBox(width: 75, child: Text(currencyFmt.format(it.unitPrice), textAlign: TextAlign.right, style: const TextStyle(fontSize: 12))),
-                        SizedBox(width: 55, child: Text('${it.taxRate.toInt()}%', textAlign: TextAlign.right, style: const TextStyle(fontSize: 12, color: Color(0xFF64748B)))),
-                        SizedBox(
-                          width: 85,
-                          child: Text(
-                            currencyFmt.format(it.totalPrice),
-                            textAlign: TextAlign.right,
-                            style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700),
-                          ),
-                        ),
-                      ],
+                  ),
+                  child: rowWidget,
+                );
+              },
+              rowCellsBuilder: (ctx, idx, widths) {
+                final it = so.items[idx];
+                return [
+                  Text('${idx + 1}', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w500)),
+                  Text(
+                    it.itemName,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w600,
+                      color: isDark ? const Color(0xFFF1F5F9) : const Color(0xFF0F172A),
                     ),
-                  );
-                }),
-            ],
+                  ),
+                  Text(
+                    it.sku.isNotEmpty ? it.sku : '-',
+                    style: const TextStyle(fontSize: 11, fontFamily: 'monospace', color: Color(0xFF64748B)),
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                  Text('${it.quantity.toInt()}', textAlign: TextAlign.center, style: const TextStyle(fontSize: 12)),
+                  Text(it.unit, textAlign: TextAlign.center, style: const TextStyle(fontSize: 12, color: Color(0xFF64748B))),
+                  Text(currencyFmt.format(it.unitPrice), textAlign: TextAlign.right, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12)),
+                  Text('${it.taxRate.toInt()}%', textAlign: TextAlign.right, style: const TextStyle(fontSize: 12, color: Color(0xFF64748B))),
+                  Text(
+                    currencyFmt.format(it.totalPrice),
+                    textAlign: TextAlign.right,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700),
+                  ),
+                ];
+              },
+            ),
           ),
         ),
         const SizedBox(height: 16),

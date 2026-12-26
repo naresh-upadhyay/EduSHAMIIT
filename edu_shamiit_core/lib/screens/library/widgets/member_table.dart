@@ -1,4 +1,5 @@
 import 'package:edu_shamiit_core/widgets/pagination/app_pagination_bar.dart';
+import 'package:edu_shamiit_core/widgets/resizable_table.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
@@ -182,11 +183,6 @@ class _MemberTableState extends ConsumerState<MemberTable> {
       ),
       child: LayoutBuilder(
         builder: (context, constraints) {
-          const minTableWidth = 1240.0;
-          final tableWidth = constraints.maxWidth > minTableWidth
-              ? constraints.maxWidth
-              : minTableWidth;
-
           return Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
@@ -267,30 +263,111 @@ class _MemberTableState extends ConsumerState<MemberTable> {
                     ],
                   ),
                 ),
-              DesktopHorizontalScrollbar(
-                controller: _horizontalScrollCtrl,
-                child: SingleChildScrollView(
-                  controller: _horizontalScrollCtrl,
-                  scrollDirection: Axis.horizontal,
-                  child: SizedBox(
-                    width: tableWidth,
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        _buildTableHeader(
-                            state, notifier, isDark, isLibraryAdmin),
-                        Divider(
-                            height: 1,
-                            thickness: 1,
-                            color: isDark
-                                ? const Color(0xFF1E293B)
-                                : const Color(0xFFE2E8F0)),
-                        ...state.members.map((member) =>
-                            _buildTableRow(member, state, notifier, isDark)),
-                      ],
+              ResizableFlexTable(
+                storageKey: 'library_members_table',
+                headerHeight: 46,
+                leadingWidth: isLibraryAdmin ? 44 : 0,
+                headerColor: isDark
+                    ? const Color(0xFF0F172A).withValues(alpha: 0.6)
+                    : const Color(0xFFF8FAFC),
+                divider: Divider(
+                    height: 1,
+                    thickness: 1,
+                    color: isDark
+                        ? const Color(0xFF1E293B)
+                        : const Color(0xFFE2E8F0)),
+                leadingHeader: isLibraryAdmin
+                    ? Center(
+                        child: Checkbox(
+                          value: state.members.isNotEmpty &&
+                              state.members.every((m) =>
+                                  state.selectedMemberIds.contains(m.id)),
+                          onChanged: (val) =>
+                              notifier.selectAllCurrentPage(val ?? false),
+                        ),
+                      )
+                    : null,
+                leadingCellBuilder: isLibraryAdmin
+                    ? (context, idx) {
+                        final member = state.members[idx];
+                        final isSelected =
+                            state.selectedMemberIds.contains(member.id);
+                        return Center(
+                          child: Checkbox(
+                            value: isSelected,
+                            onChanged: (_) =>
+                                notifier.toggleMemberSelection(member.id),
+                          ),
+                        );
+                      }
+                    : null,
+                columns: const [
+                  ResizableFlexColumn(key: 'member_id', flex: 11, initialWidth: 112, minWidth: 80),
+                  ResizableFlexColumn(key: 'name', flex: 20, initialWidth: 190, minWidth: 120),
+                  ResizableFlexColumn(key: 'type', flex: 12, initialWidth: 112, minWidth: 80),
+                  ResizableFlexColumn(key: 'class_dept', flex: 14, initialWidth: 130, minWidth: 88),
+                  ResizableFlexColumn(key: 'contact', flex: 20, initialWidth: 190, minWidth: 120),
+                  ResizableFlexColumn(key: 'issued', flex: 11, initialWidth: 100, minWidth: 74),
+                  ResizableFlexColumn(key: 'fine', flex: 13, initialWidth: 116, minWidth: 82),
+                  ResizableFlexColumn(key: 'status', flex: 12, initialWidth: 106, minWidth: 76),
+                  ResizableFlexColumn(key: 'actions', flex: 11, initialWidth: 110, minWidth: 88, resizable: false),
+                ],
+                headerCellsBuilder: (context, widths) => [
+                  _buildSortableHeader('Member ID', 'member_code', state, notifier),
+                  _buildSortableHeader('Member Name', 'member_name', state, notifier),
+                  _buildSortableHeader('Member Type', 'member_type', state, notifier),
+                  _buildSortableHeader('Class / Department', 'class', state, notifier),
+                  _buildHeaderCell('Contact', isDark),
+                  _buildSortableHeader('Books Issued', 'books_issued', state, notifier),
+                  _buildSortableHeader('Outstanding Fine', 'outstanding_fine', state, notifier),
+                  _buildSortableHeader('Status', 'status', state, notifier),
+                  _buildHeaderCell('Actions', isDark, alignment: Alignment.centerRight),
+                ],
+                rowCount: state.members.length,
+                rowWrapper: (context, idx, rowWidget) {
+                  final member = state.members[idx];
+                  final isDrawerActive =
+                      state.selectedMember?.id == member.id &&
+                          state.isDrawerOpen;
+                  final isSelected =
+                      state.selectedMemberIds.contains(member.id);
+                  return Container(
+                    decoration: BoxDecoration(
+                      color: isSelected
+                          ? Theme.of(context)
+                              .colorScheme
+                              .primary
+                              .withValues(alpha: isDark ? 0.14 : 0.05)
+                          : (isDrawerActive
+                              ? Theme.of(context)
+                                  .colorScheme
+                                  .primary
+                                  .withValues(alpha: isDark ? 0.16 : 0.06)
+                              : Colors.transparent),
+                      border: Border(
+                          bottom: BorderSide(
+                              color: isDark
+                                  ? const Color(0xFF1E293B)
+                                  : const Color(0xFFF1F5F9))),
                     ),
-                  ),
-                ),
+                    child: Material(
+                      color: Colors.transparent,
+                      child: InkWell(
+                        hoverColor: Theme.of(context)
+                            .colorScheme
+                            .primary
+                            .withValues(alpha: isDark ? 0.08 : 0.03),
+                        onTap: () => notifier.openMemberDetails(member),
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 10),
+                          child: rowWidget,
+                        ),
+                      ),
+                    ),
+                  );
+                },
+                rowCellsBuilder: (context, idx, widths) => _buildTableRowCells(
+                    state.members[idx], state, notifier, isDark, isLibraryAdmin),
               ),
               Divider(
                   height: 1,
@@ -465,6 +542,246 @@ class _MemberTableState extends ConsumerState<MemberTable> {
         ],
       ),
     );
+  }
+
+  List<Widget> _buildTableRowCells(LibraryMemberModel member,
+      MemberState state, MemberNotifier notifier, bool isDark, bool isLibraryAdmin) {
+    final currencyFormatter =
+        NumberFormat.currency(locale: 'en_IN', symbol: '₹', decimalDigits: 2);
+    return [
+      Text(
+        member.memberCode,
+        style: TextStyle(
+          fontSize: 12.5,
+          fontWeight: FontWeight.w700,
+          fontFamily: 'monospace',
+          color: isDark ? Colors.white : const Color(0xFF0F172A),
+        ),
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+      ),
+      Row(
+        children: [
+          _buildAvatar(member, isDark),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              member.memberName,
+              style: TextStyle(
+                fontSize: 13,
+                fontWeight: FontWeight.w700,
+                color: isDark ? Colors.white : const Color(0xFF0F172A),
+              ),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
+          ),
+        ],
+      ),
+      Align(
+        alignment: Alignment.centerLeft,
+        child: _buildRoleBadge(member.membershipType, isDark),
+      ),
+      Text(
+        member.classOrDepartment,
+        style: TextStyle(
+          fontSize: 12.5,
+          color: isDark ? const Color(0xFFCBD5E1) : const Color(0xFF334155),
+        ),
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+      ),
+      Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Text(
+            member.email ?? 'No email',
+            style: TextStyle(
+              fontSize: 11.5,
+              color: isDark ? const Color(0xFFCBD5E1) : const Color(0xFF334155),
+            ),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+          ),
+          const SizedBox(height: 2),
+          Text(
+            member.phone ?? 'No phone',
+            style: TextStyle(
+              fontSize: 11,
+              color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
+            ),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+          ),
+        ],
+      ),
+      Align(
+        alignment: Alignment.centerLeft,
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+          decoration: BoxDecoration(
+            color: member.booksIssued > 0
+                ? Theme.of(context)
+                    .colorScheme
+                    .primary
+                    .withValues(alpha: isDark ? 0.2 : 0.1)
+                : Colors.transparent,
+            borderRadius: BorderRadius.circular(12),
+          ),
+          child: Text(
+            '${member.booksIssued}',
+            style: TextStyle(
+              fontSize: 12,
+              fontWeight: FontWeight.w700,
+              color: member.booksIssued > 0
+                  ? Theme.of(context).colorScheme.primary
+                  : (isDark
+                      ? const Color(0xFF94A3B8)
+                      : const Color(0xFF64748B)),
+            ),
+            maxLines: 1,
+          ),
+        ),
+      ),
+      Text(
+        currencyFormatter.format(member.outstandingFine),
+        style: TextStyle(
+          fontSize: 12.5,
+          fontWeight: FontWeight.w700,
+          color: member.outstandingFine > 0
+              ? const Color(0xFFEF4444)
+              : (isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B)),
+        ),
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+      ),
+      Align(
+        alignment: Alignment.centerLeft,
+        child: _buildStatusPill(member.status, isDark),
+      ),
+      Row(
+        mainAxisAlignment: MainAxisAlignment.end,
+        children: [
+          Tooltip(
+            message: 'View Details',
+            child: IconButton(
+              icon: const Icon(Icons.visibility_outlined, size: 17),
+              color: Theme.of(context).colorScheme.primary,
+              padding: EdgeInsets.zero,
+              constraints: const BoxConstraints(minWidth: 28, minHeight: 28),
+              onPressed: () => notifier.openMemberDetails(member),
+            ),
+          ),
+          if (isLibraryAdmin) ...[
+            Tooltip(
+              message: 'Edit Member',
+              child: IconButton(
+                icon: const Icon(Icons.edit_outlined, size: 17),
+                color:
+                    isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
+                padding: EdgeInsets.zero,
+                constraints: const BoxConstraints(minWidth: 28, minHeight: 28),
+                onPressed: () {
+                  showDialog(
+                    context: context,
+                    builder: (_) => EditMemberDialog(member: member),
+                  );
+                },
+              ),
+            ),
+            PopupMenuButton<String>(
+              icon: Icon(
+                Icons.more_vert_rounded,
+                size: 17,
+                color:
+                    isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
+              ),
+              padding: EdgeInsets.zero,
+              constraints: const BoxConstraints(minWidth: 168, maxWidth: 280),
+              style: IconButton.styleFrom(
+                  minimumSize: const Size(28, 28),
+                  fixedSize: const Size(28, 28),
+                  tapTargetSize: MaterialTapTargetSize.shrinkWrap),
+              color: isDark ? const Color(0xFF1E293B) : Colors.white,
+              shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(10)),
+              onSelected: (action) {
+                if (action == 'renew') {
+                  showDialog(
+                    context: context,
+                    builder: (_) => RenewMembershipDialog(member: member),
+                  );
+                } else if (action == 'suspend') {
+                  showDialog(
+                    context: context,
+                    builder: (_) => SuspendMemberDialog(member: member),
+                  );
+                } else if (action == 'activate') {
+                  notifier.activateMember(member.id);
+                } else if (action == 'delete') {
+                  _confirmDeleteMember(context, member, notifier);
+                }
+              },
+              itemBuilder: (ctx) => [
+                const PopupMenuItem(
+                  value: 'renew',
+                  child: Row(
+                    children: [
+                      Icon(Icons.autorenew_rounded,
+                          size: 16, color: Color(0xFF10B981)),
+                      SizedBox(width: 8),
+                      Text('Renew Membership',
+                          style: TextStyle(fontSize: 12.5)),
+                    ],
+                  ),
+                ),
+                if (member.isActive)
+                  const PopupMenuItem(
+                    value: 'suspend',
+                    child: Row(
+                      children: [
+                        Icon(Icons.block_rounded,
+                            size: 16, color: Color(0xFFEF4444)),
+                        SizedBox(width: 8),
+                        Text('Suspend Member',
+                            style: TextStyle(fontSize: 12.5)),
+                      ],
+                    ),
+                  )
+                else
+                  const PopupMenuItem(
+                    value: 'activate',
+                    child: Row(
+                      children: [
+                        Icon(Icons.check_circle_outline_rounded,
+                            size: 16, color: Color(0xFF10B981)),
+                        SizedBox(width: 8),
+                        Text('Activate Member',
+                            style: TextStyle(fontSize: 12.5)),
+                      ],
+                    ),
+                  ),
+                const PopupMenuDivider(),
+                const PopupMenuItem(
+                  value: 'delete',
+                  child: Row(
+                    children: [
+                      Icon(Icons.delete_outline_rounded,
+                          size: 16, color: Color(0xFFEF4444)),
+                      SizedBox(width: 8),
+                      Text('Archive / Delete',
+                          style: TextStyle(
+                              fontSize: 12.5, color: Color(0xFFEF4444))),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ],
+      ),
+    ];
   }
 
   Widget _buildTableRow(LibraryMemberModel member, MemberState state,

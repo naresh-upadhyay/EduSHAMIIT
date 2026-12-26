@@ -1,4 +1,5 @@
 import 'package:edu_shamiit_core/widgets/dropdowns/dropdowns.dart';
+import 'package:edu_shamiit_core/widgets/resizable_table.dart';
 import 'package:edu_shamiit_core/screens/library/widgets/dialogs/premium_date_range_dialog.dart';
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
@@ -949,29 +950,87 @@ class _AttendanceInsightsTabState extends ConsumerState<AttendanceInsightsTab> {
           ),
           const SizedBox(height: 14),
 
-          // Table Header
-          Row(
-            children: [
-              _buildTableHeaderCell('Rank', flex: 1, isDark: isDark),
-              _buildTableHeaderCell('Class', flex: 3, isDark: isDark),
-              _buildTableHeaderCell('Attendance %', flex: 3, isDark: isDark),
-              _buildTableHeaderCell('Present',
-                  flex: 2, isDark: isDark, alignRight: true),
-              _buildTableHeaderCell('Absent',
-                  flex: 2, isDark: isDark, alignRight: true),
-              _buildTableHeaderCell('Late',
-                  flex: 2, isDark: isDark, alignRight: true),
+          // Resizable Top Classes Table
+          ResizableFlexTable(
+            storageKey: 'attendance_insights_top_classes_table',
+            headerHeight: 34,
+            headerColor: Colors.transparent,
+            divider: Divider(
+                height: 1,
+                color: isDark
+                    ? const Color(0xFF1E293B)
+                    : const Color(0xFFF1F5F9)),
+            columns: const [
+              ResizableFlexColumn(key: 'rank', flex: 1, initialWidth: 48, minWidth: 40),
+              ResizableFlexColumn(key: 'class', flex: 3, initialWidth: 110, minWidth: 76),
+              ResizableFlexColumn(key: 'pct', flex: 3, initialWidth: 120, minWidth: 86),
+              ResizableFlexColumn(key: 'present', flex: 2, initialWidth: 68, minWidth: 54),
+              ResizableFlexColumn(key: 'absent', flex: 2, initialWidth: 68, minWidth: 54),
+              ResizableFlexColumn(key: 'late', flex: 2, initialWidth: 60, minWidth: 48),
             ],
-          ),
-          const SizedBox(height: 8),
-          Divider(
-              height: 1,
-              color:
-                  isDark ? const Color(0xFF1E293B) : const Color(0xFFF1F5F9)),
-
-          // Table Rows
-          if (topClasses.isEmpty)
-            Padding(
+            headerCellsBuilder: (context, widths) => [
+              Text('Rank',
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w700,
+                      color: isDark
+                          ? const Color(0xFF94A3B8)
+                          : const Color(0xFF64748B))),
+              Text('Class',
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w700,
+                      color: isDark
+                          ? const Color(0xFF94A3B8)
+                          : const Color(0xFF64748B))),
+              Text('Attendance %',
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w700,
+                      color: isDark
+                          ? const Color(0xFF94A3B8)
+                          : const Color(0xFF64748B))),
+              SizedBox(
+                width: double.infinity,
+                child: Text('Present',
+                    textAlign: TextAlign.right,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w700,
+                        color: isDark
+                            ? const Color(0xFF94A3B8)
+                            : const Color(0xFF64748B))),
+              ),
+              SizedBox(
+                width: double.infinity,
+                child: Text('Absent',
+                    textAlign: TextAlign.right,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w700,
+                        color: isDark
+                            ? const Color(0xFF94A3B8)
+                            : const Color(0xFF64748B))),
+              ),
+              SizedBox(
+                width: double.infinity,
+                child: Text('Late',
+                    textAlign: TextAlign.right,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w700,
+                        color: isDark
+                            ? const Color(0xFF94A3B8)
+                            : const Color(0xFF64748B))),
+              ),
+            ],
+            emptyState: Padding(
               padding: const EdgeInsets.symmetric(vertical: 24),
               child: Center(
                 child: Text('No class records available',
@@ -981,144 +1040,114 @@ class _AttendanceInsightsTabState extends ConsumerState<AttendanceInsightsTab> {
                             ? const Color(0xFF64748B)
                             : const Color(0xFF94A3B8))),
               ),
-            )
-          else
-            ListView.separated(
-              shrinkWrap: true,
-              physics: const NeverScrollableScrollPhysics(),
-              itemCount: math.min(topClasses.length, 5),
-              separatorBuilder: (_, __) => Divider(
-                  height: 1,
-                  color: isDark
-                      ? const Color(0xFF1E293B)
-                      : const Color(0xFFF8FAFC)),
-              itemBuilder: (context, idx) {
-                final cl = topClasses[idx];
-                final rank = cl['rank'] ?? (idx + 1);
-                final className = cl['class_name']?.toString() ?? 'Class';
-                final pct = (cl['attendance_pct'] as num?)?.toDouble() ?? 0.0;
-                final pres = cl['present'] ?? 0;
-                final abs = cl['absent'] ?? 0;
-                final late = cl['late'] ?? 0;
-                final delta = (cl['trend_delta'] as num?)?.toDouble() ?? 0.0;
-
-                final isGood = pct >= 90.0;
-                final isWarning = pct < 75.0;
-                final color = isGood
-                    ? const Color(0xFF10B981)
-                    : (isWarning
-                        ? const Color(0xFFEF4444)
-                        : const Color(0xFFF59E0B));
-
-                return Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 8),
-                  child: Row(
-                    children: [
-                      // Rank
-                      Expanded(
-                        flex: 1,
-                        child: Text(
-                          '$rank',
-                          style: TextStyle(
-                            fontSize: 12,
-                            fontWeight: FontWeight.w700,
-                            color: isDark
-                                ? const Color(0xFF94A3B8)
-                                : const Color(0xFF64748B),
-                          ),
-                        ),
-                      ),
-                      // Class Name
-                      Expanded(
-                        flex: 3,
-                        child: Text(
-                          className,
-                          style: TextStyle(
-                            fontSize: 12,
-                            fontWeight: FontWeight.w700,
-                            color:
-                                isDark ? Colors.white : const Color(0xFF0F172A),
-                          ),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                      ),
-                      // Attendance % with delta chip
-                      Expanded(
-                        flex: 3,
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Flexible(
-                              child: Text(
-                                '${pct.toStringAsFixed(1)}%',
-                                style: TextStyle(
-                                    fontSize: 11.5,
-                                    fontWeight: FontWeight.w800,
-                                    color: color),
-                                overflow: TextOverflow.ellipsis,
-                              ),
-                            ),
-                            const SizedBox(width: 3),
-                            Container(
-                              padding: const EdgeInsets.symmetric(
-                                  horizontal: 3, vertical: 1),
-                              decoration: BoxDecoration(
-                                color: (delta >= 0
-                                        ? const Color(0xFF10B981)
-                                        : const Color(0xFFEF4444))
-                                    .withValues(alpha: 0.12),
-                                borderRadius: BorderRadius.circular(3),
-                              ),
-                              child: Text(
-                                '${delta >= 0 ? '+' : ''}${delta.toStringAsFixed(1)}%',
-                                style: TextStyle(
-                                  fontSize: 8.0,
-                                  fontWeight: FontWeight.w800,
-                                  color: delta >= 0
-                                      ? const Color(0xFF10B981)
-                                      : const Color(0xFFEF4444),
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                      // Present Count
-                      Expanded(
-                        flex: 2,
-                        child: Text('$pres',
-                            textAlign: TextAlign.right,
-                            style: const TextStyle(
-                                fontSize: 11.5, fontWeight: FontWeight.w600)),
-                      ),
-                      // Absent Count
-                      Expanded(
-                        flex: 2,
-                        child: Text('$abs',
-                            textAlign: TextAlign.right,
-                            style: TextStyle(
-                                fontSize: 11.5,
-                                fontWeight: FontWeight.w600,
-                                color:
-                                    abs > 0 ? const Color(0xFFEF4444) : null)),
-                      ),
-                      // Late Count
-                      Expanded(
-                        flex: 2,
-                        child: Text('$late',
-                            textAlign: TextAlign.right,
-                            style: TextStyle(
-                                fontSize: 11.5,
-                                fontWeight: FontWeight.w600,
-                                color:
-                                    late > 0 ? const Color(0xFFF59E0B) : null)),
-                      ),
-                    ],
-                  ),
-                );
-              },
             ),
+            rowCount: math.min(topClasses.length, 5),
+            rowWrapper: (_, idx, rowWidget) => Container(
+              padding: const EdgeInsets.symmetric(vertical: 8),
+              decoration: BoxDecoration(
+                border: Border(
+                  bottom: BorderSide(
+                      color: isDark
+                          ? const Color(0xFF1E293B)
+                          : const Color(0xFFF8FAFC)),
+                ),
+              ),
+              child: rowWidget,
+            ),
+            rowCellsBuilder: (context, idx, widths) {
+              final cl = topClasses[idx];
+              final rank = cl['rank'] ?? (idx + 1);
+              final className = cl['class_name']?.toString() ?? 'Class';
+              final pct = (cl['attendance_pct'] as num?)?.toDouble() ?? 0.0;
+              final pres = cl['present'] ?? 0;
+              final abs = cl['absent'] ?? 0;
+              final late = cl['late'] ?? 0;
+              final delta = (cl['trend_delta'] as num?)?.toDouble() ?? 0.0;
+              final isGood = pct >= 90.0;
+              final isWarning = pct < 75.0;
+              final color = isGood
+                  ? const Color(0xFF10B981)
+                  : (isWarning
+                      ? const Color(0xFFEF4444)
+                      : const Color(0xFFF59E0B));
+
+              return [
+                Text(
+                  '$rank',
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w700,
+                    color: isDark
+                        ? const Color(0xFF94A3B8)
+                        : const Color(0xFF64748B),
+                  ),
+                ),
+                Text(
+                  className,
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w700,
+                    color: isDark ? Colors.white : const Color(0xFF0F172A),
+                  ),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Flexible(
+                      child: Text(
+                        '${pct.toStringAsFixed(1)}%',
+                        style: TextStyle(
+                            fontSize: 11.5,
+                            fontWeight: FontWeight.w800,
+                            color: color),
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                    const SizedBox(width: 3),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 3, vertical: 1),
+                      decoration: BoxDecoration(
+                        color: (delta >= 0
+                                ? const Color(0xFF10B981)
+                                : const Color(0xFFEF4444))
+                            .withValues(alpha: 0.12),
+                        borderRadius: BorderRadius.circular(3),
+                      ),
+                      child: Text(
+                        '${delta >= 0 ? '+' : ''}${delta.toStringAsFixed(1)}%',
+                        style: TextStyle(
+                          fontSize: 8.0,
+                          fontWeight: FontWeight.w800,
+                          color: delta >= 0
+                              ? const Color(0xFF10B981)
+                              : const Color(0xFFEF4444),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                Text('$pres',
+                    textAlign: TextAlign.right,
+                    style: const TextStyle(
+                        fontSize: 11.5, fontWeight: FontWeight.w600)),
+                Text('$abs',
+                    textAlign: TextAlign.right,
+                    style: TextStyle(
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w600,
+                        color: abs > 0 ? const Color(0xFFEF4444) : null)),
+                Text('$late',
+                    textAlign: TextAlign.right,
+                    style: TextStyle(
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w600,
+                        color: late > 0 ? const Color(0xFFF59E0B) : null)),
+              ];
+            },
+          ),
         ],
       ),
     );
@@ -1183,27 +1212,74 @@ class _AttendanceInsightsTabState extends ConsumerState<AttendanceInsightsTab> {
           ),
           const SizedBox(height: 14),
 
-          // Table Header
-          Row(
-            children: [
-              _buildTableHeaderCell('Rank', flex: 1, isDark: isDark),
-              _buildTableHeaderCell('Name', flex: 4, isDark: isDark),
-              _buildTableHeaderCell('Class / Dept', flex: 3, isDark: isDark),
-              _buildTableHeaderCell('Absent Days',
-                  flex: 2, isDark: isDark, alignRight: true),
-              _buildTableHeaderCell('Attendance %',
-                  flex: 3, isDark: isDark, alignRight: true),
+          // Resizable Top Absentees Table
+          ResizableFlexTable(
+            storageKey: 'attendance_insights_top_absentees_table',
+            headerHeight: 34,
+            headerColor: Colors.transparent,
+            divider: Divider(
+                height: 1,
+                color: isDark
+                    ? const Color(0xFF1E293B)
+                    : const Color(0xFFF1F5F9)),
+            columns: const [
+              ResizableFlexColumn(key: 'rank', flex: 1, initialWidth: 48, minWidth: 40),
+              ResizableFlexColumn(key: 'name', flex: 4, initialWidth: 150, minWidth: 96),
+              ResizableFlexColumn(key: 'dept', flex: 3, initialWidth: 110, minWidth: 76),
+              ResizableFlexColumn(key: 'absent_days', flex: 2, initialWidth: 82, minWidth: 64),
+              ResizableFlexColumn(key: 'pct', flex: 3, initialWidth: 96, minWidth: 74),
             ],
-          ),
-          const SizedBox(height: 8),
-          Divider(
-              height: 1,
-              color:
-                  isDark ? const Color(0xFF1E293B) : const Color(0xFFF1F5F9)),
-
-          // Table Rows
-          if (absentees.isEmpty)
-            Padding(
+            headerCellsBuilder: (context, widths) => [
+              Text('Rank',
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w700,
+                      color: isDark
+                          ? const Color(0xFF94A3B8)
+                          : const Color(0xFF64748B))),
+              Text('Name',
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w700,
+                      color: isDark
+                          ? const Color(0xFF94A3B8)
+                          : const Color(0xFF64748B))),
+              Text('Class / Dept',
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w700,
+                      color: isDark
+                          ? const Color(0xFF94A3B8)
+                          : const Color(0xFF64748B))),
+              SizedBox(
+                width: double.infinity,
+                child: Text('Absent Days',
+                    textAlign: TextAlign.right,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w700,
+                        color: isDark
+                            ? const Color(0xFF94A3B8)
+                            : const Color(0xFF64748B))),
+              ),
+              SizedBox(
+                width: double.infinity,
+                child: Text('Attendance %',
+                    textAlign: TextAlign.right,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w700,
+                        color: isDark
+                            ? const Color(0xFF94A3B8)
+                            : const Color(0xFF64748B))),
+              ),
+            ],
+            emptyState: Padding(
               padding: const EdgeInsets.symmetric(vertical: 24),
               child: Center(
                 child: Text('No absenteeism risks detected',
@@ -1213,131 +1289,122 @@ class _AttendanceInsightsTabState extends ConsumerState<AttendanceInsightsTab> {
                             ? const Color(0xFF64748B)
                             : const Color(0xFF94A3B8))),
               ),
-            )
-          else
-            ListView.separated(
-              shrinkWrap: true,
-              physics: const NeverScrollableScrollPhysics(),
-              itemCount: math.min(absentees.length, 5),
-              separatorBuilder: (_, __) => Divider(
-                  height: 1,
-                  color: isDark
-                      ? const Color(0xFF1E293B)
-                      : const Color(0xFFF8FAFC)),
-              itemBuilder: (context, idx) {
-                final st = absentees[idx];
-                final rank = st['rank'] ?? (idx + 1);
-                final name = st['name']?.toString() ?? 'Student';
-                final className = st['class_name']?.toString() ?? 'Class';
-                final absentDays = st['absent_days'] ?? 0;
-                final pct = (st['attendance_pct'] as num?)?.toDouble() ?? 0.0;
-                final studentId = st['student_id']?.toString() ??
-                    st['person_id']?.toString() ??
-                    '';
-
-                return InkWell(
-                  onTap: () => _openStudentProfileDrawer(
-                      context, studentId, name, isDark),
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 8),
-                    child: Row(
-                      children: [
-                        Expanded(
-                          flex: 1,
-                          child: Text('$rank',
-                              style: TextStyle(
-                                  fontSize: 12,
-                                  fontWeight: FontWeight.w700,
-                                  color: isDark
-                                      ? const Color(0xFF94A3B8)
-                                      : const Color(0xFF64748B))),
-                        ),
-                        Expanded(
-                          flex: 4,
-                          child: Row(
-                            children: [
-                              CircleAvatar(
-                                radius: 12,
-                                backgroundColor: const Color(0xFFEF4444)
-                                    .withValues(alpha: 0.15),
-                                child: Text(
-                                  name.isNotEmpty ? name[0] : 'S',
-                                  style: const TextStyle(
-                                      fontSize: 10,
-                                      fontWeight: FontWeight.w800,
-                                      color: Color(0xFFEF4444)),
-                                ),
-                              ),
-                              const SizedBox(width: 8),
-                              Expanded(
-                                child: Text(
-                                  name,
-                                  style: TextStyle(
-                                      fontSize: 12,
-                                      fontWeight: FontWeight.w700,
-                                      color: isDark
-                                          ? Colors.white
-                                          : const Color(0xFF0F172A)),
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                        Expanded(
-                          flex: 3,
-                          child: Text(className,
-                              style: TextStyle(
-                                  fontSize: 11.5,
-                                  color: isDark
-                                      ? const Color(0xFF94A3B8)
-                                      : const Color(0xFF64748B))),
-                        ),
-                        Expanded(
-                          flex: 2,
-                          child: Text('$absentDays',
-                              textAlign: TextAlign.right,
-                              style: const TextStyle(
-                                  fontSize: 12,
-                                  fontWeight: FontWeight.w700,
-                                  color: Color(0xFFEF4444))),
-                        ),
-                        Expanded(
-                          flex: 3,
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.end,
-                            children: [
-                              Text('${pct.toStringAsFixed(2)}%',
-                                  style: const TextStyle(
-                                      fontSize: 11,
-                                      fontWeight: FontWeight.w800,
-                                      color: Color(0xFFEF4444))),
-                              const SizedBox(height: 2),
-                              SizedBox(
-                                width: 50,
-                                child: ClipRRect(
-                                  borderRadius: BorderRadius.circular(2),
-                                  child: LinearProgressIndicator(
-                                    value: (pct / 100.0).clamp(0.0, 1.0),
-                                    minHeight: 3,
-                                    backgroundColor: isDark
-                                        ? const Color(0xFF334155)
-                                        : const Color(0xFFE2E8F0),
-                                    valueColor: const AlwaysStoppedAnimation(
-                                        Color(0xFFEF4444)),
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ],
+            ),
+            rowCount: math.min(absentees.length, 5),
+            rowWrapper: (context, idx, rowWidget) {
+              final st = absentees[idx];
+              final name = st['name']?.toString() ?? 'Student';
+              final studentId = st['student_id']?.toString() ??
+                  st['person_id']?.toString() ??
+                  '';
+              return InkWell(
+                onTap: () => _openStudentProfileDrawer(
+                    context, studentId, name, isDark),
+                child: Container(
+                  padding: const EdgeInsets.symmetric(vertical: 8),
+                  decoration: BoxDecoration(
+                    border: Border(
+                      bottom: BorderSide(
+                          color: isDark
+                              ? const Color(0xFF1E293B)
+                              : const Color(0xFFF8FAFC)),
                     ),
                   ),
-                );
-              },
-            ),
+                  child: rowWidget,
+                ),
+              );
+            },
+            rowCellsBuilder: (context, idx, widths) {
+              final st = absentees[idx];
+              final rank = st['rank'] ?? (idx + 1);
+              final name = st['name']?.toString() ?? 'Student';
+              final className = st['class_name']?.toString() ?? 'Class';
+              final absentDays = st['absent_days'] ?? 0;
+              final pct = (st['attendance_pct'] as num?)?.toDouble() ?? 0.0;
+
+              return [
+                Text('$rank',
+                    style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w700,
+                        color: isDark
+                            ? const Color(0xFF94A3B8)
+                            : const Color(0xFF64748B))),
+                Row(
+                  children: [
+                    CircleAvatar(
+                      radius: 12,
+                      backgroundColor:
+                          const Color(0xFFEF4444).withValues(alpha: 0.15),
+                      child: Text(
+                        name.isNotEmpty ? name[0] : 'S',
+                        style: const TextStyle(
+                            fontSize: 10,
+                            fontWeight: FontWeight.w800,
+                            color: Color(0xFFEF4444)),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        name,
+                        style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w700,
+                            color: isDark
+                                ? Colors.white
+                                : const Color(0xFF0F172A)),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                  ],
+                ),
+                Text(className,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                        fontSize: 11.5,
+                        color: isDark
+                            ? const Color(0xFF94A3B8)
+                            : const Color(0xFF64748B))),
+                Text('$absentDays',
+                    textAlign: TextAlign.right,
+                    style: const TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w700,
+                        color: Color(0xFFEF4444))),
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text('${pct.toStringAsFixed(2)}%',
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.w800,
+                            color: Color(0xFFEF4444))),
+                    const SizedBox(height: 2),
+                    SizedBox(
+                      width: 50,
+                      child: ClipRRect(
+                        borderRadius: BorderRadius.circular(2),
+                        child: LinearProgressIndicator(
+                          value: (pct / 100.0).clamp(0.0, 1.0),
+                          minHeight: 3,
+                          backgroundColor: isDark
+                              ? const Color(0xFF334155)
+                              : const Color(0xFFE2E8F0),
+                          valueColor: const AlwaysStoppedAnimation(
+                              Color(0xFFEF4444)),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ];
+            },
+          ),
         ],
       ),
     );

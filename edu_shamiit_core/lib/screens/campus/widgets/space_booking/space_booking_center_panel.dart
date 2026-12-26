@@ -1,4 +1,5 @@
 import 'package:edu_shamiit_core/widgets/dropdowns/dropdowns.dart';
+import 'package:edu_shamiit_core/widgets/resizable_table.dart';
 import 'package:edu_shamiit_core/screens/library/widgets/dialogs/premium_date_range_dialog.dart';
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
@@ -2463,106 +2464,106 @@ class _SpaceBookingCenterPanelState
           ),
           Divider(color: cardBorder, height: 1),
 
-          // Scrollable Table Block (Header + Rows)
-          LayoutBuilder(
-            builder: (context, tblConstraints) {
-              final tableWidth = (tblConstraints.maxWidth.isFinite &&
-                      tblConstraints.maxWidth > 850)
-                  ? tblConstraints.maxWidth
-                  : 850.0;
-              return SingleChildScrollView(
-                scrollDirection: Axis.horizontal,
-                child: SizedBox(
-                  width: tableWidth,
+          // Resizable Booking Requests Table
+          if (state.isLoading && state.bookingRequests.items.isNotEmpty)
+            const LinearProgressIndicator(
+              minHeight: 2.5,
+              backgroundColor: Colors.transparent,
+            ),
+          if (state.isLoading && state.bookingRequests.items.isEmpty)
+            const Padding(
+              padding: EdgeInsets.all(40.0),
+              child: Center(child: CircularProgressIndicator()),
+            )
+          else
+            ResizableFlexTable(
+              storageKey: 'space_booking_requests_table',
+              headerHeight: 38,
+              leadingWidth: 40,
+              headerColor: headerBg,
+              divider: Divider(color: cardBorder, height: 1),
+              leadingHeader: Center(
+                child: Text('#', style: _thStyle(textSecondary)),
+              ),
+              leadingCellBuilder: (context, idx) {
+                final numIdx =
+                    (state.currentPage - 1) * state.pageSize + idx + 1;
+                return Center(
+                  child: Text(
+                    '$numIdx',
+                    style: TextStyle(
+                        fontSize: 11.5,
+                        color: textSecondary,
+                        fontWeight: FontWeight.w500),
+                  ),
+                );
+              },
+              columns: const [
+                ResizableFlexColumn(key: 'title', flex: 3, initialWidth: 165, minWidth: 100),
+                ResizableFlexColumn(key: 'space', flex: 3, initialWidth: 150, minWidth: 96),
+                ResizableFlexColumn(key: 'requested_by', flex: 3, initialWidth: 140, minWidth: 96),
+                ResizableFlexColumn(key: 'schedule', flex: 4, initialWidth: 185, minWidth: 120),
+                ResizableFlexColumn(key: 'purpose', flex: 2, initialWidth: 110, minWidth: 76),
+                ResizableFlexColumn(key: 'status', flex: 2, initialWidth: 100, minWidth: 76),
+                ResizableFlexColumn(key: 'actions', flex: 2, initialWidth: 120, minWidth: 96, resizable: false),
+              ],
+              headerCellsBuilder: (context, widths) => [
+                _buildSortableHeaderLabel(
+                    'Request Title', 'title', textSecondary, state, notifier),
+                _buildSortableHeaderLabel(
+                    'Space', 'space', textSecondary, state, notifier),
+                _buildSortableHeaderLabel('Requested By', 'organizer_name',
+                    textSecondary, state, notifier),
+                _buildSortableHeaderLabel('Date & Time', 'booking_date',
+                    textSecondary, state, notifier),
+                _buildSortableHeaderLabel(
+                    'Purpose', 'purpose', textSecondary, state, notifier),
+                _buildSortableHeaderLabel(
+                    'Status', 'status', textSecondary, state, notifier),
+                SizedBox(
+                  width: double.infinity,
+                  child: Text('Actions',
+                      textAlign: TextAlign.end,
+                      overflow: TextOverflow.ellipsis,
+                      style: _thStyle(textSecondary)),
+                ),
+              ],
+              emptyState: Padding(
+                padding: const EdgeInsets.all(40.0),
+                child: Center(
                   child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    mainAxisSize: MainAxisSize.min,
                     children: [
-                      // Server-Side Sortable Table Header
-                      Container(
-                        height: 36,
-                        color: headerBg,
-                        padding: const EdgeInsets.symmetric(horizontal: 16.0),
-                        child: Row(
-                          children: [
-                            SizedBox(
-                                width: 32,
-                                child:
-                                    Text('#', style: _thStyle(textSecondary))),
-                            _buildSortableHeader('Request Title', 'title', 3,
-                                textSecondary, state, notifier),
-                            _buildSortableHeader('Space', 'space', 3,
-                                textSecondary, state, notifier),
-                            _buildSortableHeader(
-                                'Requested By',
-                                'organizer_name',
-                                3,
-                                textSecondary,
-                                state,
-                                notifier),
-                            _buildSortableHeader('Date & Time', 'booking_date',
-                                4, textSecondary, state, notifier),
-                            _buildSortableHeader('Purpose', 'purpose', 2,
-                                textSecondary, state, notifier),
-                            _buildSortableHeader('Status', 'status', 2,
-                                textSecondary, state, notifier),
-                            SizedBox(
-                                width: 120,
-                                child: Text('Actions',
-                                    style: _thStyle(textSecondary))),
-                          ],
-                        ),
+                      Icon(Icons.inbox_outlined,
+                          size: 40,
+                          color: textSecondary.withValues(alpha: 0.4)),
+                      const SizedBox(height: 8),
+                      Text(
+                        'No space booking requests match current filters.',
+                        style: TextStyle(color: textSecondary, fontSize: 13),
                       ),
-                      Divider(color: cardBorder, height: 1),
-
-                      // Table Body Rows
-                      if (state.isLoading && state.bookingRequests.items.isNotEmpty)
-                        const LinearProgressIndicator(
-                          minHeight: 2.5,
-                          backgroundColor: Colors.transparent,
-                        ),
-                      if (state.isLoading && state.bookingRequests.items.isEmpty)
-                        const Padding(
-                          padding: EdgeInsets.all(40.0),
-                          child: Center(child: CircularProgressIndicator()),
-                        )
-                      else if (state.bookingRequests.items.isEmpty)
-                        Padding(
-                          padding: const EdgeInsets.all(40.0),
-                          child: Center(
-                            child: Column(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Icon(Icons.inbox_outlined,
-                                    size: 40,
-                                    color:
-                                        textSecondary.withValues(alpha: 0.4)),
-                                const SizedBox(height: 8),
-                                Text(
-                                  'No space booking requests match current filters.',
-                                  style: TextStyle(
-                                      color: textSecondary, fontSize: 13),
-                                ),
-                              ],
-                            ),
-                          ),
-                        )
-                      else
-                        ...state.bookingRequests.items
-                            .asMap()
-                            .entries
-                            .map((entry) {
-                          final idx = (state.currentPage - 1) * state.pageSize +
-                              entry.key +
-                              1;
-                          final item = entry.value;
-                          return _buildRequestRow(idx, item, notifier, isDark);
-                        }),
                     ],
                   ),
                 ),
-              );
-            },
-          ),
+              ),
+              rowCount: state.bookingRequests.items.length,
+              rowWrapper: (context, idx, rowWidget) {
+                final rowBorder =
+                    isDark ? const Color(0xFF334155) : const Color(0xFFF1F5F9);
+                return Container(
+                  height: 36,
+                  decoration: BoxDecoration(
+                    border:
+                        Border(bottom: BorderSide(color: rowBorder, width: 1)),
+                  ),
+                  child: rowWidget,
+                );
+              },
+              rowCellsBuilder: (context, idx, widths) {
+                final item = state.bookingRequests.items[idx];
+                return _buildRequestCells(item, notifier, isDark);
+              },
+            ),
 
           Divider(color: cardBorder, height: 1),
 
@@ -2890,6 +2891,267 @@ class _SpaceBookingCenterPanelState
         ),
       ),
     );
+  }
+
+  Widget _buildSortableHeaderLabel(String title, String colKey, Color color,
+      SpaceBookingState state, SpaceBookingNotifier notifier) {
+    final isCurrent = state.sortBy.toLowerCase() == colKey.toLowerCase();
+    final isAsc = state.sortOrder.toUpperCase() == 'ASC';
+    return InkWell(
+      onTap: () => notifier.setSorting(colKey),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 4.0),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Flexible(
+              child: Text(
+                title,
+                style: _thStyle(isCurrent ? const Color(0xFF3B82F6) : color),
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
+            const SizedBox(width: 4),
+            Icon(
+              isCurrent
+                  ? (isAsc
+                      ? Icons.arrow_upward_rounded
+                      : Icons.arrow_downward_rounded)
+                  : Icons.unfold_more_rounded,
+              size: 14,
+              color: isCurrent
+                  ? const Color(0xFF3B82F6)
+                  : color.withValues(alpha: 0.4),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  List<Widget> _buildRequestCells(
+      SpaceBookingRequestItem item, SpaceBookingNotifier notifier, bool isDark) {
+    final textPrimary = isDark ? Colors.white : const Color(0xFF0F172A);
+    final textMuted =
+        isDark ? const Color(0xFFCBD5E1) : const Color(0xFF334155);
+    final textSecondary =
+        isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B);
+
+    return [
+      Text(
+        item.title,
+        style: TextStyle(
+            fontSize: 12, fontWeight: FontWeight.w600, color: textPrimary),
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+      ),
+      Text(
+        item.spaceDisplay,
+        style: TextStyle(fontSize: 11.5, color: textMuted),
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+      ),
+      Text(
+        item.requestedByDisplay,
+        style: TextStyle(fontSize: 11.5, color: textMuted),
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+      ),
+      Text(
+        item.formattedSchedule,
+        style: TextStyle(
+            fontSize: 11.5, color: textMuted, fontWeight: FontWeight.w500),
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+      ),
+      Text(
+        item.purpose,
+        style: TextStyle(fontSize: 11.5, color: textSecondary),
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+      ),
+      Align(
+        alignment: Alignment.centerLeft,
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+          decoration: BoxDecoration(
+            color: item.status == 'Pending'
+                ? (isDark
+                    ? const Color(0xFF78350F).withValues(alpha: 0.5)
+                    : const Color(0xFFFEF3C7))
+                : item.status == 'Approved' || item.status == 'Confirmed'
+                    ? (isDark
+                        ? const Color(0xFF065F46).withValues(alpha: 0.5)
+                        : const Color(0xFFDCFCE7))
+                    : item.status == 'Cancelled'
+                        ? (isDark
+                            ? const Color(0xFF334155).withValues(alpha: 0.5)
+                            : const Color(0xFFF1F5F9))
+                        : item.status == 'Conflict'
+                            ? (isDark
+                                ? const Color(0xFF7F1D1D).withValues(alpha: 0.6)
+                                : const Color(0xFFFFE4E6))
+                            : (isDark
+                                ? const Color(0xFF991B1B).withValues(alpha: 0.5)
+                                : const Color(0xFFFEE2E2)),
+            borderRadius: BorderRadius.circular(10),
+          ),
+          child: Text(
+            item.status,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              fontSize: 10.5,
+              fontWeight: FontWeight.w600,
+              color: item.status == 'Pending'
+                  ? (isDark ? const Color(0xFFFCD34D) : const Color(0xFFB45309))
+                  : item.status == 'Approved' || item.status == 'Confirmed'
+                      ? (isDark
+                          ? const Color(0xFF86EFAC)
+                          : const Color(0xFF15803D))
+                      : item.status == 'Cancelled'
+                          ? (isDark
+                              ? const Color(0xFF94A3B8)
+                              : const Color(0xFF64748B))
+                          : item.status == 'Conflict'
+                              ? (isDark
+                                  ? const Color(0xFFFDA4AF)
+                                  : const Color(0xFFBE123C))
+                              : (isDark
+                                  ? const Color(0xFFFCA5A5)
+                                  : const Color(0xFFB91C1C)),
+            ),
+          ),
+        ),
+      ),
+      Row(
+        mainAxisAlignment: MainAxisAlignment.end,
+        children: [
+          if (item.status == 'Pending' || item.status == 'Submitted') ...[
+            Tooltip(
+              message: 'Approve Request',
+              child: InkWell(
+                onTap: () async {
+                  final res =
+                      await notifier.decideApprovalDetailed(item.id, 'APPROVE');
+                  if (!mounted) return;
+                  if (res['success'] == true) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(
+                        content: Text('Approved "${item.title}" successfully'),
+                        backgroundColor: const Color(0xFF059669),
+                      ),
+                    );
+                  } else if (res['conflict'] == true) {
+                    showDialog(
+                      context: context,
+                      builder: (ctx) => SpaceConflictWarningDialog(
+                        roomName: item.spaceDisplay,
+                        requestedTime:
+                            '${item.bookingDate} (${item.startTime} - ${item.endTime})',
+                        conflictMessage: res['message']?.toString() ??
+                            'Cannot approve: Space is already booked during this time slot.',
+                        onChangeTime: () {
+                          if (widget.onEditRequest != null) {
+                            widget.onEditRequest!(item);
+                          } else {
+                            showDialog(
+                              context: context,
+                              barrierDismissible: false,
+                              builder: (dCtx) => CreateEditBookingDialog(
+                                initialItem: item,
+                                onSaved: () => ref
+                                    .read(spaceBookingProvider.notifier)
+                                    .loadAll(),
+                              ),
+                            );
+                          }
+                        },
+                      ),
+                    );
+                  } else {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(
+                        content: Text(res['message']?.toString() ??
+                            'Failed to approve booking'),
+                        backgroundColor: const Color(0xFFEF4444),
+                      ),
+                    );
+                  }
+                },
+                child: const Padding(
+                  padding: EdgeInsets.all(3.0),
+                  child: Icon(Icons.check, size: 15, color: Color(0xFF16A34A)),
+                ),
+              ),
+            ),
+            Tooltip(
+              message: 'Reject Request',
+              child: InkWell(
+                onTap: () async {
+                  final ok = await notifier.decideApproval(item.id, 'REJECT');
+                  if (ok && mounted) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(content: Text('Rejected "${item.title}"')),
+                    );
+                  }
+                },
+                child: const Padding(
+                  padding: EdgeInsets.all(3.0),
+                  child: Icon(Icons.close, size: 15, color: Color(0xFFEF4444)),
+                ),
+              ),
+            ),
+          ],
+          Tooltip(
+            message: 'Modify Schedule',
+            child: InkWell(
+              onTap: () {
+                if (widget.onEditRequest != null) {
+                  widget.onEditRequest!(item);
+                } else if (widget.onInspectRequest != null) {
+                  widget.onInspectRequest!(item);
+                }
+              },
+              child: const Padding(
+                padding: EdgeInsets.all(3.0),
+                child: Icon(Icons.edit_outlined,
+                    size: 15, color: Color(0xFF3B82F6)),
+              ),
+            ),
+          ),
+          Tooltip(
+            message: 'Delete Schedule',
+            child: InkWell(
+              onTap: () {
+                if (widget.onDeleteRequest != null) {
+                  widget.onDeleteRequest!(item);
+                }
+              },
+              child: const Padding(
+                padding: EdgeInsets.all(3.0),
+                child: Icon(Icons.delete_outline_rounded,
+                    size: 15, color: Color(0xFFEF4444)),
+              ),
+            ),
+          ),
+          Tooltip(
+            message: 'View Details',
+            child: InkWell(
+              onTap: () {
+                if (widget.onInspectRequest != null) {
+                  widget.onInspectRequest!(item);
+                }
+              },
+              child: Padding(
+                padding: const EdgeInsets.all(3.0),
+                child: Icon(Icons.remove_red_eye_outlined,
+                    size: 15, color: textSecondary),
+              ),
+            ),
+          ),
+        ],
+      ),
+    ];
   }
 
   Widget _buildRequestRow(int idx, SpaceBookingRequestItem item,

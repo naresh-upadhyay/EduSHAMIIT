@@ -8,6 +8,7 @@ import '../dialogs/create_edit_device_profile_dialog.dart';
 import '../dialogs/deploy_device_profile_dialog.dart';
 
 import 'package:edu_shamiit_core/widgets/resizable_data_table.dart';
+import 'package:edu_shamiit_core/widgets/resizable_table.dart';
 class DeviceTypesProfilesSubview extends ConsumerStatefulWidget {
   const DeviceTypesProfilesSubview({super.key});
 
@@ -889,33 +890,348 @@ class _DeviceTypesProfilesSubviewState
               ),
             ),
 
-          // Custom Robust Table Layout (Zero Double Checkboxes, Zero Semantics Conflicts)
+          // Resizable Device Types Table
           if (types.isEmpty)
             _buildEmptyTypesState(isDark)
           else
-            SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
-              child: SizedBox(
-                width: 980,
-                child: Column(
-                  children: [
-                    _buildTypesTableHeader(
-                        state,
-                        notifier,
-                        isDark,
-                        primaryColor,
-                        types.isNotEmpty &&
-                            types.every((dt) => _selectedTypeIds.contains(dt.id)),
-                        types.any((dt) => _selectedTypeIds.contains(dt.id))),
-                    ...types.map((dt) {
-                      final isRowActive = dt.id == selectedId;
-                      final isChecked = _selectedTypeIds.contains(dt.id);
-                      return _buildTypeRow(dt, state, notifier, isDark,
-                          primaryColor, isChecked, isRowActive);
-                    }),
-                  ],
+            ResizableFlexTable(
+              storageKey: 'device_types_profiles_table',
+              headerHeight: 42,
+              leadingWidth: 44,
+              headerColor:
+                  isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC),
+              divider: Divider(
+                height: 1,
+                color:
+                    isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0),
+              ),
+              leadingHeader: Center(
+                child: Checkbox(
+                  value: types.isNotEmpty &&
+                          types.every((dt) => _selectedTypeIds.contains(dt.id))
+                      ? true
+                      : (types.any((dt) => _selectedTypeIds.contains(dt.id))
+                          ? null
+                          : false),
+                  tristate: true,
+                  activeColor: primaryColor,
+                  shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(4)),
+                  onChanged: (_) {
+                    final allSel = types.isNotEmpty &&
+                        types.every((dt) => _selectedTypeIds.contains(dt.id));
+                    setState(() {
+                      if (allSel) {
+                        _selectedTypeIds.clear();
+                      } else {
+                        _selectedTypeIds
+                            .addAll(state.deviceTypesList.map((t) => t.id));
+                      }
+                    });
+                  },
                 ),
               ),
+              leadingCellBuilder: (context, idx) {
+                final dt = types[idx];
+                final isChecked = _selectedTypeIds.contains(dt.id);
+                return Center(
+                  child: Checkbox(
+                    value: isChecked,
+                    activeColor: primaryColor,
+                    shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(4)),
+                    onChanged: (val) {
+                      setState(() {
+                        if (val == true) {
+                          _selectedTypeIds.add(dt.id);
+                        } else {
+                          _selectedTypeIds.remove(dt.id);
+                        }
+                      });
+                    },
+                  ),
+                );
+              },
+              columns: const [
+                ResizableFlexColumn(key: 'name', flex: 22, initialWidth: 210, minWidth: 130),
+                ResizableFlexColumn(key: 'category', flex: 14, initialWidth: 134, minWidth: 92),
+                ResizableFlexColumn(key: 'mapped', flex: 12, initialWidth: 118, minWidth: 84),
+                ResizableFlexColumn(key: 'profiles', flex: 9, initialWidth: 88, minWidth: 66),
+                ResizableFlexColumn(key: 'status', flex: 10, initialWidth: 96, minWidth: 72),
+                ResizableFlexColumn(key: 'updated', flex: 13, initialWidth: 128, minWidth: 90),
+                ResizableFlexColumn(key: 'actions', flex: 10, initialWidth: 96, minWidth: 78, resizable: false),
+              ],
+              headerCellsBuilder: (context, widths) => [
+                _buildSortableColumnHeader(
+                  title: 'Device Type',
+                  columnKey: 'name',
+                  width: 200,
+                  currentSortBy: state.typesSortBy,
+                  currentSortOrder: state.typesSortOrder,
+                  onTap: () => notifier.sortDeviceTypes('name'),
+                  isDark: isDark,
+                  primaryColor: primaryColor,
+                ),
+                _buildSortableColumnHeader(
+                  title: 'Category',
+                  columnKey: 'category',
+                  width: 130,
+                  currentSortBy: state.typesSortBy,
+                  currentSortOrder: state.typesSortOrder,
+                  onTap: () => notifier.sortDeviceTypes('category'),
+                  isDark: isDark,
+                  primaryColor: primaryColor,
+                ),
+                _buildSortableColumnHeader(
+                  title: 'Mapped Devices',
+                  columnKey: 'mapped_devices',
+                  width: 110,
+                  currentSortBy: state.typesSortBy,
+                  currentSortOrder: state.typesSortOrder,
+                  onTap: () => notifier.sortDeviceTypes('mapped_devices'),
+                  isDark: isDark,
+                  primaryColor: primaryColor,
+                ),
+                _buildSortableColumnHeader(
+                  title: 'Profiles',
+                  columnKey: 'profiles',
+                  width: 85,
+                  currentSortBy: state.typesSortBy,
+                  currentSortOrder: state.typesSortOrder,
+                  onTap: () => notifier.sortDeviceTypes('profiles'),
+                  isDark: isDark,
+                  primaryColor: primaryColor,
+                ),
+                _buildSortableColumnHeader(
+                  title: 'Status',
+                  columnKey: 'status',
+                  width: 90,
+                  currentSortBy: state.typesSortBy,
+                  currentSortOrder: state.typesSortOrder,
+                  onTap: () => notifier.sortDeviceTypes('status'),
+                  isDark: isDark,
+                  primaryColor: primaryColor,
+                ),
+                _buildSortableColumnHeader(
+                  title: 'Last Updated',
+                  columnKey: 'updated_at',
+                  width: 125,
+                  currentSortBy: state.typesSortBy,
+                  currentSortOrder: state.typesSortOrder,
+                  onTap: () => notifier.sortDeviceTypes('updated_at'),
+                  isDark: isDark,
+                  primaryColor: primaryColor,
+                ),
+                Text(
+                  'Actions',
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w700,
+                    color: isDark
+                        ? const Color(0xFF94A3B8)
+                        : const Color(0xFF475569),
+                    letterSpacing: 0.3,
+                  ),
+                ),
+              ],
+              rowCount: types.length,
+              rowWrapper: (context, idx, rowWidget) {
+                final dt = types[idx];
+                final isRowActive = dt.id == selectedId;
+                final isChecked = _selectedTypeIds.contains(dt.id);
+                final rowBg = isRowActive
+                    ? primaryColor.withValues(alpha: isDark ? 0.25 : 0.08)
+                    : (isChecked
+                        ? primaryColor.withValues(alpha: isDark ? 0.15 : 0.04)
+                        : (isDark ? const Color(0xFF1E293B) : Colors.white));
+                return InkWell(
+                  onTap: () => notifier.selectDeviceType(dt.id),
+                  child: Container(
+                    height: 52,
+                    decoration: BoxDecoration(
+                      color: rowBg,
+                      border: Border(
+                        bottom: BorderSide(
+                          color: isDark
+                              ? const Color(0xFF334155)
+                              : const Color(0xFFF1F5F9),
+                          width: 1,
+                        ),
+                      ),
+                    ),
+                    child: rowWidget,
+                  ),
+                );
+              },
+              rowCellsBuilder: (context, idx, widths) {
+                final dt = types[idx];
+                return [
+                  Row(
+                    children: [
+                      Container(
+                        width: 32,
+                        height: 32,
+                        decoration: BoxDecoration(
+                          color: primaryColor.withValues(
+                              alpha: isDark ? 0.2 : 0.1),
+                          borderRadius: BorderRadius.circular(6),
+                          border: Border.all(
+                              color: primaryColor.withValues(alpha: 0.2)),
+                        ),
+                        child: Icon(
+                          _resolveTypeIcon(dt.icon),
+                          size: 18,
+                          color: primaryColor,
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Text(
+                              dt.name,
+                              style: TextStyle(
+                                fontSize: 13,
+                                fontWeight: FontWeight.w700,
+                                color: isDark
+                                    ? Colors.white
+                                    : const Color(0xFF0F172A),
+                              ),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                            if (dt.description.isNotEmpty)
+                              Text(
+                                dt.description,
+                                style: const TextStyle(
+                                    fontSize: 10, color: Color(0xFF64748B)),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: _buildCategoryBadge(dt.categoryName, isDark),
+                  ),
+                  Text(
+                    _formatNumber(dt.mappedDevicesCount),
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                      color: isDark ? Colors.white : const Color(0xFF0F172A),
+                    ),
+                  ),
+                  Text(
+                    '${dt.profilesCount}',
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                      color: isDark ? Colors.white : const Color(0xFF0F172A),
+                    ),
+                  ),
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: _buildActiveStatusPill(dt.status, isDark),
+                  ),
+                  Text(
+                    dt.updatedAt ?? 'Just now',
+                    style: TextStyle(
+                        fontSize: 11,
+                        color: isDark
+                            ? const Color(0xFF94A3B8)
+                            : const Color(0xFF64748B)),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      IconButton(
+                        icon: Icon(Icons.edit_outlined,
+                            size: 16,
+                            color: Theme.of(context).colorScheme.primary),
+                        splashRadius: 16,
+                        tooltip: 'Edit Device Type',
+                        padding: EdgeInsets.zero,
+                        constraints:
+                            const BoxConstraints(minWidth: 28, minHeight: 28),
+                        onPressed: () {
+                          showDialog(
+                            context: context,
+                            barrierDismissible: false,
+                            builder: (ctx) => CreateEditDeviceTypeWizardDialog(
+                              initialType: dt,
+                              onSave: (payload) =>
+                                  notifier.updateDeviceType(dt.id, payload),
+                            ),
+                          );
+                        },
+                      ),
+                      PopupMenuButton<String>(
+                        icon: Icon(Icons.more_vert_rounded,
+                            size: 16,
+                            color: isDark
+                                ? const Color(0xFF94A3B8)
+                                : const Color(0xFF64748B)),
+                        color: isDark ? const Color(0xFF1E293B) : Colors.white,
+                        splashRadius: 16,
+                        padding: EdgeInsets.zero,
+                        constraints:
+                            const BoxConstraints(minWidth: 168, maxWidth: 280),
+                        style: IconButton.styleFrom(
+                            minimumSize: const Size(28, 28),
+                            fixedSize: const Size(28, 28),
+                            tapTargetSize: MaterialTapTargetSize.shrinkWrap),
+                        onSelected: (action) {
+                          if (action == 'duplicate') {
+                            notifier.duplicateDeviceType(dt.id);
+                          } else if (action == 'delete') {
+                            _confirmDeleteType(context, dt, notifier);
+                          } else if (action == 'add_profile') {
+                            showDialog(
+                              context: context,
+                              barrierDismissible: false,
+                              builder: (ctx) => CreateEditDeviceProfileDialog(
+                                defaultDeviceTypeId: dt.id,
+                                defaultDeviceTypeName: dt.name,
+                                onSave: (payload) =>
+                                    notifier.createDeviceProfile(payload),
+                              ),
+                            );
+                          }
+                        },
+                        itemBuilder: (ctx) => [
+                          const PopupMenuItem(
+                            value: 'add_profile',
+                            child: Text('Add Control Profile',
+                                style: TextStyle(fontSize: 12)),
+                          ),
+                          const PopupMenuItem(
+                            value: 'duplicate',
+                            child: Text('Duplicate Device Type',
+                                style: TextStyle(fontSize: 12)),
+                          ),
+                          const PopupMenuItem(
+                            value: 'delete',
+                            child: Text('Delete / Deactivate',
+                                style:
+                                    TextStyle(fontSize: 12, color: Colors.red)),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ];
+              },
             ),
 
           // Premium & Powerful Pagination Footer

@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'package:edu_shamiit_core/utils/download_helper.dart';
 import 'package:edu_shamiit_core/widgets/pagination/app_pagination_bar.dart';
+import 'package:edu_shamiit_core/widgets/resizable_table.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:edu_shamiit_core/providers/role_provider.dart';
@@ -180,48 +181,118 @@ class _CirculationTableState extends ConsumerState<CirculationTable> {
           else if (state.transactions.isEmpty)
             _buildEmptyState(isDark)
           else
-            LayoutBuilder(
-              builder: (context, constraints) {
-                const minTableWidth = 1250.0;
-                final tableWidth = constraints.maxWidth > minTableWidth
-                    ? constraints.maxWidth
-                    : minTableWidth;
-
-                return DesktopHorizontalScrollbar(
-                  controller: _horizontalScrollCtrl,
-                  child: SingleChildScrollView(
-                    controller: _horizontalScrollCtrl,
-                    scrollDirection: Axis.horizontal,
-                    child: SizedBox(
-                      width: tableWidth,
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          _buildTableHeader(state, notifier, isDark),
-                          Divider(
-                              height: 1,
-                              thickness: 1,
-                              color: isDark
-                                  ? const Color(0xFF1E293B)
-                                  : const Color(0xFFE2E8F0)),
-                          ...state.transactions.map((tx) {
-                            final isSelected =
-                                state.selectedBorrowIds.contains(tx.id);
-                            return _buildTableRow(
-                                context,
-                                tx,
-                                isSelected,
-                                notifier,
-                                isDark,
-                                isLibraryAdmin,
-                                currentUserId);
-                          }),
-                        ],
-                      ),
+            ResizableFlexTable(
+              storageKey: 'library_circulation_table',
+              headerHeight: 46,
+              leadingWidth: 44,
+              headerColor: isDark
+                  ? const Color(0xFF0F172A).withValues(alpha: 0.6)
+                  : const Color(0xFFF8FAFC),
+              divider: Divider(
+                  height: 1,
+                  thickness: 1,
+                  color: isDark
+                      ? const Color(0xFF1E293B)
+                      : const Color(0xFFE2E8F0)),
+              leadingHeader: Center(
+                child: Checkbox(
+                  tristate: true,
+                  value: state.transactions.isNotEmpty &&
+                          state.transactions.every(
+                              (t) => state.selectedBorrowIds.contains(t.id))
+                      ? true
+                      : (state.transactions.any(
+                              (t) => state.selectedBorrowIds.contains(t.id))
+                          ? null
+                          : false),
+                  onChanged: (_) {
+                    final allSel = state.transactions.isNotEmpty &&
+                        state.transactions
+                            .every((t) => state.selectedBorrowIds.contains(t.id));
+                    notifier.selectAll(!allSel);
+                  },
+                ),
+              ),
+              leadingCellBuilder: (context, idx) {
+                final tx = state.transactions[idx];
+                final isSelected = state.selectedBorrowIds.contains(tx.id);
+                return Center(
+                  child: Checkbox(
+                    value: isSelected,
+                    onChanged: (_) => notifier.toggleSelection(tx.id),
+                  ),
+                );
+              },
+              columns: const [
+                ResizableFlexColumn(key: 'txn_code', flex: 13, initialWidth: 120, minWidth: 88),
+                ResizableFlexColumn(key: 'member', flex: 18, initialWidth: 180, minWidth: 110),
+                ResizableFlexColumn(key: 'book', flex: 20, initialWidth: 190, minWidth: 120),
+                ResizableFlexColumn(key: 'issue_date', flex: 11, initialWidth: 100, minWidth: 76),
+                ResizableFlexColumn(key: 'due_date', flex: 11, initialWidth: 100, minWidth: 76),
+                ResizableFlexColumn(key: 'return_date', flex: 11, initialWidth: 104, minWidth: 76),
+                ResizableFlexColumn(key: 'status', flex: 10, initialWidth: 96, minWidth: 72),
+                ResizableFlexColumn(key: 'fine', flex: 10, initialWidth: 86, minWidth: 64),
+                ResizableFlexColumn(key: 'type', flex: 11, initialWidth: 104, minWidth: 76),
+                ResizableFlexColumn(key: 'actions', flex: 15, initialWidth: 185, minWidth: 136, resizable: false),
+              ],
+              headerCellsBuilder: (context, widths) => [
+                _buildSortHeader('Txn Code', 'transaction_code', state, notifier),
+                _buildSortHeader('Borrower / Member', 'member_name', state, notifier),
+                _buildSortHeader('Book Title', 'book_title', state, notifier),
+                _buildSortHeader('Issue Date', 'issue_date', state, notifier),
+                _buildSortHeader('Due Date', 'due_date', state, notifier),
+                _buildSortHeader('Return Date', 'return_date', state, notifier),
+                _buildSortHeader('Status', 'status', state, notifier),
+                _buildSortHeader('Fine (₹)', 'fine_amount', state, notifier),
+                _buildSortHeader('Type', 'transaction_type', state, notifier),
+                const SizedBox(
+                  width: double.infinity,
+                  child: Align(
+                    alignment: Alignment.centerRight,
+                    child: Text(
+                      'Actions',
+                      style: TextStyle(
+                          fontWeight: FontWeight.w700,
+                          fontSize: 12,
+                          color: Color(0xFF64748B)),
+                    ),
+                  ),
+                ),
+              ],
+              rowCount: state.transactions.length,
+              rowWrapper: (context, idx, rowWidget) {
+                final tx = state.transactions[idx];
+                final isSelected = state.selectedBorrowIds.contains(tx.id);
+                return Container(
+                  decoration: BoxDecoration(
+                    color: isSelected
+                        ? Theme.of(context)
+                            .colorScheme
+                            .primary
+                            .withValues(alpha: isDark ? 0.16 : 0.06)
+                        : Colors.transparent,
+                    border: Border(
+                        bottom: BorderSide(
+                            color: isDark
+                                ? const Color(0xFF1E293B)
+                                : const Color(0xFFF1F5F9))),
+                  ),
+                  child: Material(
+                    color: Colors.transparent,
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 10),
+                      child: rowWidget,
                     ),
                   ),
                 );
               },
+              rowCellsBuilder: (context, idx, widths) => _buildTableRowCells(
+                  context,
+                  state.transactions[idx],
+                  notifier,
+                  isDark,
+                  isLibraryAdmin,
+                  currentUserId),
             ),
 
           Divider(
@@ -351,6 +422,324 @@ class _CirculationTableState extends ConsumerState<CirculationTable> {
         ],
       ),
     );
+  }
+
+  List<Widget> _buildTableRowCells(
+    BuildContext context,
+    LibraryTransactionModel tx,
+    CirculationNotifier notifier,
+    bool isDark,
+    bool isLibraryAdmin,
+    String? currentUserId,
+  ) {
+    final isPendingWithoutAction = [
+      'PENDING',
+      'REQUESTED',
+      'NEW',
+      'PENDING_RENEW',
+      'PENDING_RETURN'
+    ].contains(tx.status.toUpperCase());
+    final isCreator = currentUserId != null &&
+        tx.memberUserId != null &&
+        currentUserId.trim().isNotEmpty &&
+        tx.memberUserId!.trim().toLowerCase() ==
+            currentUserId.trim().toLowerCase();
+    final canDeleteBorrow = isPendingWithoutAction && isCreator;
+
+    return [
+      InkWell(
+        onTap: () => notifier.openDetails(tx),
+        child: Text(
+          tx.transactionCode,
+          style: TextStyle(
+            fontSize: 12.5,
+            fontWeight: FontWeight.w700,
+            fontFamily: 'monospace',
+            color: isDark ? Colors.white : const Color(0xFF0F172A),
+          ),
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+        ),
+      ),
+      Row(
+        children: [
+          CircleAvatar(
+            radius: 14,
+            backgroundColor: Theme.of(context).colorScheme.primary,
+            child: Text(
+              tx.memberName.isNotEmpty ? tx.memberName[0].toUpperCase() : 'M',
+              style: const TextStyle(
+                  fontSize: 11,
+                  fontWeight: FontWeight.w700,
+                  color: Colors.white),
+            ),
+          ),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  tx.memberName,
+                  style: TextStyle(
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w700,
+                    color: isDark ? Colors.white : const Color(0xFF0F172A),
+                  ),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+                Text(
+                  '${tx.memberCode} • ${tx.memberType}',
+                  style:
+                      const TextStyle(fontSize: 10.5, color: Color(0xFF64748B)),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+      Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            tx.bookTitle,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              fontSize: 12.5,
+              fontWeight: FontWeight.w700,
+              color: isDark ? Colors.white : const Color(0xFF0F172A),
+            ),
+          ),
+          Text(
+            'ISBN: ${tx.bookIsbn}',
+            style: const TextStyle(fontSize: 10.5, color: Color(0xFF64748B)),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+          ),
+        ],
+      ),
+      Text(
+        tx.formattedIssueDate,
+        style: TextStyle(
+            fontSize: 12,
+            color: isDark ? Colors.white70 : const Color(0xFF334155)),
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+      ),
+      Text(
+        tx.formattedDueDate,
+        style: TextStyle(
+            fontSize: 12,
+            color: isDark ? Colors.white70 : const Color(0xFF334155)),
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+      ),
+      Text(
+        tx.formattedReturnDate,
+        style: TextStyle(
+            fontSize: 12,
+            color: isDark ? Colors.white70 : const Color(0xFF334155)),
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+      ),
+      Align(
+        alignment: Alignment.centerLeft,
+        child: _buildStatusBadge(tx.status),
+      ),
+      Text(
+        tx.formattedFine,
+        style: TextStyle(
+          fontSize: 12,
+          fontWeight: FontWeight.w700,
+          color: tx.fineAmount > 0
+              ? const Color(0xFFEF4444)
+              : (isDark ? Colors.white70 : const Color(0xFF334155)),
+        ),
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+      ),
+      Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(_getTypeIcon(tx.transactionType),
+              size: 13, color: const Color(0xFF64748B)),
+          const SizedBox(width: 4),
+          Expanded(
+            child: Text(
+              tx.displayTransactionType,
+              style: const TextStyle(fontSize: 11.5, color: Color(0xFF64748B)),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
+          ),
+        ],
+      ),
+      Row(
+        mainAxisAlignment: MainAxisAlignment.end,
+        children: [
+          if (canDeleteBorrow)
+            IconButton(
+              icon: const Icon(Icons.delete_outline_rounded,
+                  size: 18, color: Color(0xFFEF4444)),
+              tooltip: 'Delete / Cancel Request',
+              padding: EdgeInsets.zero,
+              constraints: const BoxConstraints(minWidth: 28, minHeight: 28),
+              onPressed: () => _confirmDeleteBorrow(context, tx, notifier),
+            ),
+          if (isLibraryAdmin) ...[
+            if (tx.transactionType.toUpperCase() == 'REQUEST_TO_ISSUE' ||
+                ['PENDING', 'WAITING', 'REQUESTED']
+                    .contains(tx.status.toUpperCase()))
+              IconButton(
+                icon: const Icon(Icons.assignment_turned_in_rounded,
+                    size: 18, color: Color(0xFF10B981)),
+                tooltip: 'Process / Issue Request',
+                padding: EdgeInsets.zero,
+                constraints: const BoxConstraints(minWidth: 30, minHeight: 30),
+                onPressed: () {
+                  showDialog(
+                    context: context,
+                    builder: (_) => ProcessIssueRequestDialog(transaction: tx),
+                  );
+                },
+              ),
+            if (tx.transactionType.toUpperCase() == 'RENEW_REQUEST' ||
+                tx.status.toUpperCase() == 'PENDING_RENEW')
+              IconButton(
+                icon: const Icon(Icons.autorenew_rounded,
+                    size: 18, color: Color(0xFF8B5CF6)),
+                tooltip: 'Process / Renew Book',
+                padding: EdgeInsets.zero,
+                constraints: const BoxConstraints(minWidth: 30, minHeight: 30),
+                onPressed: () {
+                  showDialog(
+                    context: context,
+                    builder: (_) => RenewBookDialog(transaction: tx),
+                  );
+                },
+              ),
+            if (tx.transactionType.toUpperCase() == 'RETURN_REQUEST' ||
+                tx.status.toUpperCase() == 'PENDING_RETURN')
+              IconButton(
+                icon: const Icon(Icons.keyboard_return_rounded,
+                    size: 18, color: Color(0xFF10B981)),
+                tooltip: 'Process / Return Book',
+                padding: EdgeInsets.zero,
+                constraints: const BoxConstraints(minWidth: 30, minHeight: 30),
+                onPressed: () {
+                  showDialog(
+                    context: context,
+                    builder: (_) => QuickReturnDialog(
+                      initialBarcodeQuery: tx.copyBarcode,
+                      transaction: tx,
+                    ),
+                  );
+                },
+              ),
+            if (['ISSUED', 'BORROWED', 'OVERDUE', 'RENEWED']
+                .contains(tx.status.toUpperCase())) ...[
+              IconButton(
+                icon: const Icon(Icons.keyboard_return_rounded,
+                    size: 16, color: Color(0xFF10B981)),
+                tooltip: 'Return Book',
+                padding: EdgeInsets.zero,
+                constraints: const BoxConstraints(minWidth: 30, minHeight: 30),
+                onPressed: () {
+                  showDialog(
+                    context: context,
+                    builder: (_) => QuickReturnDialog(
+                      initialBarcodeQuery: tx.copyBarcode,
+                      transaction: tx,
+                    ),
+                  );
+                },
+              ),
+              IconButton(
+                icon: const Icon(Icons.autorenew_rounded,
+                    size: 16, color: Color(0xFF8B5CF6)),
+                tooltip: 'Renew Book',
+                padding: EdgeInsets.zero,
+                constraints: const BoxConstraints(minWidth: 30, minHeight: 30),
+                onPressed: () {
+                  showDialog(
+                    context: context,
+                    builder: (_) => RenewBookDialog(transaction: tx),
+                  );
+                },
+              ),
+            ],
+          ] else ...[
+            if (['ISSUED', 'BORROWED', 'OVERDUE', 'RENEWED']
+                .contains(tx.status.toUpperCase())) ...[
+              IconButton(
+                icon: const Icon(Icons.autorenew_rounded,
+                    size: 18, color: Color(0xFF8B5CF6)),
+                tooltip: 'Request Renewal',
+                padding: EdgeInsets.zero,
+                constraints: const BoxConstraints(minWidth: 30, minHeight: 30),
+                onPressed: () {
+                  showDialog(
+                    context: context,
+                    builder: (_) => RequestRenewDialog(transaction: tx),
+                  );
+                },
+              ),
+              IconButton(
+                icon: const Icon(Icons.keyboard_return_rounded,
+                    size: 18, color: Color(0xFF10B981)),
+                tooltip: 'Request Return',
+                padding: EdgeInsets.zero,
+                constraints: const BoxConstraints(minWidth: 30, minHeight: 30),
+                onPressed: () => _confirmRequestReturn(context, tx, notifier),
+              ),
+            ],
+          ],
+          IconButton(
+            icon: Icon(Icons.visibility_outlined,
+                size: 16, color: Theme.of(context).colorScheme.primary),
+            tooltip: 'View Details',
+            padding: EdgeInsets.zero,
+            constraints: const BoxConstraints(minWidth: 30, minHeight: 30),
+            onPressed: () => notifier.openDetails(tx),
+          ),
+          if (isLibraryAdmin) ...[
+            PopupMenuButton<String>(
+              icon: const Icon(Icons.more_vert_rounded,
+                  size: 16, color: Color(0xFF94A3B8)),
+              padding: EdgeInsets.zero,
+              constraints: const BoxConstraints(minWidth: 168, maxWidth: 280),
+              style: IconButton.styleFrom(
+                  minimumSize: const Size(28, 28),
+                  fixedSize: const Size(28, 28),
+                  tapTargetSize: MaterialTapTargetSize.shrinkWrap),
+              onSelected: (val) {
+                if (val == 'fine') {
+                  showDialog(
+                      context: context,
+                      builder: (_) =>
+                          FineCollectionDialog(memberId: tx.memberId));
+                } else if (val == 'details') {
+                  notifier.openDetails(tx);
+                }
+              },
+              itemBuilder: (ctx) => [
+                const PopupMenuItem(
+                    value: 'details', child: Text('View Details Drawer')),
+                if (tx.fineAmount > 0)
+                  const PopupMenuItem(
+                      value: 'fine', child: Text('Collect / Settle Fine')),
+              ],
+            ),
+          ],
+        ],
+      ),
+    ];
   }
 
   Widget _buildTableRow(

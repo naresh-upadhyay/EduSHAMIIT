@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 import 'package:edu_shamiit_core/config/app_config.dart';
 import 'package:edu_shamiit_core/widgets/dropdowns/dropdowns.dart';
+import 'package:edu_shamiit_core/widgets/resizable_table.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../models/work_models.dart';
@@ -1136,248 +1137,196 @@ class _SprintTeamTabViewState extends ConsumerState<SprintTeamTabView> {
     final allSelected = state.teams.isNotEmpty &&
         state.teams.every((t) => state.selectedTeamIds.contains(t.id));
 
-    return SingleChildScrollView(
-      scrollDirection: Axis.horizontal,
-      child: SizedBox(
-        width: 880,
-        child: Column(
-          children: [
-            // Table Header
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-              color: isDark ? const Color(0xFF1E293B) : const Color(0xFFF8FAFC),
-              child: Row(
-                children: [
-                  SizedBox(
-                    width: 32,
-                    child: Checkbox(
-                      value: allSelected,
-                      onChanged: (v) => ref
-                          .read(workSprintTeamProvider.notifier)
-                          .toggleAllSelection(v == true),
-                      shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(4)),
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    flex: 38,
-                    child: _buildSortableTeamHeader(
-                        'Team Name', 'NAME_ASC', 'NAME_DESC', state),
-                  ),
-                  Expanded(
-                    flex: 24,
-                    child: _buildSortableTeamHeader(
-                        'Department', 'DEPT_ASC', 'DEPT_DESC', state),
-                  ),
-                  Expanded(
-                    flex: 22,
-                    child: _buildSortableTeamHeader(
-                        'Members', 'MEMBERS_DESC', 'MEMBERS_ASC', state),
-                  ),
-                  Expanded(
-                    flex: 16,
-                    child: _buildSortableTeamHeader(
-                        'Status', 'STATUS_ASC', 'STATUS_DESC', state),
-                  ),
-                  const SizedBox(
-                    width: 80,
-                    child: Text('Actions',
-                        style: TextStyle(
-                            fontSize: 12,
-                            fontWeight: FontWeight.w700,
-                            color: Color(0xFF64748B))),
-                  ),
-                ],
-              ),
-            ),
-            const Divider(height: 1),
-
-            // Rows
-            ListView.separated(
-              shrinkWrap: true,
-              physics: const NeverScrollableScrollPhysics(),
-              itemCount: state.teams.length,
-              separatorBuilder: (_, __) => const Divider(height: 1),
-              itemBuilder: (context, index) {
-                final team = state.teams[index];
-                final isSelected = team.id == state.selectedTeamId;
-                final isChecked = state.selectedTeamIds.contains(team.id);
-
-                return InkWell(
-                  onTap: () => ref
-                      .read(workSprintTeamProvider.notifier)
-                      .selectTeam(team.id),
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(
-                        horizontal: 14, vertical: 12),
-                    color: isSelected
-                        ? (isDark
-                            ? const Color(0xFF1E293B)
-                            : const Color(0xFFEFF6FF))
-                        : (index % 2 == 1
-                            ? (isDark
-                                ? const Color(0xFF161D33)
-                                : const Color(0xFFFAFAFA))
-                            : Colors.transparent),
-                    child: Row(
-                      children: [
-                        SizedBox(
-                          width: 32,
-                          child: Checkbox(
-                            value: isChecked,
-                            onChanged: (_) => ref
-                                .read(workSprintTeamProvider.notifier)
-                                .toggleTeamSelection(team.id),
-                            shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(4)),
-                          ),
-                        ),
-                        const SizedBox(width: 8),
-
-                        // Team Name & Icon
-                        Expanded(
-                          flex: 38,
-                          child: Row(
-                            children: [
-                              Container(
-                                width: 34,
-                                height: 34,
-                                decoration: BoxDecoration(
-                                  color: const Color(0xFFEFF6FF),
-                                  borderRadius: BorderRadius.circular(8),
-                                ),
-                                child: Icon(_getIconData(team.icon),
-                                    size: 18,
-                                    color:
-                                        Theme.of(context).colorScheme.primary),
-                              ),
-                              const SizedBox(width: 10),
-                              Expanded(
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Text(
-                                      team.name,
-                                      style: TextStyle(
-                                        fontSize: 13,
-                                        fontWeight: FontWeight.w700,
-                                        color: isDark
-                                            ? Colors.white
-                                            : const Color(0xFF0F172A),
-                                      ),
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                    ),
-                                    const SizedBox(height: 2),
-                                    Text(
-                                      team.description.isNotEmpty
-                                          ? team.description
-                                          : 'Team ID: ${team.teamKey}',
-                                      style: const TextStyle(
-                                        fontSize: 11,
-                                        color: Color(0xFF64748B),
-                                      ),
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-
-                        // Department
-                        Expanded(
-                          flex: 24,
-                          child: Text(
-                            team.department,
-                            style: TextStyle(
-                              fontSize: 12,
-                              color: isDark
-                                  ? const Color(0xFFCBD5E1)
-                                  : const Color(0xFF334155),
-                            ),
-                          ),
-                        ),
-
-                        // Members Avatar Stack
-                        Expanded(
-                          flex: 22,
-                          child:
-                              _buildAvatarStack(team.members, team.memberCount),
-                        ),
-
-                        // Status Badge
-                        Expanded(
-                          flex: 16,
-                          child: Container(
-                            padding: const EdgeInsets.symmetric(
-                                horizontal: 8, vertical: 3),
-                            decoration: BoxDecoration(
-                              color: const Color(0xFFDCFCE7),
-                              borderRadius: BorderRadius.circular(12),
-                            ),
-                            child: const Text(
-                              'Active',
-                              style: TextStyle(
-                                  fontSize: 11,
-                                  fontWeight: FontWeight.w600,
-                                  color: Color(0xFF15803D)),
-                              textAlign: TextAlign.center,
-                            ),
-                          ),
-                        ),
-
-                        // Actions
-                        SizedBox(
-                          width: 80,
-                          child: Row(
-                            mainAxisAlignment: MainAxisAlignment.end,
-                            children: [
-                              InkWell(
-                                onTap: () => _openEditTeamDialog(team, isDark),
-                                borderRadius: BorderRadius.circular(4),
-                                child: const Padding(
-                                  padding: EdgeInsets.all(3),
-                                  child: Icon(Icons.edit_outlined,
-                                      size: 15, color: Color(0xFF64748B)),
-                                ),
-                              ),
-                              const SizedBox(width: 4),
-                              InkWell(
-                                onTap: () =>
-                                    _openDuplicateTeamDialog(team, isDark),
-                                borderRadius: BorderRadius.circular(4),
-                                child: const Padding(
-                                  padding: EdgeInsets.all(3),
-                                  child: Icon(Icons.copy_outlined,
-                                      size: 15, color: Color(0xFF64748B)),
-                                ),
-                              ),
-                              const SizedBox(width: 4),
-                              InkWell(
-                                onTap: () => _confirmDeleteTeam(team, isDark),
-                                borderRadius: BorderRadius.circular(4),
-                                child: const Padding(
-                                  padding: EdgeInsets.all(3),
-                                  child: Icon(Icons.delete_outline,
-                                      size: 15, color: Color(0xFFEF4444)),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                );
-              },
-            ),
-          ],
+    return ResizableFlexTable(
+      storageKey: 'sprint_teams_directory_table',
+      headerHeight: 42,
+      leadingWidth: 44,
+      headerColor: isDark ? const Color(0xFF1E293B) : const Color(0xFFF8FAFC),
+      divider: const Divider(height: 1),
+      leadingHeader: Center(
+        child: Checkbox(
+          value: allSelected,
+          onChanged: (v) => ref
+              .read(workSprintTeamProvider.notifier)
+              .toggleAllSelection(v == true),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(4)),
         ),
       ),
+      leadingCellBuilder: (context, index) {
+        final team = state.teams[index];
+        final isChecked = state.selectedTeamIds.contains(team.id);
+        return Center(
+          child: Checkbox(
+            value: isChecked,
+            onChanged: (_) => ref
+                .read(workSprintTeamProvider.notifier)
+                .toggleTeamSelection(team.id),
+            shape:
+                RoundedRectangleBorder(borderRadius: BorderRadius.circular(4)),
+          ),
+        );
+      },
+      columns: const [
+        ResizableFlexColumn(key: 'name', flex: 38, initialWidth: 260, minWidth: 150),
+        ResizableFlexColumn(key: 'department', flex: 24, initialWidth: 170, minWidth: 100),
+        ResizableFlexColumn(key: 'members', flex: 22, initialWidth: 160, minWidth: 100),
+        ResizableFlexColumn(key: 'status', flex: 16, initialWidth: 100, minWidth: 76),
+        ResizableFlexColumn(key: 'actions', flex: 12, initialWidth: 96, minWidth: 80, resizable: false),
+      ],
+      headerCellsBuilder: (context, widths) => [
+        _buildSortableTeamHeader('Team Name', 'NAME_ASC', 'NAME_DESC', state),
+        _buildSortableTeamHeader('Department', 'DEPT_ASC', 'DEPT_DESC', state),
+        _buildSortableTeamHeader(
+            'Members', 'MEMBERS_DESC', 'MEMBERS_ASC', state),
+        _buildSortableTeamHeader('Status', 'STATUS_ASC', 'STATUS_DESC', state),
+        const Text('Actions',
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w700,
+                color: Color(0xFF64748B))),
+      ],
+      rowCount: state.teams.length,
+      rowWrapper: (context, index, rowWidget) {
+        final team = state.teams[index];
+        final isSelected = team.id == state.selectedTeamId;
+        return InkWell(
+          onTap: () =>
+              ref.read(workSprintTeamProvider.notifier).selectTeam(team.id),
+          child: Container(
+            padding: const EdgeInsets.symmetric(vertical: 12),
+            decoration: BoxDecoration(
+              color: isSelected
+                  ? (isDark
+                      ? const Color(0xFF1E293B)
+                      : const Color(0xFFEFF6FF))
+                  : (index % 2 == 1
+                      ? (isDark
+                          ? const Color(0xFF161D33)
+                          : const Color(0xFFFAFAFA))
+                      : Colors.transparent),
+              border: Border(
+                bottom: BorderSide(
+                  color: isDark
+                      ? const Color(0xFF334155)
+                      : const Color(0xFFE2E8F0),
+                ),
+              ),
+            ),
+            child: rowWidget,
+          ),
+        );
+      },
+      rowCellsBuilder: (context, index, widths) {
+        final team = state.teams[index];
+        return [
+          Row(
+            children: [
+              Container(
+                width: 34,
+                height: 34,
+                decoration: BoxDecoration(
+                  color: const Color(0xFFEFF6FF),
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: Icon(_getIconData(team.icon),
+                    size: 18, color: Theme.of(context).colorScheme.primary),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      team.name,
+                      style: TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w700,
+                        color: isDark ? Colors.white : const Color(0xFF0F172A),
+                      ),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      team.description.isNotEmpty
+                          ? team.description
+                          : 'Team ID: ${team.teamKey}',
+                      style: const TextStyle(
+                        fontSize: 11,
+                        color: Color(0xFF64748B),
+                      ),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          Text(
+            team.department,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              fontSize: 12,
+              color:
+                  isDark ? const Color(0xFFCBD5E1) : const Color(0xFF334155),
+            ),
+          ),
+          _buildAvatarStack(team.members, team.memberCount),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+            decoration: BoxDecoration(
+              color: const Color(0xFFDCFCE7),
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: const Text(
+              'Active',
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                  fontSize: 11,
+                  fontWeight: FontWeight.w600,
+                  color: Color(0xFF15803D)),
+              textAlign: TextAlign.center,
+            ),
+          ),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.end,
+            children: [
+              InkWell(
+                onTap: () => _openEditTeamDialog(team, isDark),
+                borderRadius: BorderRadius.circular(4),
+                child: const Padding(
+                  padding: EdgeInsets.all(3),
+                  child: Icon(Icons.edit_outlined,
+                      size: 15, color: Color(0xFF64748B)),
+                ),
+              ),
+              const SizedBox(width: 4),
+              InkWell(
+                onTap: () => _openDuplicateTeamDialog(team, isDark),
+                borderRadius: BorderRadius.circular(4),
+                child: const Padding(
+                  padding: EdgeInsets.all(3),
+                  child: Icon(Icons.copy_outlined,
+                      size: 15, color: Color(0xFF64748B)),
+                ),
+              ),
+              const SizedBox(width: 4),
+              InkWell(
+                onTap: () => _confirmDeleteTeam(team, isDark),
+                borderRadius: BorderRadius.circular(4),
+                child: const Padding(
+                  padding: EdgeInsets.all(3),
+                  child: Icon(Icons.delete_outline,
+                      size: 15, color: Color(0xFFEF4444)),
+                ),
+              ),
+            ],
+          ),
+        ];
+      },
     );
   }
 

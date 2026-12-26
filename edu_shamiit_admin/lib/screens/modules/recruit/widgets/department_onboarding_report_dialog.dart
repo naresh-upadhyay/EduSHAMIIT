@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:edu_shamiit_core/theme/responsive_dialog_padding.dart';
+import 'package:edu_shamiit_core/widgets/resizable_table.dart';
 import '../../../../core/file_download_helper.dart';
 import 'onboarding_pipeline_dialog.dart';
 
@@ -300,224 +301,201 @@ class _DepartmentOnboardingReportDialogState
             ),
             const SizedBox(height: 14),
 
-            // Department Table Header
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-              decoration: BoxDecoration(
-                color:
-                    isDark ? const Color(0xFF1E293B) : const Color(0xFFF1F5F9),
-                borderRadius: BorderRadius.circular(8),
-              ),
-              child: const Row(
-                children: [
-                  Expanded(
-                      flex: 30,
-                      child: Text('Department',
-                          style: TextStyle(
-                              fontSize: 12,
-                              fontWeight: FontWeight.bold,
-                              color: Color(0xFF475569)))),
-                  Expanded(
-                      flex: 15,
+            // Department Resizable Table
+            Expanded(
+              child: SingleChildScrollView(
+                child: ResizableFlexTable(
+                  storageKey: 'dept_onboarding_report_table',
+                  headerHeight: 40,
+                  headerColor: isDark
+                      ? const Color(0xFF1E293B)
+                      : const Color(0xFFF1F5F9),
+                  divider: const Divider(height: 1, color: Color(0xFFE2E8F0)),
+                  columns: const [
+                    ResizableFlexColumn(key: 'department', flex: 30, initialWidth: 220, minWidth: 130),
+                    ResizableFlexColumn(key: 'total_joiners', flex: 15, initialWidth: 110, minWidth: 80),
+                    ResizableFlexColumn(key: 'share', flex: 15, initialWidth: 110, minWidth: 80),
+                    ResizableFlexColumn(key: 'completion', flex: 25, initialWidth: 180, minWidth: 110),
+                    ResizableFlexColumn(key: 'action', flex: 15, initialWidth: 110, minWidth: 84, resizable: false),
+                  ],
+                  headerCellsBuilder: (context, widths) => const [
+                    Text('Department',
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.bold,
+                            color: Color(0xFF475569))),
+                    SizedBox(
+                      width: double.infinity,
                       child: Text('Total Joiners',
                           textAlign: TextAlign.center,
+                          overflow: TextOverflow.ellipsis,
                           style: TextStyle(
                               fontSize: 12,
                               fontWeight: FontWeight.bold,
-                              color: Color(0xFF475569)))),
-                  Expanded(
-                      flex: 15,
+                              color: Color(0xFF475569))),
+                    ),
+                    SizedBox(
+                      width: double.infinity,
                       child: Text('Share of Total',
                           textAlign: TextAlign.center,
+                          overflow: TextOverflow.ellipsis,
                           style: TextStyle(
                               fontSize: 12,
                               fontWeight: FontWeight.bold,
-                              color: Color(0xFF475569)))),
-                  Expanded(
-                      flex: 25,
-                      child: Text('Completion Rate',
-                          style: TextStyle(
-                              fontSize: 12,
-                              fontWeight: FontWeight.bold,
-                              color: Color(0xFF475569)))),
-                  Expanded(
-                      flex: 15,
+                              color: Color(0xFF475569))),
+                    ),
+                    Text('Completion Rate',
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.bold,
+                            color: Color(0xFF475569))),
+                    SizedBox(
+                      width: double.infinity,
                       child: Text('Action',
                           textAlign: TextAlign.end,
+                          overflow: TextOverflow.ellipsis,
                           style: TextStyle(
                               fontSize: 12,
                               fontWeight: FontWeight.bold,
-                              color: Color(0xFF475569)))),
-                ],
-              ),
-            ),
-            const SizedBox(height: 8),
-
-            // Table Content
-            Expanded(
-              child: filtered.isEmpty
-                  ? Center(
+                              color: Color(0xFF475569))),
+                    ),
+                  ],
+                  emptyState: Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 48),
+                    child: Center(
                       child: Text(
                           'No departments found matching "$_searchQuery"',
                           style: const TextStyle(color: Color(0xFF64748B))),
-                    )
-                  : ListView.separated(
-                      itemCount: filtered.length,
-                      separatorBuilder: (ctx, i) =>
-                          const Divider(height: 1, color: Color(0xFFE2E8F0)),
-                      itemBuilder: (ctx, idx) {
-                        final r = filtered[idx];
-                        final dept = r['department'] ?? '';
-                        final count = r['count'] ?? 0;
-                        final share =
-                            (r['percentage'] as num?)?.toDouble() ?? 0.0;
-                        final comp =
-                            (r['completion_pct'] as num?)?.toDouble() ?? 50.0;
-                        final color = _getDepartmentColor(idx);
-
-                        return Padding(
-                          padding: const EdgeInsets.symmetric(
-                              horizontal: 16, vertical: 12),
-                          child: Row(
-                            children: [
-                              // Department & Icon
-                              Expanded(
-                                flex: 30,
-                                child: Row(
-                                  children: [
-                                    Container(
-                                      padding: const EdgeInsets.all(8),
-                                      decoration: BoxDecoration(
-                                        color: color.withValues(alpha: 0.1),
-                                        borderRadius: BorderRadius.circular(8),
-                                      ),
-                                      child: Icon(_getDepartmentIcon(dept),
-                                          size: 18, color: color),
-                                    ),
-                                    const SizedBox(width: 12),
-                                    Expanded(
-                                      child: Text(
-                                        dept,
-                                        style: TextStyle(
-                                          fontSize: 13,
-                                          fontWeight: FontWeight.w600,
-                                          color: isDark
-                                              ? Colors.white
-                                              : const Color(0xFF0F172A),
-                                        ),
-                                        overflow: TextOverflow.ellipsis,
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-
-                              // Total Joiners
-                              Expanded(
-                                flex: 15,
-                                child: Text(
-                                  '$count',
-                                  textAlign: TextAlign.center,
-                                  style: TextStyle(
-                                    fontSize: 14,
-                                    fontWeight: FontWeight.bold,
-                                    color: isDark
-                                        ? Colors.white
-                                        : const Color(0xFF0F172A),
-                                  ),
-                                ),
-                              ),
-
-                              // Share of Total
-                              Expanded(
-                                flex: 15,
-                                child: Text(
-                                  '${share.toStringAsFixed(1)}%',
-                                  textAlign: TextAlign.center,
-                                  style: TextStyle(
-                                      fontSize: 13,
-                                      fontWeight: FontWeight.w600,
-                                      color: Theme.of(context)
-                                          .colorScheme
-                                          .primary),
-                                ),
-                              ),
-
-                              // Completion Rate Bar
-                              Expanded(
-                                flex: 25,
-                                child: Padding(
-                                  padding:
-                                      const EdgeInsets.symmetric(horizontal: 8),
-                                  child: Column(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.start,
-                                    mainAxisSize: MainAxisSize.min,
-                                    children: [
-                                      Text(
-                                        '${comp.toStringAsFixed(1)}%',
-                                        style: TextStyle(
-                                            fontSize: 11,
-                                            fontWeight: FontWeight.bold,
-                                            color: color),
-                                      ),
-                                      const SizedBox(height: 3),
-                                      ClipRRect(
-                                        borderRadius: BorderRadius.circular(3),
-                                        child: LinearProgressIndicator(
-                                          value: (comp / 100.0).clamp(0.0, 1.0),
-                                          backgroundColor: isDark
-                                              ? const Color(0xFF334155)
-                                              : const Color(0xFFE2E8F0),
-                                          valueColor:
-                                              AlwaysStoppedAnimation<Color>(
-                                                  color),
-                                          minHeight: 5,
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                              ),
-
-                              // Action: View Joiners
-                              Expanded(
-                                flex: 15,
-                                child: Align(
-                                  alignment: Alignment.centerRight,
-                                  child: TextButton(
-                                    onPressed: () {
-                                      Navigator.pop(context);
-                                      showDialog(
-                                        context: context,
-                                        barrierDismissible: true,
-                                        builder: (c) =>
-                                            OnboardingPipelineDialog(
-                                          initialStage: 'All',
-                                          initialDepartment: dept,
-                                          onDataChanged: widget.onDataChanged,
-                                        ),
-                                      );
-                                    },
-                                    style: TextButton.styleFrom(
-                                      foregroundColor:
-                                          Theme.of(context).colorScheme.primary,
-                                      padding: const EdgeInsets.symmetric(
-                                          horizontal: 8, vertical: 4),
-                                      minimumSize: const Size(0, 28),
-                                    ),
-                                    child: const Text('Joiners →',
-                                        style: TextStyle(
-                                            fontSize: 12,
-                                            fontWeight: FontWeight.w600)),
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                        );
-                      },
                     ),
+                  ),
+                  rowCount: filtered.length,
+                  rowWrapper: (ctx, idx, rowWidget) => Container(
+                    padding: const EdgeInsets.symmetric(vertical: 12),
+                    decoration: const BoxDecoration(
+                      border: Border(
+                        bottom: BorderSide(color: Color(0xFFE2E8F0)),
+                      ),
+                    ),
+                    child: rowWidget,
+                  ),
+                  rowCellsBuilder: (ctx, idx, widths) {
+                    final r = filtered[idx];
+                    final dept = r['department'] ?? '';
+                    final count = r['count'] ?? 0;
+                    final share = (r['percentage'] as num?)?.toDouble() ?? 0.0;
+                    final comp =
+                        (r['completion_pct'] as num?)?.toDouble() ?? 50.0;
+                    final color = _getDepartmentColor(idx);
+
+                    return [
+                      Row(
+                        children: [
+                          Container(
+                            padding: const EdgeInsets.all(8),
+                            decoration: BoxDecoration(
+                              color: color.withValues(alpha: 0.1),
+                              borderRadius: BorderRadius.circular(8),
+                            ),
+                            child: Icon(_getDepartmentIcon(dept),
+                                size: 18, color: color),
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Text(
+                              dept,
+                              style: TextStyle(
+                                fontSize: 13,
+                                fontWeight: FontWeight.w600,
+                                color: isDark
+                                    ? Colors.white
+                                    : const Color(0xFF0F172A),
+                              ),
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                        ],
+                      ),
+                      Text(
+                        '$count',
+                        textAlign: TextAlign.center,
+                        style: TextStyle(
+                          fontSize: 14,
+                          fontWeight: FontWeight.bold,
+                          color:
+                              isDark ? Colors.white : const Color(0xFF0F172A),
+                        ),
+                      ),
+                      Text(
+                        '${share.toStringAsFixed(1)}%',
+                        textAlign: TextAlign.center,
+                        style: TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w600,
+                            color: Theme.of(context).colorScheme.primary),
+                      ),
+                      Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 4),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(
+                              '${comp.toStringAsFixed(1)}%',
+                              style: TextStyle(
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.bold,
+                                  color: color),
+                            ),
+                            const SizedBox(height: 3),
+                            ClipRRect(
+                              borderRadius: BorderRadius.circular(3),
+                              child: LinearProgressIndicator(
+                                value: (comp / 100.0).clamp(0.0, 1.0),
+                                backgroundColor: isDark
+                                    ? const Color(0xFF334155)
+                                    : const Color(0xFFE2E8F0),
+                                valueColor:
+                                    AlwaysStoppedAnimation<Color>(color),
+                                minHeight: 5,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      Align(
+                        alignment: Alignment.centerRight,
+                        child: TextButton(
+                          onPressed: () {
+                            Navigator.pop(context);
+                            showDialog(
+                              context: context,
+                              barrierDismissible: true,
+                              builder: (c) => OnboardingPipelineDialog(
+                                initialStage: 'All',
+                                initialDepartment: dept,
+                                onDataChanged: widget.onDataChanged,
+                              ),
+                            );
+                          },
+                          style: TextButton.styleFrom(
+                            foregroundColor:
+                                Theme.of(context).colorScheme.primary,
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 8, vertical: 4),
+                            minimumSize: const Size(0, 28),
+                          ),
+                          child: const Text('Joiners →',
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                  fontSize: 12, fontWeight: FontWeight.w600)),
+                        ),
+                      ),
+                    ];
+                  },
+                ),
+              ),
             ),
           ],
         ),
