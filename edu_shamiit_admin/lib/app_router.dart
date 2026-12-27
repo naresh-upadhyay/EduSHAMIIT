@@ -159,10 +159,17 @@ final routerProvider = Provider<GoRouter>((ref) {
           path == '/contact' ||
           path == '/privacy-policy' ||
           path == '/terms-conditions' ||
+          path == '/news-events' ||
           path == '/get-started' ||
           path == '/faq' ||
           path == '/user-guides' ||
           path == '/help-center' ||
+          path.startsWith('/about') ||
+          path.startsWith('/academics') ||
+          path.startsWith('/admissions') ||
+          path.startsWith('/campus-life') ||
+          path.startsWith('/facilities') ||
+          path.startsWith('/page/') ||
           path.startsWith('/careers');
 
       if (!loggedIn && !isPublic) {
@@ -179,12 +186,16 @@ final routerProvider = Provider<GoRouter>((ref) {
         }
         if (path.startsWith('/careers') ||
             path == '/contact' ||
-            path == '/help-center' ||
+            path == '/news-events' ||
             path == '/privacy-policy' ||
             path == '/terms-conditions' ||
-            path == '/faq' ||
-            path == '/user-guides') {
-          return null; // Allow authenticated users to preview / view public informational portals
+            path.startsWith('/about') ||
+            path.startsWith('/academics') ||
+            path.startsWith('/admissions') ||
+            path.startsWith('/campus-life') ||
+            path.startsWith('/facilities') ||
+            path.startsWith('/page/')) {
+          return null; // Allow authenticated users to preview / view public institutional website
         }
         return _resolveHomeRoute(ref);
       }
@@ -254,41 +265,126 @@ final routerProvider = Provider<GoRouter>((ref) {
       ShellRoute(
         builder: (context, state, child) => PublicSupportShell(
           currentPath: state.uri.path,
-          child: child,
+          child: InstituteWebsiteShell(
+            currentPath: state.uri.path,
+            child: child,
+          ),
         ),
         routes: [
           GoRoute(
             path: '/',
-            pageBuilder: (context, state) => NoTransitionPage(key: state.pageKey, child: Consumer(
-              builder: (context, ref, _) {
-                final config = ref.watch(systemConfigProvider);
-                return SharedHomeScreen(
-                  systemName: config?.publicWebsite.brandName ?? config?.systemName,
-                  systemLogo: config?.publicWebsite.logoUrl ?? config?.systemLogo,
-                  websiteConfig: config?.publicWebsite,
-                  initialSection: state.uri.queryParameters['section'],
-                );
-              },
-            )),
+            pageBuilder: (_, state) => NoTransitionPage(key: state.pageKey, child: const InstituteHomeScreen()),
+          ),
+          // About Us module
+          GoRoute(path: '/about', pageBuilder: (_, state) => NoTransitionPage(key: state.pageKey, child: const InstituteAboutScreen(subPage: 'overview'))),
+          GoRoute(path: '/about/principal-message', pageBuilder: (_, state) => NoTransitionPage(key: state.pageKey, child: const InstituteAboutScreen(subPage: 'principal-message'))),
+          GoRoute(path: '/about/leadership', pageBuilder: (_, state) => NoTransitionPage(key: state.pageKey, child: const InstituteAboutScreen(subPage: 'leadership'))),
+          GoRoute(path: '/about/journey', pageBuilder: (_, state) => NoTransitionPage(key: state.pageKey, child: const InstituteAboutScreen(subPage: 'journey'))),
+          GoRoute(path: '/about/accreditations', pageBuilder: (_, state) => NoTransitionPage(key: state.pageKey, child: const InstituteAboutScreen(subPage: 'accreditations'))),
+          GoRoute(path: '/about/policies', pageBuilder: (_, state) => NoTransitionPage(key: state.pageKey, child: const InstituteAboutScreen(subPage: 'policies'))),
+          // Academics module
+          GoRoute(path: '/academics', pageBuilder: (_, state) => NoTransitionPage(key: state.pageKey, child: const InstituteAcademicsScreen(subPage: 'overview'))),
+          GoRoute(path: '/academics/programmes', pageBuilder: (_, state) => NoTransitionPage(key: state.pageKey, child: const InstituteAcademicsScreen(subPage: 'programmes'))),
+          GoRoute(path: '/academics/grades', pageBuilder: (_, state) => NoTransitionPage(key: state.pageKey, child: const InstituteAcademicsScreen(subPage: 'grades'))),
+          GoRoute(path: '/academics/assessment', pageBuilder: (_, state) => NoTransitionPage(key: state.pageKey, child: const InstituteAcademicsScreen(subPage: 'assessment'))),
+          GoRoute(path: '/academics/calendar', pageBuilder: (_, state) => NoTransitionPage(key: state.pageKey, child: const InstituteAcademicsScreen(subPage: 'calendar'))),
+          GoRoute(path: '/academics/teaching-learning', pageBuilder: (_, state) => NoTransitionPage(key: state.pageKey, child: const InstituteAcademicsScreen(subPage: 'teaching-learning'))),
+          GoRoute(path: '/academics/student-support', pageBuilder: (_, state) => NoTransitionPage(key: state.pageKey, child: const InstituteAcademicsScreen(subPage: 'student-support'))),
+          // Admissions module + complete 7-step journey
+          GoRoute(path: '/admissions', pageBuilder: (_, state) => NoTransitionPage(key: state.pageKey, child: const InstituteAdmissionsScreen(subPage: 'overview'))),
+          GoRoute(path: '/admissions/process', pageBuilder: (_, state) => NoTransitionPage(key: state.pageKey, child: const InstituteAdmissionsScreen(subPage: 'process'))),
+          GoRoute(path: '/admissions/eligibility', pageBuilder: (_, state) => NoTransitionPage(key: state.pageKey, child: const InstituteAdmissionsScreen(subPage: 'eligibility'))),
+          GoRoute(path: '/admissions/fees', pageBuilder: (_, state) => NoTransitionPage(key: state.pageKey, child: const InstituteAdmissionsScreen(subPage: 'fees'))),
+          GoRoute(path: '/admissions/important-dates', pageBuilder: (_, state) => NoTransitionPage(key: state.pageKey, child: const InstituteAdmissionsScreen(subPage: 'important-dates'))),
+          GoRoute(path: '/admissions/downloads', pageBuilder: (_, state) => NoTransitionPage(key: state.pageKey, child: const InstituteAdmissionsScreen(subPage: 'downloads'))),
+          GoRoute(path: '/admissions/faqs', pageBuilder: (_, state) => NoTransitionPage(key: state.pageKey, child: const InstituteAdmissionsScreen(subPage: 'faqs'))),
+          GoRoute(path: '/admissions/contact', pageBuilder: (_, state) => NoTransitionPage(key: state.pageKey, child: const InstituteAdmissionsScreen(subPage: 'contact'))),
+          GoRoute(path: '/admissions/apply', pageBuilder: (_, state) => NoTransitionPage(key: state.pageKey, child: const InstituteAdmissionWizardScreen())),
+          GoRoute(
+            path: '/admissions/apply/success',
+            pageBuilder: (_, state) => NoTransitionPage(
+              key: state.pageKey,
+              child: InstituteAdmissionSuccessScreen(
+                appNumber: state.uri.queryParameters['app'] ?? '',
+                trackingToken: state.uri.queryParameters['token'] ?? '',
+              ),
+            ),
+          ),
+          GoRoute(path: '/admissions/track', pageBuilder: (_, state) => NoTransitionPage(key: state.pageKey, child: const InstituteAdmissionTrackScreen())),
+          GoRoute(path: '/admissions/assessment', redirect: (_, __) => '/admissions/track'),
+          GoRoute(path: '/admissions/offer', redirect: (_, __) => '/admissions/track'),
+          GoRoute(
+            path: '/admissions/pay',
+            pageBuilder: (_, state) => NoTransitionPage(
+              key: state.pageKey,
+              child: InstituteAdmissionPayScreen(
+                appNumber: state.uri.queryParameters['app'] ?? '',
+                trackingToken: state.uri.queryParameters['token'] ?? '',
+                amount: state.uri.queryParameters['amount'] ?? '75000',
+              ),
+            ),
           ),
           GoRoute(
-            path: '/contact',
-            pageBuilder: (context, state) => NoTransitionPage(key: state.pageKey, child: (() {
-              final trackRef = state.uri.queryParameters['ref'];
-              return Consumer(
-                builder: (context, ref, _) {
-                  final config = ref.watch(systemConfigProvider);
-                  return SharedContactUsScreen(
-                    systemName: config?.publicWebsite.brandName ?? config?.systemName,
-                    systemLogo: config?.publicWebsite.logoUrl ?? config?.systemLogo,
-                    websiteConfig: config?.publicWebsite,
-                    illustrationUrl: 'assets/images/contact_illustration.png',
-                    initialTrackRef: trackRef,
-                  );
-                },
-              );
-            })()),
+            path: '/admissions/payment-success',
+            pageBuilder: (_, state) => NoTransitionPage(
+              key: state.pageKey,
+              child: InstituteAdmissionPaymentSuccessScreen(
+                appNumber: state.uri.queryParameters['app'] ?? '',
+                orderId: state.uri.queryParameters['order'] ?? '',
+                amount: state.uri.queryParameters['amount'] ?? '75000',
+                method: state.uri.queryParameters['method'] ?? 'Online',
+              ),
+            ),
           ),
+          GoRoute(path: '/admissions/enrollment', redirect: (_, __) => '/admissions/track'),
+          // Campus Life module
+          GoRoute(path: '/campus-life', pageBuilder: (_, state) => NoTransitionPage(key: state.pageKey, child: const InstituteCampusLifeScreen(sectionType: 'overview'))),
+          GoRoute(path: '/campus-life/co-curricular', pageBuilder: (_, state) => NoTransitionPage(key: state.pageKey, child: const InstituteCampusLifeScreen(sectionType: 'co_curricular'))),
+          GoRoute(path: '/campus-life/sports', pageBuilder: (_, state) => NoTransitionPage(key: state.pageKey, child: const InstituteCampusLifeScreen(sectionType: 'sports'))),
+          GoRoute(path: '/campus-life/clubs', pageBuilder: (_, state) => NoTransitionPage(key: state.pageKey, child: const InstituteCampusLifeScreen(sectionType: 'club'))),
+          GoRoute(path: '/campus-life/arts-culture', pageBuilder: (_, state) => NoTransitionPage(key: state.pageKey, child: const InstituteCampusLifeScreen(sectionType: 'arts_culture'))),
+          GoRoute(path: '/campus-life/community-service', pageBuilder: (_, state) => NoTransitionPage(key: state.pageKey, child: const InstituteCampusLifeScreen(sectionType: 'community_service'))),
+          GoRoute(path: '/campus-life/trips', pageBuilder: (_, state) => NoTransitionPage(key: state.pageKey, child: const InstituteCampusLifeScreen(sectionType: 'trip'))),
+          GoRoute(path: '/campus-life/events', pageBuilder: (_, state) => NoTransitionPage(key: state.pageKey, child: const InstituteCampusLifeScreen(sectionType: 'events'))),
+          GoRoute(path: '/campus-life/gallery', pageBuilder: (_, state) => NoTransitionPage(key: state.pageKey, child: const InstituteCampusLifeScreen(sectionType: 'gallery'))),
+          GoRoute(path: '/campus-life/student-life', pageBuilder: (_, state) => NoTransitionPage(key: state.pageKey, child: const InstituteCampusLifeScreen(sectionType: 'student_life'))),
+          // Facilities module
+          GoRoute(path: '/facilities', pageBuilder: (_, state) => NoTransitionPage(key: state.pageKey, child: const InstituteFacilitiesScreen(category: 'overview'))),
+          GoRoute(path: '/facilities/classrooms', pageBuilder: (_, state) => NoTransitionPage(key: state.pageKey, child: const InstituteFacilitiesScreen(category: 'classrooms'))),
+          GoRoute(path: '/facilities/laboratories', pageBuilder: (_, state) => NoTransitionPage(key: state.pageKey, child: const InstituteFacilitiesScreen(category: 'laboratories'))),
+          GoRoute(path: '/facilities/library', pageBuilder: (_, state) => NoTransitionPage(key: state.pageKey, child: const InstituteFacilitiesScreen(category: 'library'))),
+          GoRoute(path: '/facilities/sports', pageBuilder: (_, state) => NoTransitionPage(key: state.pageKey, child: const InstituteFacilitiesScreen(category: 'sports'))),
+          GoRoute(path: '/facilities/arts-spaces', pageBuilder: (_, state) => NoTransitionPage(key: state.pageKey, child: const InstituteFacilitiesScreen(category: 'arts_spaces'))),
+          GoRoute(path: '/facilities/technology', pageBuilder: (_, state) => NoTransitionPage(key: state.pageKey, child: const InstituteFacilitiesScreen(category: 'technology'))),
+          GoRoute(path: '/facilities/health-safety', pageBuilder: (_, state) => NoTransitionPage(key: state.pageKey, child: const InstituteFacilitiesScreen(category: 'health_safety'))),
+          GoRoute(path: '/facilities/transport', pageBuilder: (_, state) => NoTransitionPage(key: state.pageKey, child: const InstituteFacilitiesScreen(category: 'transport'))),
+          GoRoute(path: '/facilities/cafeteria', pageBuilder: (_, state) => NoTransitionPage(key: state.pageKey, child: const InstituteFacilitiesScreen(category: 'cafeteria'))),
+          GoRoute(path: '/facilities/campus-security', pageBuilder: (_, state) => NoTransitionPage(key: state.pageKey, child: const InstituteFacilitiesScreen(category: 'campus_security'))),
+          // News & Events, Careers, Contact, Custom CMS pages
+          GoRoute(path: '/news-events', pageBuilder: (_, state) => NoTransitionPage(key: state.pageKey, child: const InstituteNewsEventsScreen())),
+          GoRoute(path: '/careers', pageBuilder: (_, state) => NoTransitionPage(key: state.pageKey, child: const InstituteCustomCmsPageScreen(slug: 'careers'))),
+          GoRoute(path: '/contact', pageBuilder: (_, state) => NoTransitionPage(key: state.pageKey, child: const InstituteContactScreen())),
+          GoRoute(
+            path: '/page/:slug',
+            pageBuilder: (_, state) => NoTransitionPage(
+              key: state.pageKey,
+              child: InstituteCustomCmsPageScreen(slug: state.pathParameters['slug'] ?? ''),
+            ),
+          ),
+          // Redirect obsolete legacy marketing pages cleanly
+          GoRoute(path: '/get-started', redirect: (_, __) => '/admissions/apply'),
+          GoRoute(path: '/faq', redirect: (_, __) => '/admissions/faqs'),
+          GoRoute(path: '/user-guides', redirect: (_, __) => '/academics/student-support'),
+          GoRoute(path: '/help-center', redirect: (_, __) => '/contact'),
+        ],
+      ),
+      // Retained standalone public pages (with their own header/footer + floating AI Chatbot)
+      ShellRoute(
+        builder: (context, state, child) => PublicSupportShell(
+          currentPath: state.uri.path,
+          child: child,
+        ),
+        routes: [
           GoRoute(
             path: '/privacy-policy',
             pageBuilder: (context, state) => NoTransitionPage(key: state.pageKey, child: Consumer(
@@ -313,68 +409,6 @@ final routerProvider = Provider<GoRouter>((ref) {
                   systemLogo: config?.publicWebsite.logoUrl ?? config?.systemLogo,
                   websiteConfig: config?.publicWebsite,
                   illustrationUrl: 'assets/images/terms_illustration.png',
-                );
-              },
-            )),
-          ),
-          GoRoute(
-            path: '/get-started',
-            pageBuilder: (context, state) => NoTransitionPage(key: state.pageKey, child: Consumer(
-              builder: (context, ref, _) {
-                final config = ref.watch(systemConfigProvider);
-                return SharedGetStartedScreen(
-                  systemName: config?.publicWebsite.brandName ?? config?.systemName,
-                  systemLogo: config?.publicWebsite.logoUrl ?? config?.systemLogo,
-                  websiteConfig: config?.publicWebsite,
-                );
-              },
-            )),
-          ),
-          GoRoute(
-            path: '/faq',
-            pageBuilder: (context, state) => NoTransitionPage(key: state.pageKey, child: Consumer(
-              builder: (context, ref, _) {
-                final config = ref.watch(systemConfigProvider);
-                return SharedFaqScreen(
-                  systemName: config?.publicWebsite.brandName ?? config?.systemName,
-                  systemLogo: config?.publicWebsite.logoUrl ?? config?.systemLogo,
-                  websiteConfig: config?.publicWebsite,
-                  illustrationUrl: 'assets/images/faq_illustration.png',
-                );
-              },
-            )),
-          ),
-          GoRoute(
-            path: '/user-guides',
-            pageBuilder: (context, state) => NoTransitionPage(key: state.pageKey, child: (() {
-              final category = state.uri.queryParameters['category'];
-              final article = state.uri.queryParameters['article'];
-              return Consumer(
-                builder: (context, ref, _) {
-                  final config = ref.watch(systemConfigProvider);
-                  return SharedUserGuidesScreen(
-                    systemName: config?.publicWebsite.brandName ?? config?.systemName,
-                    systemLogo: config?.publicWebsite.logoUrl ?? config?.systemLogo,
-                    websiteConfig: config?.publicWebsite,
-                    illustrationUrl: 'assets/images/user_guide_illustration.png',
-                    videoIllustrationUrl: 'assets/images/video_tutorials_illustration.png',
-                    initialCategory: category,
-                    initialArticleId: article,
-                  );
-                },
-              );
-            })()),
-          ),
-          GoRoute(
-            path: '/help-center',
-            pageBuilder: (context, state) => NoTransitionPage(key: state.pageKey, child: Consumer(
-              builder: (context, ref, _) {
-                final config = ref.watch(systemConfigProvider);
-                return SharedHelpCenterScreen(
-                  systemName: config?.publicWebsite.brandName ?? config?.systemName,
-                  systemLogo: config?.publicWebsite.logoUrl ?? config?.systemLogo,
-                  websiteConfig: config?.publicWebsite,
-                  illustrationUrl: 'assets/images/help_center_illustration.png',
                 );
               },
             )),
@@ -900,6 +934,10 @@ final routerProvider = Provider<GoRouter>((ref) {
               final tab = int.tryParse(state.uri.queryParameters['tab'] ?? '0') ?? 0;
               return NoTransitionPage(child: AdminSystemConfigScreen(initialTab: tab));
             },
+          ),
+          GoRoute(
+            path: '/admin/website',
+            pageBuilder: (_, state) => NoTransitionPage(key: state.pageKey, child: const InstituteWebsiteCmsScreen()),
           ),
           GoRoute(
             path: '/admin/roles',

@@ -41,7 +41,7 @@ class _PublicSupportChatWidgetState extends State<PublicSupportChatWidget> {
   final _mobileCtrl = TextEditingController();
 
   bool _isExpanded = false;
-  bool _showTooltip = true;
+  bool _showTooltip = false;
   bool _loadingBootstrap = true;
   bool _sending = false;
   bool _uploading = false;

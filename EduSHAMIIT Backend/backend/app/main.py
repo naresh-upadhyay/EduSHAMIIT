@@ -7,7 +7,7 @@ import json
 import time
 import asyncio
 
-from app.api import auth, student, teacher, shared, chat, voice, image, iot, rag, payments, finance, students_admin, teachers_admin, documents, calls, live_classes, whiteboards, broadcasts, superadmin, audit_logs, tickets, announcements, system_config, insights, contact, alerts, transport, gis, calendar, notices, lookups, classes, attendance, library, recruitment, onboarding, hr_documents, hr_training, hr_overview, hostel, visitors, payments_management, inventory, exams, exam_review, campus, space_booking, maintenance, safety_compliance, device_management, work_management, payment_bridge, departments, sms_gateway, leaderboard_xp, leaderboard_xp_modules, results_assessment, results_assessment_ops, reports_templates, bulk_onboarding, message_queue, lms, live_chat, public_domains, internal_hub_webhooks
+from app.api import auth, student, teacher, shared, chat, voice, image, iot, rag, payments, finance, students_admin, teachers_admin, documents, calls, live_classes, whiteboards, broadcasts, superadmin, audit_logs, tickets, announcements, system_config, insights, contact, alerts, transport, gis, calendar, notices, lookups, classes, attendance, library, recruitment, onboarding, hr_documents, hr_training, hr_overview, hostel, visitors, payments_management, inventory, exams, exam_review, campus, space_booking, maintenance, safety_compliance, device_management, work_management, payment_bridge, departments, sms_gateway, leaderboard_xp, leaderboard_xp_modules, results_assessment, results_assessment_ops, reports_templates, bulk_onboarding, message_queue, lms, live_chat, public_domains, internal_hub_webhooks, institute_public_website, institute_admissions_public, institute_website_cms
 from app.platform.router import router as platform_router
 
 
@@ -1017,6 +1017,12 @@ app.include_router(finance.router, prefix="/api/v1/finance", tags=["Financial Su
 app.include_router(finance.router, prefix="/api/finance", tags=["Financial Suite"])
 app.include_router(platform_router, prefix="/api/platform", tags=["Platform Owner Administration"])
 app.include_router(platform_router, prefix="/api/v1/platform", tags=["Platform Owner Administration v1"])
+app.include_router(institute_public_website.router, prefix="/api/v1", tags=["Institute Public Website v1"])
+app.include_router(institute_public_website.router, prefix="/api", tags=["Institute Public Website"])
+app.include_router(institute_admissions_public.router, prefix="/api/v1", tags=["Institute Public Admissions v1"])
+app.include_router(institute_admissions_public.router, prefix="/api", tags=["Institute Public Admissions"])
+app.include_router(institute_website_cms.router, prefix="/api/v1", tags=["Institute Website CMS Admin v1"])
+app.include_router(institute_website_cms.router, prefix="/api", tags=["Institute Website CMS Admin"])
 
 
 @app.websocket("/api/ws/lms/{course_id}")

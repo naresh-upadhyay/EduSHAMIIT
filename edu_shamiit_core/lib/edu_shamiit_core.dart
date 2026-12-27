@@ -303,3 +303,18 @@ export 'screens/shared_admin/institutes/institutes_screen.dart';
 export 'screens/shared_admin/institutes/institute_onboarding_wizard_dialog.dart';
 export 'screens/shared_admin/users/users_screen.dart';
 export 'screens/shared_admin/tabs/support_tab.dart';
+
+// Multi-Tenant Institute Public Website + Advanced Website CMS + 7-Step Admissions
+export 'institute_website/institute_website_models.dart';
+export 'institute_website/institute_website_provider.dart';
+export 'institute_website/institute_website_shell.dart';
+export 'institute_website/institute_section_renderer.dart';
+export 'institute_website/institute_home_screen.dart';
+export 'institute_website/institute_about_screens.dart';
+export 'institute_website/institute_academics_screens.dart';
+export 'institute_website/institute_admissions_screens.dart';
+export 'institute_website/institute_campus_life_screens.dart';
+export 'institute_website/institute_facilities_screens.dart';
+export 'institute_website/institute_news_contact_screens.dart';
+export 'institute_website/institute_admission_journey.dart';
+export 'institute_website/institute_website_cms_screen.dart';

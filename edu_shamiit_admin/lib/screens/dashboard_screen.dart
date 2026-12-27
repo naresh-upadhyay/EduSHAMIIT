@@ -541,6 +541,11 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
         route: '/admin/config',
         section: NavSection.systemDeveloper),
     _NavItem(
+        icon: Icons.web_outlined,
+        label: 'Website CMS',
+        route: '/admin/website',
+        section: NavSection.systemDeveloper),
+    _NavItem(
         icon: Icons.tune_rounded,
         label: 'Lookup Management',
         route: '/admin/lookups',
