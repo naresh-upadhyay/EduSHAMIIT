@@ -3363,7 +3363,8 @@ class _SupportTabState extends ConsumerState<SupportTab> {
                   ],
                 ),
                 const SizedBox(height: 16),
-                if (_institutes.isNotEmpty) ...[
+                if (ref.read(permissionProvider).hasCrossInstitutionAccess &&
+                    _institutes.length > 1) ...[
                   _buildDialogDropdown(
                     'Institution',
                     _createInstituteId ?? _institutes.first['id'].toString(),

@@ -4780,6 +4780,9 @@ class _AdminUsersScreenState extends ConsumerState<AdminUsersScreen> {
     final emailController = TextEditingController();
     final passwordController = TextEditingController();
 
+    final authUser = ref.read(authProvider).userData;
+    final perm = ref.read(permissionProvider);
+    final hasCrossInst = perm.hasCrossInstitutionAccess;
     String selectedRole = ApiService.isPlatformMode
         ? (_roleLabels.containsKey('platform_support')
             ? 'platform_support'
@@ -4787,7 +4790,11 @@ class _AdminUsersScreenState extends ConsumerState<AdminUsersScreen> {
                 ? _roleLabels.keys.first
                 : 'platform_support'))
         : 'student';
-    String? selectedInstituteId;
+    String? selectedInstituteId = (perm.activeInstituteId?.isNotEmpty == true)
+        ? perm.activeInstituteId
+        : (authUser?['institute_id']?.toString().isNotEmpty == true
+            ? authUser!['institute_id'].toString()
+            : (_institutes.isNotEmpty ? _institutes.first['id']?.toString() : null));
     String? selectedDepartment;
     String? selectedClassName;
     bool isInstituteSuspended = false;
@@ -4798,13 +4805,17 @@ class _AdminUsersScreenState extends ConsumerState<AdminUsersScreen> {
       builder: (context) {
         return StatefulBuilder(
           builder: (context, setStateBuilder) {
-            final showInstituteSelect =
-                !ApiService.isPlatformMode && selectedRole != 'super_admin';
+            final showInstituteSelect = hasCrossInst &&
+                !ApiService.isPlatformMode &&
+                selectedRole != 'super_admin' &&
+                _institutes.length > 1;
             final showClassInput =
                 !ApiService.isPlatformMode && selectedRole == 'student';
 
             // Find current institute suspension state
-            if (showInstituteSelect && selectedInstituteId != null) {
+            if (!ApiService.isPlatformMode &&
+                selectedRole != 'super_admin' &&
+                selectedInstituteId != null) {
               final selectedInstituteObj = _institutes.firstWhere(
                 (s) => s['id'] == selectedInstituteId,
                 orElse: () => {},
@@ -5149,9 +5160,22 @@ class _AdminUsersScreenState extends ConsumerState<AdminUsersScreen> {
     final emailController = TextEditingController(text: user['email']);
     final passwordController = TextEditingController();
 
+    final authUser = ref.read(authProvider).userData;
+    final perm = ref.read(permissionProvider);
+    final hasCrossInst = perm.hasCrossInstitutionAccess;
+
     String selectedRole = user['role'] ?? 'student';
     String selectedStatus = user['status'] ?? 'Active';
-    String? selectedInstituteId = user['institute_id'];
+    String? selectedInstituteId =
+        (user['institute_id']?.toString().isNotEmpty == true)
+            ? user['institute_id']?.toString()
+            : ((perm.activeInstituteId?.isNotEmpty == true)
+                ? perm.activeInstituteId
+                : (authUser?['institute_id']?.toString().isNotEmpty == true
+                    ? authUser!['institute_id'].toString()
+                    : (_institutes.isNotEmpty
+                        ? _institutes.first['id']?.toString()
+                        : null)));
     String? selectedManagerId = user['manager_id'];
     String? selectedDepartment = (user['department'] != null &&
             user['department'].toString().trim().isNotEmpty)
@@ -5172,10 +5196,15 @@ class _AdminUsersScreenState extends ConsumerState<AdminUsersScreen> {
       builder: (context) {
         return StatefulBuilder(
           builder: (context, setStateBuilder) {
-            final showInstituteSelect = selectedRole != 'super_admin';
+            final showInstituteSelect = hasCrossInst &&
+                !ApiService.isPlatformMode &&
+                selectedRole != 'super_admin' &&
+                _institutes.length > 1;
             final showClassInput = selectedRole == 'student';
 
-            if (showInstituteSelect && selectedInstituteId != null) {
+            if (!ApiService.isPlatformMode &&
+                selectedRole != 'super_admin' &&
+                selectedInstituteId != null) {
               final selectedInstituteObj = _institutes.firstWhere(
                 (s) => s['id'] == selectedInstituteId,
                 orElse: () => {},
