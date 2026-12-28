@@ -1018,6 +1018,13 @@ async def onboard_institute(request: OnboardInstituteRequest, current_user: dict
             
         new_institute = institute_res.data[0]
         institute_id = new_institute["id"]
+
+        # Seed complete default public website pages, sections & CMS content for the new institute
+        try:
+            from app.services.db_pool import call_sp as _call_sp
+            await _call_sp("fn_website_seed_defaults", "%s::UUID", (str(institute_id),))
+        except Exception:
+            pass
         
         # 4. Create the admin user in Supabase auth
         auth_response = await sb.auth().admin_create_user({

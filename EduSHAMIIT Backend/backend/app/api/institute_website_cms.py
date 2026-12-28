@@ -223,6 +223,7 @@ async def get_cms_dashboard(
     institute_id: str = Depends(require_institute_id),
 ):
     _require_cms_role(user)
+    await call_sp("fn_public_ensure_seeded", "%s::UUID", (institute_id,))
     data = await call_sp("fn_cms_get_dashboard", "%s::UUID", (institute_id,))
     return {"success": True, "data": data or {}}
 
@@ -234,6 +235,7 @@ async def get_cms_dashboard_full(
     institute_id: str = Depends(require_institute_id),
 ):
     _require_cms_role(user)
+    await call_sp("fn_public_ensure_seeded", "%s::UUID", (institute_id,))
     data = await call_sp("fn_cms_get_dashboard_full", "%s::UUID, %s::INTEGER", (institute_id, days))
     return {"success": True, "data": data or {}}
 
@@ -448,6 +450,7 @@ async def list_cms_pages(
     institute_id: str = Depends(require_institute_id),
 ):
     _require_cms_role(user)
+    await call_sp("fn_public_ensure_seeded", "%s::UUID", (institute_id,))
     rows = await call_sp(
         "fn_cms_list_pages_filtered",
         "%s::UUID, %s, %s, %s, %s::UUID, %s",

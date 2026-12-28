@@ -58,6 +58,8 @@ ALLOWED_CONTENT_TYPES = {
 
 _SAFE_ASSET_NAME = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.\-]{0,120}\.(png|jpg|jpeg|webp|svg)$", re.IGNORECASE)
 _ASSET_SEARCH_DIRS = [
+    Path("/app/static_public_ui"),
+    Path(__file__).resolve().parents[2] / "static_public_ui",
     Path("/app/assets/public_ui"),
     Path(__file__).resolve().parents[2] / "assets" / "public_ui",
 ]
@@ -323,6 +325,7 @@ async def get_public_page_by_slug(
     ctx = await resolve_public_institute(request, host=host)
     inst_id = ctx["institute_id"]
     cid = _safe_uuid(campus_id)
+    await _ensure_seeded(inst_id)
     clean_slug = slug.strip("/").lower() or "home"
 
     redir = await call_sp("fn_public_get_redirect", "%s::UUID, %s", (inst_id, clean_slug))
@@ -360,6 +363,7 @@ async def get_public_content_list(
     ctx = await resolve_public_institute(request, host=host)
     inst_id = ctx["institute_id"]
     cid = _safe_uuid(campus_id)
+    await _ensure_seeded(inst_id)
 
     data = await call_sp(
         "fn_public_get_content_list",
@@ -384,6 +388,7 @@ async def get_public_news(
 @router.get("/news/{slug}")
 async def get_public_news_detail(slug: str, request: Request, host: Optional[str] = Query(None)):
     ctx = await resolve_public_institute(request, host=host)
+    await _ensure_seeded(ctx["institute_id"])
     row = await call_sp("fn_public_get_news_detail", "%s::UUID, %s", (ctx["institute_id"], slug))
     if not row:
         raise HTTPException(status_code=404, detail="Article not found")
@@ -398,6 +403,7 @@ async def get_public_events(
     limit: int = Query(50, ge=1, le=200),
 ):
     ctx = await resolve_public_institute(request, host=host)
+    await _ensure_seeded(ctx["institute_id"])
     data = await call_sp(
         "fn_public_get_events",
         "%s::UUID, %s, %s::INTEGER",
@@ -413,6 +419,7 @@ async def get_public_academics(
     campus_id: Optional[str] = Query(None),
 ):
     ctx = await resolve_public_institute(request, host=host)
+    await _ensure_seeded(ctx["institute_id"])
     data = await call_sp(
         "fn_public_get_academics",
         "%s::UUID, %s::UUID",
@@ -428,6 +435,7 @@ async def get_public_admissions_bundle(
     campus_id: Optional[str] = Query(None),
 ):
     ctx = await resolve_public_institute(request, host=host)
+    await _ensure_seeded(ctx["institute_id"])
     data = await call_sp(
         "fn_public_get_admissions",
         "%s::UUID, %s::UUID",
@@ -444,6 +452,7 @@ async def get_public_facilities(
     category: Optional[str] = Query(None),
 ):
     ctx = await resolve_public_institute(request, host=host)
+    await _ensure_seeded(ctx["institute_id"])
     data = await call_sp(
         "fn_public_get_facilities",
         "%s::UUID, %s::UUID, %s",
@@ -461,6 +470,7 @@ async def get_public_campus_life(
     category: Optional[str] = Query(None),
 ):
     ctx = await resolve_public_institute(request, host=host)
+    await _ensure_seeded(ctx["institute_id"])
     data = await call_sp(
         "fn_public_get_campus_life",
         "%s::UUID, %s::UUID, %s, %s",
@@ -478,6 +488,7 @@ async def get_public_galleries(
     academic_session: Optional[str] = Query(None),
 ):
     ctx = await resolve_public_institute(request, host=host)
+    await _ensure_seeded(ctx["institute_id"])
     data = await call_sp(
         "fn_public_get_galleries",
         "%s::UUID, %s::UUID, %s, %s",
@@ -489,6 +500,7 @@ async def get_public_galleries(
 @router.get("/galleries/{slug}")
 async def get_public_gallery_detail(slug: str, request: Request, host: Optional[str] = Query(None)):
     ctx = await resolve_public_institute(request, host=host)
+    await _ensure_seeded(ctx["institute_id"])
     album = await call_sp("fn_public_get_gallery_detail", "%s::UUID, %s", (ctx["institute_id"], slug))
     if not album:
         raise HTTPException(status_code=404, detail="Album not found")
@@ -498,6 +510,7 @@ async def get_public_gallery_detail(slug: str, request: Request, host: Optional[
 @router.get("/contact")
 async def get_public_contact_info(request: Request, host: Optional[str] = Query(None)):
     ctx = await resolve_public_institute(request, host=host)
+    await _ensure_seeded(ctx["institute_id"])
     data = await call_sp("fn_public_get_contact_info", "%s::UUID", (ctx["institute_id"],))
     return {"success": True, "data": data or {}}
 
@@ -523,6 +536,7 @@ async def subscribe_newsletter(payload: NewsletterIn, request: Request, host: Op
 @router.get("/forms/{slug}")
 async def get_public_form(slug: str, request: Request, host: Optional[str] = Query(None)):
     ctx = await resolve_public_institute(request, host=host)
+    await _ensure_seeded(ctx["institute_id"])
     form = await call_sp("fn_public_get_form", "%s::UUID, %s", (ctx["institute_id"], slug))
     if not form:
         raise HTTPException(status_code=404, detail="Form not found")
@@ -750,6 +764,7 @@ async def get_public_announcements_listing(
 ):
     ctx = await resolve_public_institute(request, host=host)
     inst_id = ctx["institute_id"]
+    await _ensure_seeded(inst_id)
     cid = _safe_uuid(campus_id)
     data = await call_sp(
         "fn_public_list_announcements",
@@ -769,6 +784,7 @@ async def get_public_announcement_detail(
 ):
     ctx = await resolve_public_institute(request, host=host)
     inst_id = ctx["institute_id"]
+    await _ensure_seeded(inst_id)
     data = await call_sp(
         "fn_public_get_announcement_by_slug",
         "%s::UUID, %s, %s::BOOLEAN",
@@ -788,6 +804,7 @@ async def get_public_achievement_categories(
 ):
     ctx = await resolve_public_institute(request, host=host)
     inst_id = ctx["institute_id"]
+    await _ensure_seeded(inst_id)
     cid = _safe_uuid(campus_id)
     data = await call_sp(
         "fn_public_list_achievements",
@@ -847,6 +864,7 @@ async def get_public_achievements_listing(
 ):
     ctx = await resolve_public_institute(request, host=host)
     inst_id = ctx["institute_id"]
+    await _ensure_seeded(inst_id)
     cid = _safe_uuid(campus_id)
     data = await call_sp(
         "fn_public_list_achievements",
@@ -866,6 +884,7 @@ async def get_public_achievement_detail(
 ):
     ctx = await resolve_public_institute(request, host=host)
     inst_id = ctx["institute_id"]
+    await _ensure_seeded(inst_id)
     data = await call_sp(
         "fn_public_get_achievement_by_slug",
         "%s::UUID, %s, %s::BOOLEAN",
@@ -888,6 +907,7 @@ async def get_public_birthdays(
 ):
     ctx = await resolve_public_institute(request, host=host)
     inst_id = ctx["institute_id"]
+    await _ensure_seeded(inst_id)
     cid = _safe_uuid(campus_id)
     safe_cdate = client_date if (client_date and re.match(r"^\d{4}-\d{2}-\d{2}$", client_date.strip())) else None
     data = await call_sp(

@@ -75,6 +75,10 @@ if [ "$API_READY" != "1" ]; then
   exit 1
 fi
 
+# Ensure mounted /app/assets/public_ui also receives baked-in public website PNGs
+mkdir -p /root/app/volumes/assets/public_ui
+docker cp edushamiit-api:/app/static_public_ui/. /root/app/volumes/assets/public_ui/ >/dev/null 2>&1 || true
+
 echo ">>> Validating nginx config before recreate..."
 if docker ps --format '{{.Names}}' | grep -q '^edushamiit-nginx$'; then
   docker exec edushamiit-nginx nginx -t
