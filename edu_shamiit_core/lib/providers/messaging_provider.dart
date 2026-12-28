@@ -504,9 +504,16 @@ class MessagingNotifier extends StateNotifier<MessagingState> {
     }
   }
 
+  String? _lastSearchError;
+  String? get lastSearchError => _lastSearchError;
+
   Future<List<Map<String, dynamic>>> searchUsers(String query) async {
+    _lastSearchError = null;
     try {
-      final response = await _apiService.get('/users/search?q=${Uri.encodeQueryComponent(query)}');
+      final response = await _apiService.get(
+        '/users/search?q=${Uri.encodeQueryComponent(query)}',
+        useCache: false,
+      );
       final data = response.containsKey('data') ? response['data'] : response;
       final List<dynamic> users = data is List
           ? data
@@ -515,6 +522,7 @@ class MessagingNotifier extends StateNotifier<MessagingState> {
               : const []);
       return users.whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList();
     } catch (e) {
+      _lastSearchError = e.toString();
       return [];
     }
   }

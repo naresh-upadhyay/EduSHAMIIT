@@ -1005,12 +1005,12 @@ class DocumentsNotifier extends StateNotifier<DocumentsState> {
   /// Search real application users for document sharing.
   Future<List<Map<String, dynamic>>> searchUsers(String query) async {
     try {
-      final res = await _api.get('/documents/users/search?q=${Uri.encodeComponent(query)}');
+      final res = await _api.get('/documents/users/search?q=${Uri.encodeComponent(query)}', useCache: false);
       final usersData = res['data']?['users'] as List<dynamic>? ?? [];
       return usersData.map((u) => Map<String, dynamic>.from(u as Map)).toList();
     } catch (e) {
       try {
-        final res = await _api.get('/shared/users/search?q=${Uri.encodeComponent(query)}');
+        final res = await _api.get('/shared/users/search?q=${Uri.encodeComponent(query)}', useCache: false);
         final usersData = res['data']?['users'] as List<dynamic>? ?? [];
         return usersData.map((u) => Map<String, dynamic>.from(u as Map)).toList();
       } catch (_) {

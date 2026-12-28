@@ -478,10 +478,14 @@ async def get_contact_details(contact_id: str, user=Depends(get_current_user), i
 @router.get("/users/search")
 async def search_users(q: str = "", user=Depends(get_current_user), institute_id=Depends(require_institute_id)):
     from app.services.db_pool import call_sp
+    sb = get_supabase()
+    caller = await _get_caller_profile(user, sb)
+    raw_exclude = caller.get("id") or user.get("profile_id") or user.get("id")
+    exclude_id = str(raw_exclude).strip() if _is_uuid(raw_exclude) else None
     users = await call_sp(
         "fn_institute_search_users",
         "%s::UUID, %s::UUID, %s, %s::INT",
-        (str(institute_id), str(user["id"]), q or "", 250),
+        (str(institute_id), exclude_id, q or "", 250),
     ) or []
     return {"success": True, "data": {"users": users}}
 

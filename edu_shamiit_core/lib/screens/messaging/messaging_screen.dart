@@ -6580,6 +6580,7 @@ class _NewMessageModalState extends ConsumerState<_NewMessageModal> {
   Timer? _searchDebounce;
   List<Map<String, dynamic>> _users = [];
   bool _isLoading = true;
+  String? _errorMessage;
   String _roleFilter = 'all'; // 'all', 'student', 'parent', 'teacher', 'staff'
 
   @override
@@ -6596,11 +6597,16 @@ class _NewMessageModalState extends ConsumerState<_NewMessageModal> {
   }
 
   Future<void> _loadUsers([String q = '']) async {
-    setState(() => _isLoading = true);
-    final users = await ref.read(messagingProvider.notifier).searchUsers(q);
+    setState(() {
+      _isLoading = true;
+      _errorMessage = null;
+    });
+    final notifier = ref.read(messagingProvider.notifier);
+    final users = await notifier.searchUsers(q);
     if (mounted) {
       setState(() {
         _users = users;
+        _errorMessage = users.isEmpty ? notifier.lastSearchError : null;
         _isLoading = false;
       });
     }
@@ -6675,6 +6681,14 @@ class _NewMessageModalState extends ConsumerState<_NewMessageModal> {
                       color: textPrimary,
                     ),
                   ),
+                ),
+                IconButton(
+                  tooltip: 'Refresh contacts',
+                  icon: Icon(Icons.refresh_rounded,
+                      color: textSecondary, size: 19),
+                  onPressed: _isLoading
+                      ? null
+                      : () => _loadUsers(_searchController.text.trim()),
                 ),
                 IconButton(
                   icon: Icon(Icons.close, color: textSecondary, size: 20),
@@ -6781,10 +6795,43 @@ class _NewMessageModalState extends ConsumerState<_NewMessageModal> {
                               constraints:
                                   BoxConstraints(minHeight: emptyBox.maxHeight),
                               child: Center(
-                                child: Text(
-                                  'No contacts found',
-                                  style: TextStyle(
-                                      color: textSecondary, fontSize: 13),
+                                child: Column(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Text(
+                                      _errorMessage != null
+                                          ? 'Unable to load contacts'
+                                          : 'No contacts found',
+                                      style: TextStyle(
+                                          color: textPrimary,
+                                          fontWeight: FontWeight.w600,
+                                          fontSize: 13),
+                                    ),
+                                    if (_errorMessage != null) ...[
+                                      const SizedBox(height: 6),
+                                      Padding(
+                                        padding: const EdgeInsets.symmetric(
+                                            horizontal: 16),
+                                        child: Text(
+                                          _errorMessage!,
+                                          textAlign: TextAlign.center,
+                                          maxLines: 2,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: TextStyle(
+                                              color: textSecondary,
+                                              fontSize: 11.5),
+                                        ),
+                                      ),
+                                      const SizedBox(height: 10),
+                                      TextButton.icon(
+                                        onPressed: () => _loadUsers(
+                                            _searchController.text.trim()),
+                                        icon: const Icon(Icons.refresh_rounded,
+                                            size: 16),
+                                        label: const Text('Retry'),
+                                      ),
+                                    ],
+                                  ],
                                 ),
                               ),
                             ),
