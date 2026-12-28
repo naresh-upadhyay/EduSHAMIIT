@@ -343,9 +343,8 @@ class _WebsiteCmsPageBuilderScreenState extends ConsumerState<WebsiteCmsPageBuil
       }
       _sections = saved;
       _versions = await repo.listPageVersions(_activePageId!);
-      ref.invalidate(instituteWebsiteProvider);
       final slug = (_pageData['slug'] ?? '').toString();
-      if (slug.isNotEmpty) ref.invalidate(institutePageDetailProvider(slug));
+      invalidateAllPublicWebsiteProviders(ref, slug);
       if (mounted) {
         setState(() {
           if (publish) _pageData['workflow_status'] = 'published';
@@ -707,9 +706,8 @@ class _WebsiteCmsPageBuilderScreenState extends ConsumerState<WebsiteCmsPageBuil
                                     if (updated.isNotEmpty) {
                                       _pageData = updated;
                                     }
-                                    ref.invalidate(instituteWebsiteProvider);
                                     final s = slugCtrl.text.trim();
-                                    if (s.isNotEmpty) ref.invalidate(institutePageDetailProvider(s));
+                                    invalidateAllPublicWebsiteProviders(ref, s);
                                     if (ctx.mounted) Navigator.pop(ctx, true);
                                   } finally {
                                     if (ctx.mounted) setDlg(() => savingModal = false);

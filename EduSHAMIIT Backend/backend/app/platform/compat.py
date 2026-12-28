@@ -1854,7 +1854,7 @@ async def compat_msg_contact_details(contact_id: str, actor: dict = Depends(get_
 async def compat_users_search(q: str = Query(""), actor: dict = Depends(get_platform_user)):
     pid, is_root = actor_partner_scope(actor)
     users = await call_sp("fn_platform_compat_msg_users_search", "%s, %s::UUID, %s::UUID, %s::BOOLEAN", (q, actor["id"], pid, is_root)) or []
-    return {"success": True, "data": users}
+    return {"success": True, "data": {"users": users, "items": users, "total": len(users)}, "users": users}
 
 
 @router.get("/users/blocked")
@@ -1866,7 +1866,7 @@ async def compat_users_blocked(_: dict = Depends(get_platform_user)):
 async def compat_groups_list(actor: dict = Depends(get_platform_user)):
     convs = await call_sp("fn_platform_compat_msg_conversations", "%s::UUID", (actor["id"],)) or []
     groups = [c for c in convs if c.get("type") == "group"]
-    return {"success": True, "data": groups}
+    return {"success": True, "data": {"groups": groups, "items": groups, "total": len(groups)}, "groups": groups}
 
 
 @router.post("/groups/create")
@@ -2283,6 +2283,19 @@ async def compat_users_register(
             fetch=False,
         )
     await record_platform_audit(actor, "PLATFORM_USER_CREATED", "platform_users", uid, target_user_id=uid, request=request)
+    try:
+        from app.services.email_service import dispatch_dynamic_welcome_email
+        await dispatch_dynamic_welcome_email(
+            scope="partner" if (pid and not is_root) else "platform",
+            user_id=uid,
+            email=email,
+            full_name=full_name,
+            role_label=role_code,
+            partner_id=pid,
+            request_host=request.headers.get("host"),
+        )
+    except Exception:
+        pass
     return {"success": True, "data": res}
 
 

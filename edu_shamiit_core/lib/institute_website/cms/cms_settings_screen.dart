@@ -311,7 +311,7 @@ class _WebsiteCmsSettingsScreenState extends ConsumerState<WebsiteCmsSettingsScr
       final repo = ref.read(websiteCmsRepositoryProvider);
       final data = await repo.saveSettings(_buildPayload());
       _hydrate(data);
-      ref.invalidate(instituteWebsiteProvider);
+      invalidateAllPublicWebsiteProviders(ref);
       _configVersions = await repo.listConfigVersions();
       _auditLogs = await repo.listAuditLogs(search: _auditSearch);
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Website CMS settings saved cleanly.')));

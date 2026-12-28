@@ -511,8 +511,8 @@ final routerProvider = Provider<GoRouter>((ref) {
           builder: (context, ref, _) {
             final config = ref.watch(systemConfigProvider);
             final args = state.extra as Map<String, dynamic>?;
-            final email = args?['email'] as String? ?? '';
-            final otp = args?['otp'] as String? ?? '';
+            final email = (args?['email'] as String?) ?? state.uri.queryParameters['email'] ?? '';
+            final otp = (args?['otp'] as String?) ?? state.uri.queryParameters['otp'] ?? '';
             return SharedResetPasswordScreen(
               email: email,
               otp: otp,

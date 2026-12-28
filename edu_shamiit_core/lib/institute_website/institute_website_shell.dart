@@ -27,6 +27,98 @@ class WebsiteColors {
   static const Color emerald = Color(0xFF10B981);
 }
 
+/// Renders dynamic Markdown/HTML-stripped rich text cleanly with bold (`**text**`),
+/// italic (`*text*`), headings (`#`), bullets (`- `), and automatic `{keyword}` localization.
+class WebsiteFormattedText extends ConsumerWidget {
+  final String text;
+  final InstituteWebsiteBundle? bundle;
+  final TextStyle? baseStyle;
+  final TextAlign textAlign;
+  final int? maxLines;
+
+  const WebsiteFormattedText({
+    super.key,
+    required this.text,
+    this.bundle,
+    this.baseStyle,
+    this.textAlign = TextAlign.start,
+    this.maxLines,
+  });
+
+  List<InlineSpan> _parseInlineSpans(String line, TextStyle style) {
+    final spans = <InlineSpan>[];
+    final rx = RegExp(r'\*\*(.+?)\*\*|\*(.+?)\*');
+    var last = 0;
+    for (final m in rx.allMatches(line)) {
+      if (m.start > last) {
+        spans.add(TextSpan(text: line.substring(last, m.start), style: style));
+      }
+      if (m.group(1) != null) {
+        spans.add(TextSpan(text: m.group(1), style: style.copyWith(fontWeight: FontWeight.w800)));
+      } else if (m.group(2) != null) {
+        spans.add(TextSpan(text: m.group(2), style: style.copyWith(fontStyle: FontStyle.italic)));
+      }
+      last = m.end;
+    }
+    if (last < line.length) {
+      spans.add(TextSpan(text: line.substring(last), style: style));
+    }
+    if (spans.isEmpty) spans.add(TextSpan(text: line, style: style));
+    return spans;
+  }
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final effBundle = bundle ?? ref.watch(instituteWebsiteProvider).valueOrNull;
+    var clean = text.replaceAll(r'\n', '\n').replaceAll(RegExp(r'<[^>]*>'), '');
+    if (effBundle != null) {
+      clean = effBundle.localizeText(clean);
+    }
+    clean = clean.trim();
+    if (clean.isEmpty) return const SizedBox.shrink();
+
+    final effectiveStyle = baseStyle ??
+        const TextStyle(fontSize: 14, color: WebsiteColors.textDark, height: 1.65);
+
+    if (maxLines != null) {
+      final flat = clean.replaceAll(RegExp(r'\*\*|\*|^#{1,4}\s+', multiLine: true), '');
+      return Text(
+        flat,
+        style: effectiveStyle,
+        textAlign: textAlign,
+        maxLines: maxLines,
+        overflow: TextOverflow.ellipsis,
+      );
+    }
+
+    final lines = clean.split('\n');
+    final spans = <InlineSpan>[];
+    for (int i = 0; i < lines.length; i++) {
+      var ln = lines[i];
+      TextStyle lineStyle = effectiveStyle;
+      if (ln.startsWith('### ')) {
+        ln = ln.substring(4);
+        lineStyle = effectiveStyle.copyWith(fontSize: (effectiveStyle.fontSize ?? 14) + 2, fontWeight: FontWeight.w800, color: WebsiteColors.navyDark);
+      } else if (ln.startsWith('## ')) {
+        ln = ln.substring(3);
+        lineStyle = effectiveStyle.copyWith(fontSize: (effectiveStyle.fontSize ?? 14) + 3, fontWeight: FontWeight.w800, color: WebsiteColors.navyDark);
+      } else if (ln.startsWith('# ')) {
+        ln = ln.substring(2);
+        lineStyle = effectiveStyle.copyWith(fontSize: (effectiveStyle.fontSize ?? 14) + 5, fontWeight: FontWeight.w900, color: WebsiteColors.navyDark);
+      } else if (ln.startsWith('- ') || ln.startsWith('* ')) {
+        ln = '•  ${ln.substring(2)}';
+      }
+      spans.addAll(_parseInlineSpans(ln, lineStyle));
+      if (i < lines.length - 1) spans.add(const TextSpan(text: '\n'));
+    }
+
+    return Text.rich(
+      TextSpan(children: spans, style: effectiveStyle),
+      textAlign: textAlign,
+    );
+  }
+}
+
 Future<void> openWebsiteDocumentUrl(BuildContext context, String rawUrl) async {
   final resolved = resolveWebsiteMediaUrl(rawUrl, AppConfig.baseUrl);
   if (resolved.isEmpty) return;
@@ -1153,8 +1245,10 @@ class InstituteSubpageFrame extends ConsumerWidget {
     final livePage = ref.watch(institutePageDetailProvider(slug)).valueOrNull;
     final meta = livePage ?? bundle.pageMetaFor(slug);
 
-    final title = (meta?.title.isNotEmpty == true) ? meta!.title : fallbackTitle;
-    final subtitle = (meta?.subtitle.isNotEmpty == true) ? meta!.subtitle : (fallbackSubtitle ?? '');
+    final rawTitle = (meta?.title.isNotEmpty == true) ? meta!.title : fallbackTitle;
+    final rawSubtitle = (meta?.subtitle.isNotEmpty == true) ? meta!.subtitle : (fallbackSubtitle ?? '');
+    final title = bundle.localizeText(rawTitle);
+    final subtitle = bundle.localizeText(rawSubtitle);
     final heroImage = (meta?.heroImageUrl.isNotEmpty == true)
         ? meta!.heroImageUrl
         : (fallbackHeroImage ?? bundle.theme.subpageBannerImageUrl);
@@ -1193,7 +1287,9 @@ class InstituteSubpageFrame extends ConsumerWidget {
 
     final visibleSections = (meta?.sections ?? const <WebsitePageSection>[]).where((s) => s.isVisible).toList();
     Widget resolvedBody = child;
-    if (visibleSections.isNotEmpty) {
+    if (meta != null && meta.sections.isNotEmpty && visibleSections.isEmpty) {
+      resolvedBody = const SizedBox.shrink();
+    } else if (visibleSections.isNotEmpty) {
       if (sectionBuilders != null) {
         resolvedBody = Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -1241,7 +1337,7 @@ class InstituteSubpageFrame extends ConsumerWidget {
         _SubpageCurvedHeroBanner(
           title: title,
           subtitle: subtitle,
-          eyebrow: meta?.eyebrow ?? '',
+          eyebrow: bundle.localizeText(meta?.eyebrow ?? ''),
           heroImageUrl: heroImage,
           heroIcon: heroIcon,
           primaryDark: bundle.theme.primaryDark,
@@ -1777,9 +1873,10 @@ class WebsiteDynamicRightRail extends StatelessWidget {
     );
   }
 
-  Widget _buildCard(BuildContext context, Map<String, dynamic> c) {
+  Widget _buildCard(BuildContext context, Map<String, dynamic> rawCard) {
+    final c = (InstituteWebsiteBundle.localizeDynamicJson(rawCard, bundle.localizationContext) as Map?)?.cast<String, dynamic>() ?? rawCard;
     final type = (c['type'] ?? '').toString().toLowerCase();
-    final title = (c['title'] ?? '').toString();
+    final title = bundle.localizeText((c['title'] ?? '').toString());
     final primary = bundle.theme.primary;
     final primaryDark = bundle.theme.primaryDark;
 
@@ -2857,7 +2954,11 @@ class WebsiteDynamicRightRail extends StatelessWidget {
               Text(title, style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800, color: primaryDark)),
               if ((c['body'] ?? c['subtitle'] ?? '').toString().isNotEmpty) ...[
                 const SizedBox(height: 8),
-                Text((c['body'] ?? c['subtitle']).toString(), style: const TextStyle(fontSize: 13, color: WebsiteColors.textMuted, height: 1.5)),
+                WebsiteFormattedText(
+                  text: (c['body'] ?? c['subtitle']).toString(),
+                  bundle: bundle,
+                  baseStyle: const TextStyle(fontSize: 13, color: WebsiteColors.textMuted, height: 1.5),
+                ),
               ],
             ],
           ),
@@ -2919,7 +3020,10 @@ class _StudentVoicesRailCardState extends State<_StudentVoicesRailCard> {
             ],
           ),
           const SizedBox(height: 10),
-          Text('“${(cur['quote'] ?? cur['summary'] ?? cur['body_md'] ?? '').toString()}”', style: const TextStyle(fontSize: 13, fontStyle: FontStyle.italic, color: WebsiteColors.textDark, height: 1.5)),
+          WebsiteFormattedText(
+            text: '“${(cur['quote'] ?? cur['summary'] ?? cur['body_md'] ?? '').toString()}”',
+            baseStyle: const TextStyle(fontSize: 13, fontStyle: FontStyle.italic, color: WebsiteColors.textDark, height: 1.5),
+          ),
           const SizedBox(height: 12),
           Row(
             children: [

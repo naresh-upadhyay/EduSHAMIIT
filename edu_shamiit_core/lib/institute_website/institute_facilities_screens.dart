@@ -245,7 +245,10 @@ class InstituteFacilitiesScreen extends ConsumerWidget {
                       children: [
                         Text(title, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w900, color: WebsiteColors.navyDark)),
                         const SizedBox(height: 8),
-                        Text((fac['summary'] ?? '').toString(), style: const TextStyle(fontSize: 13.8, color: WebsiteColors.textMuted, height: 1.58)),
+                        WebsiteFormattedText(
+                          text: (fac['summary'] ?? '').toString(),
+                          baseStyle: const TextStyle(fontSize: 13.8, color: WebsiteColors.textMuted, height: 1.58),
+                        ),
                       ],
                     );
                     final img = (fac['image_url'] ?? '').toString().isNotEmpty

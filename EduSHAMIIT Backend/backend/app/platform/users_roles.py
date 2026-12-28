@@ -208,6 +208,21 @@ async def create_platform_user(
         request=request,
         metadata={"email": email, "roles": body.role_codes},
     )
+    welcome_sent = False
+    try:
+        from app.services.email_service import dispatch_dynamic_welcome_email
+        welcome_sent = await dispatch_dynamic_welcome_email(
+            scope="partner" if (pid and not is_root) else "platform",
+            user_id=user_id,
+            email=email,
+            full_name=body.full_name,
+            role_label=", ".join(body.role_codes),
+            partner_id=pid,
+            request_host=request.headers.get("host"),
+        )
+    except Exception:
+        welcome_sent = False
+    return {"success": True, "data": {**(res if isinstance(res, dict) else {}), "welcome_email_sent": welcome_sent}}
     return {"success": True, "data": res}
 
 

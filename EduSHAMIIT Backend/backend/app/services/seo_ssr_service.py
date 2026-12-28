@@ -208,6 +208,11 @@ async def render_bot_seo_html(
         target = to_p if to_p.startswith(("http://", "https://")) else f"{origin}{to_p if to_p.startswith('/') else '/' + to_p}"
         return RedirectResponse(url=target, status_code=int(redir.get("status_code") or 301))
 
+    inst_ctx = await call_sp("fn_public_institute_context", "%s::UUID, %s::UUID", (inst_id, None)) or {}
+    if isinstance(inst_ctx, dict) and inst_ctx:
+        from app.api.institute_public_website import _localize_payload_recursive
+        data = _localize_payload_recursive(data, {str(k): str(v or "") for k, v in inst_ctx.items()})
+
     inst = data.get("institute") or {}
     org_name = str(inst.get("name") or "Institute Portal").strip()
     tagline = str(inst.get("tagline") or "Learn · Grow · Lead").strip()

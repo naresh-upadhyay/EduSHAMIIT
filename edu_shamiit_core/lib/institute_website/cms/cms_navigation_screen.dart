@@ -133,7 +133,7 @@ class _WebsiteCmsNavigationScreenState extends ConsumerState<WebsiteCmsNavigatio
       'sort_order': _items.length + 1,
       'is_visible': true,
     });
-    ref.invalidate(instituteWebsiteProvider);
+    invalidateAllPublicWebsiteProviders(ref);
     await _selectMenu(_activeMenuKey);
   }
 
@@ -151,7 +151,7 @@ class _WebsiteCmsNavigationScreenState extends ConsumerState<WebsiteCmsNavigatio
       'open_in_new_tab': _openNewTab,
       'sort_order': _selectedItem!['sort_order'] ?? 0,
     });
-    ref.invalidate(instituteWebsiteProvider);
+    invalidateAllPublicWebsiteProviders(ref);
     await _selectMenu(_activeMenuKey);
     if (mounted) {
       ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Menu item saved & synced.')));
@@ -171,7 +171,7 @@ class _WebsiteCmsNavigationScreenState extends ConsumerState<WebsiteCmsNavigatio
       'open_in_new_tab': it['open_in_new_tab'] == true,
       'sort_order': it['sort_order'] ?? 0,
     });
-    ref.invalidate(instituteWebsiteProvider);
+    invalidateAllPublicWebsiteProviders(ref);
     await _selectMenu(_activeMenuKey);
   }
 
@@ -209,7 +209,7 @@ class _WebsiteCmsNavigationScreenState extends ConsumerState<WebsiteCmsNavigatio
         'sort_order': aOrder == bOrder ? index + 1 : bOrder,
       }),
     ]);
-    ref.invalidate(instituteWebsiteProvider);
+    invalidateAllPublicWebsiteProviders(ref);
     await _selectMenu(_activeMenuKey);
   }
 
@@ -677,7 +677,7 @@ class _WebsiteCmsNavigationScreenState extends ConsumerState<WebsiteCmsNavigatio
                           'header_cta_label': _ctaLabelCtrl.text.trim(),
                           'header_cta_route': _ctaRouteCtrl.text.trim(),
                         });
-                        ref.invalidate(instituteWebsiteProvider);
+                        invalidateAllPublicWebsiteProviders(ref);
                         if (mounted) messenger.showSnackBar(const SnackBar(content: Text('Header settings updated.')));
                       },
                       icon: const Icon(Icons.save_outlined),
@@ -710,7 +710,7 @@ class _WebsiteCmsNavigationScreenState extends ConsumerState<WebsiteCmsNavigatio
                             'copyright': _footerCopyrightCtrl.text.trim(),
                           },
                         });
-                        ref.invalidate(instituteWebsiteProvider);
+                        invalidateAllPublicWebsiteProviders(ref);
                         if (mounted) messenger.showSnackBar(const SnackBar(content: Text('Footer settings saved.')));
                       },
                       icon: const Icon(Icons.save_outlined),
@@ -820,7 +820,7 @@ class _WebsiteCmsNavigationScreenState extends ConsumerState<WebsiteCmsNavigatio
                   visualDensity: VisualDensity.compact,
                   onPressed: () async {
                     await ref.read(websiteCmsRepositoryProvider).deleteNavigationItem(it['id'].toString());
-                    ref.invalidate(instituteWebsiteProvider);
+                    invalidateAllPublicWebsiteProviders(ref);
                     _selectMenu(_activeMenuKey);
                   },
                 ),

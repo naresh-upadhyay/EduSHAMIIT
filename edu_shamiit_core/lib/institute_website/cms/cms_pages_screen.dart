@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../institute_website_provider.dart';
 import '../institute_website_shell.dart';
 import 'cms_repository.dart';
 import 'cms_shared_widgets.dart';
@@ -231,10 +232,12 @@ class _WebsiteCmsPagesScreenState extends ConsumerState<WebsiteCmsPagesScreen> {
           break;
         case 'duplicate':
           await repo.duplicatePage(id);
+          invalidateAllPublicWebsiteProviders(ref, slug);
           await _load();
           break;
         case 'publish':
           await repo.transitionPageWorkflow(id, 'published');
+          invalidateAllPublicWebsiteProviders(ref, slug);
           await _load();
           break;
         case 'archive':
@@ -251,6 +254,7 @@ class _WebsiteCmsPagesScreenState extends ConsumerState<WebsiteCmsPagesScreen> {
           );
           if (!ok) return;
           await repo.pageLifecycle(id, action);
+          invalidateAllPublicWebsiteProviders(ref, slug);
           await _load();
           break;
       }
@@ -582,6 +586,7 @@ class _WebsiteCmsPagesScreenState extends ConsumerState<WebsiteCmsPagesScreen> {
                                 value: p['is_visible'] != false,
                                 onChanged: (val) async {
                                   await ref.read(websiteCmsRepositoryProvider).updatePageFull(id, {'is_visible': val, 'change_note': 'Visibility toggled'});
+                                  invalidateAllPublicWebsiteProviders(ref, slug);
                                   _load();
                                 },
                               ),

@@ -477,21 +477,12 @@ async def get_contact_details(contact_id: str, user=Depends(get_current_user), i
 
 @router.get("/users/search")
 async def search_users(q: str = "", user=Depends(get_current_user), institute_id=Depends(require_institute_id)):
-    sb = get_supabase()
-    query_builder = sb.table("profiles").select("id, full_name, avatar_url, role, class, phone, email").eq("institute_id", institute_id).neq("id", user["id"])
-    if q.strip():
-        query_builder = query_builder.ilike("full_name", f"%{q.strip()}%")
-    res = await query_builder.limit(100).aexecute()
-    
-    users = res.data
-    try:
-        blocks_res = await sb.table("blocked_users").select("blocker_id, blocked_id").or_(f"blocker_id.eq.{user['id']},blocked_id.eq.{user['id']}").aexecute()
-        if blocks_res.data:
-            blocked_user_ids = {row["blocker_id"] for row in blocks_res.data} | {row["blocked_id"] for row in blocks_res.data}
-            users = [u for u in users if u["id"] not in blocked_user_ids]
-    except Exception as e:
-        print(f"Error filtering blocked users in search: {e}")
-        
+    from app.services.db_pool import call_sp
+    users = await call_sp(
+        "fn_institute_search_users",
+        "%s::UUID, %s::UUID, %s, %s::INT",
+        (str(institute_id), str(user["id"]), q or "", 250),
+    ) or []
     return {"success": True, "data": {"users": users}}
 
 

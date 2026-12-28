@@ -1042,7 +1042,12 @@ class _NewsCardsSection extends StatelessWidget {
                                   const SizedBox(height: 8),
                                   Text((n['title'] ?? '').toString(), maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800, color: WebsiteColors.navyDark)),
                                   const SizedBox(height: 5),
-                                  Text((n['summary'] ?? n['excerpt'] ?? '').toString(), maxLines: 3, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12.5, color: WebsiteColors.textMuted)),
+                                  WebsiteFormattedText(
+                                    text: (n['summary'] ?? n['excerpt'] ?? '').toString(),
+                                    bundle: bundle,
+                                    maxLines: 3,
+                                    baseStyle: const TextStyle(fontSize: 12.5, color: WebsiteColors.textMuted),
+                                  ),
                                 ],
                               ),
                             ),
@@ -1213,9 +1218,9 @@ class _TestimonialsSection extends StatelessWidget {
                             children: [
                               Row(children: List.generate(5, (_) => const Icon(Icons.star_rounded, size: 17, color: WebsiteColors.amber))),
                               const SizedBox(height: 10),
-                              Text(
-                                '“${t['summary'] ?? t['body_md'] ?? t['quote'] ?? ''}”',
-                                style: const TextStyle(fontSize: 13.5, fontStyle: FontStyle.italic, color: WebsiteColors.textDark, height: 1.5),
+                              WebsiteFormattedText(
+                                text: '“${t['summary'] ?? t['body_md'] ?? t['quote'] ?? ''}”',
+                                baseStyle: const TextStyle(fontSize: 13.5, fontStyle: FontStyle.italic, color: WebsiteColors.textDark, height: 1.5),
                               ),
                             ],
                           ),
@@ -1408,7 +1413,12 @@ class _FacilitiesShowcaseSection extends StatelessWidget {
                                 children: [
                                   Text((f['title'] ?? '').toString(), maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 14.5, fontWeight: FontWeight.w800)),
                                   const SizedBox(height: 4),
-                                  Text((f['summary'] ?? f['description'] ?? '').toString(), maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12, color: WebsiteColors.textMuted)),
+                                  WebsiteFormattedText(
+                                    text: (f['summary'] ?? f['description'] ?? '').toString(),
+                                    bundle: bundle,
+                                    maxLines: 2,
+                                    baseStyle: const TextStyle(fontSize: 12, color: WebsiteColors.textMuted),
+                                  ),
                                 ],
                               ),
                             ),
@@ -1517,7 +1527,10 @@ class _GenericCardGridSection extends StatelessWidget {
                           Text((c['title'] ?? '').toString(), style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800)),
                           if ((c['body'] ?? c['subtitle'] ?? '').toString().isNotEmpty) ...[
                             const SizedBox(height: 6),
-                            Text((c['body'] ?? c['subtitle']).toString(), style: const TextStyle(fontSize: 13, color: WebsiteColors.textMuted)),
+                            WebsiteFormattedText(
+                              text: (c['body'] ?? c['subtitle']).toString(),
+                              baseStyle: const TextStyle(fontSize: 13, color: WebsiteColors.textMuted),
+                            ),
                           ],
                         ],
                       ),
@@ -1557,7 +1570,10 @@ class _RichTextSection extends StatelessWidget {
                     Text(section.title, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
                     const SizedBox(height: 10),
                   ],
-                  Text(text.replaceAll(RegExp(r'<[^>]*>'), ''), style: const TextStyle(fontSize: 14.5, color: WebsiteColors.textDark, height: 1.6)),
+                  WebsiteFormattedText(
+                    text: text,
+                    baseStyle: const TextStyle(fontSize: 14.5, color: WebsiteColors.textDark, height: 1.6),
+                  ),
                 ],
               ),
             ),
@@ -1751,7 +1767,11 @@ class _QuoteBlockSection extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text('“$quote”', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700, color: WebsiteColors.navyDark, height: 1.5)),
+                WebsiteFormattedText(
+                  text: '“$quote”',
+                  bundle: bundle,
+                  baseStyle: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700, color: WebsiteColors.navyDark, height: 1.5),
+                ),
                 if (author.isNotEmpty) ...[
                   const SizedBox(height: 10),
                   Text('— $author', style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700, color: bundle.theme.primary)),
@@ -2006,7 +2026,12 @@ class _DynamicFeedSection extends StatelessWidget {
                         Text((item['title'] ?? '').toString(), style: const TextStyle(fontSize: 15.5, fontWeight: FontWeight.w800, color: WebsiteColors.navyDark)),
                         if ((item['summary'] ?? item['description'] ?? '').toString().isNotEmpty) ...[
                           const SizedBox(height: 6),
-                          Text((item['summary'] ?? item['description']).toString(), maxLines: 3, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 13, color: WebsiteColors.textMuted)),
+                          WebsiteFormattedText(
+                            text: (item['summary'] ?? item['description']).toString(),
+                            bundle: bundle,
+                            maxLines: 3,
+                            baseStyle: const TextStyle(fontSize: 13, color: WebsiteColors.textMuted),
+                          ),
                         ],
                       ],
                     ),
@@ -2632,7 +2657,11 @@ class _SubpageModulePreviewCard extends StatelessWidget {
           ),
           if (desc.isNotEmpty) ...[
             const SizedBox(height: 10),
-            Text(desc, style: const TextStyle(fontSize: 13.5, color: WebsiteColors.textMuted, height: 1.5)),
+            WebsiteFormattedText(
+              text: desc,
+              bundle: bundle,
+              baseStyle: const TextStyle(fontSize: 13.5, color: WebsiteColors.textMuted, height: 1.5),
+            ),
           ],
           if ((cfg['years'] is List)) ...[
             const SizedBox(height: 10),

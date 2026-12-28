@@ -70,10 +70,15 @@ class _SharedResetPasswordScreenState
   void initState() {
     super.initState();
     _startTimer();
-    // Fill initial OTP if provided
+    // Fill initial OTP if provided (e.g., from welcome password-setup email link)
     if (widget.otp != null && widget.otp!.length == 6) {
       for (int i = 0; i < 6; i++) {
         _otpControllers[i].text = widget.otp![i];
+      }
+      if (widget.email.trim().isNotEmpty) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted) _verifyOtpAndProceed();
+        });
       }
     }
   }

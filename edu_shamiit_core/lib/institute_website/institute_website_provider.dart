@@ -48,13 +48,17 @@ final instituteWebsiteProvider = FutureProvider<InstituteWebsiteBundle>((ref) as
 final institutePageDetailProvider = FutureProvider.family<InstitutePageMeta?, String>((ref, slug) async {
   final api = ApiService();
   final campusId = ref.watch(instituteCampusIdProvider);
+  final bundle = ref.watch(instituteWebsiteProvider).valueOrNull;
   final clean = slug.trim().replaceAll(RegExp(r'^/+|/+$'), '').toLowerCase();
   if (clean.isEmpty) return null;
 
   try {
     final res = await api.get('/v1/public/pages/$clean', query: _baseQuery(campusId));
     if (res['success'] == true && res['data'] is Map) {
-      final data = Map<String, dynamic>.from(res['data'] as Map);
+      var data = Map<String, dynamic>.from(res['data'] as Map);
+      if (bundle != null) {
+        data = (InstituteWebsiteBundle.localizeDynamicJson(data, bundle.localizationContext) as Map?)?.cast<String, dynamic>() ?? data;
+      }
       final pageMap = data['page'] is Map ? Map<String, dynamic>.from(data['page'] as Map) : <String, dynamic>{'slug': clean};
       final rawSections = data['sections'] as List?;
       return InstitutePageMeta.fromJson(pageMap, rawSections);
@@ -67,11 +71,15 @@ final institutePageDetailProvider = FutureProvider.family<InstitutePageMeta?, St
 final instituteContentProvider = FutureProvider.family<List<Map<String, dynamic>>, String>((ref, contentType) async {
   final api = ApiService();
   final campusId = ref.watch(instituteCampusIdProvider);
+  final bundle = ref.watch(instituteWebsiteProvider).valueOrNull;
   final query = _baseQuery(campusId)..['limit'] = '200';
   try {
     final res = await api.get('/v1/public/content/$contentType', query: query);
     if (res['data'] is Map) {
-      final items = (res['data']['items'] as List? ?? const []);
+      var items = (res['data']['items'] as List? ?? const []);
+      if (bundle != null) {
+        items = (InstituteWebsiteBundle.localizeDynamicJson(items, bundle.localizationContext) as List?) ?? items;
+      }
       return items.whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList();
     }
   } catch (_) {}
@@ -199,3 +207,23 @@ final instituteCmsPageProvider = FutureProvider.family<Map<String, dynamic>?, St
   } catch (_) {}
   return null;
 });
+
+/// Invalidates all public website providers whenever CMS admins save changes.
+void invalidateAllPublicWebsiteProviders(WidgetRef ref, [String? slug]) {
+  ref.invalidate(instituteWebsiteProvider);
+  ref.invalidate(instituteAcademicsProvider);
+  ref.invalidate(instituteAdmissionsProvider);
+  ref.invalidate(instituteGalleriesProvider);
+  ref.invalidate(instituteEventsProvider);
+  ref.invalidate(instituteContactProvider);
+  ref.invalidate(institutePageDetailProvider);
+  ref.invalidate(instituteContentProvider);
+  ref.invalidate(instituteFacilitiesProvider);
+  ref.invalidate(instituteCampusLifeProvider);
+  ref.invalidate(instituteCmsPageProvider);
+  if (slug != null && slug.trim().isNotEmpty) {
+    final clean = slug.trim().replaceAll(RegExp(r'^/+|/+$'), '').toLowerCase();
+    ref.invalidate(institutePageDetailProvider(clean));
+    ref.invalidate(instituteCmsPageProvider(clean));
+  }
+}

@@ -199,7 +199,7 @@ class _WebsiteCmsThemeScreenState extends ConsumerState<WebsiteCmsThemeScreen> {
     setState(() => _saving = true);
     try {
       await ref.read(websiteCmsRepositoryProvider).saveTheme(_toPayload());
-      ref.invalidate(instituteWebsiteProvider);
+      invalidateAllPublicWebsiteProviders(ref);
       _versions = await ref.read(websiteCmsRepositoryProvider).listThemeVersions();
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Theme & branding updated cleanly! Public site reflects changes immediately.')));
@@ -388,7 +388,7 @@ class _WebsiteCmsThemeScreenState extends ConsumerState<WebsiteCmsThemeScreen> {
                                     onPressed: () async {
                                       final restored = await ref.read(websiteCmsRepositoryProvider).rollbackThemeVersion(v['id'].toString());
                                       _applyFromMap(restored);
-                                      ref.invalidate(instituteWebsiteProvider);
+                                      invalidateAllPublicWebsiteProviders(ref);
                                       if (mounted) setState(() {});
                                     },
                                     child: const Text('Restore'),

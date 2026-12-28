@@ -6577,6 +6577,7 @@ class _NewMessageModal extends ConsumerStatefulWidget {
 
 class _NewMessageModalState extends ConsumerState<_NewMessageModal> {
   final TextEditingController _searchController = TextEditingController();
+  Timer? _searchDebounce;
   List<Map<String, dynamic>> _users = [];
   bool _isLoading = true;
   String _roleFilter = 'all'; // 'all', 'student', 'parent', 'teacher', 'staff'
@@ -6587,15 +6588,45 @@ class _NewMessageModalState extends ConsumerState<_NewMessageModal> {
     _loadUsers();
   }
 
-  Future<void> _loadUsers() async {
+  @override
+  void dispose() {
+    _searchDebounce?.cancel();
+    _searchController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _loadUsers([String q = '']) async {
     setState(() => _isLoading = true);
-    final users = await ref.read(messagingProvider.notifier).searchUsers('');
+    final users = await ref.read(messagingProvider.notifier).searchUsers(q);
     if (mounted) {
       setState(() {
         _users = users;
         _isLoading = false;
       });
     }
+  }
+
+  void _onSearchChanged(String val) {
+    setState(() {});
+    _searchDebounce?.cancel();
+    _searchDebounce = Timer(const Duration(milliseconds: 280), () {
+      if (mounted) _loadUsers(val.trim());
+    });
+  }
+
+  bool _matchesUserQuery(Map<String, dynamic> u, String query) {
+    if (query.isEmpty) return true;
+    final haystack = [
+      u['full_name'],
+      u['email'],
+      u['user_id'],
+      u['role'],
+      u['department'],
+      u['designation'],
+      u['class'],
+      u['phone'],
+    ].map((e) => (e ?? '').toString().toLowerCase()).join(' ');
+    return haystack.contains(query);
   }
 
   @override
@@ -6611,25 +6642,15 @@ class _NewMessageModalState extends ConsumerState<_NewMessageModal> {
 
     final query = _searchController.text.trim().toLowerCase();
     final filtered = _users.where((u) {
-      final role = (u['role'] as String? ?? '').toLowerCase();
+      final role = (u['role'] as String? ?? '').toLowerCase().trim();
       if (_roleFilter == 'student' && role != 'student') return false;
       if (_roleFilter == 'parent' && role != 'parent') return false;
       if (_roleFilter == 'teacher' && role != 'teacher') return false;
       if (_roleFilter == 'staff' &&
-          role != 'staff' &&
-          role != 'support' &&
-          role != 'admin' &&
-          role != 'super_admin' &&
-          !role.startsWith('platform_') &&
-          role != 'technical_admin' &&
-          role != 'billing_manager' &&
-          role != 'auditor') return false;
-
-      if (query.isNotEmpty) {
-        final name = (u['full_name'] as String? ?? '').toLowerCase();
-        if (!name.contains(query)) return false;
+          (role == 'student' || role == 'parent' || role == 'teacher')) {
+        return false;
       }
-      return true;
+      return _matchesUserQuery(u, query);
     }).toList();
 
     return Dialog(
@@ -6666,11 +6687,11 @@ class _NewMessageModalState extends ConsumerState<_NewMessageModal> {
             // Search Box
             TextField(
               controller: _searchController,
-              onChanged: (_) => setState(() {}),
+              onChanged: _onSearchChanged,
               style: TextStyle(fontSize: 13, color: textPrimary),
               decoration: InputDecoration(
                 prefixIcon: Icon(Icons.search, size: 18, color: textSecondary),
-                hintText: 'Search people by name...',
+                hintText: 'Search people by name, email or role...',
                 hintStyle: TextStyle(fontSize: 13, color: textSecondary),
                 filled: true,
                 fillColor:
@@ -6954,24 +6975,27 @@ class _CreateGroupBottomSheetState
   List<Map<String, dynamic>> _getFilteredCandidates() {
     final query = _searchController.text.trim().toLowerCase();
     return _candidates.where((u) {
-      final role = (u['role'] as String? ?? '').toLowerCase();
+      final role = (u['role'] as String? ?? '').toLowerCase().trim();
       if (_activeRoleTab == 1 && role != 'student') return false;
       if (_activeRoleTab == 2 && role != 'teacher') return false;
       if (_activeRoleTab == 3 && role != 'parent') return false;
       if (_activeRoleTab == 4 &&
-          role != 'staff' &&
-          role != 'support' &&
-          role != 'admin' &&
-          role != 'super_admin' &&
-          !role.startsWith('platform_') &&
-          role != 'technical_admin' &&
-          role != 'billing_manager' &&
-          role != 'auditor') return false;
+          (role == 'student' || role == 'teacher' || role == 'parent')) {
+        return false;
+      }
 
       if (query.isNotEmpty) {
-        final name = (u['full_name'] as String? ?? '').toLowerCase();
-        final cls = (u['class'] as String? ?? '').toLowerCase();
-        if (!name.contains(query) && !cls.contains(query)) return false;
+        final haystack = [
+          u['full_name'],
+          u['email'],
+          u['user_id'],
+          u['role'],
+          u['department'],
+          u['designation'],
+          u['class'],
+          u['phone'],
+        ].map((e) => (e ?? '').toString().toLowerCase()).join(' ');
+        if (!haystack.contains(query)) return false;
       }
       return true;
     }).toList();

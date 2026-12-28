@@ -87,7 +87,7 @@ class _WebsiteCmsSeoAnalyticsScreenState extends ConsumerState<WebsiteCmsSeoAnal
     setState(() => _optimizing = true);
     try {
       final res = await ref.read(websiteCmsRepositoryProvider).autoOptimizeMissingSeo();
-      ref.invalidate(instituteWebsiteProvider);
+      invalidateAllPublicWebsiteProviders(ref);
       await _load();
       if (mounted) {
         final updated = (res['updated_pages'] as num?)?.toInt() ?? 0;

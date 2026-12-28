@@ -290,7 +290,7 @@ class _WebsiteCmsContentScreenState extends ConsumerState<WebsiteCmsContentScree
                   });
                 }
                 ref.invalidate(websiteCmsRepositoryProvider);
-                ref.invalidate(instituteWebsiteProvider);
+                invalidateAllPublicWebsiteProviders(ref);
                 if (ctx.mounted) Navigator.pop(ctx, true);
               },
               style: ElevatedButton.styleFrom(backgroundColor: ct.primary, foregroundColor: Colors.white),
@@ -321,7 +321,7 @@ class _WebsiteCmsContentScreenState extends ConsumerState<WebsiteCmsContentScree
       if (reason == null) return;
     }
     await ref.read(websiteCmsRepositoryProvider).transitionContentWorkflow(_contentType, item['id'].toString(), nextStatus, reason: reason);
-    ref.invalidate(instituteWebsiteProvider);
+    invalidateAllPublicWebsiteProviders(ref);
     _loadAll();
   }
 

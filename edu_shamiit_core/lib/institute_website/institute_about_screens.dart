@@ -50,11 +50,12 @@ class InstituteAboutOverviewScreen extends ConsumerWidget {
     final values = (secCfg['values'] as List? ?? meta['values'] as List? ?? const []).map((e) => e.toString()).toList();
     final primary = bundle?.theme.primary ?? WebsiteColors.primaryBlue;
     final primaryDark = bundle?.theme.primaryDark ?? WebsiteColors.navyDark;
-    final introTitle = (secCfg['title'] ?? meta['intro_title'] ?? (bundle?.displayBrandName.isNotEmpty == true ? 'About ${bundle!.displayBrandName}' : 'About Our School')).toString();
-    final introBody = (secCfg['body'] ?? secCfg['description'] ?? meta['intro_body'] ?? '').toString();
+    String loc(String raw) => bundle != null ? bundle.localizeText(raw) : raw;
+    final introTitle = loc((secCfg['title'] ?? meta['intro_title'] ?? (bundle?.displayBrandName.isNotEmpty == true ? 'About ${bundle!.displayBrandName}' : 'About Our School')).toString());
+    final introBody = loc((secCfg['body'] ?? secCfg['description'] ?? meta['intro_body'] ?? '').toString());
     final introImage = (secCfg['image_url'] ?? meta['intro_image'] ?? '/api/v1/public/media-asset/about_students_globe.png').toString();
-    final tlHeading = (secCfg['timeline_heading'] ?? 'Our Journey').toString();
-    final tlSub = (secCfg['timeline_subtitle'] ?? 'A legacy of learning, growth and continuous evolution.').toString();
+    final tlHeading = loc((secCfg['timeline_heading'] ?? 'Our Journey').toString());
+    final tlSub = loc((secCfg['timeline_subtitle'] ?? 'A legacy of learning, growth and continuous evolution.').toString());
 
     return InstituteSubpageFrame(
       slug: 'about',
@@ -178,9 +179,10 @@ class InstituteAboutOverviewScreen extends ConsumerWidget {
                           style: TextStyle(fontSize: 22, fontWeight: FontWeight.w900, color: primaryDark),
                         ),
                         const SizedBox(height: 10),
-                        Text(
-                          introBody,
-                          style: const TextStyle(fontSize: 14, color: WebsiteColors.textDark, height: 1.65),
+                        WebsiteFormattedText(
+                          text: introBody,
+                          bundle: bundle,
+                          baseStyle: const TextStyle(fontSize: 14, color: WebsiteColors.textDark, height: 1.65),
                         ),
                       ],
                     );
@@ -276,7 +278,11 @@ class InstituteAboutOverviewScreen extends ConsumerWidget {
                       ],
                     ),
                     const SizedBox(height: 10),
-                    Text((meta['vision'] ?? '').toString(), style: const TextStyle(fontSize: 13.5, color: WebsiteColors.textDark, height: 1.55)),
+                    WebsiteFormattedText(
+                      text: (meta['vision'] ?? '').toString(),
+                      bundle: bundle,
+                      baseStyle: const TextStyle(fontSize: 13.5, color: WebsiteColors.textDark, height: 1.55),
+                    ),
                   ],
                 ),
               );
@@ -375,8 +381,104 @@ class InstitutePrincipalMessageScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final items = ref.watch(instituteContentProvider('principal_message')).valueOrNull ?? const [];
+    final bundle = ref.watch(instituteWebsiteProvider).valueOrNull;
+    final pageMeta = ref.watch(institutePageDetailProvider('about/principal-message')).valueOrNull;
+    final pmSec = pageMeta?.sections.where((s) => s.sectionType == 'principal_message_view').firstOrNull;
+    final secCfg = pmSec?.config ?? const <String, dynamic>{};
+
     final msg = items.isNotEmpty ? items.first : const <String, dynamic>{};
     final meta = msg['metadata'] is Map ? Map<String, dynamic>.from(msg['metadata'] as Map) : const <String, dynamic>{};
+    String loc(String raw) => bundle != null ? bundle.localizeText(raw) : raw;
+
+    final resolvedTitle = loc(
+      (secCfg['title']?.toString().trim().isNotEmpty == true ? secCfg['title'] : (msg['title'] ?? 'Message from the Principal')).toString(),
+    );
+    final resolvedAuthor = loc(
+      (secCfg['author_name']?.toString().trim().isNotEmpty == true ? secCfg['author_name'] : (msg['author_name'] ?? 'Principal')).toString(),
+    );
+    final resolvedRole = loc(
+      (secCfg['role']?.toString().trim().isNotEmpty == true ? secCfg['role'] : (msg['subtitle'] ?? 'Principal')).toString(),
+    );
+    final resolvedBody = (secCfg['body']?.toString().trim().isNotEmpty == true
+            ? secCfg['body']
+            : (msg['body_md'] ?? msg['summary'] ?? ''))
+        .toString();
+    final resolvedImage = (secCfg['image_url']?.toString().trim().isNotEmpty == true
+            ? secCfg['image_url']
+            : (msg['image_url'] ?? '/api/v1/public/media-asset/principal_ritu_sharma.png'))
+        .toString();
+    final signatureUrl = (secCfg['signature_url']?.toString().trim().isNotEmpty == true
+            ? secCfg['signature_url']
+            : (meta['signature_url'] ?? ''))
+        .toString();
+
+    final messageCard = _WhiteCard(
+      child: Builder(
+        builder: (context) {
+          final maxW = WebsiteAvailableWidth.of(context);
+          final photoCard = Column(
+            children: [
+              ClipRRect(
+                borderRadius: const BorderRadius.vertical(top: Radius.circular(14)),
+                child: WebsiteMediaImage(
+                  url: resolvedImage,
+                  fallbackAsset: 'principal_ritu_sharma.png',
+                  width: double.infinity,
+                  height: 270,
+                ),
+              ),
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                decoration: const BoxDecoration(
+                  color: Color(0xFFEEF4FF),
+                  borderRadius: BorderRadius.vertical(bottom: Radius.circular(14)),
+                ),
+                child: Column(
+                  children: [
+                    Text(resolvedAuthor, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: WebsiteColors.navyDark)),
+                    Text(resolvedRole, style: const TextStyle(fontSize: 12.5, color: WebsiteColors.textMuted)),
+                  ],
+                ),
+              ),
+            ],
+          );
+
+          final letterBody = Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(resolvedTitle, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w900, color: WebsiteColors.navyDark)),
+              const SizedBox(height: 6),
+              Container(width: 44, height: 3, decoration: BoxDecoration(color: WebsiteColors.primaryBlue, borderRadius: BorderRadius.circular(999))),
+              const SizedBox(height: 16),
+              WebsiteFormattedText(
+                text: resolvedBody,
+                bundle: bundle,
+                baseStyle: const TextStyle(fontSize: 14, color: WebsiteColors.textDark, height: 1.72),
+              ),
+              const SizedBox(height: 20),
+              if (signatureUrl.isNotEmpty)
+                WebsiteMediaImage(url: signatureUrl, width: 140, height: 46, fit: BoxFit.contain),
+              const SizedBox(height: 4),
+              Text(resolvedAuthor, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800, color: WebsiteColors.navyDark)),
+              Text(resolvedRole, style: const TextStyle(fontSize: 12.5, color: WebsiteColors.textMuted)),
+            ],
+          );
+
+          if (maxW >= 600) {
+            return Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                SizedBox(width: 225, child: photoCard),
+                const SizedBox(width: 24),
+                Expanded(child: letterBody),
+              ],
+            );
+          }
+          return Column(children: [photoCard, const SizedBox(height: 18), letterBody]);
+        },
+      ),
+    );
 
     return InstituteSubpageFrame(
       slug: 'about/principal-message',
@@ -388,69 +490,8 @@ class InstitutePrincipalMessageScreen extends ConsumerWidget {
         WebsiteBreadcrumbItem("Principal's Message"),
       ],
       sidebarGroupLabel: 'About Us',
-      child: _WhiteCard(
-        child: Builder(
-          builder: (context) {
-            final maxW = WebsiteAvailableWidth.of(context);
-            final photoCard = Column(
-              children: [
-                ClipRRect(
-                  borderRadius: const BorderRadius.vertical(top: Radius.circular(14)),
-                  child: WebsiteMediaImage(
-                    url: (msg['image_url'] ?? '/api/v1/public/media-asset/principal_ritu_sharma.png').toString(),
-                    fallbackAsset: 'principal_ritu_sharma.png',
-                    width: double.infinity,
-                    height: 270,
-                  ),
-                ),
-                Container(
-                  width: double.infinity,
-                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-                  decoration: const BoxDecoration(
-                    color: Color(0xFFEEF4FF),
-                    borderRadius: BorderRadius.vertical(bottom: Radius.circular(14)),
-                  ),
-                  child: Column(
-                    children: [
-                      Text((msg['author_name'] ?? 'Ms. Ritu Sharma').toString(), style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: WebsiteColors.navyDark)),
-                      Text((msg['subtitle'] ?? 'Principal').toString(), style: const TextStyle(fontSize: 12.5, color: WebsiteColors.textMuted)),
-                    ],
-                  ),
-                ),
-              ],
-            );
-
-            final letterBody = Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text((msg['title'] ?? 'Message from the Principal').toString(), style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w900, color: WebsiteColors.navyDark)),
-                const SizedBox(height: 6),
-                Container(width: 44, height: 3, decoration: BoxDecoration(color: WebsiteColors.primaryBlue, borderRadius: BorderRadius.circular(999))),
-                const SizedBox(height: 16),
-                Text((msg['body_md'] ?? '').toString().replaceAll(r'\n', '\n'), style: const TextStyle(fontSize: 14, color: WebsiteColors.textDark, height: 1.72)),
-                const SizedBox(height: 20),
-                if ((meta['signature_url'] ?? '').toString().isNotEmpty)
-                  WebsiteMediaImage(url: meta['signature_url'].toString(), width: 140, height: 46, fit: BoxFit.contain),
-                const SizedBox(height: 4),
-                Text((msg['author_name'] ?? 'Ms. Ritu Sharma').toString(), style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800, color: WebsiteColors.navyDark)),
-                Text((msg['subtitle'] ?? 'Principal').toString(), style: const TextStyle(fontSize: 12.5, color: WebsiteColors.textMuted)),
-              ],
-            );
-
-            if (maxW >= 600) {
-              return Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  SizedBox(width: 225, child: photoCard),
-                  const SizedBox(width: 24),
-                  Expanded(child: letterBody),
-                ],
-              );
-            }
-            return Column(children: [photoCard, const SizedBox(height: 18), letterBody]);
-          },
-        ),
-      ),
+      sectionBuilders: {'principal_message_view': (_) => messageCard},
+      child: messageCard,
     );
   }
 }
@@ -521,7 +562,10 @@ class InstituteLeadershipScreen extends ConsumerWidget {
                               child: Text((l['subtitle'] ?? '').toString(), style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: WebsiteColors.primaryBlue)),
                             ),
                             const SizedBox(height: 6),
-                            Text((l['summary'] ?? '').toString(), style: const TextStyle(fontSize: 12, color: WebsiteColors.textMuted, height: 1.4)),
+                            WebsiteFormattedText(
+                              text: (l['summary'] ?? '').toString(),
+                              baseStyle: const TextStyle(fontSize: 12, color: WebsiteColors.textMuted, height: 1.4),
+                            ),
                           ],
                         ),
                       ),
@@ -1128,7 +1172,10 @@ class _InstitutePoliciesScreenState extends ConsumerState<InstitutePoliciesScree
                                         children: [
                                           Text((p['title'] ?? '').toString(), style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800, color: WebsiteColors.navyDark)),
                                           const SizedBox(height: 2),
-                                          Text((p['summary'] ?? '').toString(), style: const TextStyle(fontSize: 12.5, color: WebsiteColors.textMuted)),
+                                          WebsiteFormattedText(
+                                            text: (p['summary'] ?? '').toString(),
+                                            baseStyle: const TextStyle(fontSize: 12.5, color: WebsiteColors.textMuted),
+                                          ),
                                         ],
                                       ),
                                     ),
@@ -1159,7 +1206,10 @@ class _InstitutePoliciesScreenState extends ConsumerState<InstitutePoliciesScree
                                       ],
                                     ),
                                     const SizedBox(height: 6),
-                                    Text((p['summary'] ?? '').toString(), style: const TextStyle(fontSize: 12.5, color: WebsiteColors.textMuted)),
+                                    WebsiteFormattedText(
+                                      text: (p['summary'] ?? '').toString(),
+                                      baseStyle: const TextStyle(fontSize: 12.5, color: WebsiteColors.textMuted),
+                                    ),
                                     const SizedBox(height: 10),
                                     btn,
                                   ],

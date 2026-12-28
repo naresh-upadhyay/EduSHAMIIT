@@ -83,6 +83,43 @@ def _sanitize_section_config(section_type: str, cfg: Any) -> Any:
     return out
 
 
+def _localize_text_tokens(val: str, ctx_map: Dict[str, str]) -> str:
+    if not val or ("{" not in val and "greenwood" not in val.lower()):
+        return val
+    res = val
+    adm_email = ctx_map.get("admissions_email") or ctx_map.get("email") or ""
+    gen_email = ctx_map.get("email") or ""
+    web_domain = ctx_map.get("website") or ""
+    if adm_email:
+        res = re.sub(r"admissions@greenwoodschool\.edu\.in", adm_email, res, flags=re.IGNORECASE)
+    if gen_email:
+        res = re.sub(r"[A-Za-z0-9._+-]+@greenwoodschool\.edu\.in", gen_email, res, flags=re.IGNORECASE)
+    if web_domain:
+        res = re.sub(r"greenwoodschool\.edu\.in", web_domain, res, flags=re.IGNORECASE)
+    for k, v in ctx_map.items():
+        if v is None:
+            continue
+        res = res.replace(f"{{{{{k}}}}}", str(v))
+        res = res.replace(f"{{{k}}}", str(v))
+    inst_name = ctx_map.get("institute_name") or ""
+    if inst_name and inst_name.lower() != "greenwood public school":
+        res = res.replace("Greenwood Public School", inst_name)
+        res = re.sub(r"\bGreenwood\b", inst_name, res)
+    return res
+
+
+def _localize_payload_recursive(obj: Any, ctx_map: Dict[str, str]) -> Any:
+    if not ctx_map:
+        return obj
+    if isinstance(obj, str):
+        return _localize_text_tokens(obj, ctx_map)
+    if isinstance(obj, list):
+        return [_localize_payload_recursive(item, ctx_map) for item in obj]
+    if isinstance(obj, dict):
+        return {k: _localize_payload_recursive(v, ctx_map) for k, v in obj.items()}
+    return obj
+
+
 async def resolve_public_institute(
     request: Request,
     host: Optional[str] = None,
@@ -251,6 +288,8 @@ async def get_public_institute_website(
     bundle["integrations"] = await call_sp("fn_public_get_integrations", "%s::UUID", (inst_id,)) or {}
     bundle["host"] = ctx["host"]
     bundle["active_campus_id"] = cid
+    inst_ctx = await call_sp("fn_public_institute_context", "%s::UUID, %s::UUID", (inst_id, cid)) or {}
+    bundle = _localize_payload_recursive(bundle, {str(k): str(v or "") for k, v in inst_ctx.items()})
     return {"success": True, "data": bundle}
 
 

@@ -186,9 +186,16 @@ class _InstituteNewsEventsScreenState extends ConsumerState<InstituteNewsEventsS
                               child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
-                                  Text((n['title'] ?? '').toString(), style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w800, color: WebsiteColors.navyDark)),
+                                  WebsiteFormattedText(
+                                    text: (n['title'] ?? '').toString(),
+                                    baseStyle: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w800, color: WebsiteColors.navyDark),
+                                  ),
                                   const SizedBox(height: 5),
-                                  Text((n['summary'] ?? n['body_md'] ?? '').toString(), style: const TextStyle(fontSize: 11.8, color: WebsiteColors.textMuted)),
+                                  WebsiteFormattedText(
+                                    text: (n['summary'] ?? n['body_md'] ?? '').toString(),
+                                    maxLines: 3,
+                                    baseStyle: const TextStyle(fontSize: 11.8, color: WebsiteColors.textMuted),
+                                  ),
                                 ],
                               ),
                             ),
@@ -212,7 +219,12 @@ class _InstituteNewsEventsScreenState extends ConsumerState<InstituteNewsEventsS
                   children: [
                     const Icon(Icons.campaign_rounded, color: WebsiteColors.primaryBlue),
                     const SizedBox(width: 12),
-                    Expanded(child: Text('${a['title'] ?? ''} — ${a['summary'] ?? ''}', style: const TextStyle(fontWeight: FontWeight.w600))),
+                    Expanded(
+                      child: WebsiteFormattedText(
+                        text: '${a['title'] ?? ''} — ${a['summary'] ?? ''}',
+                        baseStyle: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13.5, color: WebsiteColors.textDark),
+                      ),
+                    ),
                   ],
                 ),
               ),
@@ -226,7 +238,12 @@ class _InstituteNewsEventsScreenState extends ConsumerState<InstituteNewsEventsS
                   children: [
                     const Icon(Icons.emoji_events_rounded, color: WebsiteColors.amber),
                     const SizedBox(width: 12),
-                    Expanded(child: Text('${ch['title'] ?? ''} — ${ch['summary'] ?? ''}', style: const TextStyle(fontWeight: FontWeight.w600))),
+                    Expanded(
+                      child: WebsiteFormattedText(
+                        text: '${ch['title'] ?? ''} — ${ch['summary'] ?? ''}',
+                        baseStyle: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13.5, color: WebsiteColors.textDark),
+                      ),
+                    ),
                   ],
                 ),
               ),

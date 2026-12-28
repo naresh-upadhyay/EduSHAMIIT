@@ -877,16 +877,24 @@ class _InstituteFaqsScreenState extends ConsumerState<InstituteFaqsScreen> {
             const SizedBox(height: 14),
             for (final f in visible)
               Container(
+                key: ValueKey('faq_${f['id'] ?? f['title']}'),
                 margin: const EdgeInsets.only(bottom: 8),
                 decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(11), border: Border.all(color: WebsiteColors.border)),
                 child: ExpansionTile(
-                  title: Text((f['title'] ?? '').toString(), style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: WebsiteColors.navyDark)),
+                  key: ValueKey('faq_tile_${f['id'] ?? f['title']}'),
+                  title: WebsiteFormattedText(
+                    text: (f['title'] ?? '').toString(),
+                    baseStyle: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: WebsiteColors.navyDark),
+                  ),
                   children: [
                     Padding(
                       padding: const EdgeInsets.fromLTRB(16, 0, 16, 14),
                       child: Align(
                         alignment: Alignment.centerLeft,
-                        child: Text((f['body_md'] ?? f['summary'] ?? '').toString(), style: const TextStyle(fontSize: 13.5, color: WebsiteColors.textMuted, height: 1.55)),
+                        child: WebsiteFormattedText(
+                          text: (f['body_md'] ?? f['summary'] ?? '').toString(),
+                          baseStyle: const TextStyle(fontSize: 13.5, color: WebsiteColors.textMuted, height: 1.55),
+                        ),
                       ),
                     ),
                   ],
@@ -912,19 +920,20 @@ class _InstituteFaqsScreenState extends ConsumerState<InstituteFaqsScreen> {
                       for (int p = 1; p <= totalPages; p++)
                         Padding(
                           padding: const EdgeInsets.symmetric(horizontal: 2),
-                          child: InkWell(
-                            onTap: () => setState(() => _page = p),
-                            borderRadius: BorderRadius.circular(7),
-                            child: Container(
-                              width: 30,
-                              height: 30,
-                              alignment: Alignment.center,
-                              decoration: BoxDecoration(
-                                color: p == safePage ? WebsiteColors.primaryBlue : WebsiteColors.pageBg,
-                                borderRadius: BorderRadius.circular(7),
-                                border: Border.all(color: p == safePage ? WebsiteColors.primaryBlue : WebsiteColors.border),
+                          child: SizedBox(
+                            width: 32,
+                            height: 32,
+                            child: TextButton(
+                              onPressed: () => setState(() => _page = p),
+                              style: TextButton.styleFrom(
+                                padding: EdgeInsets.zero,
+                                minimumSize: const Size(32, 32),
+                                backgroundColor: p == safePage ? WebsiteColors.primaryBlue : WebsiteColors.pageBg,
+                                foregroundColor: p == safePage ? Colors.white : WebsiteColors.navyDark,
+                                side: BorderSide(color: p == safePage ? WebsiteColors.primaryBlue : WebsiteColors.border),
+                                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(7)),
                               ),
-                              child: Text('$p', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: p == safePage ? Colors.white : WebsiteColors.navyDark)),
+                              child: Text('$p', style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700)),
                             ),
                           ),
                         ),

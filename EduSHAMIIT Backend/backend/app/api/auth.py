@@ -822,7 +822,7 @@ async def verify_mfa_login(request: MfaVerifyRequest, raw_req: Request):
         }
     }
 )
-async def register(request: RegisterRequest, current_user: dict = Depends(get_current_user)):
+async def register(request: RegisterRequest, http_request: Request, current_user: dict = Depends(get_current_user)):
     """Register new user (restricted to authenticated institute/platform administrators)."""
     try:
         sb = get_supabase()
@@ -934,10 +934,31 @@ async def register(request: RegisterRequest, current_user: dict = Depends(get_cu
         except Exception:
             pass
 
-        return RegisterResponse(
-            success=True,
-            message="Registration successful"
-        )
+        welcome_sent = False
+        try:
+            from app.services.email_service import dispatch_dynamic_welcome_email
+            welcome_sent = await dispatch_dynamic_welcome_email(
+                scope="institute",
+                user_id=str(auth_response.user.id),
+                email=request.email,
+                full_name=request.full_name,
+                role_label=request.role,
+                user_code=generated_user_id,
+                institute_id=institute_id,
+                request_host=http_request.headers.get("host"),
+            )
+        except Exception:
+            welcome_sent = False
+
+        return {
+            "success": True,
+            "message": (
+                "Registration successful. Welcome email with password setup link sent."
+                if welcome_sent
+                else "Registration successful"
+            ),
+            "welcome_email_sent": welcome_sent,
+        }
     except HTTPException:
         raise
     except Exception as e:
@@ -3348,6 +3369,7 @@ async def _execute_bulk_import_users_logic(
     requested_institute_id: Optional[str],
     mode: str,
     caller_user: dict,
+    request_host: Optional[str] = None,
 ) -> Dict[str, Any]:
     from app.services.rbac_service import has_permission
     if not (caller_user.get("is_system_root") or has_permission(caller_user, "users.feature.bulk_import")):
@@ -3511,6 +3533,20 @@ async def _execute_bulk_import_users_logic(
                 ),
             )
             success_count += 1
+            try:
+                from app.services.email_service import dispatch_dynamic_welcome_email
+                await dispatch_dynamic_welcome_email(
+                    scope="institute",
+                    user_id=str(created_auth_id),
+                    email=u["email"],
+                    full_name=u["full_name"],
+                    role_label=u["role"],
+                    user_code=generated_user_id,
+                    institute_id=target_institute_id,
+                    request_host=request_host,
+                )
+            except Exception:
+                pass
         except Exception as e:
             # Rollback GoTrue user if profile insertion failed
             if created_auth_id:
@@ -3545,6 +3581,7 @@ async def _execute_bulk_import_users_logic(
 
 @router.post("/bulk-import/upload", summary="Bulk Import Users from CSV or Excel (.xlsx) file")
 async def bulk_import_users_file(
+    request: Request,
     file: UploadFile = File(...),
     mode: str = Form("PREVIEW"),
     role: str = Form("student"),
@@ -3561,6 +3598,7 @@ async def bulk_import_users_file(
             requested_institute_id=institute_id,
             mode=mode,
             caller_user=user,
+            request_host=request.headers.get("host"),
         )
     except ValueError as ve:
         raise HTTPException(status_code=400, detail=str(ve))
@@ -3576,6 +3614,7 @@ async def bulk_import_users_file(
 )
 async def bulk_import_users(
     request: BulkImportRequest,
+    http_request: Request,
     user=Depends(require_bulk_admin)
 ):
     try:
@@ -3586,6 +3625,7 @@ async def bulk_import_users(
             requested_institute_id=request.institute_id,
             mode=request.mode,
             caller_user=user,
+            request_host=http_request.headers.get("host"),
         )
     except HTTPException:
         raise

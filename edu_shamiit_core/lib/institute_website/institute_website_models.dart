@@ -609,10 +609,86 @@ class InstituteWebsiteBundle {
   String get displayBrandName => theme.brandName.trim().isNotEmpty ? theme.brandName : institute.name;
   String get displayTagline => theme.tagline.trim().isNotEmpty ? theme.tagline : institute.tagline;
   String get displayLogoUrl => theme.logoUrl.trim().isNotEmpty ? theme.logoUrl : institute.logoUrl;
+
+  Map<String, String> get localizationContext {
+    final brand = displayBrandName.trim().isNotEmpty ? displayBrandName.trim() : 'Institute Portal';
+    final shortName = institute.code.trim().isNotEmpty ? institute.code.trim() : brand;
+    final themeEmail = (theme.meta['contact_email'] ?? '').toString().trim();
+    final themePhone = (theme.meta['contact_phone'] ?? '').toString().trim();
+    final themeAddr = (theme.meta['address'] ?? theme.meta['contact_address'] ?? '').toString().trim();
+    final themeAdmPhone = (theme.meta['admissions_phone'] ?? '').toString().trim();
+    final themeAdmEmail = (theme.meta['admissions_email'] ?? '').toString().trim();
+    final email = themeEmail.isNotEmpty ? themeEmail : institute.email.trim();
+    final phone = themePhone.isNotEmpty ? themePhone : institute.phone.trim();
+    final addr = themeAddr.isNotEmpty ? themeAddr : institute.address.trim();
+    final siteUrl = (theme.meta['website'] ?? cmsSettings['website'] ?? '').toString().trim();
+    return {
+      'institute_name': brand,
+      'brand_name': brand,
+      'school_name': brand,
+      'short_name': shortName,
+      'institute_short_name': shortName,
+      'tagline': displayTagline.trim().isNotEmpty ? displayTagline.trim() : 'Learn · Grow · Lead',
+      'address': addr,
+      'contact_address': addr,
+      'phone': phone,
+      'contact_phone': phone,
+      'email': email,
+      'contact_email': email,
+      'admissions_phone': themeAdmPhone.isNotEmpty ? themeAdmPhone : (institute.admissionsPhone.trim().isNotEmpty ? institute.admissionsPhone.trim() : phone),
+      'admissions_email': themeAdmEmail.isNotEmpty ? themeAdmEmail : (institute.admissionsEmail.trim().isNotEmpty ? institute.admissionsEmail.trim() : email),
+      'website': siteUrl,
+      'academic_session': '2026 - 2027',
+      'session': '2026 - 2027',
+      'year': '${DateTime.now().year}',
+    };
+  }
+
+  /// Resolves all dynamic CMS template keywords (`{institute_name}`, `{email}`, etc.) cleanly.
+  String localizeText(String? raw) => localizeString(raw, localizationContext);
+
+  static String localizeString(String? raw, Map<String, String> ctx) {
+    if (raw == null || raw.isEmpty) return '';
+    var out = raw;
+    if (out.contains('{') || out.toLowerCase().contains('greenwood')) {
+      final admEmail = (ctx['admissions_email'] ?? ctx['email'] ?? '').trim();
+      final genEmail = (ctx['email'] ?? '').trim();
+      final webDom = (ctx['website'] ?? '').trim();
+      if (admEmail.isNotEmpty) {
+        out = out.replaceAll(RegExp(r'admissions@greenwoodschool\.edu\.in', caseSensitive: false), admEmail);
+      }
+      if (genEmail.isNotEmpty) {
+        out = out.replaceAll(RegExp(r'[A-Za-z0-9._+-]+@greenwoodschool\.edu\.in', caseSensitive: false), genEmail);
+      }
+      if (webDom.isNotEmpty) {
+        out = out.replaceAll(RegExp(r'greenwoodschool\.edu\.in', caseSensitive: false), webDom);
+      }
+      ctx.forEach((k, v) {
+        out = out.replaceAll('{{$k}}', v);
+        out = out.replaceAll('{$k}', v);
+      });
+      final inst = (ctx['institute_name'] ?? '').trim();
+      if (inst.isNotEmpty && inst.toLowerCase() != 'greenwood public school') {
+        out = out.replaceAll('Greenwood Public School', inst);
+        out = out.replaceAll(RegExp(r'\bGreenwood\b'), inst);
+      }
+    }
+    return out;
+  }
+
+  static dynamic localizeDynamicJson(dynamic val, Map<String, String> ctx) {
+    if (val is String) return localizeString(val, ctx);
+    if (val is List) return val.map((e) => localizeDynamicJson(e, ctx)).toList();
+    if (val is Map) {
+      return val.map((k, v) => MapEntry(k.toString(), localizeDynamicJson(v, ctx)));
+    }
+    return val;
+  }
+
   String get effectiveTabTitle {
-    final seoTitle = (homepageMeta['seo_title'] ?? '').toString().trim();
+    final seoTitle = localizeText((homepageMeta['seo_title'] ?? '').toString().trim());
     if (seoTitle.isNotEmpty) return seoTitle;
-    if (theme.browserTabTitle.trim().isNotEmpty) return theme.browserTabTitle.trim();
+    if (theme.browserTabTitle.trim().isNotEmpty) return localizeText(theme.browserTabTitle.trim());
     if (displayBrandName.trim().isNotEmpty) return displayBrandName.trim();
     return 'Public Portal';
   }
@@ -647,20 +723,27 @@ class InstituteWebsiteBundle {
     final theme = InstituteThemeConfig.fromJson(
       json['theme'] is Map ? Map<String, dynamic>.from(json['theme'] as Map) : const {},
     );
+    final baseForCtx = InstituteWebsiteBundle(institute: inst, theme: theme);
+    final lctx = baseForCtx.localizationContext;
     final campuses = (json['campuses'] as List? ?? const [])
         .whereType<Map>()
         .map((e) => InstituteCampus.fromJson(Map<String, dynamic>.from(e)))
         .toList();
-    final nav = WebsiteNavItem.buildTree(json['navigation'] as List? ?? const []);
-    final footerNav = WebsiteNavItem.buildTree(json['footer_navigation'] as List? ?? const []);
-    final homepage = json['homepage'] is Map ? Map<String, dynamic>.from(json['homepage'] as Map) : const <String, dynamic>{};
+    final nav = WebsiteNavItem.buildTree(
+      (localizeDynamicJson(json['navigation'] as List? ?? const [], lctx) as List?) ?? const [],
+    );
+    final footerNav = WebsiteNavItem.buildTree(
+      (localizeDynamicJson(json['footer_navigation'] as List? ?? const [], lctx) as List?) ?? const [],
+    );
+    final rawHp = json['homepage'] is Map ? Map<String, dynamic>.from(json['homepage'] as Map) : const <String, dynamic>{};
+    final homepage = (localizeDynamicJson(rawHp, lctx) as Map?)?.cast<String, dynamic>() ?? rawHp;
     final sections = (homepage['sections'] as List? ?? const [])
         .whereType<Map>()
         .map((e) => WebsitePageSection.fromJson(Map<String, dynamic>.from(e)))
         .toList();
 
     final pagesMetaMap = <String, InstitutePageMeta>{};
-    final rawPagesMeta = json['pages_meta'];
+    final rawPagesMeta = localizeDynamicJson(json['pages_meta'], lctx);
     if (rawPagesMeta is List) {
       for (final item in rawPagesMeta.whereType<Map>()) {
         final m = Map<String, dynamic>.from(item);
@@ -682,12 +765,16 @@ class InstituteWebsiteBundle {
 
     final parsedMenus = <String, List<Map<String, dynamic>>>{};
     if (json['menus'] is Map) {
-      (json['menus'] as Map).forEach((k, v) {
+      (localizeDynamicJson(json['menus'], lctx) as Map).forEach((k, v) {
         if (v is List) {
           parsedMenus[k.toString()] = v.whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList();
         }
       });
     }
+
+    final rawFeeds = json['feeds'] is Map ? Map<String, dynamic>.from(json['feeds'] as Map) : const <String, dynamic>{};
+    final locFeedsObj = localizeDynamicJson(rawFeeds, lctx);
+    final localizedFeeds = locFeedsObj is Map ? Map<String, dynamic>.from(locFeedsObj) : rawFeeds;
 
     return InstituteWebsiteBundle(
       institute: inst,
@@ -698,7 +785,7 @@ class InstituteWebsiteBundle {
       homepageSections: sections,
       homepageMeta: homepage,
       pagesMeta: pagesMetaMap,
-      feeds: json['feeds'] is Map ? Map<String, dynamic>.from(json['feeds'] as Map) : const {},
+      feeds: localizedFeeds,
       menus: parsedMenus,
       cmsSettings: json['cms_settings'] is Map ? Map<String, dynamic>.from(json['cms_settings'] as Map) : const {},
       activeCampusId: json['active_campus_id']?.toString(),

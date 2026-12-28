@@ -506,10 +506,14 @@ class MessagingNotifier extends StateNotifier<MessagingState> {
 
   Future<List<Map<String, dynamic>>> searchUsers(String query) async {
     try {
-      final response = await _apiService.get('/users/search?q=$query');
+      final response = await _apiService.get('/users/search?q=${Uri.encodeQueryComponent(query)}');
       final data = response.containsKey('data') ? response['data'] : response;
-      final users = data['users'] as List? ?? [];
-      return List<Map<String, dynamic>>.from(users);
+      final List<dynamic> users = data is List
+          ? data
+          : (data is Map
+              ? (data['users'] as List? ?? data['items'] as List? ?? const [])
+              : const []);
+      return users.whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList();
     } catch (e) {
       return [];
     }
@@ -519,8 +523,12 @@ class MessagingNotifier extends StateNotifier<MessagingState> {
     try {
       final response = await _apiService.get('/groups');
       final data = response.containsKey('data') ? response['data'] : response;
-      final groups = data['groups'] as List? ?? [];
-      return List<Map<String, dynamic>>.from(groups);
+      final List<dynamic> groups = data is List
+          ? data
+          : (data is Map
+              ? (data['groups'] as List? ?? data['items'] as List? ?? const [])
+              : const []);
+      return groups.whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList();
     } catch (e) {
       return [];
     }

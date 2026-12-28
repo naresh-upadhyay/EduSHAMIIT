@@ -478,7 +478,7 @@ Future<bool> showPageSeoStudioDialog(
                                       'change_note': 'Updated via Page SEO Studio (Score ${eval.score}/100)',
                                     },
                                   );
-                                  ref.invalidate(instituteWebsiteProvider);
+                                  invalidateAllPublicWebsiteProviders(ref, (page['slug'] ?? '').toString());
                                   if (ctx.mounted) Navigator.pop(ctx, true);
                                 } catch (e) {
                                   if (ctx.mounted) {

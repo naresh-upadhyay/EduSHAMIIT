@@ -3122,6 +3122,196 @@ class EmailService:
 </html>"""
         return self._send_email(to_email, subject, html_content)
 
+    def send_welcome_setup_email(
+        self,
+        *,
+        to_email: str,
+        full_name: str,
+        org_name: str,
+        role_label: str,
+        user_code: str = "",
+        login_url: str = "",
+        reset_password_url: str = "",
+        setup_otp: str = "",
+        brand_color: str = "#1D63DC",
+        logo_url: str = "",
+        support_email: str = "",
+        support_phone: str = "",
+        tagline: str = "",
+        org_type: str = "institute",
+        expires_hours: int = 72,
+    ) -> bool:
+        """Send dynamic brand-customized Welcome & Password Setup email for new Institute/Partner/Platform users."""
+        safe_name = _html.escape(full_name or "there")
+        safe_org = _html.escape(org_name or "EduSHAMIIT")
+        safe_role = _html.escape((role_label or "User").replace("_", " ").title())
+        safe_email = _html.escape(to_email)
+        safe_code = _html.escape(user_code or "")
+        safe_tagline = _html.escape(tagline or "")
+        safe_color = brand_color if re.match(r"^#[0-9A-Fa-f]{6}$", (brand_color or "").strip()) else "#1D63DC"
+
+        encoded_email = urllib.parse.quote(to_email.strip().lower())
+        encoded_otp = urllib.parse.quote((setup_otp or "").strip())
+        base_reset = reset_password_url or self._get_central_login_url("/reset-password")
+        setup_link = f"{base_reset}?email={encoded_email}&otp={encoded_otp}" if setup_otp else base_reset
+        sign_in_link = login_url or self._get_central_login_url("/login")
+
+        org_descriptor = {
+            "institute": "Institute Portal",
+            "partner": "Partner Control Plane",
+            "platform": "Platform Administration Console",
+        }.get((org_type or "").lower(), "Portal")
+
+        logo_block = (
+            f'<img src="{_html.escape(logo_url)}" alt="{safe_org}" '
+            f'style="max-height:44px;max-width:180px;object-fit:contain;margin-bottom:10px;border-radius:6px;background:#ffffff;padding:4px;" /><br/>'
+            if (logo_url or "").startswith(("http://", "https://"))
+            else ""
+        )
+        code_row = (
+            f'<tr><td style="padding:6px 0;color:#64748B;font-size:13px;">User ID</td>'
+            f'<td style="padding:6px 0;color:#0F172A;font-size:13px;font-weight:700;text-align:right;">{safe_code}</td></tr>'
+            if safe_code else ""
+        )
+        support_line = ""
+        if support_email or support_phone:
+            parts = [p for p in [_html.escape(support_email), _html.escape(support_phone)] if p]
+            support_line = f'<p style="margin:6px 0 0 0;font-size:12px;color:#64748B;">Need assistance? Contact {" • ".join(parts)}</p>'
+
+        html_content = f"""<!DOCTYPE html>
+<html>
+<head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"></head>
+<body style="margin:0;padding:24px;background-color:#F1F5F9;font-family:'Segoe UI',Roboto,Arial,sans-serif;">
+  <table role="presentation" width="100%" cellspacing="0" cellpadding="0">
+    <tr>
+      <td align="center">
+        <table role="presentation" width="600" cellspacing="0" cellpadding="0" style="max-width:600px;width:100%;background:#FFFFFF;border-radius:14px;overflow:hidden;border:1px solid #E2E8F0;box-shadow:0 4px 16px rgba(15,23,42,0.06);">
+          <tr>
+            <td style="background:{safe_color};padding:26px 32px;text-align:center;color:#FFFFFF;">
+              {logo_block}
+              <h1 style="margin:0;font-size:22px;font-weight:700;letter-spacing:-0.2px;">Welcome to {safe_org}</h1>
+              {f'<p style="margin:6px 0 0 0;font-size:12.5px;opacity:0.9;">{safe_tagline}</p>' if safe_tagline else ''}
+            </td>
+          </tr>
+          <tr>
+            <td style="padding:30px 32px;color:#1E293B;">
+              <p style="margin:0 0 14px 0;font-size:16px;font-weight:700;">Hello {safe_name},</p>
+              <p style="margin:0 0 18px 0;font-size:14.5px;line-height:1.65;color:#475569;">
+                Your account has been created for the <strong>{safe_org}</strong> {org_descriptor}. Before signing in for the first time, please set your own personal password using the button or verification code below.
+              </p>
+              <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background:#F8FAFC;border:1px solid #E2E8F0;border-radius:10px;padding:16px 20px;margin:18px 0;">
+                <tr><td style="padding:6px 0;color:#64748B;font-size:13px;">Organization</td><td style="padding:6px 0;color:#0F172A;font-size:13px;font-weight:700;text-align:right;">{safe_org}</td></tr>
+                <tr><td style="padding:6px 0;color:#64748B;font-size:13px;">Role</td><td style="padding:6px 0;color:#0F172A;font-size:13px;font-weight:700;text-align:right;">{safe_role}</td></tr>
+                {code_row}
+                <tr><td style="padding:6px 0;color:#64748B;font-size:13px;">Login Email</td><td style="padding:6px 0;color:#0F172A;font-size:13px;font-weight:700;text-align:right;">{safe_email}</td></tr>
+                <tr><td style="padding:6px 0;color:#64748B;font-size:13px;">Login Portal</td><td style="padding:6px 0;font-size:13px;text-align:right;"><a href="{_html.escape(sign_in_link)}" style="color:{safe_color};font-weight:600;text-decoration:none;">{_html.escape(sign_in_link)}</a></td></tr>
+              </table>
+              {f'''<div style="background:#EEF4FF;border:1.5px dashed {safe_color};border-radius:10px;padding:16px;text-align:center;margin:20px 0;">
+                <div style="font-size:11.5px;text-transform:uppercase;letter-spacing:1px;color:#475569;font-weight:700;margin-bottom:6px;">Password Setup Verification Code</div>
+                <div style="font-size:28px;font-weight:800;letter-spacing:6px;color:#0F172A;font-family:'Courier New',monospace;">{_html.escape(setup_otp)}</div>
+                <div style="font-size:12px;color:#64748B;margin-top:6px;">Valid for {int(expires_hours)} hours</div>
+              </div>''' if setup_otp else ''}
+              <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="margin:24px 0 18px 0;">
+                <tr>
+                  <td align="center">
+                    <a href="{_html.escape(setup_link)}" target="_blank" style="display:inline-block;background:{safe_color};color:#FFFFFF;font-size:14.5px;font-weight:700;text-decoration:none;padding:13px 30px;border-radius:8px;">
+                      Set Your Password &amp; Sign In &rarr;
+                    </a>
+                  </td>
+                </tr>
+              </table>
+              <p style="margin:0;font-size:12.5px;line-height:1.55;color:#64748B;">
+                If the button does not work, copy this link into your browser:<br/>
+                <span style="color:#334155;word-break:break-all;">{_html.escape(setup_link)}</span>
+              </p>
+            </td>
+          </tr>
+          <tr>
+            <td style="background:#F8FAFC;border-top:1px solid #E2E8F0;padding:18px 32px;text-align:center;">
+              <p style="margin:0;font-size:12px;color:#64748B;">&copy; {datetime.now().year} {safe_org}. All rights reserved.</p>
+              {support_line}
+            </td>
+          </tr>
+        </table>
+      </td>
+    </tr>
+  </table>
+</body>
+</html>"""
+        subject = f"Welcome to {org_name} — Set Up Your Password & Account"
+        return self._send_email(to_email, subject, html_content)
+
+
+async def dispatch_dynamic_welcome_email(
+    *,
+    scope: str,
+    user_id: str,
+    email: str,
+    full_name: str,
+    role_label: str,
+    user_code: str = "",
+    institute_id: Optional[str] = None,
+    partner_id: Optional[str] = None,
+    request_host: Optional[str] = None,
+) -> bool:
+    """Resolve org context + 72h setup OTP via DB SPs and dispatch dynamic Welcome Email."""
+    import asyncio
+    import secrets
+    from app.services.db_pool import call_sp
+
+    clean_email = (email or "").strip().lower()
+    if not clean_email or "@" not in clean_email:
+        return False
+    try:
+        ctx = await call_sp(
+            "fn_welcome_email_context",
+            "%s, %s::UUID, %s::UUID, %s",
+            (scope, institute_id or None, partner_id or None, request_host or None),
+        ) or {}
+        otp = f"{secrets.randbelow(900000) + 100000:06d}"
+        otp_res = await call_sp(
+            "fn_issue_welcome_password_setup_otp",
+            "%s, %s::UUID, %s, %s::UUID, %s, %s::INT",
+            (
+                "institute" if scope == "institute" else "platform",
+                str(user_id),
+                clean_email,
+                institute_id or None,
+                otp,
+                72,
+            ),
+        ) or {}
+        final_otp = str(otp_res.get("otp") or otp) if otp_res.get("success") else ""
+
+        svc = get_email_service()
+        token = smtp_scope_ctx.set("admin" if scope == "institute" else "platform")
+        try:
+            sent = await asyncio.to_thread(
+                svc.send_welcome_setup_email,
+                to_email=clean_email,
+                full_name=full_name,
+                org_name=str(ctx.get("org_name") or "EduSHAMIIT"),
+                role_label=role_label,
+                user_code=user_code,
+                login_url=str(ctx.get("login_url") or ""),
+                reset_password_url=str(ctx.get("reset_password_url") or ""),
+                setup_otp=final_otp,
+                brand_color=str(ctx.get("brand_color") or "#1D63DC"),
+                logo_url=str(ctx.get("logo_url") or ""),
+                support_email=str(ctx.get("support_email") or ""),
+                support_phone=str(ctx.get("support_phone") or ""),
+                tagline=str(ctx.get("tagline") or ""),
+                org_type=str(ctx.get("org_type") or scope),
+                expires_hours=int(otp_res.get("expires_hours") or 72),
+            )
+        finally:
+            smtp_scope_ctx.reset(token)
+        if not sent:
+            logger.warning("[welcome_email] Delivery skipped/failed for %s (scope=%s)", clean_email, scope)
+        return bool(sent)
+    except Exception as exc:
+        logger.warning("[welcome_email] Failed for %s: %s", clean_email, exc)
+        return False
 
 
 _email_service: Optional[EmailService] = None
