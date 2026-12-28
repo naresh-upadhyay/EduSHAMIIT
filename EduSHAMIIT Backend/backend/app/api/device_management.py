@@ -4071,7 +4071,7 @@ async def get_locations_hierarchy(
         rows = await exec_sql("SELECT fn_get_locations_hierarchy(%s::UUID) AS result;", (sid,))
         if rows and rows[0].get("result"):
             return rows[0]["result"]
-        return {"success": True, "tree": {"id": sid, "name": "Greenwood High Institute", "type": "campus", "total_buildings": 0, "children": []}}
+        return {"success": True, "tree": {"id": sid, "name": "Institute Campus", "type": "campus", "total_buildings": 0, "children": []}}
     except Exception as e:
         logger.error(f"[Locations Hierarchy Error]: {e}")
         raise HTTPException(status_code=500, detail=str(e))

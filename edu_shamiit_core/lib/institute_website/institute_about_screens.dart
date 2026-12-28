@@ -42,12 +42,19 @@ class InstituteAboutOverviewScreen extends ConsumerWidget {
     final milestones = ref.watch(instituteContentProvider('timeline')).valueOrNull ?? const [];
     final bundle = ref.watch(instituteWebsiteProvider).valueOrNull;
     final meta = pageMeta?.metadata ?? const {};
+    final primarySec = pageMeta?.sections.where((s) => s.sectionType == 'about_overview').firstOrNull;
+    final secCfg = primarySec?.config ?? const <String, dynamic>{};
 
-    final kpis = (meta['kpis'] as List? ?? const []).whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList();
-    final mission = (meta['mission'] as List? ?? const []).map((e) => e.toString()).toList();
-    final values = (meta['values'] as List? ?? const []).map((e) => e.toString()).toList();
+    final kpis = (secCfg['kpis'] as List? ?? meta['kpis'] as List? ?? const []).whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList();
+    final mission = (secCfg['mission'] as List? ?? meta['mission'] as List? ?? const []).map((e) => e.toString()).toList();
+    final values = (secCfg['values'] as List? ?? meta['values'] as List? ?? const []).map((e) => e.toString()).toList();
     final primary = bundle?.theme.primary ?? WebsiteColors.primaryBlue;
     final primaryDark = bundle?.theme.primaryDark ?? WebsiteColors.navyDark;
+    final introTitle = (secCfg['title'] ?? meta['intro_title'] ?? (bundle?.displayBrandName.isNotEmpty == true ? 'About ${bundle!.displayBrandName}' : 'About Our School')).toString();
+    final introBody = (secCfg['body'] ?? secCfg['description'] ?? meta['intro_body'] ?? '').toString();
+    final introImage = (secCfg['image_url'] ?? meta['intro_image'] ?? '/api/v1/public/media-asset/about_students_globe.png').toString();
+    final tlHeading = (secCfg['timeline_heading'] ?? 'Our Journey').toString();
+    final tlSub = (secCfg['timeline_subtitle'] ?? 'A legacy of learning, growth and continuous evolution.').toString();
 
     return InstituteSubpageFrame(
       slug: 'about',
@@ -73,21 +80,22 @@ class InstituteAboutOverviewScreen extends ConsumerWidget {
                         child: Icon(Icons.flag_rounded, color: primary, size: 19),
                       ),
                       const SizedBox(width: 10),
-                      const Expanded(
+                      Expanded(
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Text('Our Journey', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800, color: WebsiteColors.navyDark)),
-                            Text('A legacy of learning, growth and continuous evolution.', style: TextStyle(fontSize: 12.5, color: WebsiteColors.textMuted)),
+                            Text(tlHeading, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800, color: WebsiteColors.navyDark)),
+                            Text(tlSub, style: const TextStyle(fontSize: 12.5, color: WebsiteColors.textMuted)),
                           ],
                         ),
                       ),
                     ],
                   ),
                   const SizedBox(height: 18),
-                  LayoutBuilder(
-                    builder: (context, c) {
-                      if (c.maxWidth < 680) {
+                  Builder(
+                    builder: (context) {
+                      final maxW = WebsiteAvailableWidth.of(context);
+                      if (maxW < 680) {
                         return Column(
                           children: milestones
                               .map((m) => ListTile(
@@ -159,18 +167,19 @@ class InstituteAboutOverviewScreen extends ConsumerWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                LayoutBuilder(
-                  builder: (context, c) {
+                Builder(
+                  builder: (context) {
+                    final maxW = WebsiteAvailableWidth.of(context);
                     final textPart = Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          (meta['intro_title'] ?? 'About Greenwood Public School').toString(),
+                          introTitle,
                           style: TextStyle(fontSize: 22, fontWeight: FontWeight.w900, color: primaryDark),
                         ),
                         const SizedBox(height: 10),
                         Text(
-                          (meta['intro_body'] ?? '').toString(),
+                          introBody,
                           style: const TextStyle(fontSize: 14, color: WebsiteColors.textDark, height: 1.65),
                         ),
                       ],
@@ -178,12 +187,12 @@ class InstituteAboutOverviewScreen extends ConsumerWidget {
                     final imgPart = ClipRRect(
                       borderRadius: BorderRadius.circular(12),
                       child: WebsiteMediaImage(
-                        url: (meta['intro_image'] ?? '/api/v1/public/media-asset/about_students_globe.png').toString(),
+                        url: introImage,
                         height: 185,
                         width: double.infinity,
                       ),
                     );
-                    if (c.maxWidth >= 560) {
+                    if (maxW >= 560) {
                       return Row(
                         crossAxisAlignment: CrossAxisAlignment.center,
                         children: [
@@ -246,8 +255,9 @@ class InstituteAboutOverviewScreen extends ConsumerWidget {
             ),
           ),
           const SizedBox(height: 16),
-          LayoutBuilder(
-            builder: (context, c) {
+          Builder(
+            builder: (context) {
+              final maxW = WebsiteAvailableWidth.of(context);
               final visionBox = _WhiteCard(
                 color: const Color(0xFFF3F7FF),
                 child: Column(
@@ -337,18 +347,16 @@ class InstituteAboutOverviewScreen extends ConsumerWidget {
                 ),
               );
 
-              if (c.maxWidth >= 660) {
-                return IntrinsicHeight(
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      Expanded(flex: 3, child: visionBox),
-                      const SizedBox(width: 12),
-                      Expanded(flex: 4, child: missionBox),
-                      const SizedBox(width: 12),
-                      Expanded(flex: 3, child: valuesBox),
-                    ],
-                  ),
+              if (maxW >= 660) {
+                return Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Expanded(flex: 3, child: visionBox),
+                    const SizedBox(width: 12),
+                    Expanded(flex: 4, child: missionBox),
+                    const SizedBox(width: 12),
+                    Expanded(flex: 3, child: valuesBox),
+                  ],
                 );
               }
               return Column(children: [visionBox, const SizedBox(height: 12), missionBox, const SizedBox(height: 12), valuesBox]);
@@ -381,8 +389,9 @@ class InstitutePrincipalMessageScreen extends ConsumerWidget {
       ],
       sidebarGroupLabel: 'About Us',
       child: _WhiteCard(
-        child: LayoutBuilder(
-          builder: (context, c) {
+        child: Builder(
+          builder: (context) {
+            final maxW = WebsiteAvailableWidth.of(context);
             final photoCard = Column(
               children: [
                 ClipRRect(
@@ -428,7 +437,7 @@ class InstitutePrincipalMessageScreen extends ConsumerWidget {
               ],
             );
 
-            if (c.maxWidth >= 600) {
+            if (maxW >= 600) {
               return Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -621,8 +630,8 @@ class InstituteLeadershipScreen extends ConsumerWidget {
           if ((meta['governance_philosophy'] ?? '').toString().isNotEmpty)
             _WhiteCard(
               color: const Color(0xFFF3F7FF),
-              child: LayoutBuilder(
-                builder: (_, c) => c.maxWidth >= 560
+              child: Builder(
+                builder: (context) => WebsiteAvailableWidth.of(context) >= 560
                     ? Row(
                         children: [
                           const Icon(Icons.info_outline_rounded, color: WebsiteColors.primaryBlue, size: 22),
@@ -656,6 +665,8 @@ class InstituteJourneyScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final milestones = ref.watch(instituteContentProvider('timeline')).valueOrNull ?? const [];
     final pageMeta = ref.watch(institutePageDetailProvider('about/journey')).valueOrNull;
+    final bundle = ref.watch(instituteWebsiteProvider).valueOrNull;
+    final instName = (bundle?.institute.name.trim().isNotEmpty ?? false) ? bundle!.institute.name : 'Our School';
     final meta = pageMeta?.metadata ?? const {};
 
     return InstituteSubpageFrame(
@@ -671,13 +682,14 @@ class InstituteJourneyScreen extends ConsumerWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text((meta['intro_title'] ?? 'The Greenwood Journey').toString(), style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w900, color: WebsiteColors.navyDark)),
+          Text((meta['intro_title'] ?? 'The $instName Journey').toString(), style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w900, color: WebsiteColors.navyDark)),
           const SizedBox(height: 8),
           Text((meta['intro_body'] ?? '').toString(), style: const TextStyle(fontSize: 14, color: WebsiteColors.textMuted, height: 1.6)),
           const SizedBox(height: 18),
-          LayoutBuilder(
-            builder: (context, c) {
-              if (c.maxWidth < 740) {
+          Builder(
+            builder: (context) {
+              final maxW = WebsiteAvailableWidth.of(context);
+              if (maxW < 740) {
                 return Column(
                   children: milestones
                       .map((m) => Padding(
@@ -767,11 +779,12 @@ class InstituteJourneyScreen extends ConsumerWidget {
                   ],
                 ),
                 const SizedBox(height: 14),
-                LayoutBuilder(
-                  builder: (context, c) {
+                Builder(
+                  builder: (context) {
+                    final maxW = WebsiteAvailableWidth.of(context);
                     final thenCard = _thenNowTile((meta['then_label'] ?? '2000 – Our First Campus').toString(), (meta['then_image'] ?? '/api/v1/public/media-asset/home_about_campus.png').toString());
                     final nowCard = _thenNowTile((meta['now_label'] ?? '2025 – Our Campus Today').toString(), (meta['now_image'] ?? '/api/v1/public/media-asset/home_hero_students.png').toString());
-                    if (c.maxWidth >= 560) {
+                    if (maxW >= 560) {
                       return Row(
                         children: [
                           Expanded(child: thenCard),
@@ -883,8 +896,9 @@ class InstituteAccreditationsScreen extends ConsumerWidget {
                   ),
                   const Divider(height: 22, color: WebsiteColors.border),
                   for (final af in affiliations)
-                    LayoutBuilder(
-                      builder: (context, c) {
+                    Builder(
+                      builder: (context) {
+                        final maxW = WebsiteAvailableWidth.of(context);
                         final badge = af['metadata'] is Map ? (af['metadata']['badge'] ?? 'CBSE Affiliated School').toString() : 'Affiliated';
                         final leftSeal = Row(
                           children: [
@@ -921,7 +935,7 @@ class InstituteAccreditationsScreen extends ConsumerWidget {
                             Text((af['summary'] ?? '').toString(), style: const TextStyle(fontSize: 12.5, color: WebsiteColors.textMuted, height: 1.45)),
                           ],
                         );
-                        if (c.maxWidth >= 540) {
+                        if (maxW >= 540) {
                           return Row(
                             children: [
                               Expanded(flex: 6, child: leftSeal),
@@ -1005,6 +1019,10 @@ class _InstitutePoliciesScreenState extends ConsumerState<InstitutePoliciesScree
 
   @override
   Widget build(BuildContext context) {
+    final pageMeta = ref.watch(institutePageDetailProvider('about/policies')).valueOrNull;
+    final primarySec = pageMeta?.sections.where((s) => s.sectionType == 'policies_directory').firstOrNull;
+    final dirHeading = (primarySec?.title.isNotEmpty == true) ? primarySec!.title : 'School Policies';
+    final dirSubtitle = (primarySec?.config['subtitle'] ?? primarySec?.subtitle ?? 'Our policies ensure a safe, inclusive, and high-quality learning environment.').toString();
     final policies = ref.watch(instituteContentProvider('policy')).valueOrNull ?? const [];
     final directoryGroups = policies.where((p) {
       final m = p['metadata'] is Map ? p['metadata'] as Map : const {};
@@ -1030,11 +1048,11 @@ class _InstitutePoliciesScreenState extends ConsumerState<InstitutePoliciesScree
             spacing: 12,
             runSpacing: 10,
             children: [
-              const Column(
+              Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text('School Policies', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w900, color: WebsiteColors.navyDark)),
-                  Text('Our policies ensure a safe, inclusive, and high-quality learning environment.', style: TextStyle(fontSize: 13.5, color: WebsiteColors.textMuted)),
+                  Text(dirHeading, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w900, color: WebsiteColors.navyDark)),
+                  Text(dirSubtitle, style: const TextStyle(fontSize: 13.5, color: WebsiteColors.textMuted)),
                 ],
               ),
               SegmentedButton<bool>(
@@ -1074,12 +1092,13 @@ class _InstitutePoliciesScreenState extends ConsumerState<InstitutePoliciesScree
                     final docUrl = (p['document_url'] ?? '').toString().isNotEmpty
                         ? p['document_url'].toString()
                         : '/api/v1/public/documents/$docSlug.pdf';
-                    return LayoutBuilder(
-                      builder: (_, c) {
+                    return Builder(
+                      builder: (context) {
+                        final maxW = WebsiteAvailableWidth.of(context);
                         final btn = OutlinedButton.icon(
                           onPressed: () => openWebsiteDocumentUrl(context, docUrl),
                           icon: const Icon(Icons.download_rounded, size: 15),
-                          label: Text(c.maxWidth < 520 ? 'Download PDF (${meta['file_size'] ?? '0.8 MB'})' : 'Download PDF'),
+                          label: Text(maxW < 520 ? 'Download PDF (${meta['file_size'] ?? '0.8 MB'})' : 'Download PDF'),
                           style: OutlinedButton.styleFrom(
                             foregroundColor: WebsiteColors.primaryBlue,
                             side: const BorderSide(color: WebsiteColors.border),
@@ -1093,7 +1112,7 @@ class _InstitutePoliciesScreenState extends ConsumerState<InstitutePoliciesScree
                             borderRadius: BorderRadius.circular(12),
                             border: Border.all(color: WebsiteColors.border),
                           ),
-                          child: c.maxWidth >= 520
+                          child: maxW >= 520
                               ? Row(
                                   children: [
                                     Container(

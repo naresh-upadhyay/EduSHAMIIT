@@ -265,12 +265,18 @@ class InstituteThemeConfig {
   final String footerStyle;
   final int cardRadius;
   final bool darkModeEnabled;
+  final bool utilityBarEnabled;
+  final String browserTabTitle;
   final String announcementsTicker;
   final String customCssOverrides;
   final Map<String, dynamic> portalLoginLinks;
   final Map<String, dynamic> socialLinks;
   final String workingHours;
   final Map<String, dynamic> mapConfig;
+  final Map<String, dynamic> headerLayout;
+  final Map<String, dynamic> footerLayout;
+  final Map<String, dynamic> layoutConfig;
+  final Map<String, dynamic> websiteOptions;
   final String headerCtaLabel;
   final String headerCtaRoute;
   final List<dynamic> footerColumns;
@@ -296,16 +302,21 @@ class InstituteThemeConfig {
     this.footerStyle = 'enterprise_dark_blue',
     this.cardRadius = 14,
     this.darkModeEnabled = false,
+    this.utilityBarEnabled = true,
+    this.browserTabTitle = '',
     this.announcementsTicker = '',
     this.customCssOverrides = '',
     this.portalLoginLinks = const {
-      'parent_login': '/parent/login',
-      'student_login': '/student/login',
-      'staff_login': '/login',
+      'login': '/login',
+      'label': 'Login',
     },
     this.socialLinks = const {},
     this.workingHours = '',
     this.mapConfig = const {},
+    this.headerLayout = const {},
+    this.footerLayout = const {},
+    this.layoutConfig = const {},
+    this.websiteOptions = const {},
     this.headerCtaLabel = 'Apply Now',
     this.headerCtaRoute = '/admissions/apply',
     this.footerColumns = const [],
@@ -328,8 +339,8 @@ class InstituteThemeConfig {
       accentColor: (json['accent_color'] ?? '#10B981').toString(),
       surfaceColor: (json['surface_color'] ?? '#FFFFFF').toString(),
       mutedBgColor: (json['muted_bg_color'] ?? '#F4F7FB').toString(),
-      headingFont: (json['heading_font'] ?? 'Plus Jakarta Sans').toString(),
-      bodyFont: (json['body_font'] ?? 'Inter').toString(),
+      headingFont: (json['font_heading'] ?? json['heading_font'] ?? 'Plus Jakarta Sans').toString(),
+      bodyFont: (json['font_body'] ?? json['body_font'] ?? 'Inter').toString(),
       brandName: (json['brand_name'] ?? '').toString(),
       tagline: (json['tagline'] ?? 'Learn • Grow • Lead').toString(),
       logoUrl: (json['logo_url'] ?? '').toString(),
@@ -339,16 +350,22 @@ class InstituteThemeConfig {
       heroStyle: (json['hero_style'] ?? 'curved_arch').toString(),
       navbarStyle: (json['navbar_style'] ?? 'white_sticky_pill').toString(),
       footerStyle: (json['footer_style'] ?? 'enterprise_dark_blue').toString(),
-      cardRadius: int.tryParse((json['card_radius'] ?? 14).toString()) ?? 14,
+      cardRadius: int.tryParse((json['border_radius_px'] ?? json['card_radius'] ?? 14).toString()) ?? 14,
       darkModeEnabled: json['dark_mode_enabled'] == true,
+      utilityBarEnabled: json['utility_bar_enabled'] != false,
+      browserTabTitle: (json['browser_tab_title'] ?? '').toString(),
       announcementsTicker: (json['announcements_ticker'] ?? '').toString(),
       customCssOverrides: (json['custom_css_overrides'] ?? '').toString(),
       portalLoginLinks: json['portal_login_links'] is Map
           ? Map<String, dynamic>.from(json['portal_login_links'] as Map)
-          : const {'parent_login': '/parent/login', 'student_login': '/student/login', 'staff_login': '/login'},
+          : const {'login': '/login', 'label': 'Login'},
       socialLinks: json['social_links'] is Map ? Map<String, dynamic>.from(json['social_links'] as Map) : const {},
       workingHours: (json['working_hours'] ?? '').toString(),
       mapConfig: json['map_config'] is Map ? Map<String, dynamic>.from(json['map_config'] as Map) : const {},
+      headerLayout: json['header_layout'] is Map ? Map<String, dynamic>.from(json['header_layout'] as Map) : const {},
+      footerLayout: json['footer_layout'] is Map ? Map<String, dynamic>.from(json['footer_layout'] as Map) : const {},
+      layoutConfig: json['layout_config'] is Map ? Map<String, dynamic>.from(json['layout_config'] as Map) : const {},
+      websiteOptions: json['website_options'] is Map ? Map<String, dynamic>.from(json['website_options'] as Map) : const {},
       headerCtaLabel: (json['header_cta_label'] ?? 'Apply Now').toString(),
       headerCtaRoute: (json['header_cta_route'] ?? '/admissions/apply').toString(),
       footerColumns: json['footer_columns'] is List ? List<dynamic>.from(json['footer_columns'] as List) : const [],
@@ -472,6 +489,7 @@ class WebsitePageSection {
   final String title;
   final String subtitle;
   final int sortOrder;
+  final bool isVisible;
   final Map<String, dynamic> config;
   final Map<String, dynamic> styleConfig;
 
@@ -482,21 +500,24 @@ class WebsitePageSection {
     this.title = '',
     this.subtitle = '',
     this.sortOrder = 0,
+    this.isVisible = true,
     this.config = const {},
     this.styleConfig = const {},
   });
 
   factory WebsitePageSection.fromJson(Map<String, dynamic> json) {
+    final cfg = json['config'] is Map
+        ? Map<String, dynamic>.from(json['config'] as Map)
+        : (json['content_json'] is Map ? Map<String, dynamic>.from(json['content_json'] as Map) : const <String, dynamic>{});
     return WebsitePageSection(
       id: (json['id'] ?? '').toString(),
-      sectionKey: (json['section_key'] ?? '').toString(),
+      sectionKey: (json['section_key'] ?? cfg['section_key'] ?? '').toString(),
       sectionType: (json['section_type'] ?? '').toString(),
-      title: (json['title'] ?? '').toString(),
-      subtitle: (json['subtitle'] ?? '').toString(),
+      title: (json['title'] ?? cfg['title'] ?? '').toString(),
+      subtitle: (json['subtitle'] ?? cfg['subtitle'] ?? '').toString(),
       sortOrder: int.tryParse((json['sort_order'] ?? 0).toString()) ?? 0,
-      config: json['config'] is Map
-          ? Map<String, dynamic>.from(json['config'] as Map)
-          : (json['content_json'] is Map ? Map<String, dynamic>.from(json['content_json'] as Map) : const {}),
+      isVisible: json['is_visible'] != false,
+      config: cfg,
       styleConfig: json['style_config'] is Map ? Map<String, dynamic>.from(json['style_config'] as Map) : const {},
     );
   }
@@ -566,6 +587,8 @@ class InstituteWebsiteBundle {
   final Map<String, dynamic> homepageMeta;
   final Map<String, InstitutePageMeta> pagesMeta;
   final Map<String, dynamic> feeds;
+  final Map<String, List<Map<String, dynamic>>> menus;
+  final Map<String, dynamic> cmsSettings;
   final String? activeCampusId;
 
   const InstituteWebsiteBundle({
@@ -578,12 +601,33 @@ class InstituteWebsiteBundle {
     this.homepageMeta = const {},
     this.pagesMeta = const {},
     this.feeds = const {},
+    this.menus = const {},
+    this.cmsSettings = const {},
     this.activeCampusId,
   });
 
   String get displayBrandName => theme.brandName.trim().isNotEmpty ? theme.brandName : institute.name;
   String get displayTagline => theme.tagline.trim().isNotEmpty ? theme.tagline : institute.tagline;
   String get displayLogoUrl => theme.logoUrl.trim().isNotEmpty ? theme.logoUrl : institute.logoUrl;
+  String get effectiveTabTitle {
+    final seoTitle = (homepageMeta['seo_title'] ?? '').toString().trim();
+    if (seoTitle.isNotEmpty) return seoTitle;
+    if (theme.browserTabTitle.trim().isNotEmpty) return theme.browserTabTitle.trim();
+    if (displayBrandName.trim().isNotEmpty) return displayBrandName.trim();
+    return 'Public Portal';
+  }
+
+  List<(String, String)> menuLinks(String menuKey, {List<(String, String)> fallback = const []}) {
+    final list = menus[menuKey];
+    if (list == null || list.isEmpty) return fallback;
+    final parsed = <(String, String)>[];
+    for (final m in list) {
+      final lbl = (m['label'] ?? '').toString().trim();
+      final url = (m['target_url'] ?? m['route_path'] ?? '/').toString().trim();
+      if (lbl.isNotEmpty) parsed.add((lbl, url.isEmpty ? '/' : url));
+    }
+    return parsed.isEmpty ? fallback : parsed;
+  }
 
   InstitutePageMeta? pageMetaFor(String slug) {
     final clean = slug.trim().replaceAll(RegExp(r'^/+|/+$'), '').toLowerCase();
@@ -636,6 +680,15 @@ class InstituteWebsiteBundle {
       });
     }
 
+    final parsedMenus = <String, List<Map<String, dynamic>>>{};
+    if (json['menus'] is Map) {
+      (json['menus'] as Map).forEach((k, v) {
+        if (v is List) {
+          parsedMenus[k.toString()] = v.whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList();
+        }
+      });
+    }
+
     return InstituteWebsiteBundle(
       institute: inst,
       theme: theme,
@@ -646,6 +699,8 @@ class InstituteWebsiteBundle {
       homepageMeta: homepage,
       pagesMeta: pagesMetaMap,
       feeds: json['feeds'] is Map ? Map<String, dynamic>.from(json['feeds'] as Map) : const {},
+      menus: parsedMenus,
+      cmsSettings: json['cms_settings'] is Map ? Map<String, dynamic>.from(json['cms_settings'] as Map) : const {},
       activeCampusId: json['active_campus_id']?.toString(),
     );
   }

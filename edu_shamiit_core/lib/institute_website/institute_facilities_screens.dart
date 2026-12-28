@@ -94,6 +94,11 @@ class InstituteFacilitiesScreen extends ConsumerWidget {
     final slug = _slug();
 
     if (category == 'overview') {
+      final pageMeta = ref.watch(institutePageDetailProvider('facilities')).valueOrNull;
+      final primarySec = pageMeta?.sections.firstOrNull;
+      final secCfg = primarySec?.config ?? const <String, dynamic>{};
+      final facTitle = (secCfg['title'] ?? 'World-Class Facilities${bundle.displayBrandName.isNotEmpty ? ' at ${bundle.displayBrandName}' : ''}').toString();
+      final facSub = (secCfg['description'] ?? secCfg['subtitle'] ?? 'Our thoughtfully designed facilities create a safe, inclusive and stimulating environment supporting academics, creativity and fitness.').toString();
       final strip = list.where((f) => (f['image_url'] ?? '').toString().isNotEmpty).take(5).toList();
       return InstituteSubpageFrame(
         slug: 'facilities',
@@ -111,9 +116,9 @@ class InstituteFacilitiesScreen extends ConsumerWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Text('World-Class Facilities at Greenwood', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w900, color: WebsiteColors.navyDark)),
+                  Text(facTitle, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w900, color: WebsiteColors.navyDark)),
                   const SizedBox(height: 6),
-                  const Text('Our thoughtfully designed facilities create a safe, inclusive and stimulating environment supporting academics, creativity and fitness.', style: TextStyle(fontSize: 13.5, color: WebsiteColors.textMuted)),
+                  Text(facSub, style: const TextStyle(fontSize: 13.5, color: WebsiteColors.textMuted)),
                   const SizedBox(height: 16),
                   WebsiteResponsiveGrid(
                     itemCount: list.take(8).length,
@@ -232,8 +237,9 @@ class InstituteFacilitiesScreen extends ConsumerWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                LayoutBuilder(
-                  builder: (context, c) {
+                Builder(
+                  builder: (context) {
+                    final maxW = WebsiteAvailableWidth.of(context);
                     final txt = Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
@@ -245,7 +251,7 @@ class InstituteFacilitiesScreen extends ConsumerWidget {
                     final img = (fac['image_url'] ?? '').toString().isNotEmpty
                         ? WebsiteMediaImage(url: fac['image_url'].toString(), height: 165, width: double.infinity, borderRadius: BorderRadius.circular(12))
                         : const SizedBox.shrink();
-                    if ((fac['image_url'] ?? '').toString().isNotEmpty && c.maxWidth >= 560) {
+                    if ((fac['image_url'] ?? '').toString().isNotEmpty && maxW >= 560) {
                       return Row(children: [Expanded(flex: 6, child: txt), const SizedBox(width: 18), Expanded(flex: 5, child: img)]);
                     }
                     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [txt, if ((fac['image_url'] ?? '').toString().isNotEmpty) ...[const SizedBox(height: 12), img]]);

@@ -176,21 +176,17 @@ class AppConfig {
 
   static Future<void> _resolveLocalSupabaseUrl({String? hostOverride}) async {
     final targetHost = hostOverride ?? _host;
-    final kongUrl = 'http://$targetHost:8000';
     final gatewayUrl = 'http://$targetHost:8082';
-    final results = await Future.wait([
-      probeLocalServer(kongUrl, timeout: const Duration(milliseconds: 1200)),
-      probeLocalServer(gatewayUrl, timeout: const Duration(milliseconds: 1200)),
-    ]);
-    final kongReachable = results[0];
-    final gatewayReachable = results[1];
-    if (kongReachable) {
-      _runtimeLocalSupabaseUrl = kongUrl;
-    } else if (gatewayReachable) {
+    // Prefer probing the healthy local Nginx gateway first so Chrome DevTools
+    // doesn't log a noisy 401 Unauthorized from direct Kong `:8000/health`.
+    if (await probeEduShamiitGateway(gatewayUrl, timeout: const Duration(milliseconds: 1200)) ||
+        await probeLocalServer(gatewayUrl, timeout: const Duration(milliseconds: 1200))) {
       _runtimeLocalSupabaseUrl = gatewayUrl;
-    } else {
-      _runtimeLocalSupabaseUrl = kongUrl;
+      return;
     }
+    final kongUrl = 'http://$targetHost:8000';
+    final kongReachable = await probeLocalServer(kongUrl, timeout: const Duration(milliseconds: 1200));
+    _runtimeLocalSupabaseUrl = kongReachable ? kongUrl : gatewayUrl;
   }
 
   @visibleForTesting

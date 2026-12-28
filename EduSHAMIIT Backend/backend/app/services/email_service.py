@@ -3,6 +3,7 @@ Email Service - Handles sending emails via SMTP with retry logic, logging, and R
 """
 import contextvars
 import html as _html
+import re
 import smtplib
 import logging
 import time
@@ -215,6 +216,20 @@ class EmailService:
         )
         self.sender_name = _pick("SMTP_SENDER_NAME", "EduSHAMIIT") or "EduSHAMIIT"
     
+    @staticmethod
+    def _html_to_plain_text(html_content: str) -> str:
+        """Convert HTML email body into a clean plain-text alternative for spam-filter compatibility."""
+        if not html_content:
+            return ""
+        text = re.sub(r"(?is)<(script|style).*?>.*?</\1>", "", html_content)
+        text = re.sub(r"(?i)<br\s*/?>", "\n", text)
+        text = re.sub(r"(?i)</(p|div|tr|li|h[1-6])>", "\n", text)
+        text = re.sub(r"<[^>]+>", "", text)
+        text = _html.unescape(text)
+        lines = [line.strip() for line in text.splitlines()]
+        cleaned = "\n".join(line for line in lines if line)
+        return cleaned.strip()
+
     def _create_message(
         self,
         to_email: str,
@@ -224,9 +239,10 @@ class EmailService:
         ics_filename: str = "interview_invite.ics",
         attachments: Optional[List[Dict[str, Any]]] = None
     ) -> MIMEMultipart:
-        """Create email message with HTML content, optional RFC 5545 iCalendar invite, and optional file attachments."""
+        """Create email message with HTML + plain-text alternative, optional iCalendar invite, and attachments."""
         from_header = formataddr((self.sender_name, self.email_from)) if self.sender_name else self.email_from
         msg_domain = self.email_from.split("@")[-1].strip() if "@" in self.email_from else "shamiit.com"
+        plain_text = self._html_to_plain_text(html_content)
         if ics_content or attachments:
             msg = MIMEMultipart('mixed')
             msg['From'] = from_header
@@ -236,8 +252,10 @@ class EmailService:
             msg['Message-ID'] = make_msgid(domain=msg_domain)
             msg['Subject'] = Header(subject, 'utf-8')
 
-            # Multipart alternative containing HTML and inline calendar event
+            # Multipart alternative containing plain-text, HTML, and inline calendar event
             alt_part = MIMEMultipart('alternative')
+            if plain_text:
+                alt_part.attach(MIMEText(plain_text, 'plain', 'utf-8'))
             alt_part.attach(MIMEText(html_content, 'html', 'utf-8'))
 
             if ics_content:
@@ -269,6 +287,8 @@ class EmailService:
             msg['Date'] = formatdate(localtime=True)
             msg['Message-ID'] = make_msgid(domain=msg_domain)
             msg['Subject'] = Header(subject, 'utf-8')
+            if plain_text:
+                msg.attach(MIMEText(plain_text, 'plain', 'utf-8'))
             msg.attach(MIMEText(html_content, 'html', 'utf-8'))
             return msg
     

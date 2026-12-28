@@ -42,8 +42,18 @@ class InstituteAdmissionsOverviewScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final pageMeta = ref.watch(institutePageDetailProvider('admissions')).valueOrNull;
+    final primarySec = pageMeta?.sections.firstOrNull;
+    final secCfg = primarySec?.config ?? const <String, dynamic>{};
     final adm = ref.watch(instituteAdmissionsProvider).valueOrNull ?? const {};
     final programmes = (adm['programmes'] as List? ?? const []).whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList();
+
+    final overviewTitle = (secCfg['title'] ?? 'Admission Overview').toString();
+    final overviewDesc = (secCfg['description'] ?? secCfg['body'] ?? 'We offer admissions from Classes I to XII, welcoming learners who are curious, motivated and ready to grow in a safe, inclusive and future-ready environment.').toString();
+    final sessionLabel = (secCfg['session_label'] ?? '2026 – 2027').toString();
+    final modeLabel = (secCfg['mode_label'] ?? 'Online & Offline').toString();
+    final ageLabel = (secCfg['age_label'] ?? 'As per CBSE guidelines').toString();
+    final docsLabel = (secCfg['docs_label'] ?? 'Birth Certificate, Report Card, Photos').toString();
 
     const badges = [
       (Icons.verified_outlined, 'CBSE-Affiliated School', Color(0xFF1D63DC)),
@@ -70,11 +80,11 @@ class InstituteAdmissionsOverviewScreen extends ConsumerWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text('Admission Overview', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w900, color: WebsiteColors.navyDark)),
+                Text(overviewTitle, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w900, color: WebsiteColors.navyDark)),
                 const SizedBox(height: 8),
-                const Text(
-                  'We offer admissions from Classes I to XII, welcoming learners who are curious, motivated and ready to grow in a safe, inclusive and future-ready environment.',
-                  style: TextStyle(fontSize: 13.8, color: WebsiteColors.textMuted, height: 1.55),
+                Text(
+                  overviewDesc,
+                  style: const TextStyle(fontSize: 13.8, color: WebsiteColors.textMuted, height: 1.55),
                 ),
                 const SizedBox(height: 16),
                 WebsiteResponsiveGrid(
@@ -117,8 +127,9 @@ class InstituteAdmissionsOverviewScreen extends ConsumerWidget {
             ),
           ),
           const SizedBox(height: 16),
-          LayoutBuilder(
-            builder: (context, c) {
+          Builder(
+            builder: (context) {
+              final maxW = WebsiteAvailableWidth.of(context);
               final classesBox = _AdmCard(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -151,36 +162,34 @@ class InstituteAdmissionsOverviewScreen extends ConsumerWidget {
                 ),
               );
 
-              const keyInfoBox = _AdmCard(
+              final keyInfoBox = _AdmCard(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Row(
+                    const Row(
                       children: [
                         Icon(Icons.info_outline_rounded, color: WebsiteColors.primaryBlue, size: 19),
                         SizedBox(width: 8),
                         Text('Key Information', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: WebsiteColors.navyDark)),
                       ],
                     ),
-                    SizedBox(height: 12),
-                    _KeyInfoRow(Icons.calendar_month_rounded, 'Academic Session', '2026 – 2027'),
-                    _KeyInfoRow(Icons.computer_rounded, 'Admission Mode', 'Online & Offline'),
-                    _KeyInfoRow(Icons.cake_outlined, 'Age Criteria', 'As per CBSE guidelines'),
-                    _KeyInfoRow(Icons.description_outlined, 'Documents Required', 'Birth Certificate, Report Card, Photos'),
+                    const SizedBox(height: 12),
+                    _KeyInfoRow(Icons.calendar_month_rounded, 'Academic Session', sessionLabel),
+                    _KeyInfoRow(Icons.computer_rounded, 'Admission Mode', modeLabel),
+                    _KeyInfoRow(Icons.cake_outlined, 'Age Criteria', ageLabel),
+                    _KeyInfoRow(Icons.description_outlined, 'Documents Required', docsLabel),
                   ],
                 ),
               );
 
-              if (c.maxWidth >= 600) {
-                return IntrinsicHeight(
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      Expanded(child: classesBox),
-                      const SizedBox(width: 14),
-                      const Expanded(child: keyInfoBox),
-                    ],
-                  ),
+              if (maxW >= 600) {
+                return Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Expanded(child: classesBox),
+                    const SizedBox(width: 14),
+                    Expanded(child: keyInfoBox),
+                  ],
                 );
               }
               return Column(children: [classesBox, const SizedBox(height: 14), keyInfoBox]);
@@ -688,15 +697,27 @@ class _InstituteDownloadsScreenState extends ConsumerState<InstituteDownloadsScr
               runSpacing: 10,
               crossAxisAlignment: WrapCrossAlignment.center,
               children: [
-                DropdownButton<String>(
-                  value: _session,
-                  items: const ['All', '2025 – 2026', '2026 – 2027'].map((s) => DropdownMenuItem(value: s, child: Text('Session: $s'))).toList(),
-                  onChanged: (v) => setState(() => _session = v ?? 'All'),
+                SizedBox(
+                  width: 195,
+                  child: DropdownButtonFormField<String>(
+                    isExpanded: true,
+                    initialValue: _session,
+                    items: const ['All', '2025 – 2026', '2026 – 2027']
+                        .map((s) => DropdownMenuItem(value: s, child: Text('Session: $s', overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 13))))
+                        .toList(),
+                    onChanged: (v) => setState(() => _session = v ?? 'All'),
+                  ),
                 ),
-                DropdownButton<String>(
-                  value: _category,
-                  items: categories.map((c) => DropdownMenuItem(value: c, child: Text('Category: $c'))).toList(),
-                  onChanged: (v) => setState(() => _category = v ?? 'All'),
+                SizedBox(
+                  width: 215,
+                  child: DropdownButtonFormField<String>(
+                    isExpanded: true,
+                    initialValue: _category,
+                    items: categories
+                        .map((c) => DropdownMenuItem(value: c, child: Text('Category: $c', overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 13))))
+                        .toList(),
+                    onChanged: (v) => setState(() => _category = v ?? 'All'),
+                  ),
                 ),
                 ElevatedButton.icon(
                   onPressed: () => setState(() {
@@ -718,8 +739,9 @@ class _InstituteDownloadsScreenState extends ConsumerState<InstituteDownloadsScr
                     final meta = d['metadata'] is Map ? Map<String, dynamic>.from(d['metadata'] as Map) : const <String, dynamic>{};
                     final fmt = (meta['format'] ?? 'PDF').toString();
                     final url = (d['document_url'] ?? '/api/v1/public/documents/${d['slug']}.pdf').toString();
-                    return LayoutBuilder(
-                      builder: (_, c) {
+                    return Builder(
+                      builder: (context) {
+                        final maxW = WebsiteAvailableWidth.of(context);
                         final btn = OutlinedButton.icon(
                           onPressed: () => openWebsiteDocumentUrl(context, url),
                           icon: const Icon(Icons.download_rounded, size: 15),
@@ -728,7 +750,7 @@ class _InstituteDownloadsScreenState extends ConsumerState<InstituteDownloadsScr
                         return Container(
                           padding: const EdgeInsets.all(12),
                           decoration: BoxDecoration(color: WebsiteColors.pageBg, borderRadius: BorderRadius.circular(11), border: Border.all(color: WebsiteColors.border)),
-                          child: c.maxWidth >= 540
+                          child: maxW >= 540
                               ? Row(
                                   children: [
                                     Container(
@@ -979,8 +1001,8 @@ class _InstituteAdmissionsContactScreenState extends ConsumerState<InstituteAdmi
         }
         setState(() => _status = 'Enquiry submitted! Our admissions team will reach out within 1 working day.');
       }
-    } catch (_) {
-      if (mounted) setState(() => _status = 'Enquiry recorded. Thank you!');
+    } catch (e) {
+      if (mounted) setState(() => _status = 'Unable to submit enquiry right now. Please check your connection and try again.');
     } finally {
       if (mounted) setState(() => _sending = false);
     }
@@ -989,6 +1011,208 @@ class _InstituteAdmissionsContactScreenState extends ConsumerState<InstituteAdmi
   @override
   Widget build(BuildContext context) {
     final contact = ref.watch(instituteContactProvider).valueOrNull ?? const {};
+    final bundle = ref.watch(instituteWebsiteProvider).valueOrNull;
+    final instName = (contact['institute_name'] ?? bundle?.displayBrandName ?? 'Institute Campus').toString();
+    final admPhone = (contact['admissions_phone'] ?? contact['phone'] ?? bundle?.institute.phone ?? '').toString();
+    final admEmail = (contact['admissions_email'] ?? contact['email'] ?? bundle?.institute.email ?? '').toString();
+    final admAddr = (contact['address'] ?? bundle?.institute.address ?? '').toString();
+    final screenWidth = MediaQuery.sizeOf(context).width;
+
+    final leftInfo = _AdmCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text('Contact the Admissions Office', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w900, color: WebsiteColors.navyDark)),
+          const SizedBox(height: 6),
+          const Text('We are here to assist you with admission enquiries, application guidance, documentation and related information.', style: TextStyle(fontSize: 13, color: WebsiteColors.textMuted)),
+          const SizedBox(height: 14),
+          WebsiteResponsiveGrid(
+            itemCount: 4,
+            desktopCols: 2,
+            tabletCols: 2,
+            mobileCols: 1,
+            desktopBreakpoint: 460,
+            tabletBreakpoint: 360,
+            spacing: 10,
+            runSpacing: 10,
+            itemBuilder: (_, idx) {
+              final tiles = [
+                (Icons.phone_rounded, 'Phone', admPhone.isNotEmpty ? admPhone : 'Contact campus desk', 'Monday – Saturday, 9:00 AM – 5:00 PM'),
+                (Icons.mail_rounded, 'Email', admEmail.isNotEmpty ? admEmail : 'admissions@institute.edu', 'We usually respond within one working day'),
+                (Icons.location_on_rounded, 'Visit the Admissions Office', instName, admAddr),
+                (Icons.schedule_rounded, 'Office Hours', _formatWorkingHours(contact['working_hours']), 'Sunday: Closed'),
+              ];
+              final t = tiles[idx];
+              return _contactMiniTile(t.$1, t.$2, t.$3, helper: t.$4);
+            },
+          ),
+          const SizedBox(height: 14),
+          Container(
+            padding: const EdgeInsets.all(14),
+            decoration: BoxDecoration(color: const Color(0xFFF8FAFC), borderRadius: BorderRadius.circular(12), border: Border.all(color: WebsiteColors.border)),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Row(
+                  children: [
+                    Icon(Icons.location_on_outlined, size: 18, color: WebsiteColors.primaryBlue),
+                    SizedBox(width: 6),
+                    Text('Find Us on Map', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800, color: WebsiteColors.navyDark)),
+                  ],
+                ),
+                const SizedBox(height: 10),
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Expanded(
+                      flex: 5,
+                      child: SizedBox(
+                        height: 132,
+                        child: ClipRRect(
+                          borderRadius: BorderRadius.circular(10),
+                          child: DecoratedBox(
+                            decoration: BoxDecoration(border: Border.all(color: WebsiteColors.border)),
+                            child: Stack(
+                              fit: StackFit.expand,
+                              children: [
+                                CustomPaint(painter: _AdmStreetMapPainter()),
+                                Center(
+                                  child: Container(
+                                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                                    decoration: BoxDecoration(
+                                      color: Colors.white.withValues(alpha: 0.94),
+                                      borderRadius: BorderRadius.circular(8),
+                                      boxShadow: const [BoxShadow(color: Colors.black12, blurRadius: 5)],
+                                    ),
+                                    child: Row(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        const Icon(Icons.location_pin, size: 20, color: Color(0xFFDC2626)),
+                                        const SizedBox(width: 4),
+                                        Flexible(
+                                          child: Text(instName, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800, color: WebsiteColors.navyDark)),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      flex: 4,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          OutlinedButton.icon(
+                            onPressed: () => openWebsiteDocumentUrl(context, 'https://maps.google.com/?q=${Uri.encodeComponent(admAddr.isNotEmpty ? admAddr : instName)}'),
+                            icon: const Icon(Icons.directions_rounded, size: 15),
+                            label: const Text('Get Directions', style: TextStyle(fontSize: 12)),
+                          ),
+                          const SizedBox(height: 10),
+                          const Text('Address', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800, color: WebsiteColors.navyDark)),
+                          Text(admAddr.isNotEmpty ? admAddr : instName, maxLines: 3, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 11.5, color: WebsiteColors.textMuted)),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+
+    final formBox = _AdmCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Row(
+            children: [
+              Icon(Icons.mail_outline_rounded, color: WebsiteColors.primaryBlue, size: 20),
+              SizedBox(width: 8),
+              Expanded(child: Text('Send an Enquiry', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: WebsiteColors.navyDark))),
+            ],
+          ),
+          const SizedBox(height: 4),
+          const Text('Have a question or need assistance? Fill in the form below, and our Admissions Team will get back to you soon.', style: TextStyle(fontSize: 12.2, color: WebsiteColors.textMuted)),
+          const SizedBox(height: 14),
+          WebsiteFormPair(
+            left: WebsiteLabeledField(
+              label: "Parent's Name",
+              required: true,
+              child: TextField(controller: _nameCtrl, decoration: const InputDecoration(hintText: 'Enter your name')),
+            ),
+            right: WebsiteLabeledField(
+              label: 'Phone Number',
+              required: true,
+              child: TextField(controller: _phoneCtrl, decoration: const InputDecoration(hintText: 'Enter 10-digit mobile number')),
+            ),
+          ),
+          const SizedBox(height: 12),
+          WebsiteFormPair(
+            left: WebsiteLabeledField(
+              label: 'Email Address',
+              required: true,
+              child: TextField(controller: _emailCtrl, decoration: const InputDecoration(hintText: 'Enter your email')),
+            ),
+            right: WebsiteLabeledField(
+              label: "Child's Name",
+              child: TextField(controller: _childCtrl, decoration: const InputDecoration(hintText: "Enter child's name")),
+            ),
+          ),
+          const SizedBox(height: 12),
+          WebsiteFormPair(
+            left: WebsiteLabeledField(
+              label: 'Class Seeking Admission',
+              required: true,
+              child: DropdownButtonFormField<String>(
+                isExpanded: true,
+                initialValue: _classSel,
+                items: const ['Nursery', 'LKG', 'UKG', 'Class I', 'Class V', 'Class VI', 'Class IX', 'Class XI'].map((g) => DropdownMenuItem(value: g, child: Text(g))).toList(),
+                onChanged: (v) => setState(() => _classSel = v ?? 'Class I'),
+              ),
+            ),
+            right: WebsiteLabeledField(
+              label: 'Academic Session',
+              required: true,
+              child: DropdownButtonFormField<String>(
+                isExpanded: true,
+                initialValue: _sessionSel,
+                items: const ['2025 – 2026', '2026 – 2027'].map((s) => DropdownMenuItem(value: s, child: Text(s))).toList(),
+                onChanged: (v) => setState(() => _sessionSel = v ?? '2026 – 2027'),
+              ),
+            ),
+          ),
+          const SizedBox(height: 12),
+          WebsiteLabeledField(
+            label: 'Your Query',
+            required: true,
+            child: TextField(controller: _msgCtrl, maxLines: 3, decoration: const InputDecoration(hintText: 'Type your question or message here...')),
+          ),
+          const SizedBox(height: 14),
+          if (_status != null)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 10),
+              child: Text(_status!, style: const TextStyle(color: WebsiteColors.emerald, fontWeight: FontWeight.w700)),
+            ),
+          SizedBox(
+            width: double.infinity,
+            child: ElevatedButton.icon(
+              onPressed: _sending ? null : _submit,
+              icon: const Icon(Icons.send_rounded, size: 16),
+              label: Text(_sending ? 'Submitting...' : 'Submit Enquiry'),
+              style: ElevatedButton.styleFrom(backgroundColor: WebsiteColors.primaryBlue, foregroundColor: Colors.white, padding: const EdgeInsets.symmetric(vertical: 15)),
+            ),
+          ),
+        ],
+      ),
+    );
 
     return InstituteSubpageFrame(
       slug: 'admissions/contact',
@@ -1004,135 +1228,13 @@ class _InstituteAdmissionsContactScreenState extends ConsumerState<InstituteAdmi
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          LayoutBuilder(
-            builder: (context, c) {
-              final leftInfo = _AdmCard(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const Text('Contact the Admissions Office', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w900, color: WebsiteColors.navyDark)),
-                    const SizedBox(height: 6),
-                    const Text('We are here to assist you with admission enquiries, application guidance, documentation and related information.', style: TextStyle(fontSize: 13, color: WebsiteColors.textMuted)),
-                    const SizedBox(height: 14),
-                    WebsiteResponsiveGrid(
-                      itemCount: 4,
-                      desktopCols: 2,
-                      tabletCols: 2,
-                      mobileCols: 1,
-                      desktopBreakpoint: 460,
-                      tabletBreakpoint: 360,
-                      spacing: 10,
-                      runSpacing: 10,
-                      itemBuilder: (_, idx) {
-                        final tiles = [
-                          (Icons.phone_rounded, 'Phone', (contact['admissions_phone'] ?? contact['phone'] ?? '').toString()),
-                          (Icons.mail_rounded, 'Email', (contact['admissions_email'] ?? contact['email'] ?? '').toString()),
-                          (Icons.location_on_rounded, 'Visit the Admissions Office', (contact['address'] ?? '').toString()),
-                          (Icons.schedule_rounded, 'Office Hours', _formatWorkingHours(contact['working_hours'])),
-                        ];
-                        final t = tiles[idx];
-                        return _contactMiniTile(t.$1, t.$2, t.$3);
-                      },
-                    ),
-                    const SizedBox(height: 14),
-                    Container(
-                      padding: const EdgeInsets.all(14),
-                      decoration: BoxDecoration(color: const Color(0xFFF0FDF4), borderRadius: BorderRadius.circular(12), border: Border.all(color: const Color(0xFFBBF7D0))),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Row(
-                            children: [
-                              const Icon(Icons.location_pin, size: 30, color: Color(0xFFDC2626)),
-                              const SizedBox(width: 10),
-                              Expanded(
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    const Text('Find Us on Map', style: TextStyle(fontWeight: FontWeight.w800, color: WebsiteColors.navyDark)),
-                                    Text((contact['address'] ?? '').toString(), style: const TextStyle(fontSize: 12.5, color: WebsiteColors.textMuted)),
-                                  ],
-                                ),
-                              ),
-                              OutlinedButton.icon(
-                                onPressed: () => openWebsiteDocumentUrl(context, 'https://maps.google.com/?q=${Uri.encodeComponent((contact['address'] ?? 'School Campus').toString())}'),
-                                icon: const Icon(Icons.directions_rounded, size: 15),
-                                label: const Text('Get Directions', style: TextStyle(fontSize: 12)),
-                              ),
-                            ],
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-              );
-
-              final formBox = _AdmCard(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const Row(
-                      children: [
-                        Icon(Icons.mail_outline_rounded, color: WebsiteColors.primaryBlue, size: 20),
-                        SizedBox(width: 8),
-                        Expanded(child: Text('Send an Enquiry', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: WebsiteColors.navyDark))),
-                      ],
-                    ),
-                    const SizedBox(height: 12),
-                    _responsivePair(
-                      TextField(controller: _nameCtrl, decoration: const InputDecoration(labelText: "Parent's Name *", border: OutlineInputBorder())),
-                      TextField(controller: _phoneCtrl, decoration: const InputDecoration(labelText: 'Phone Number *', border: OutlineInputBorder())),
-                    ),
-                    const SizedBox(height: 10),
-                    _responsivePair(
-                      TextField(controller: _emailCtrl, decoration: const InputDecoration(labelText: 'Email Address', border: OutlineInputBorder())),
-                      TextField(controller: _childCtrl, decoration: const InputDecoration(labelText: "Child's Name", border: OutlineInputBorder())),
-                    ),
-                    const SizedBox(height: 10),
-                    _responsivePair(
-                      DropdownButtonFormField<String>(
-                        isExpanded: true,
-                        initialValue: _classSel,
-                        decoration: const InputDecoration(labelText: 'Class Seeking Admission', border: OutlineInputBorder()),
-                        items: const ['Nursery', 'LKG', 'UKG', 'Class I', 'Class V', 'Class VI', 'Class IX', 'Class XI'].map((g) => DropdownMenuItem(value: g, child: Text(g))).toList(),
-                        onChanged: (v) => setState(() => _classSel = v ?? 'Class I'),
-                      ),
-                      DropdownButtonFormField<String>(
-                        isExpanded: true,
-                        initialValue: _sessionSel,
-                        decoration: const InputDecoration(labelText: 'Academic Session', border: OutlineInputBorder()),
-                        items: const ['2025 – 2026', '2026 – 2027'].map((s) => DropdownMenuItem(value: s, child: Text(s))).toList(),
-                        onChanged: (v) => setState(() => _sessionSel = v ?? '2026 – 2027'),
-                      ),
-                    ),
-                    const SizedBox(height: 10),
-                    TextField(controller: _msgCtrl, maxLines: 3, decoration: const InputDecoration(labelText: 'Your Query *', border: OutlineInputBorder())),
-                    const SizedBox(height: 14),
-                    if (_status != null)
-                      Padding(
-                        padding: const EdgeInsets.only(bottom: 10),
-                        child: Text(_status!, style: const TextStyle(color: WebsiteColors.emerald, fontWeight: FontWeight.w700)),
-                      ),
-                    SizedBox(
-                      width: double.infinity,
-                      child: ElevatedButton.icon(
-                        onPressed: _sending ? null : _submit,
-                        icon: const Icon(Icons.send_rounded, size: 16),
-                        label: Text(_sending ? 'Submitting...' : 'Submit Enquiry'),
-                        style: ElevatedButton.styleFrom(backgroundColor: WebsiteColors.primaryBlue, foregroundColor: Colors.white, padding: const EdgeInsets.symmetric(vertical: 15)),
-                      ),
-                    ),
-                  ],
-                ),
-              );
-
-              if (c.maxWidth >= 700) {
-                return Row(crossAxisAlignment: CrossAxisAlignment.start, children: [Expanded(flex: 5, child: leftInfo), const SizedBox(width: 18), Expanded(flex: 5, child: formBox)]);
-              }
-              return Column(children: [leftInfo, const SizedBox(height: 16), formBox]);
-            },
-          ),
+          if (screenWidth >= 980)
+            Row(crossAxisAlignment: CrossAxisAlignment.start, children: [Expanded(flex: 5, child: leftInfo), const SizedBox(width: 18), Expanded(flex: 5, child: formBox)])
+          else ...[
+            leftInfo,
+            const SizedBox(height: 16),
+            formBox,
+          ],
           const SizedBox(height: 16),
           _AdmCard(
             child: Column(
@@ -1212,18 +1314,7 @@ class _InstituteAdmissionsContactScreenState extends ConsumerState<InstituteAdmi
     return s.isNotEmpty ? s : 'Mon – Sat: 9:00 AM – 5:00 PM';
   }
 
-  Widget _responsivePair(Widget a, Widget b) {
-    return LayoutBuilder(
-      builder: (_, c) {
-        if (c.maxWidth >= 460) {
-          return Row(children: [Expanded(child: a), const SizedBox(width: 10), Expanded(child: b)]);
-        }
-        return Column(children: [a, const SizedBox(height: 10), b]);
-      },
-    );
-  }
-
-  Widget _contactMiniTile(IconData icon, String title, String value) {
+  Widget _contactMiniTile(IconData icon, String title, String value, {String? helper}) {
     return Container(
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(color: WebsiteColors.pageBg, borderRadius: BorderRadius.circular(11), border: Border.all(color: WebsiteColors.border)),
@@ -1243,7 +1334,11 @@ class _InstituteAdmissionsContactScreenState extends ConsumerState<InstituteAdmi
               children: [
                 Text(title, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: WebsiteColors.navyDark)),
                 const SizedBox(height: 2),
-                Text(value, style: const TextStyle(fontSize: 11.5, color: WebsiteColors.textMuted)),
+                Text(value, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: WebsiteColors.textDark)),
+                if (helper != null && helper.trim().isNotEmpty) ...[
+                  const SizedBox(height: 2),
+                  Text(helper, style: const TextStyle(fontSize: 10.5, color: WebsiteColors.textMuted)),
+                ],
               ],
             ),
           ),
@@ -1251,6 +1346,26 @@ class _InstituteAdmissionsContactScreenState extends ConsumerState<InstituteAdmi
       ),
     );
   }
+}
+
+class _AdmStreetMapPainter extends CustomPainter {
+  @override
+  void paint(Canvas canvas, Size size) {
+    canvas.drawRect(Rect.fromLTWH(0, 0, size.width, size.height), Paint()..color = const Color(0xFFF3F6F1));
+    final parkPaint = Paint()..color = const Color(0xFFDDF3D5);
+    canvas.drawRRect(RRect.fromRectAndRadius(Rect.fromLTWH(size.width * 0.08, size.height * 0.14, size.width * 0.28, size.height * 0.28), const Radius.circular(8)), parkPaint);
+    canvas.drawRRect(RRect.fromRectAndRadius(Rect.fromLTWH(size.width * 0.62, size.height * 0.56, size.width * 0.26, size.height * 0.26), const Radius.circular(8)), parkPaint);
+
+    final roadPaint = Paint()
+      ..color = Colors.white
+      ..strokeWidth = 6
+      ..style = PaintingStyle.stroke;
+    canvas.drawLine(Offset(0, size.height * 0.5), Offset(size.width, size.height * 0.44), roadPaint);
+    canvas.drawLine(Offset(size.width * 0.36, 0), Offset(size.width * 0.42, size.height), roadPaint);
+  }
+
+  @override
+  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
 }
 
 /// Router dispatcher for `/admissions/*` matching `app_router.dart`.

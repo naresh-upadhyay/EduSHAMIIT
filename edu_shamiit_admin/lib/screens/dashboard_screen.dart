@@ -52,6 +52,7 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
   bool _isLiveChatExpanded = false;
   bool _isContactManagementExpanded = false;
   bool _isSystemConfigExpanded = false;
+  bool _isWebsiteCmsExpanded = false;
   bool _isFinanceExpanded = false;
   bool _isSidebarCollapsed = false;
   String? _lastNavPath;
@@ -807,6 +808,18 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
     '/admin/live-chat': ['Conversations', 'Visitors', 'Chatbot (AI) Settings', 'Agents & Teams', 'Automation', 'Reports & Analytics', 'Widget & Setup', 'Auto Assignment', 'Canned Responses', 'Knowledge Base', 'Settings', 'Audit Log'],
     '/admin/contact-queries': ['Contact Inbox', 'Departments & Subjects', 'Contact Channels', 'Office Locations', 'Auto Replies', 'Help Center & Preview', 'Settings', 'Reports & Analytics', 'Audit Log'],
     '/admin/config': ['General Settings', 'Security', 'Email & SMS', 'Payments', 'Integrations', 'Backup & Restore', 'Advanced', 'Login Page', 'Footer Settings'],
+    '/admin/website': [
+      'CMS Dashboard',
+      'Pages',
+      'Page Builder',
+      'Content Management',
+      'Media Library',
+      'Navigation & Menus',
+      'Theme & Branding',
+      'Forms & Enquiries',
+      'SEO & Analytics',
+      'Settings',
+    ],
   };
 
   bool _matchesSubtopic(String route, String query) {
@@ -889,6 +902,7 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
     final isContactManagementRoute =
         routePath.startsWith('/admin/contact-queries');
     final isSystemConfigRoute = routePath.startsWith('/admin/config');
+    final isWebsiteCmsRoute = routePath.startsWith('/admin/website');
     final isFinanceRoute = routePath.startsWith('/admin/finance');
 
     // Only auto-expand active sections when the route actually changes (Accordion style: only 1 section open)
@@ -940,6 +954,8 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
         _expandOnlySection('finance');
       } else if (isSystemConfigRoute) {
         _expandOnlySection('config');
+      } else if (isWebsiteCmsRoute) {
+        _expandOnlySection('website');
       } else {
         _collapseAllSections();
       }
@@ -2177,6 +2193,18 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
                   return expandableTile;
                 }
 
+                if (item.label == 'Website CMS') {
+                  final expandableTile = _buildExpandableWebsiteCmsTile(
+                      isDark, showLabels, location, isDrawer);
+                  if (header != null) {
+                    return Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [header, expandableTile],
+                    );
+                  }
+                  return expandableTile;
+                }
+
                 final tile = _buildSidebarTile(
                   item: item,
                   isSelected: isSelected,
@@ -2476,6 +2504,7 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
     _isLiveChatExpanded = false;
     _isContactManagementExpanded = false;
     _isSystemConfigExpanded = false;
+    _isWebsiteCmsExpanded = false;
     _isFinanceExpanded = false;
   }
 
@@ -2547,6 +2576,9 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
         break;
       case 'config':
         _isSystemConfigExpanded = true;
+        break;
+      case 'website':
+        _isWebsiteCmsExpanded = true;
         break;
     }
   }
@@ -2620,6 +2652,9 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
           break;
         case 'config':
           isCurrentlyOpen = _isSystemConfigExpanded;
+          break;
+        case 'website':
+          isCurrentlyOpen = _isWebsiteCmsExpanded;
           break;
       }
 
@@ -4689,6 +4724,137 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
               'config'),
         ],
       ],
+    );
+  }
+
+  Widget _buildExpandableWebsiteCmsTile(
+      bool isDark, bool showLabels, String location, bool isDrawer) {
+    final currentUrl = kIsWeb ? getAdminWindowHref(location) : location;
+    var cleanPath = Uri.tryParse(location)?.path ?? location;
+    if ((cleanPath.isEmpty || cleanPath == '/') && kIsWeb) {
+      final webPath = Uri.tryParse(currentUrl)?.path;
+      if (webPath != null && webPath.isNotEmpty) cleanPath = webPath;
+    }
+    final isWebsiteCmsRoute = cleanPath.startsWith('/admin/website');
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        _buildSidebarTile(
+          item: const _NavItem(
+            icon: Icons.web_outlined,
+            label: 'Website CMS',
+            route: '/admin/website',
+            section: NavSection.systemDeveloper,
+          ),
+          isSelected: isWebsiteCmsRoute && !_isWebsiteCmsExpanded,
+          isDark: isDark,
+          showLabels: showLabels,
+          onTap: () {
+            if (isWebsiteCmsRoute) {
+              _toggleSection('website');
+            } else {
+              if (isDrawer) Navigator.of(context).pop();
+              _expandOnlySection('website');
+              context.go('/admin/website');
+            }
+          },
+          trailing: showLabels
+              ? _buildChevronTrailing(
+                  isExpanded: _isWebsiteCmsExpanded,
+                  isRouteActive: isWebsiteCmsRoute,
+                  isDark: isDark,
+                  onToggle: () => _toggleSection('website'),
+                )
+              : null,
+        ),
+        if (_isExpandedOrMatched(_isWebsiteCmsExpanded, '/admin/website') && showLabels) ...[
+          _buildWebsiteCmsSubTile('CMS Dashboard', Icons.dashboard_outlined, '/admin/website', cleanPath == '/admin/website', isDark, isDrawer),
+          _buildWebsiteCmsSubTile('Pages', Icons.description_outlined, '/admin/website/pages', cleanPath == '/admin/website/pages', isDark, isDrawer),
+          _buildWebsiteCmsSubTile(
+            'Page Builder',
+            Icons.view_quilt_outlined,
+            '/admin/website/builder',
+            cleanPath.startsWith('/admin/website/builder') || cleanPath.endsWith('/edit'),
+            isDark,
+            isDrawer,
+          ),
+          _buildWebsiteCmsSubTile('Content Management', Icons.article_outlined, '/admin/website/content', cleanPath.startsWith('/admin/website/content'), isDark, isDrawer),
+          _buildWebsiteCmsSubTile('Media Library', Icons.photo_library_outlined, '/admin/website/media', cleanPath.startsWith('/admin/website/media'), isDark, isDrawer),
+          _buildWebsiteCmsSubTile('Navigation & Menus', Icons.menu_open_rounded, '/admin/website/navigation', cleanPath.startsWith('/admin/website/navigation'), isDark, isDrawer),
+          _buildWebsiteCmsSubTile('Theme & Branding', Icons.palette_outlined, '/admin/website/theme', cleanPath.startsWith('/admin/website/theme'), isDark, isDrawer),
+          _buildWebsiteCmsSubTile('Forms & Enquiries', Icons.dynamic_form_outlined, '/admin/website/forms', cleanPath.startsWith('/admin/website/forms'), isDark, isDrawer),
+          _buildWebsiteCmsSubTile('SEO & Analytics', Icons.analytics_outlined, '/admin/website/seo', cleanPath.startsWith('/admin/website/seo'), isDark, isDrawer),
+          _buildWebsiteCmsSubTile('Settings', Icons.settings_outlined, '/admin/website/settings', cleanPath.startsWith('/admin/website/settings'), isDark, isDrawer),
+        ],
+      ],
+    );
+  }
+
+  Widget _buildWebsiteCmsSubTile(
+      String label, IconData icon, String route, bool isSelected, bool isDark, bool isDrawer) {
+    if (!_shouldShowSubTile('/admin/website', label)) {
+      return const SizedBox.shrink();
+    }
+    final perm = ref.watch(permissionProvider);
+    if (perm.isLoaded && !perm.canViewTabByRouteAndLabel('/admin/website', label)) {
+      return const SizedBox.shrink();
+    }
+    final primaryColor = Theme.of(context).primaryColor;
+    return Container(
+      margin: const EdgeInsets.only(left: 14, bottom: 2),
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          onTap: () {
+            if (isDrawer) Navigator.of(context).pop();
+            setState(() => _expandOnlySection('website'));
+            context.go(route);
+            if (kIsWeb) {
+              Future.microtask(() {
+                dispatchAdminTabChanged();
+              });
+            }
+            setState(() {});
+          },
+          borderRadius: BorderRadius.circular(6),
+          child: Container(
+            padding: const EdgeInsets.symmetric(vertical: 6.5, horizontal: 10),
+            decoration: BoxDecoration(
+              color: isSelected
+                  ? (isDark ? primaryColor.withValues(alpha: 0.16) : primaryColor.withValues(alpha: 0.1))
+                  : Colors.transparent,
+              borderRadius: BorderRadius.circular(6),
+            ),
+            child: Row(
+              children: [
+                Icon(
+                  icon,
+                  size: 14.5,
+                  color: isSelected
+                      ? primaryColor
+                      : (isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B)),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    label,
+                    style: TextStyle(
+                      color: isSelected
+                          ? primaryColor
+                          : (isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B)),
+                      fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
+                      fontSize: 11.5,
+                    ),
+                    overflow: TextOverflow.ellipsis,
+                    maxLines: 1,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
     );
   }
 

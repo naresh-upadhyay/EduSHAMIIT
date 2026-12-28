@@ -41,12 +41,17 @@ class InstituteAcademicsOverviewScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final pageMeta = ref.watch(institutePageDetailProvider('academics')).valueOrNull;
+    final primarySec = pageMeta?.sections.firstOrNull;
+    final secCfg = primarySec?.config ?? const <String, dynamic>{};
     final acad = ref.watch(instituteAcademicsProvider).valueOrNull ?? const {};
     final grades = (acad['grades'] as List? ?? const []).whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList();
     final programmes = (acad['programmes'] as List? ?? const []).whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList();
     final stageList = grades.isNotEmpty ? grades : programmes.take(4).toList();
     final meta = pageMeta?.metadata ?? const {};
-    final highlights = (meta['highlights'] as List? ?? const []).map<Map<String, dynamic>>((e) {
+    final introHeading = (secCfg['title'] ?? meta['intro_title'] ?? 'Academic Overview').toString();
+    final introBody = (secCfg['body'] ?? secCfg['description'] ?? meta['intro_body'] ?? '').toString();
+    final introImg = (secCfg['image_url'] ?? meta['intro_image'] ?? '/api/v1/public/media-asset/acad_overview_students.png').toString();
+    final highlights = (secCfg['highlights'] as List? ?? meta['highlights'] as List? ?? const []).map<Map<String, dynamic>>((e) {
       if (e is Map) return Map<String, dynamic>.from(e);
       return {'title': e.toString()};
     }).toList();
@@ -67,25 +72,26 @@ class InstituteAcademicsOverviewScreen extends ConsumerWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                LayoutBuilder(
-                  builder: (context, c) {
+                Builder(
+                  builder: (context) {
+                    final maxW = WebsiteAvailableWidth.of(context);
                     final txt = Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text((meta['intro_title'] ?? 'Academic Overview').toString(), style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w900, color: WebsiteColors.navyDark)),
+                        Text(introHeading, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w900, color: WebsiteColors.navyDark)),
                         const SizedBox(height: 10),
-                        Text((meta['intro_body'] ?? '').toString(), style: const TextStyle(fontSize: 13.8, color: WebsiteColors.textDark, height: 1.62)),
+                        Text(introBody, style: const TextStyle(fontSize: 13.8, color: WebsiteColors.textDark, height: 1.62)),
                       ],
                     );
                     final img = ClipRRect(
                       borderRadius: BorderRadius.circular(12),
                       child: WebsiteMediaImage(
-                        url: (meta['intro_image'] ?? '/api/v1/public/media-asset/acad_overview_students.png').toString(),
+                        url: introImg,
                         height: 185,
                         width: double.infinity,
                       ),
                     );
-                    if (c.maxWidth >= 560) {
+                    if (maxW >= 560) {
                       return Row(
                         crossAxisAlignment: CrossAxisAlignment.center,
                         children: [
@@ -208,10 +214,17 @@ class _InstituteProgrammesScreenState extends ConsumerState<InstituteProgrammesS
   @override
   Widget build(BuildContext context) {
     final pageMeta = ref.watch(institutePageDetailProvider('academics/programmes')).valueOrNull;
+    final primarySec = pageMeta?.sections.firstOrNull;
+    final secCfg = primarySec?.config ?? const <String, dynamic>{};
     final acad = ref.watch(instituteAcademicsProvider).valueOrNull ?? const {};
     final grades = (acad['grades'] as List? ?? const []).whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList();
     final meta = pageMeta?.metadata ?? const {};
-    final areas = (meta['curriculum_areas'] as List? ?? const []).whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList();
+    final areas = (secCfg['curriculum_areas'] as List? ?? meta['curriculum_areas'] as List? ?? const []).whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList();
+    final currHeading = (secCfg['title'] ?? 'Our Curriculum').toString();
+    final currBody = (secCfg['body'] ?? secCfg['description'] ?? meta['curriculum_intro'] ?? '').toString();
+    final badgeTitle = (secCfg['badge_title'] ?? 'CBSE Affiliated School').toString();
+    final affNo = (secCfg['affiliation_no'] ?? 'Affiliation No.: 2134567').toString();
+    final clsRange = (secCfg['classes_range'] ?? 'Classes: I – XII').toString();
 
     return InstituteSubpageFrame(
       slug: 'academics/programmes',
@@ -230,14 +243,15 @@ class _InstituteProgrammesScreenState extends ConsumerState<InstituteProgrammesS
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                LayoutBuilder(
-                  builder: (context, c) {
+                Builder(
+                  builder: (context) {
+                    final maxW = WebsiteAvailableWidth.of(context);
                     final intro = Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        const Text('Our Curriculum', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w900, color: WebsiteColors.navyDark)),
+                        Text(currHeading, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w900, color: WebsiteColors.navyDark)),
                         const SizedBox(height: 8),
-                        Text((meta['curriculum_intro'] ?? '').toString(), style: const TextStyle(fontSize: 13.5, color: WebsiteColors.textDark, height: 1.55)),
+                        Text(currBody, style: const TextStyle(fontSize: 13.5, color: WebsiteColors.textDark, height: 1.55)),
                       ],
                     );
                     final cbsePill = Container(
@@ -256,17 +270,17 @@ class _InstituteProgrammesScreenState extends ConsumerState<InstituteProgrammesS
                               Container(
                                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                                 decoration: BoxDecoration(color: const Color(0xFFDCFCE7), borderRadius: BorderRadius.circular(6)),
-                                child: const Text('CBSE Affiliated School', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: Color(0xFF166534))),
+                                child: Text(badgeTitle, style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: Color(0xFF166534))),
                               ),
                               const SizedBox(height: 4),
-                              const Text('Affiliation No.: 2134567', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600)),
-                              const Text('Classes: I – XII', style: TextStyle(fontSize: 11.5, color: WebsiteColors.textMuted)),
+                              Text(affNo, style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600)),
+                              Text(clsRange, style: const TextStyle(fontSize: 11.5, color: WebsiteColors.textMuted)),
                             ],
                           ),
                         ],
                       ),
                     );
-                    if (c.maxWidth >= 600) {
+                    if (maxW >= 600) {
                       return Row(children: [Expanded(flex: 6, child: intro), const SizedBox(width: 16), cbsePill]);
                     }
                     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [intro, const SizedBox(height: 12), cbsePill]);
@@ -372,8 +386,9 @@ class _InstituteProgrammesScreenState extends ConsumerState<InstituteProgrammesS
                     builder: (_) {
                       final cur = areas[_areaIdx % areas.length];
                       final bullets = (cur['bullets'] as List? ?? const []).map((e) => e.toString()).toList();
-                      return LayoutBuilder(
-                        builder: (context, c) {
+                      return Builder(
+                        builder: (context) {
+                          final maxW = WebsiteAvailableWidth.of(context);
                           final img = ClipRRect(
                             borderRadius: BorderRadius.circular(12),
                             child: WebsiteMediaImage(
@@ -402,7 +417,7 @@ class _InstituteProgrammesScreenState extends ConsumerState<InstituteProgrammesS
                                 ),
                             ],
                           );
-                          if (c.maxWidth >= 560) {
+                          if (maxW >= 560) {
                             return Row(crossAxisAlignment: CrossAxisAlignment.start, children: [Expanded(flex: 5, child: img), const SizedBox(width: 18), Expanded(flex: 6, child: detail)]);
                           }
                           return Column(children: [img, const SizedBox(height: 12), detail]);
@@ -511,8 +526,9 @@ class _InstituteGradesScreenState extends ConsumerState<InstituteGradesScreen> {
                             },
                           ),
                           const SizedBox(height: 18),
-                          LayoutBuilder(
-                            builder: (context, c) {
+                          Builder(
+                            builder: (context) {
+                              final maxW = WebsiteAvailableWidth.of(context);
                               final photo = WebsiteMediaImage(url: (cur['image_url'] ?? '').toString(), height: 215, width: double.infinity, borderRadius: BorderRadius.circular(12));
                               final infoCol = Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -534,7 +550,7 @@ class _InstituteGradesScreenState extends ConsumerState<InstituteGradesScreen> {
                                     ),
                                 ],
                               );
-                              if (c.maxWidth >= 560) {
+                              if (maxW >= 560) {
                                 return Row(crossAxisAlignment: CrossAxisAlignment.start, children: [Expanded(flex: 5, child: photo), const SizedBox(width: 18), Expanded(flex: 6, child: infoCol)]);
                               }
                               return Column(children: [photo, const SizedBox(height: 14), infoCol]);
@@ -553,10 +569,10 @@ class _InstituteGradesScreenState extends ConsumerState<InstituteGradesScreen> {
                             const SizedBox(height: 12),
                             WebsiteResponsiveGrid(
                               itemCount: activities.length,
-                              desktopCols: activities.length.clamp(1, 6),
+                              desktopCols: activities.length <= 4 ? activities.length.clamp(1, 4) : 3,
                               tabletCols: 3,
                               mobileCols: 2,
-                              desktopBreakpoint: 600,
+                              desktopBreakpoint: 560,
                               tabletBreakpoint: 380,
                               spacing: 10,
                               runSpacing: 10,
@@ -565,7 +581,7 @@ class _InstituteGradesScreenState extends ConsumerState<InstituteGradesScreen> {
                                 final fg = parseWebsiteHexColor(act['color']?.toString(), WebsiteColors.primaryBlue);
                                 final bg = parseWebsiteHexColor(act['tint']?.toString(), WebsiteColors.softBlueBg);
                                 return Container(
-                                  padding: const EdgeInsets.all(12),
+                                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 12),
                                   decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(12), border: Border.all(color: fg.withValues(alpha: 0.2))),
                                   child: Column(
                                     mainAxisAlignment: MainAxisAlignment.center,
@@ -619,8 +635,9 @@ class InstituteAssessmentScreen extends ConsumerWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                LayoutBuilder(
-                  builder: (context, c) {
+                Builder(
+                  builder: (context) {
+                    final maxW = WebsiteAvailableWidth.of(context);
                     final txt = Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
@@ -635,7 +652,7 @@ class InstituteAssessmentScreen extends ConsumerWidget {
                       width: double.infinity,
                       borderRadius: BorderRadius.circular(12),
                     );
-                    if (c.maxWidth >= 560) {
+                    if (maxW >= 560) {
                       return Row(children: [Expanded(flex: 6, child: txt), const SizedBox(width: 18), Expanded(flex: 4, child: img)]);
                     }
                     return Column(children: [txt, const SizedBox(height: 12), img]);
@@ -699,9 +716,9 @@ class InstituteAssessmentScreen extends ConsumerWidget {
                     ],
                   ),
                   const SizedBox(height: 12),
-                  LayoutBuilder(
-                    builder: (_, c) {
-                      if (c.maxWidth >= 560) {
+                  Builder(
+                    builder: (context) {
+                      if (WebsiteAvailableWidth.of(context) >= 560) {
                         return Container(
                           decoration: BoxDecoration(borderRadius: BorderRadius.circular(11), border: Border.all(color: WebsiteColors.border)),
                           clipBehavior: Clip.antiAlias,
@@ -813,13 +830,246 @@ class InstituteCalendarScreen extends ConsumerStatefulWidget {
 }
 
 class _InstituteCalendarScreenState extends ConsumerState<InstituteCalendarScreen> {
-  String _year = '2025 – 2026';
+  String? _selectedYear;
   int _monthIdx = 2; // 0=Jan..11=Dec, default March 2026
   static const _months = [
     'January 2026', 'February 2026', 'March 2026', 'April 2026',
     'May 2026', 'June 2026', 'July 2026', 'August 2026',
     'September 2026', 'October 2026', 'November 2026', 'December 2026',
   ];
+
+  Widget _buildCalendarCard(
+    BuildContext context,
+    List<Map<String, dynamic>> events,
+    WebsitePageSection? sec,
+  ) {
+    final cfg = sec?.config ?? const <String, dynamic>{};
+    final yearsRaw = (cfg['years'] as List?)?.map((e) => e.toString().trim()).where((e) => e.isNotEmpty).toList() ?? const [];
+    final years = yearsRaw.isNotEmpty ? yearsRaw : const ['2025 – 2026', '2026 – 2027'];
+    final defaultYear = (cfg['default_year'] ?? '').toString().trim();
+    final activeYear = (_selectedYear != null && years.contains(_selectedYear))
+        ? _selectedYear!
+        : (years.contains(defaultYear) ? defaultYear : years.first);
+
+    final headingPrefix = (sec?.title.isNotEmpty == true) ? sec!.title : 'Academic Calendar';
+    final desc = (cfg['description'] ?? cfg['subtitle'] ?? sec?.subtitle ?? '').toString().trim();
+    final effectiveDesc = desc.isNotEmpty
+        ? desc
+        : 'Plan your academic year with ease. View important dates for term schedules, examinations and holidays.';
+    final dlLabel = (cfg['download_label'] ?? '').toString().trim().isNotEmpty
+        ? cfg['download_label'].toString().trim()
+        : 'Download Calendar (PDF)';
+    final dlUrl = (cfg['download_url'] ?? '').toString().trim().isNotEmpty
+        ? cfg['download_url'].toString().trim()
+        : '/api/v1/public/documents/academic-calendar-2025-26.pdf';
+    final keyEventsHeading = (cfg['key_events_heading'] ?? '').toString().trim().isNotEmpty
+        ? cfg['key_events_heading'].toString().trim()
+        : 'Key Events in';
+
+    return _AcadCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            spacing: 12,
+            runSpacing: 10,
+            children: [
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text('$headingPrefix ($activeYear)', style: const TextStyle(fontSize: 21, fontWeight: FontWeight.w900, color: WebsiteColors.navyDark)),
+                  const SizedBox(height: 4),
+                  Text(effectiveDesc, style: const TextStyle(fontSize: 13, color: WebsiteColors.textMuted)),
+                ],
+              ),
+              Wrap(
+                spacing: 10,
+                runSpacing: 8,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 10),
+                    decoration: BoxDecoration(color: WebsiteColors.pageBg, borderRadius: BorderRadius.circular(9), border: Border.all(color: WebsiteColors.border)),
+                    child: DropdownButtonHideUnderline(
+                      child: DropdownButton<String>(
+                        value: activeYear,
+                        items: years.map((s) => DropdownMenuItem(value: s, child: Text(s, style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700)))).toList(),
+                        onChanged: (v) => setState(() => _selectedYear = v),
+                      ),
+                    ),
+                  ),
+                  ElevatedButton.icon(
+                    onPressed: () => openWebsiteDocumentUrl(context, dlUrl),
+                    icon: const Icon(Icons.download_rounded, size: 16),
+                    label: Text(dlLabel),
+                    style: ElevatedButton.styleFrom(backgroundColor: WebsiteColors.primaryBlue, foregroundColor: Colors.white),
+                  ),
+                ],
+              ),
+            ],
+          ),
+          const SizedBox(height: 18),
+          Builder(
+            builder: (context) {
+              final maxW = WebsiteAvailableWidth.of(context);
+              final miniCal = Container(
+                padding: const EdgeInsets.all(14),
+                decoration: BoxDecoration(color: WebsiteColors.pageBg, borderRadius: BorderRadius.circular(12), border: Border.all(color: WebsiteColors.border)),
+                child: Column(
+                  children: [
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        IconButton(
+                          visualDensity: VisualDensity.compact,
+                          icon: const Icon(Icons.chevron_left_rounded, size: 20),
+                          onPressed: () => setState(() => _monthIdx = (_monthIdx - 1 + _months.length) % _months.length),
+                        ),
+                        Expanded(
+                          child: Text(
+                            _months[_monthIdx],
+                            textAlign: TextAlign.center,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15, color: WebsiteColors.navyDark),
+                          ),
+                        ),
+                        IconButton(
+                          visualDensity: VisualDensity.compact,
+                          icon: const Icon(Icons.chevron_right_rounded, size: 20),
+                          onPressed: () => setState(() => _monthIdx = (_monthIdx + 1) % _months.length),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 10),
+                    GridView.count(
+                      crossAxisCount: 7,
+                      shrinkWrap: true,
+                      physics: const NeverScrollableScrollPhysics(),
+                      children: [
+                        for (final h in const ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'])
+                          Center(child: Text(h, style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: WebsiteColors.textMuted))),
+                        for (int d = 1; d <= 31; d++)
+                          Center(
+                            child: Container(
+                              width: 26,
+                              height: 26,
+                              alignment: Alignment.center,
+                              decoration: BoxDecoration(
+                                color: d == 15 ? WebsiteColors.primaryBlue : (d == 24 ? const Color(0xFFEDE9FE) : (d == 27 ? const Color(0xFFDCFCE7) : Colors.transparent)),
+                                shape: BoxShape.circle,
+                              ),
+                              child: Text('$d', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: d == 15 ? Colors.white : WebsiteColors.navyDark)),
+                            ),
+                          ),
+                      ],
+                    ),
+                  ],
+                ),
+              );
+
+              final keyEventsList = Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      const Icon(Icons.event_available_rounded, size: 18, color: WebsiteColors.primaryBlue),
+                      const SizedBox(width: 7),
+                      Expanded(child: Text('$keyEventsHeading ${_months[_monthIdx]}', style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800, color: WebsiteColors.navyDark))),
+                    ],
+                  ),
+                  const SizedBox(height: 10),
+                  for (final ev in events.take(5))
+                    Container(
+                      margin: const EdgeInsets.only(bottom: 8),
+                      padding: const EdgeInsets.all(10),
+                      decoration: BoxDecoration(color: WebsiteColors.pageBg, borderRadius: BorderRadius.circular(10), border: Border.all(color: WebsiteColors.border)),
+                      child: Row(
+                        children: [
+                          Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                            decoration: BoxDecoration(color: const Color(0xFFDBEAFE), borderRadius: BorderRadius.circular(8)),
+                            child: Text((ev['event_date'] ?? '').toString(), style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: WebsiteColors.primaryBlue)),
+                          ),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text((ev['title'] ?? '').toString(), style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800)),
+                                if ((ev['description'] ?? '').toString().isNotEmpty)
+                                  Text(ev['description'].toString(), maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 11.5, color: WebsiteColors.textMuted)),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                ],
+              );
+
+              if (maxW >= 600) {
+                return Row(crossAxisAlignment: CrossAxisAlignment.start, children: [Expanded(flex: 4, child: miniCal), const SizedBox(width: 16), Expanded(flex: 6, child: keyEventsList)]);
+              }
+              return Column(children: [miniCal, const SizedBox(height: 14), keyEventsList]);
+            },
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildYearAtGlanceCard(List<Map<String, dynamic>> yag, WebsitePageSection? sec) {
+    final secItems = (sec?.config['items'] as List?)?.whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList() ?? const [];
+    final items = secItems.isNotEmpty ? secItems : yag;
+    if (items.isEmpty) return const SizedBox.shrink();
+    final heading = (sec?.title.isNotEmpty == true) ? sec!.title : 'Year at a Glance – Major Academic Dates';
+    return _AcadCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              const Icon(Icons.date_range_rounded, color: WebsiteColors.primaryBlue, size: 19),
+              const SizedBox(width: 8),
+              Expanded(child: Text(heading, style: const TextStyle(fontSize: 16.5, fontWeight: FontWeight.w800, color: WebsiteColors.navyDark))),
+            ],
+          ),
+          const SizedBox(height: 16),
+          WebsiteResponsiveGrid(
+            itemCount: items.length,
+            desktopCols: items.length.clamp(1, 5),
+            tabletCols: 3,
+            mobileCols: 2,
+            desktopBreakpoint: 600,
+            tabletBreakpoint: 380,
+            spacing: 10,
+            runSpacing: 10,
+            itemBuilder: (_, idx) {
+              final item = items[idx];
+              final col = parseWebsiteHexColor(item['color']?.toString(), WebsiteColors.primaryBlue);
+              return Container(
+                padding: const EdgeInsets.all(10),
+                decoration: BoxDecoration(color: WebsiteColors.pageBg, borderRadius: BorderRadius.circular(12), border: Border.all(color: WebsiteColors.border)),
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(resolveWebsiteIcon(item['icon']?.toString(), fallback: Icons.flag_rounded), color: col, size: 22),
+                    const SizedBox(height: 6),
+                    Text((item['date'] ?? '').toString(), textAlign: TextAlign.center, style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: WebsiteColors.navyDark)),
+                    const SizedBox(height: 2),
+                    Text((item['title'] ?? '').toString(), textAlign: TextAlign.center, style: const TextStyle(fontSize: 11, color: WebsiteColors.textMuted)),
+                  ],
+                ),
+              );
+            },
+          ),
+        ],
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -837,199 +1087,17 @@ class _InstituteCalendarScreenState extends ConsumerState<InstituteCalendarScree
         WebsiteBreadcrumbItem('Academic Calendar'),
       ],
       sidebarGroupLabel: 'Academics',
+      sectionBuilders: {
+        'academic_calendar': (sec) => _buildCalendarCard(context, events, sec),
+        'year_at_glance': (sec) => _buildYearAtGlanceCard(yag, sec),
+      },
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          _AcadCard(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Wrap(
-                  alignment: WrapAlignment.spaceBetween,
-                  crossAxisAlignment: WrapCrossAlignment.center,
-                  spacing: 12,
-                  runSpacing: 10,
-                  children: [
-                    Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text('Academic Calendar ($_year)', style: const TextStyle(fontSize: 21, fontWeight: FontWeight.w900, color: WebsiteColors.navyDark)),
-                        const SizedBox(height: 4),
-                        const Text('Plan your academic year with ease. View important dates for term schedules, examinations and holidays.', style: TextStyle(fontSize: 13, color: WebsiteColors.textMuted)),
-                      ],
-                    ),
-                    Wrap(
-                      spacing: 10,
-                      runSpacing: 8,
-                      crossAxisAlignment: WrapCrossAlignment.center,
-                      children: [
-                        Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 10),
-                          decoration: BoxDecoration(color: WebsiteColors.pageBg, borderRadius: BorderRadius.circular(9), border: Border.all(color: WebsiteColors.border)),
-                          child: DropdownButtonHideUnderline(
-                            child: DropdownButton<String>(
-                              value: _year,
-                              items: const ['2025 – 2026', '2026 – 2027'].map((s) => DropdownMenuItem(value: s, child: Text(s, style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700)))).toList(),
-                              onChanged: (v) => setState(() => _year = v ?? '2025 – 2026'),
-                            ),
-                          ),
-                        ),
-                        ElevatedButton.icon(
-                          onPressed: () => openWebsiteDocumentUrl(context, '/api/v1/public/documents/academic-calendar-2025-26.pdf'),
-                          icon: const Icon(Icons.download_rounded, size: 16),
-                          label: const Text('Download Calendar (PDF)'),
-                          style: ElevatedButton.styleFrom(backgroundColor: WebsiteColors.primaryBlue, foregroundColor: Colors.white),
-                        ),
-                      ],
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 18),
-                LayoutBuilder(
-                  builder: (context, c) {
-                    final miniCal = Container(
-                      padding: const EdgeInsets.all(14),
-                      decoration: BoxDecoration(color: WebsiteColors.pageBg, borderRadius: BorderRadius.circular(12), border: Border.all(color: WebsiteColors.border)),
-                      child: Column(
-                        children: [
-                          Row(
-                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                            children: [
-                              IconButton(
-                                visualDensity: VisualDensity.compact,
-                                icon: const Icon(Icons.chevron_left_rounded, size: 20),
-                                onPressed: () => setState(() => _monthIdx = (_monthIdx - 1 + _months.length) % _months.length),
-                              ),
-                              Text(_months[_monthIdx], style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15, color: WebsiteColors.navyDark)),
-                              IconButton(
-                                visualDensity: VisualDensity.compact,
-                                icon: const Icon(Icons.chevron_right_rounded, size: 20),
-                                onPressed: () => setState(() => _monthIdx = (_monthIdx + 1) % _months.length),
-                              ),
-                            ],
-                          ),
-                          const SizedBox(height: 10),
-                          GridView.count(
-                            crossAxisCount: 7,
-                            shrinkWrap: true,
-                            physics: const NeverScrollableScrollPhysics(),
-                            children: [
-                              for (final h in const ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'])
-                                Center(child: Text(h, style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: WebsiteColors.textMuted))),
-                              for (int d = 1; d <= 31; d++)
-                                Center(
-                                  child: Container(
-                                    width: 26,
-                                    height: 26,
-                                    alignment: Alignment.center,
-                                    decoration: BoxDecoration(
-                                      color: d == 15 ? WebsiteColors.primaryBlue : (d == 24 ? const Color(0xFFEDE9FE) : (d == 27 ? const Color(0xFFDCFCE7) : Colors.transparent)),
-                                      shape: BoxShape.circle,
-                                    ),
-                                    child: Text('$d', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: d == 15 ? Colors.white : WebsiteColors.navyDark)),
-                                  ),
-                                ),
-                            ],
-                          ),
-                        ],
-                      ),
-                    );
-
-                    final keyEventsList = Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Row(
-                          children: [
-                            const Icon(Icons.event_available_rounded, size: 18, color: WebsiteColors.primaryBlue),
-                            const SizedBox(width: 7),
-                            Text('Key Events in ${_months[_monthIdx]}', style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800, color: WebsiteColors.navyDark)),
-                          ],
-                        ),
-                        const SizedBox(height: 10),
-                        for (final ev in events.take(5))
-                          Container(
-                            margin: const EdgeInsets.only(bottom: 8),
-                            padding: const EdgeInsets.all(10),
-                            decoration: BoxDecoration(color: WebsiteColors.pageBg, borderRadius: BorderRadius.circular(10), border: Border.all(color: WebsiteColors.border)),
-                            child: Row(
-                              children: [
-                                Container(
-                                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                                  decoration: BoxDecoration(color: const Color(0xFFDBEAFE), borderRadius: BorderRadius.circular(8)),
-                                  child: Text((ev['event_date'] ?? '').toString(), style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: WebsiteColors.primaryBlue)),
-                                ),
-                                const SizedBox(width: 10),
-                                Expanded(
-                                  child: Column(
-                                    crossAxisAlignment: CrossAxisAlignment.start,
-                                    children: [
-                                      Text((ev['title'] ?? '').toString(), style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800)),
-                                      if ((ev['description'] ?? '').toString().isNotEmpty)
-                                        Text(ev['description'].toString(), maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 11.5, color: WebsiteColors.textMuted)),
-                                    ],
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                      ],
-                    );
-
-                    if (c.maxWidth >= 600) {
-                      return Row(crossAxisAlignment: CrossAxisAlignment.start, children: [Expanded(flex: 4, child: miniCal), const SizedBox(width: 16), Expanded(flex: 6, child: keyEventsList)]);
-                    }
-                    return Column(children: [miniCal, const SizedBox(height: 14), keyEventsList]);
-                  },
-                ),
-              ],
-            ),
-          ),
+          _buildCalendarCard(context, events, null),
           if (yag.isNotEmpty) ...[
             const SizedBox(height: 16),
-            _AcadCard(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const Row(
-                    children: [
-                      Icon(Icons.date_range_rounded, color: WebsiteColors.primaryBlue, size: 19),
-                      SizedBox(width: 8),
-                      Expanded(child: Text('Year at a Glance – Major Academic Dates', style: TextStyle(fontSize: 16.5, fontWeight: FontWeight.w800, color: WebsiteColors.navyDark))),
-                    ],
-                  ),
-                  const SizedBox(height: 16),
-                  WebsiteResponsiveGrid(
-                    itemCount: yag.length,
-                    desktopCols: yag.length.clamp(1, 5),
-                    tabletCols: 3,
-                    mobileCols: 2,
-                    desktopBreakpoint: 600,
-                    tabletBreakpoint: 380,
-                    spacing: 10,
-                    runSpacing: 10,
-                    itemBuilder: (_, idx) {
-                      final item = yag[idx];
-                      final col = parseWebsiteHexColor(item['color']?.toString(), WebsiteColors.primaryBlue);
-                      return Container(
-                        padding: const EdgeInsets.all(10),
-                        decoration: BoxDecoration(color: WebsiteColors.pageBg, borderRadius: BorderRadius.circular(12), border: Border.all(color: WebsiteColors.border)),
-                        child: Column(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Icon(resolveWebsiteIcon(item['icon']?.toString(), fallback: Icons.flag_rounded), color: col, size: 22),
-                            const SizedBox(height: 6),
-                            Text((item['date'] ?? '').toString(), textAlign: TextAlign.center, style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: WebsiteColors.navyDark)),
-                            const SizedBox(height: 2),
-                            Text((item['title'] ?? '').toString(), textAlign: TextAlign.center, style: const TextStyle(fontSize: 11, color: WebsiteColors.textMuted)),
-                          ],
-                        ),
-                      );
-                    },
-                  ),
-                ],
-              ),
-            ),
+            _buildYearAtGlanceCard(yag, null),
           ],
         ],
       ),
@@ -1067,8 +1135,9 @@ class InstituteTeachingLearningScreen extends ConsumerWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                LayoutBuilder(
-                  builder: (context, c) {
+                Builder(
+                  builder: (context) {
+                    final maxW = WebsiteAvailableWidth.of(context);
                     final txt = Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
@@ -1078,7 +1147,7 @@ class InstituteTeachingLearningScreen extends ConsumerWidget {
                       ],
                     );
                     final img = WebsiteMediaImage(url: (meta['intro_image'] ?? '/api/v1/public/media-asset/acad_teaching_mentor.png').toString(), height: 160, width: double.infinity, borderRadius: BorderRadius.circular(12));
-                    if (c.maxWidth >= 560) {
+                    if (maxW >= 560) {
                       return Row(children: [Expanded(flex: 6, child: txt), const SizedBox(width: 18), Expanded(flex: 5, child: img)]);
                     }
                     return Column(children: [txt, const SizedBox(height: 12), img]);
@@ -1208,8 +1277,9 @@ class InstituteStudentSupportScreen extends ConsumerWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                LayoutBuilder(
-                  builder: (context, c) {
+                Builder(
+                  builder: (context) {
+                    final maxW = WebsiteAvailableWidth.of(context);
                     final txt = Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
@@ -1219,7 +1289,7 @@ class InstituteStudentSupportScreen extends ConsumerWidget {
                       ],
                     );
                     final img = WebsiteMediaImage(url: (meta['intro_image'] ?? '/api/v1/public/media-asset/acad_support_wellbeing.png').toString(), height: 155, width: double.infinity, borderRadius: BorderRadius.circular(12));
-                    if (c.maxWidth >= 560) {
+                    if (maxW >= 560) {
                       return Row(children: [Expanded(flex: 6, child: txt), const SizedBox(width: 18), Expanded(flex: 5, child: img)]);
                     }
                     return Column(children: [txt, const SizedBox(height: 12), img]);

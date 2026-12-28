@@ -377,8 +377,58 @@ class _AppSearchableDropdownState<T> extends State<AppSearchableDropdown<T>> {
     final labelColor = widget.iconEnabledColor ?? (isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B));
     final chevronSize = widget.iconSize ?? (widget.compact ? 16.0 : 18.0);
 
-    return LayoutBuilder(
-      builder: (context, constraints) {
+    return (widget.width != null && widget.width!.isFinite)
+        ? Builder(
+            builder: (context) => _buildTrigger(
+              context,
+              BoxConstraints.tightFor(width: widget.width!),
+              displayValue: displayValue,
+              isNonDefault: isNonDefault,
+              isBorderless: isBorderless,
+              borderColor: borderColor,
+              bgColor: bgColor,
+              textColor: textColor,
+              labelColor: labelColor,
+              chevronSize: chevronSize,
+              accent: accent,
+              isDark: isDark,
+              customSelectedWidget: customSelectedWidget,
+            ),
+          )
+        : LayoutBuilder(
+            builder: (context, constraints) => _buildTrigger(
+              context,
+              constraints,
+              displayValue: displayValue,
+              isNonDefault: isNonDefault,
+              isBorderless: isBorderless,
+              borderColor: borderColor,
+              bgColor: bgColor,
+              textColor: textColor,
+              labelColor: labelColor,
+              chevronSize: chevronSize,
+              accent: accent,
+              isDark: isDark,
+              customSelectedWidget: customSelectedWidget,
+            ),
+          );
+  }
+
+  Widget _buildTrigger(
+    BuildContext context,
+    BoxConstraints constraints, {
+    required String displayValue,
+    required bool isNonDefault,
+    required bool isBorderless,
+    required Color borderColor,
+    required Color bgColor,
+    required Color textColor,
+    required Color labelColor,
+    required double chevronSize,
+    required Color accent,
+    required bool isDark,
+    required Widget? customSelectedWidget,
+  }) {
         final bool hasBoundedWidth = constraints.hasBoundedWidth;
         final bool isTightBox = hasBoundedWidth && constraints.maxWidth < 56;
         final shouldExpand = (widget.isExpanded || constraints.hasTightWidth) && hasBoundedWidth;
@@ -486,8 +536,6 @@ class _AppSearchableDropdownState<T> extends State<AppSearchableDropdown<T>> {
             ),
           ),
         );
-      },
-    );
   }
 
   static bool _isArrowDropdownIcon(dynamic icon) {

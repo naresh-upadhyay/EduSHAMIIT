@@ -8,6 +8,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../config/app_config.dart';
 import '../services/api_service.dart';
 import '../services/tenant_domain_service.dart';
+import 'institute_section_renderer.dart';
 import 'institute_website_models.dart';
 import 'institute_website_provider.dart';
 
@@ -194,23 +195,20 @@ class WebsiteSectionHeading extends StatelessWidget {
     );
 
     if (trailing == null) return col;
-    return LayoutBuilder(
-      builder: (context, c) {
-        if (c.maxWidth < 680) {
-          return Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [col, const SizedBox(height: 14), trailing!],
-          );
-        }
-        return Row(
-          crossAxisAlignment: CrossAxisAlignment.end,
-          children: [
-            Expanded(child: col),
-            const SizedBox(width: 24),
-            trailing!,
-          ],
-        );
-      },
+    final screenW = MediaQuery.sizeOf(context).width;
+    if (screenW < 680) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [col, const SizedBox(height: 14), trailing!],
+      );
+    }
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.end,
+      children: [
+        Expanded(child: col),
+        const SizedBox(width: 24),
+        trailing!,
+      ],
     );
   }
 }
@@ -233,6 +231,7 @@ class InstituteWebsiteShell extends ConsumerStatefulWidget {
 
 class _InstituteWebsiteShellState extends ConsumerState<InstituteWebsiteShell> {
   final GlobalKey<ScaffoldState> _scaffoldKey = GlobalKey<ScaffoldState>();
+  final ScrollController _scrollCtrl = ScrollController();
 
   @override
   void initState() {
@@ -246,8 +245,17 @@ class _InstituteWebsiteShellState extends ConsumerState<InstituteWebsiteShell> {
   void didUpdateWidget(covariant InstituteWebsiteShell oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.currentPath != widget.currentPath) {
+      if (_scrollCtrl.hasClients) {
+        _scrollCtrl.jumpTo(0);
+      }
       _trackPageView(widget.currentPath);
     }
+  }
+
+  @override
+  void dispose() {
+    _scrollCtrl.dispose();
+    super.dispose();
   }
 
   Future<void> _trackPageView(String path) async {
@@ -289,10 +297,68 @@ class _InstituteWebsiteShellState extends ConsumerState<InstituteWebsiteShell> {
 
     return Title(
       color: primary,
-      title: bundle.displayBrandName.isNotEmpty ? bundle.displayBrandName : 'Public Portal',
-      child: Scaffold(
-        key: _scaffoldKey,
-      backgroundColor: WebsiteColors.pageBg,
+      title: bundle.effectiveTabTitle,
+      child: Theme(
+        data: ThemeData(
+          useMaterial3: true,
+          brightness: Brightness.light,
+          colorScheme: ColorScheme.light(
+            primary: primary,
+            secondary: bundle.theme.secondary,
+            surface: Colors.white,
+          ),
+          scaffoldBackgroundColor: WebsiteColors.pageBg,
+          cardColor: Colors.white,
+          dividerColor: WebsiteColors.border,
+          inputDecorationTheme: InputDecorationTheme(
+            filled: true,
+            fillColor: const Color(0xFFF8FAFC),
+            isDense: true,
+            contentPadding: const EdgeInsets.symmetric(horizontal: 13, vertical: 12),
+            hintStyle: const TextStyle(color: Color(0xFF94A3B8), fontSize: 13, fontWeight: FontWeight.w400),
+            labelStyle: const TextStyle(color: WebsiteColors.textMuted, fontSize: 13, fontWeight: FontWeight.w600),
+            floatingLabelStyle: TextStyle(color: primary, fontSize: 12.5, fontWeight: FontWeight.w700),
+            border: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(10),
+              borderSide: const BorderSide(color: Color(0xFFD8E2EE)),
+            ),
+            enabledBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(10),
+              borderSide: const BorderSide(color: Color(0xFFD8E2EE)),
+            ),
+            focusedBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(10),
+              borderSide: BorderSide(color: primary, width: 1.5),
+            ),
+          ),
+          elevatedButtonTheme: ElevatedButtonThemeData(
+            style: ElevatedButton.styleFrom(
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+              elevation: 0,
+            ),
+          ),
+          outlinedButtonTheme: OutlinedButtonThemeData(
+            style: OutlinedButton.styleFrom(
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+              side: const BorderSide(color: Color(0xFFCBD5E1)),
+              foregroundColor: WebsiteColors.navyDark,
+            ),
+          ),
+          chipTheme: ChipThemeData(
+            backgroundColor: Colors.white,
+            selectedColor: primary,
+            secondarySelectedColor: primary,
+            disabledColor: const Color(0xFFF1F5F9),
+            labelStyle: const TextStyle(color: WebsiteColors.navyDark, fontWeight: FontWeight.w600, fontSize: 13),
+            secondaryLabelStyle: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700, fontSize: 13),
+            side: const BorderSide(color: WebsiteColors.border),
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+          ),
+        ),
+        child: Scaffold(
+          key: _scaffoldKey,
+          backgroundColor: WebsiteColors.pageBg,
       drawer: _MobileWebsiteDrawer(
         bundle: bundle,
         navItems: navTree,
@@ -316,6 +382,7 @@ class _InstituteWebsiteShellState extends ConsumerState<InstituteWebsiteShell> {
           ),
           Expanded(
             child: SingleChildScrollView(
+              controller: _scrollCtrl,
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
@@ -328,6 +395,121 @@ class _InstituteWebsiteShellState extends ConsumerState<InstituteWebsiteShell> {
         ],
       ),
     ),
+      ),
+    );
+  }
+}
+
+class WebsiteLabeledField extends StatelessWidget {
+  final String label;
+  final bool required;
+  final Widget child;
+  const WebsiteLabeledField({
+    super.key,
+    required this.label,
+    this.required = false,
+    required this.child,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Padding(
+          padding: const EdgeInsets.only(bottom: 5),
+          child: Text.rich(
+            TextSpan(
+              text: label,
+              style: const TextStyle(
+                fontSize: 12.2,
+                fontWeight: FontWeight.w700,
+                color: WebsiteColors.navyDark,
+              ),
+              children: required
+                  ? const [TextSpan(text: ' *', style: TextStyle(color: Color(0xFFDC2626), fontWeight: FontWeight.w800))]
+                  : const [],
+            ),
+          ),
+        ),
+        child,
+      ],
+    );
+  }
+}
+
+/// Safe 2-column responsive form pair using MediaQuery instead of LayoutBuilder
+/// so EditableText/TextField never calls markNeedsLayout inside flushLayout.
+class WebsiteFormPair extends StatelessWidget {
+  final Widget left;
+  final Widget right;
+  final double breakpoint;
+  final double spacing;
+
+  const WebsiteFormPair({
+    super.key,
+    required this.left,
+    required this.right,
+    this.breakpoint = 740,
+    this.spacing = 11,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final w = MediaQuery.sizeOf(context).width;
+    if (w >= breakpoint) {
+      return Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Expanded(child: left),
+          SizedBox(width: spacing),
+          Expanded(child: right),
+        ],
+      );
+    }
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [left, SizedBox(height: spacing), right],
+    );
+  }
+}
+
+/// Safe 3-column responsive form row using MediaQuery instead of LayoutBuilder.
+class WebsiteFormTriple extends StatelessWidget {
+  final Widget first;
+  final Widget second;
+  final Widget third;
+  final double breakpoint;
+  final double spacing;
+
+  const WebsiteFormTriple({
+    super.key,
+    required this.first,
+    required this.second,
+    required this.third,
+    this.breakpoint = 860,
+    this.spacing = 10,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final w = MediaQuery.sizeOf(context).width;
+    if (w >= breakpoint) {
+      return Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Expanded(child: first),
+          SizedBox(width: spacing),
+          Expanded(child: second),
+          SizedBox(width: spacing),
+          Expanded(child: third),
+        ],
+      );
+    }
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [first, SizedBox(height: spacing), second, SizedBox(height: spacing), third],
     );
   }
 }
@@ -341,8 +523,12 @@ class _TopUtilityBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (!bundle.theme.utilityBarEnabled) {
+      return const SizedBox.shrink();
+    }
     final info = bundle.institute;
     final links = bundle.theme.portalLoginLinks;
+    final utilityCustom = bundle.menuLinks('utility');
     final w = MediaQuery.of(context).size.width;
     final isCompact = w < 860;
 
@@ -374,20 +560,21 @@ class _TopUtilityBar extends StatelessWidget {
                 Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    _UtilityLink(
-                      label: 'Parent Login',
-                      onTap: () => onNavigate((links['parent_login'] ?? '/parent/login').toString()),
-                    ),
-                    _divider(),
-                    _UtilityLink(
-                      label: 'Student Login',
-                      onTap: () => onNavigate((links['student_login'] ?? '/student/login').toString()),
-                    ),
-                    _divider(),
-                    _UtilityLink(
-                      label: 'Staff Login',
-                      onTap: () => onNavigate((links['staff_login'] ?? '/login').toString()),
-                    ),
+                    if (utilityCustom.isNotEmpty) ...[
+                      for (int i = 0; i < utilityCustom.take(4).length; i++) ...[
+                        if (i > 0) _divider(),
+                        _UtilityLink(
+                          label: utilityCustom[i].$1,
+                          onTap: () => onNavigate(utilityCustom[i].$2),
+                        ),
+                      ],
+                    ] else
+                      _UtilityLink(
+                        label: 'Login',
+                        onTap: () => onNavigate(
+                          (links['login'] ?? links['portal_login'] ?? links['staff_login'] ?? '/login').toString(),
+                        ),
+                      ),
                   ],
                 ),
             ],
@@ -479,6 +666,12 @@ class _StickyMainNavBar extends ConsumerWidget {
     final isMobile = w < 1060;
     final isHome = currentPath == '/' || currentPath.isEmpty;
     final ctaRoute = bundle.theme.headerCtaRoute;
+    final showTagline = bundle.theme.websiteOptions['show_tagline'] != false;
+    final showApplyBtn = bundle.theme.websiteOptions['show_apply_btn'] != false;
+    final navBg = parseWebsiteHexColor(
+      (bundle.theme.headerLayout['background_color'] ?? '#FFFFFF').toString(),
+      Colors.white,
+    );
     final visibleNav = navItems
         .where((n) => n.routePath != ctaRoute && n.label.toLowerCase() != 'apply now')
         .toList();
@@ -486,7 +679,7 @@ class _StickyMainNavBar extends ConsumerWidget {
     return Container(
       width: double.infinity,
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: navBg,
         border: const Border(bottom: BorderSide(color: WebsiteColors.border)),
         boxShadow: [
           BoxShadow(
@@ -540,7 +733,7 @@ class _StickyMainNavBar extends ConsumerWidget {
                                   letterSpacing: -0.3,
                                 ),
                               ),
-                              if (bundle.displayTagline.isNotEmpty)
+                              if (showTagline && bundle.displayTagline.isNotEmpty)
                                 Text(
                                   bundle.displayTagline,
                                   maxLines: 1,
@@ -675,48 +868,52 @@ class _StickyMainNavBar extends ConsumerWidget {
                     ),
                   ),
                 ),
-                const SizedBox(width: 12),
-                DecoratedBox(
-                  decoration: BoxDecoration(
-                    gradient: LinearGradient(colors: [primary, primaryDark]),
-                    borderRadius: BorderRadius.circular(999),
-                    boxShadow: [
-                      BoxShadow(
-                        color: primary.withValues(alpha: 0.25),
-                        blurRadius: 8,
-                        offset: const Offset(0, 3),
+                if (showApplyBtn) ...[
+                  const SizedBox(width: 12),
+                  DecoratedBox(
+                    decoration: BoxDecoration(
+                      gradient: LinearGradient(colors: [primary, primaryDark]),
+                      borderRadius: BorderRadius.circular(999),
+                      boxShadow: [
+                        BoxShadow(
+                          color: primary.withValues(alpha: 0.25),
+                          blurRadius: 8,
+                          offset: const Offset(0, 3),
+                        ),
+                      ],
+                    ),
+                    child: ElevatedButton(
+                      onPressed: () => onNavigate(ctaRoute),
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: Colors.transparent,
+                        shadowColor: Colors.transparent,
+                        foregroundColor: Colors.white,
+                        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 13),
+                        shape: const StadiumBorder(),
                       ),
-                    ],
+                      child: Text(
+                        bundle.theme.headerCtaLabel,
+                        style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700),
+                      ),
+                    ),
                   ),
-                  child: ElevatedButton(
+                ],
+              ] else ...[
+                if (showApplyBtn) ...[
+                  const SizedBox(width: 6),
+                  ElevatedButton(
                     onPressed: () => onNavigate(ctaRoute),
                     style: ElevatedButton.styleFrom(
-                      backgroundColor: Colors.transparent,
-                      shadowColor: Colors.transparent,
+                      backgroundColor: primary,
                       foregroundColor: Colors.white,
-                      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 13),
+                      padding: EdgeInsets.symmetric(horizontal: w < 480 ? 10 : 12, vertical: 9),
+                      minimumSize: Size.zero,
+                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                       shape: const StadiumBorder(),
                     ),
-                    child: Text(
-                      bundle.theme.headerCtaLabel,
-                      style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700),
-                    ),
+                    child: Text(bundle.theme.headerCtaLabel, style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700)),
                   ),
-                ),
-              ] else ...[
-                const SizedBox(width: 6),
-                ElevatedButton(
-                  onPressed: () => onNavigate(ctaRoute),
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: primary,
-                    foregroundColor: Colors.white,
-                    padding: EdgeInsets.symmetric(horizontal: w < 480 ? 10 : 12, vertical: 9),
-                    minimumSize: Size.zero,
-                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                    shape: const StadiumBorder(),
-                  ),
-                  child: Text(bundle.theme.headerCtaLabel, style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700)),
-                ),
+                ],
                 IconButton(
                   visualDensity: VisualDensity.compact,
                   icon: Icon(Icons.menu_rounded, color: primaryDark),
@@ -806,19 +1003,11 @@ class _MobileWebsiteDrawer extends StatelessWidget {
                     ),
                 const Divider(),
                 ListTile(
-                  leading: const Icon(Icons.family_restroom_rounded),
-                  title: const Text('Parent Login'),
-                  onTap: () => onNavigate((links['parent_login'] ?? '/parent/login').toString()),
-                ),
-                ListTile(
-                  leading: const Icon(Icons.school_rounded),
-                  title: const Text('Student Login'),
-                  onTap: () => onNavigate((links['student_login'] ?? '/student/login').toString()),
-                ),
-                ListTile(
-                  leading: const Icon(Icons.badge_rounded),
-                  title: const Text('Staff Login'),
-                  onTap: () => onNavigate((links['staff_login'] ?? '/login').toString()),
+                  leading: const Icon(Icons.login_rounded),
+                  title: const Text('Login'),
+                  onTap: () => onNavigate(
+                    (links['login'] ?? links['portal_login'] ?? links['staff_login'] ?? '/login').toString(),
+                  ),
                 ),
               ],
             ),
@@ -827,6 +1016,23 @@ class _MobileWebsiteDrawer extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Propagates exact main column width down the public portal tree without
+/// triggering LayoutBuilder rebuilds inside flushLayout or async Image streams.
+class WebsiteAvailableWidth extends InheritedWidget {
+  final double width;
+  const WebsiteAvailableWidth({super.key, required this.width, required super.child});
+
+  static double of(BuildContext context) {
+    final w = context.dependOnInheritedWidgetOfExactType<WebsiteAvailableWidth>()?.width;
+    if (w != null && w > 0) return w;
+    final screenW = MediaQuery.sizeOf(context).width;
+    return math.min(screenW - 36.0, 1280.0).clamp(240.0, 1280.0);
+  }
+
+  @override
+  bool updateShouldNotify(WebsiteAvailableWidth oldWidget) => oldWidget.width != width;
 }
 
 class WebsiteResponsiveGrid extends StatelessWidget {
@@ -856,47 +1062,42 @@ class WebsiteResponsiveGrid extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (itemCount <= 0) return const SizedBox.shrink();
-    return LayoutBuilder(
-      builder: (context, c) {
-        final cols = c.maxWidth >= desktopBreakpoint
-            ? desktopCols
-            : (c.maxWidth >= tabletBreakpoint ? tabletCols : mobileCols);
-        final safeCols = cols.clamp(1, itemCount);
-        if (safeCols == 1) {
-          return Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
+    final maxW = WebsiteAvailableWidth.of(context);
+    final cols = maxW >= desktopBreakpoint
+        ? desktopCols
+        : (maxW >= tabletBreakpoint ? tabletCols : mobileCols);
+    final safeCols = cols.clamp(1, itemCount);
+    if (safeCols == 1) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          for (int i = 0; i < itemCount; i++) ...[
+            if (i > 0) SizedBox(height: runSpacing),
+            itemBuilder(context, i),
+          ],
+        ],
+      );
+    }
+    final rows = (itemCount / safeCols).ceil();
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        for (int r = 0; r < rows; r++) ...[
+          if (r > 0) SizedBox(height: runSpacing),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              for (int i = 0; i < itemCount; i++) ...[
-                if (i > 0) SizedBox(height: runSpacing),
-                itemBuilder(context, i),
+              for (int col = 0; col < safeCols; col++) ...[
+                if (col > 0) SizedBox(width: spacing),
+                if (r * safeCols + col < itemCount)
+                  Expanded(child: itemBuilder(context, r * safeCols + col))
+                else
+                  const Expanded(child: SizedBox.shrink()),
               ],
             ],
-          );
-        }
-        final rows = (itemCount / safeCols).ceil();
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            for (int r = 0; r < rows; r++) ...[
-              if (r > 0) SizedBox(height: runSpacing),
-              IntrinsicHeight(
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    for (int col = 0; col < safeCols; col++) ...[
-                      if (col > 0) SizedBox(width: spacing),
-                      if (r * safeCols + col < itemCount)
-                        Expanded(child: itemBuilder(context, r * safeCols + col))
-                      else
-                        const Expanded(child: SizedBox.shrink()),
-                    ],
-                  ],
-                ),
-              ),
-            ],
-          ],
-        );
-      },
+          ),
+        ],
+      ],
     );
   }
 }
@@ -919,6 +1120,7 @@ class InstituteSubpageFrame extends ConsumerWidget {
   final bool showLeftSidebar;
   final bool showRightRail;
   final Widget child;
+  final Map<String, Widget Function(WebsitePageSection section)>? sectionBuilders;
   final Widget? customRightRailTop;
   final Widget? fullWidthBottom;
 
@@ -935,6 +1137,7 @@ class InstituteSubpageFrame extends ConsumerWidget {
     this.showLeftSidebar = true,
     this.showRightRail = true,
     required this.child,
+    this.sectionBuilders,
     this.customRightRailTop,
     this.fullWidthBottom,
   });
@@ -988,6 +1191,50 @@ class InstituteSubpageFrame extends ConsumerWidget {
     final isWide = w >= 1060;
     final isTablet = w >= 780 && w < 1060;
 
+    final visibleSections = (meta?.sections ?? const <WebsitePageSection>[]).where((s) => s.isVisible).toList();
+    Widget resolvedBody = child;
+    if (visibleSections.isNotEmpty) {
+      if (sectionBuilders != null) {
+        resolvedBody = Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            for (int si = 0; si < visibleSections.length; si++) ...[
+              Builder(builder: (bCtx) {
+                final sec = visibleSections[si];
+                final sw = MediaQuery.of(bCtx).size.width;
+                if (sec.styleConfig['hide_mobile'] == true && sw < 720) return const SizedBox.shrink();
+                if (sec.styleConfig['hide_desktop'] == true && sw >= 720) return const SizedBox.shrink();
+                if (sectionBuilders!.containsKey(sec.sectionType)) {
+                  return sectionBuilders![sec.sectionType]!(sec);
+                }
+                return InstituteSectionRenderer(bundle: bundle, sections: [sec]);
+              }),
+              if (si < visibleSections.length - 1) const SizedBox(height: 16),
+            ],
+          ],
+        );
+      } else if (visibleSections.length > 1) {
+        resolvedBody = Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            child,
+            const SizedBox(height: 16),
+            InstituteSectionRenderer(bundle: bundle, sections: visibleSections.skip(1).toList()),
+          ],
+        );
+      }
+    }
+
+    final outerPad = w > 1320 ? 80.0 : 36.0;
+    final containerW = math.min(w - outerPad, 1280.0).clamp(240.0, 1280.0);
+    final hasLeft = isWide && showLeftSidebar && resolvedSidebar.isNotEmpty;
+    final hasRight = showRightRail && (railCards.isNotEmpty || customRightRailTop != null);
+    final bodyAvailW = isWide
+        ? (containerW - (hasLeft ? 252.0 : 0.0) - (hasRight ? 322.0 : 0.0)).clamp(240.0, 1280.0)
+        : (isTablet ? (containerW - (hasRight ? 298.0 : 0.0)).clamp(240.0, 1060.0) : containerW);
+
+    resolvedBody = WebsiteAvailableWidth(width: bodyAvailW, child: resolvedBody);
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -1026,7 +1273,7 @@ class InstituteSubpageFrame extends ConsumerWidget {
                           ),
                           const SizedBox(width: 22),
                         ],
-                        Expanded(child: child),
+                        Expanded(child: resolvedBody),
                         if (showRightRail && (railCards.isNotEmpty || customRightRailTop != null)) ...[
                           const SizedBox(width: 22),
                           SizedBox(
@@ -1056,7 +1303,7 @@ class InstituteSubpageFrame extends ConsumerWidget {
                         Row(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Expanded(child: child),
+                            Expanded(child: resolvedBody),
                             if (showRightRail && (railCards.isNotEmpty || customRightRailTop != null)) ...[
                               const SizedBox(width: 18),
                               SizedBox(
@@ -1085,7 +1332,7 @@ class InstituteSubpageFrame extends ConsumerWidget {
                           _HorizontalSubnavPills(items: resolvedSidebar, currentSlug: slug, primary: bundle.theme.primary),
                           const SizedBox(height: 16),
                         ],
-                        child,
+                        resolvedBody,
                         if (showRightRail && (railCards.isNotEmpty || customRightRailTop != null)) ...[
                           const SizedBox(height: 22),
                           if (customRightRailTop != null) ...[
@@ -2511,7 +2758,7 @@ class WebsiteDynamicRightRail extends StatelessWidget {
         );
 
       case 'video_card':
-        final imgUrl = (c['thumb'] ?? c['image_url'] ?? '').toString();
+        final imgUrl = (c['image_url'] ?? c['thumb'] ?? '').toString();
         final sub = (c['caption'] ?? c['subtitle'] ?? '').toString();
         final heading = (c['heading'] ?? title).toString();
         return _railShell(
@@ -2761,7 +3008,35 @@ class _WebsiteFooterState extends State<_WebsiteFooter> {
   Widget build(BuildContext context) {
     final w = MediaQuery.of(context).size.width;
     final info = widget.bundle.institute;
-    final footerBg = widget.primaryDark;
+    final footerCfg = widget.bundle.theme.footerLayout;
+    final footerBg = parseWebsiteHexColor((footerCfg['background_color'] ?? '').toString(), widget.primaryDark);
+    final customCopyright = (footerCfg['copyright'] ?? '').toString().trim();
+
+    final quickLinks = widget.bundle.menuLinks(
+      'footer_quick',
+      fallback: const [
+        ('About Us', '/about'),
+        ("Principal's Message", '/about/principal-message'),
+        ('Leadership', '/about/leadership'),
+        ('Our Journey', '/about/journey'),
+        ('Accreditations', '/about/accreditations'),
+        ('Policies', '/about/policies'),
+      ],
+    );
+    final exploreLinks = widget.bundle.menuLinks(
+      'footer_academics',
+      fallback: widget.bundle.menuLinks(
+        'footer_admissions',
+        fallback: const [
+          ('Academics', '/academics'),
+          ('Admissions', '/admissions'),
+          ('Fee Structure', '/admissions/fees'),
+          ('Track Application', '/admissions/track'),
+          ('Campus Life', '/campus-life'),
+          ('Facilities', '/facilities'),
+        ],
+      ),
+    );
 
     return Container(
       color: footerBg,
@@ -2771,26 +3046,12 @@ class _WebsiteFooterState extends State<_WebsiteFooter> {
           constraints: const BoxConstraints(maxWidth: 1280),
           child: Column(
             children: [
-              LayoutBuilder(
-                builder: (context, c) {
-                  final wide = c.maxWidth >= 900;
-                  final aboutCol = _footerBrandCol(info);
-                  final quickCol = _footerLinksCol('About School', const [
-                    ('About Us', '/about'),
-                    ("Principal's Message", '/about/principal-message'),
-                    ('Leadership', '/about/leadership'),
-                    ('Our Journey', '/about/journey'),
-                    ('Accreditations', '/about/accreditations'),
-                    ('Policies', '/about/policies'),
-                  ]);
-                  final acadCol = _footerLinksCol('Explore More', const [
-                    ('Academics', '/academics'),
-                    ('Admissions', '/admissions'),
-                    ('Fee Structure', '/admissions/fees'),
-                    ('Track Application', '/admissions/track'),
-                    ('Campus Life', '/campus-life'),
-                    ('Facilities', '/facilities'),
-                  ]);
+              Builder(
+                builder: (_) {
+                  final wide = w >= 900;
+                  final aboutCol = _footerBrandCol(info, footerCfg);
+                  final quickCol = _footerLinksCol('About School', quickLinks);
+                  final acadCol = _footerLinksCol('Explore More', exploreLinks);
                   final newsletterCol = _footerContactNewsletterCol(info);
 
                   if (wide) {
@@ -2829,7 +3090,9 @@ class _WebsiteFooterState extends State<_WebsiteFooter> {
                 runSpacing: 10,
                 children: [
                   Text(
-                    '© ${DateTime.now().year} ${widget.bundle.displayBrandName.isNotEmpty ? widget.bundle.displayBrandName : 'Institute'}. All rights reserved.',
+                    customCopyright.isNotEmpty
+                        ? customCopyright
+                        : '© ${DateTime.now().year} ${widget.bundle.displayBrandName.isNotEmpty ? widget.bundle.displayBrandName : 'Institute'}. All rights reserved.',
                     style: const TextStyle(color: Colors.white70, fontSize: 12.5),
                   ),
                   Wrap(
@@ -2850,7 +3113,8 @@ class _WebsiteFooterState extends State<_WebsiteFooter> {
     );
   }
 
-  Widget _footerBrandCol(InstituteInfo info) {
+  Widget _footerBrandCol(InstituteInfo info, Map<String, dynamic> footerCfg) {
+    final footerDesc = (footerCfg['description'] ?? '').toString().trim();
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -2881,6 +3145,10 @@ class _WebsiteFooterState extends State<_WebsiteFooter> {
             ),
           ],
         ),
+        if (footerDesc.isNotEmpty) ...[
+          const SizedBox(height: 12),
+          Text(footerDesc, style: const TextStyle(color: Colors.white70, fontSize: 12.5, height: 1.55)),
+        ],
         const SizedBox(height: 14),
         if (info.address.isNotEmpty)
           Text(info.address, style: const TextStyle(color: Colors.white70, fontSize: 12.5, height: 1.55)),

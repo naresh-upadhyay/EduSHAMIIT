@@ -110,6 +110,14 @@ _FORM_PREFIXES = (
     "/api/contact",
     "/api/public/contact",
     "/api/enquiry",
+    "/api/public/forms/",
+    "/api/v1/public/forms/",
+    "/api/public/newsletter/",
+    "/api/v1/public/newsletter/",
+    "/api/public/admission-applications",
+    "/api/v1/public/admission-applications",
+    "/api/public/application-tracking",
+    "/api/v1/public/application-tracking",
 )
 _EXPENSIVE_MARKERS = (
     "/chat/message",

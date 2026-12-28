@@ -322,8 +322,8 @@ class _InstituteContactScreenState extends ConsumerState<InstituteContactScreen>
         }
         setState(() => _status = 'Thank you! Your message has been routed to our office.');
       }
-    } catch (_) {
-      if (mounted) setState(() => _status = 'Message received. We will respond within 1 working day.');
+    } catch (e) {
+      if (mounted) setState(() => _status = 'Unable to send message right now. Please check your connection and try again.');
     } finally {
       if (mounted) setState(() => _sending = false);
     }
@@ -405,8 +405,9 @@ class _InstituteContactScreenState extends ConsumerState<InstituteContactScreen>
           ],
         ),
       ),
-      child: LayoutBuilder(
-        builder: (context, c) {
+      child: Builder(
+        builder: (context) {
+          final w = MediaQuery.sizeOf(context).width;
           final colLeft = Container(
             padding: const EdgeInsets.all(20),
             decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(14), border: Border.all(color: WebsiteColors.border)),
@@ -466,19 +467,47 @@ class _InstituteContactScreenState extends ConsumerState<InstituteContactScreen>
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text('Send Us a Message', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: WebsiteColors.navyDark)),
+                const Row(
+                  children: [
+                    Icon(Icons.chat_bubble_outline_rounded, color: WebsiteColors.primaryBlue, size: 19),
+                    SizedBox(width: 8),
+                    Expanded(child: Text('Send Us a Message', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: WebsiteColors.navyDark))),
+                  ],
+                ),
+                const SizedBox(height: 4),
+                const Text('Fill in the form below and our team will get back to you soon.', style: TextStyle(fontSize: 12.2, color: WebsiteColors.textMuted)),
+                const SizedBox(height: 14),
+                WebsiteFormPair(
+                  left: WebsiteLabeledField(
+                    label: 'Full Name',
+                    required: true,
+                    child: TextField(controller: _name, decoration: const InputDecoration(hintText: 'Enter your name')),
+                  ),
+                  right: WebsiteLabeledField(
+                    label: 'Email Address',
+                    required: true,
+                    child: TextField(controller: _email, decoration: const InputDecoration(hintText: 'Enter your email')),
+                  ),
+                ),
                 const SizedBox(height: 12),
-                _responsivePair(
-                  TextField(controller: _name, decoration: const InputDecoration(labelText: 'Full Name *', border: OutlineInputBorder())),
-                  TextField(controller: _email, decoration: const InputDecoration(labelText: 'Email Address *', border: OutlineInputBorder())),
+                WebsiteFormPair(
+                  left: WebsiteLabeledField(
+                    label: 'Phone Number',
+                    required: true,
+                    child: TextField(controller: _phone, decoration: const InputDecoration(hintText: 'Enter phone number')),
+                  ),
+                  right: WebsiteLabeledField(
+                    label: 'Subject',
+                    required: true,
+                    child: TextField(controller: _subject, decoration: const InputDecoration(hintText: 'Admissions, Academics, Transport...')),
+                  ),
                 ),
-                const SizedBox(height: 10),
-                _responsivePair(
-                  TextField(controller: _phone, decoration: const InputDecoration(labelText: 'Phone Number', border: OutlineInputBorder())),
-                  TextField(controller: _subject, decoration: const InputDecoration(labelText: 'Subject', border: OutlineInputBorder())),
+                const SizedBox(height: 12),
+                WebsiteLabeledField(
+                  label: 'Your Message',
+                  required: true,
+                  child: TextField(controller: _msg, maxLines: 4, maxLength: 500, decoration: const InputDecoration(hintText: 'Type your message here...')),
                 ),
-                const SizedBox(height: 10),
-                TextField(controller: _msg, maxLines: 4, maxLength: 500, decoration: const InputDecoration(labelText: 'Your Message *', border: OutlineInputBorder())),
                 InkWell(
                   onTap: () => setState(() => _consent = !_consent),
                   child: Row(
@@ -538,7 +567,7 @@ class _InstituteContactScreenState extends ConsumerState<InstituteContactScreen>
             ],
           );
 
-          if (c.maxWidth >= 900) {
+          if (w >= 980) {
             return Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -572,17 +601,6 @@ class _InstituteContactScreenState extends ConsumerState<InstituteContactScreen>
           ),
         ),
       ],
-    );
-  }
-
-  Widget _responsivePair(Widget a, Widget b) {
-    return LayoutBuilder(
-      builder: (_, c) {
-        if (c.maxWidth >= 460) {
-          return Row(children: [Expanded(child: a), const SizedBox(width: 10), Expanded(child: b)]);
-        }
-        return Column(children: [a, const SizedBox(height: 10), b]);
-      },
     );
   }
 }

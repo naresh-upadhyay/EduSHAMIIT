@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
+import '../services/api_service.dart';
+import '../services/tenant_domain_service.dart';
 import 'institute_website_models.dart';
 import 'institute_website_shell.dart';
 
@@ -28,11 +30,41 @@ class InstituteSectionRenderer extends StatelessWidget {
   }
 
   Widget _buildSection(BuildContext context, WebsitePageSection sec) {
+    final w = MediaQuery.of(context).size.width;
+    if (sec.styleConfig['hide_mobile'] == true && w < 720) return const SizedBox.shrink();
+    if (sec.styleConfig['hide_desktop'] == true && w >= 720) return const SizedBox.shrink();
+
+    final rawChild = _resolveSectionWidget(context, sec);
+    final bgHex = (sec.styleConfig['background_color'] ?? '').toString().trim();
+    final padY = double.tryParse((sec.styleConfig['padding_y'] ?? '').toString());
+    final boxed = (sec.styleConfig['width_mode'] ?? '').toString() == 'boxed';
+
+    if (bgHex.isEmpty && padY == null && !boxed) return rawChild;
+
+    final bgColor = bgHex.isNotEmpty ? parseWebsiteHexColor(bgHex, Colors.transparent) : null;
+    Widget wrapped = rawChild;
+    if (boxed) {
+      wrapped = Center(child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 1280), child: wrapped));
+    }
+    if (bgColor != null || padY != null) {
+      wrapped = Container(
+        width: double.infinity,
+        color: bgColor,
+        padding: padY != null ? EdgeInsets.symmetric(vertical: padY) : null,
+        child: wrapped,
+      );
+    }
+    return wrapped;
+  }
+
+  Widget _resolveSectionWidget(BuildContext context, WebsitePageSection sec) {
     final t = sec.sectionType.toLowerCase().trim();
     switch (t) {
       case 'split_hero':
       case 'hero_split_carousel':
       case 'hero':
+      case 'hero_full':
+      case 'hero_overlay':
         return _SplitHeroSection(bundle: bundle, section: sec);
       case 'quick_strip':
       case 'quick_cards_4':
@@ -41,10 +73,13 @@ class InstituteSectionRenderer extends StatelessWidget {
       case 'image_text':
       case 'about_split':
       case 'legacy_split':
+      case 'text_image':
+      case 'principal_message':
         return _AboutLegacyImageTextSection(bundle: bundle, section: sec);
       case 'programme_cards':
       case 'academic_stages':
       case 'programmes_5col':
+      case 'grade_cards':
         return _ProgrammeStagesSection(bundle: bundle, section: sec);
       case 'event_cards':
       case 'events':
@@ -61,14 +96,82 @@ class InstituteSectionRenderer extends StatelessWidget {
       case 'testimonials':
         return _TestimonialsSection(bundle: bundle, section: sec);
       case 'cta_banner':
+      case 'campus_visit_cta':
         return _CtaBannerSection(bundle: bundle, section: sec);
       case 'facilities_showcase':
+      case 'facilities_grid':
         return _FacilitiesShowcaseSection(bundle: bundle, section: sec);
       case 'faq_accordion':
         return _FaqAccordionSection(bundle: bundle, section: sec);
       case 'rich_text':
       case 'custom_html_sandbox':
         return _RichTextSection(section: sec);
+      case 'heading_block':
+        return _HeadingBlockSection(section: sec);
+      case 'image_block':
+      case 'video_block':
+        return _MediaEmbedSection(section: sec, isVideo: t == 'video_block');
+      case 'divider_block':
+        return _DividerSpacerSection(section: sec, isSpacer: false);
+      case 'spacer_block':
+        return _DividerSpacerSection(section: sec, isSpacer: true);
+      case 'button_cta':
+        return _ButtonCtaSection(bundle: bundle, section: sec);
+      case 'quote_block':
+        return _QuoteBlockSection(bundle: bundle, section: sec);
+      case 'two_col_content':
+      case 'three_col_content':
+      case 'feature_cards':
+      case 'icon_grid':
+      case 'vision_mission':
+        return _MultiColumnFeatureSection(bundle: bundle, section: sec, cols: t == 'two_col_content' || t == 'vision_mission' ? 2 : 3);
+      case 'stats_counter':
+        return _StatsCounterSection(bundle: bundle, section: sec);
+      case 'timeline':
+        return _TimelineSection(bundle: bundle, section: sec);
+      case 'leadership_grid':
+      case 'achievements_grid':
+      case 'accreditation_grid':
+      case 'student_support':
+      case 'sports_grid':
+      case 'clubs_grid':
+      case 'activities_grid':
+      case 'student_life_grid':
+      case 'announcements_list':
+      case 'downloads_list':
+        return _DynamicFeedSection(bundle: bundle, section: sec, feedType: t);
+      case 'contact_info_block':
+        return _ContactInfoSection(bundle: bundle, section: sec);
+      case 'enquiry_form':
+        return _LiveDynamicFormSection(bundle: bundle, section: sec);
+      case 'newsletter_box':
+        return _NewsletterBoxSection(bundle: bundle, section: sec);
+      case 'academic_calendar':
+      case 'year_at_glance':
+      case 'curriculum_framework':
+      case 'grade_explorer':
+      case 'assessment_overview':
+      case 'teaching_methodology':
+      case 'student_support_grid':
+      case 'about_overview':
+      case 'principal_message_view':
+      case 'leadership_team':
+      case 'journey_timeline':
+      case 'accreditations_showcase':
+      case 'policies_directory':
+      case 'admission_overview':
+      case 'admission_process':
+      case 'eligibility_criteria':
+      case 'fee_structure_matrix':
+      case 'important_dates_list':
+      case 'downloads_repository':
+      case 'faq_directory':
+      case 'admissions_contact_card':
+      case 'campus_life_explorer':
+      case 'facilities_explorer':
+      case 'news_events_explorer':
+      case 'contact_map_section':
+        return _SubpageModulePreviewCard(bundle: bundle, section: sec);
       default:
         return _GenericCardGridSection(bundle: bundle, section: sec);
     }
@@ -167,9 +270,9 @@ class _SplitHeroSectionState extends State<_SplitHeroSection> {
           constraints: const BoxConstraints(maxWidth: 1280),
           child: SizedBox(
             width: double.infinity,
-            child: LayoutBuilder(
-              builder: (context, c) {
-                final twoCol = c.maxWidth >= 900;
+            child: Builder(
+              builder: (context) {
+                final twoCol = WebsiteAvailableWidth.of(context) >= 900;
 
                 final leftColumn = Padding(
                   padding: EdgeInsets.fromLTRB(w > 1320 ? 40 : 20, 36, twoCol ? 28 : 20, 38),
@@ -515,8 +618,9 @@ class _AboutLegacyImageTextSection extends StatelessWidget {
           constraints: const BoxConstraints(maxWidth: 1280),
           child: SizedBox(
             width: double.infinity,
-            child: LayoutBuilder(
-              builder: (context, c) {
+            child: Builder(
+              builder: (context) {
+                final maxW = WebsiteAvailableWidth.of(context);
                 final left = Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
@@ -627,7 +731,7 @@ class _AboutLegacyImageTextSection extends StatelessWidget {
                   ],
                 );
 
-                if (c.maxWidth >= 960) {
+                if (maxW >= 960) {
                   return Row(
                     crossAxisAlignment: CrossAxisAlignment.center,
                     children: [
@@ -1102,7 +1206,7 @@ class _TestimonialsSection extends StatelessWidget {
                       ),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        mainAxisSize: MainAxisSize.min,
                         children: [
                           Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
@@ -1181,8 +1285,9 @@ class _CtaBannerSection extends StatelessWidget {
                 ),
                 borderRadius: BorderRadius.circular(20),
               ),
-              child: LayoutBuilder(
-                builder: (context, c) {
+              child: Builder(
+                builder: (context) {
+                  final maxW = WebsiteAvailableWidth.of(context);
                   final textCol = Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
@@ -1223,7 +1328,7 @@ class _CtaBannerSection extends StatelessWidget {
                     ],
                   );
 
-                  if (c.maxWidth >= 780) {
+                  if (maxW >= 780) {
                     return Row(
                       children: [
                         Expanded(child: textCol),
@@ -1458,6 +1563,1123 @@ class _RichTextSection extends StatelessWidget {
             ),
           ),
         ),
+      ),
+    );
+  }
+}
+
+class _HeadingBlockSection extends StatelessWidget {
+  final WebsitePageSection section;
+  const _HeadingBlockSection({required this.section});
+
+  @override
+  Widget build(BuildContext context) {
+    final align = (section.config['align'] ?? 'left').toString();
+    final ta = align == 'center' ? TextAlign.center : (align == 'right' ? TextAlign.right : TextAlign.left);
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 20),
+      child: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 1180),
+          child: SizedBox(
+            width: double.infinity,
+            child: Column(
+              crossAxisAlignment: align == 'center'
+                  ? CrossAxisAlignment.center
+                  : (align == 'right' ? CrossAxisAlignment.end : CrossAxisAlignment.start),
+              children: [
+                if ((section.config['eyebrow'] ?? '').toString().isNotEmpty) ...[
+                  Text(
+                    section.config['eyebrow'].toString().toUpperCase(),
+                    textAlign: ta,
+                    style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: WebsiteColors.primaryBlue, letterSpacing: 0.8),
+                  ),
+                  const SizedBox(height: 6),
+                ],
+                Text(
+                  section.title.isNotEmpty ? section.title : (section.config['heading'] ?? '').toString(),
+                  textAlign: ta,
+                  style: const TextStyle(fontSize: 28, fontWeight: FontWeight.w900, color: WebsiteColors.navyDark),
+                ),
+                if (section.subtitle.isNotEmpty || (section.config['subheading'] ?? '').toString().isNotEmpty) ...[
+                  const SizedBox(height: 8),
+                  Text(
+                    section.subtitle.isNotEmpty ? section.subtitle : section.config['subheading'].toString(),
+                    textAlign: ta,
+                    style: const TextStyle(fontSize: 15, color: WebsiteColors.textMuted, height: 1.5),
+                  ),
+                ],
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _MediaEmbedSection extends StatelessWidget {
+  final WebsitePageSection section;
+  final bool isVideo;
+  const _MediaEmbedSection({required this.section, required this.isVideo});
+
+  @override
+  Widget build(BuildContext context) {
+    final mediaUrl = (section.config['image_url'] ?? section.config['video_url'] ?? section.config['url'] ?? '').toString();
+    final caption = (section.config['caption'] ?? section.subtitle).toString();
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 24),
+      child: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 1120),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              if (section.title.isNotEmpty) ...[
+                Text(section.title, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800, color: WebsiteColors.navyDark)),
+                const SizedBox(height: 12),
+              ],
+              if (isVideo)
+                InkWell(
+                  onTap: () => openWebsiteDocumentUrl(context, mediaUrl),
+                  borderRadius: BorderRadius.circular(16),
+                  child: Container(
+                    height: 340,
+                    width: double.infinity,
+                    decoration: BoxDecoration(color: WebsiteColors.navyDark, borderRadius: BorderRadius.circular(16)),
+                    child: Stack(
+                      alignment: Alignment.center,
+                      children: [
+                        WebsiteMediaImage(url: (section.config['poster_url'] ?? '').toString(), height: 340, width: double.infinity),
+                        Container(
+                          width: 68,
+                          height: 68,
+                          decoration: const BoxDecoration(color: Colors.white, shape: BoxShape.circle),
+                          child: const Icon(Icons.play_arrow_rounded, size: 38, color: WebsiteColors.primaryBlue),
+                        ),
+                      ],
+                    ),
+                  ),
+                )
+              else
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(16),
+                  child: WebsiteMediaImage(url: mediaUrl, height: 380, width: double.infinity),
+                ),
+              if (caption.isNotEmpty) ...[
+                const SizedBox(height: 8),
+                Text(caption, style: const TextStyle(fontSize: 13, color: WebsiteColors.textMuted)),
+              ],
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _DividerSpacerSection extends StatelessWidget {
+  final WebsitePageSection section;
+  final bool isSpacer;
+  const _DividerSpacerSection({required this.section, required this.isSpacer});
+
+  @override
+  Widget build(BuildContext context) {
+    final h = double.tryParse((section.config['height'] ?? (isSpacer ? 36 : 24)).toString()) ?? 24;
+    if (isSpacer) return SizedBox(height: h.clamp(4, 160));
+    return Center(
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 1180),
+        child: Padding(
+          padding: EdgeInsets.symmetric(horizontal: 24, vertical: (h / 2).clamp(4, 48)),
+          child: const Divider(color: WebsiteColors.border, height: 1),
+        ),
+      ),
+    );
+  }
+}
+
+class _ButtonCtaSection extends StatelessWidget {
+  final InstituteWebsiteBundle bundle;
+  final WebsitePageSection section;
+  const _ButtonCtaSection({required this.bundle, required this.section});
+
+  @override
+  Widget build(BuildContext context) {
+    final label = (section.config['cta_label'] ?? section.title).toString();
+    final route = (section.config['cta_url'] ?? section.config['cta_route'] ?? '/admissions/apply').toString();
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
+      child: Center(
+        child: ElevatedButton.icon(
+          onPressed: () => route.startsWith('http') ? openWebsiteDocumentUrl(context, route) : context.go(route),
+          style: ElevatedButton.styleFrom(
+            backgroundColor: bundle.theme.primary,
+            foregroundColor: Colors.white,
+            padding: const EdgeInsets.symmetric(horizontal: 26, vertical: 15),
+            shape: const StadiumBorder(),
+          ),
+          icon: const Icon(Icons.arrow_forward_rounded, size: 18),
+          label: Text(label.isNotEmpty ? label : 'Learn More', style: const TextStyle(fontWeight: FontWeight.w700)),
+        ),
+      ),
+    );
+  }
+}
+
+class _QuoteBlockSection extends StatelessWidget {
+  final InstituteWebsiteBundle bundle;
+  final WebsitePageSection section;
+  const _QuoteBlockSection({required this.bundle, required this.section});
+
+  @override
+  Widget build(BuildContext context) {
+    final quote = (section.config['quote'] ?? section.config['body'] ?? section.subtitle).toString();
+    final author = (section.config['author'] ?? '').toString();
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 24),
+      child: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 960),
+          child: Container(
+            padding: const EdgeInsets.all(26),
+            decoration: BoxDecoration(
+              color: WebsiteColors.softBlueBg,
+              borderRadius: BorderRadius.circular(16),
+              border: Border(left: BorderSide(color: bundle.theme.primary, width: 5)),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('“$quote”', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700, color: WebsiteColors.navyDark, height: 1.5)),
+                if (author.isNotEmpty) ...[
+                  const SizedBox(height: 10),
+                  Text('— $author', style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700, color: bundle.theme.primary)),
+                ],
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _MultiColumnFeatureSection extends StatelessWidget {
+  final InstituteWebsiteBundle bundle;
+  final WebsitePageSection section;
+  final int cols;
+  const _MultiColumnFeatureSection({required this.bundle, required this.section, required this.cols});
+
+  @override
+  Widget build(BuildContext context) {
+    final cards = (section.config['cards'] as List? ?? section.config['items'] as List? ?? section.config['columns'] as List? ?? const [])
+        .whereType<Map>()
+        .map((e) => Map<String, dynamic>.from(e))
+        .toList();
+    if (cards.isEmpty && section.title.isEmpty) return const SizedBox.shrink();
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 34),
+      child: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 1280),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              if (section.title.isNotEmpty) ...[
+                WebsiteSectionHeading(title: section.title, subtitle: section.subtitle),
+                const SizedBox(height: 20),
+              ],
+              WebsiteResponsiveGrid(
+                itemCount: cards.length,
+                desktopCols: cols,
+                tabletCols: 2,
+                mobileCols: 1,
+                spacing: 16,
+                runSpacing: 16,
+                itemBuilder: (_, idx) {
+                  final c = cards[idx];
+                  return Container(
+                    padding: const EdgeInsets.all(20),
+                    decoration: BoxDecoration(
+                      color: Colors.white,
+                      borderRadius: BorderRadius.circular(14),
+                      border: Border.all(color: WebsiteColors.border),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        CircleAvatar(
+                          radius: 20,
+                          backgroundColor: bundle.theme.primary.withValues(alpha: 0.1),
+                          child: Icon(resolveWebsiteIcon(c['icon']?.toString()), color: bundle.theme.primary, size: 20),
+                        ),
+                        const SizedBox(height: 12),
+                        Text((c['title'] ?? '').toString(), style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: WebsiteColors.navyDark)),
+                        if ((c['body'] ?? c['description'] ?? c['subtitle'] ?? '').toString().isNotEmpty) ...[
+                          const SizedBox(height: 6),
+                          Text((c['body'] ?? c['description'] ?? c['subtitle']).toString(), style: const TextStyle(fontSize: 13.5, color: WebsiteColors.textMuted, height: 1.5)),
+                        ],
+                      ],
+                    ),
+                  );
+                },
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _StatsCounterSection extends StatelessWidget {
+  final InstituteWebsiteBundle bundle;
+  final WebsitePageSection section;
+  const _StatsCounterSection({required this.bundle, required this.section});
+
+  @override
+  Widget build(BuildContext context) {
+    final items = (section.config['items'] as List? ?? section.config['stats'] as List? ?? const [])
+        .whereType<Map>()
+        .map((e) => Map<String, dynamic>.from(e))
+        .toList();
+    if (items.isEmpty) return const SizedBox.shrink();
+    return Container(
+      width: double.infinity,
+      color: bundle.theme.primaryDark,
+      padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 38),
+      child: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 1280),
+          child: WebsiteResponsiveGrid(
+            itemCount: items.length,
+            desktopCols: items.length.clamp(2, 4),
+            tabletCols: 2,
+            mobileCols: 1,
+            spacing: 16,
+            runSpacing: 16,
+            itemBuilder: (_, idx) {
+              final s = items[idx];
+              final val = '${s['prefix'] ?? ''}${s['value'] ?? s['number'] ?? '0'}${s['suffix'] ?? ''}';
+              return Container(
+                padding: const EdgeInsets.all(20),
+                decoration: BoxDecoration(
+                  color: Colors.white.withValues(alpha: 0.08),
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(color: Colors.white24),
+                ),
+                child: Column(
+                  children: [
+                    Text(val, style: const TextStyle(fontSize: 30, fontWeight: FontWeight.w900, color: Colors.white)),
+                    const SizedBox(height: 6),
+                    Text((s['label'] ?? s['title'] ?? '').toString(), textAlign: TextAlign.center, style: const TextStyle(fontSize: 13.5, color: Colors.white70, fontWeight: FontWeight.w600)),
+                  ],
+                ),
+              );
+            },
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _TimelineSection extends StatelessWidget {
+  final InstituteWebsiteBundle bundle;
+  final WebsitePageSection section;
+  const _TimelineSection({required this.bundle, required this.section});
+
+  @override
+  Widget build(BuildContext context) {
+    final items = (section.config['items'] as List? ?? const []).whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList();
+    if (items.isEmpty) return const SizedBox.shrink();
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 34),
+      child: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 960),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              if (section.title.isNotEmpty) ...[
+                WebsiteSectionHeading(title: section.title, subtitle: section.subtitle),
+                const SizedBox(height: 18),
+              ],
+              for (final item in items)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 14),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                        decoration: BoxDecoration(color: bundle.theme.primary, borderRadius: BorderRadius.circular(999)),
+                        child: Text((item['year'] ?? item['date'] ?? '').toString(), style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 12)),
+                      ),
+                      const SizedBox(width: 14),
+                      Expanded(
+                        child: Container(
+                          padding: const EdgeInsets.all(16),
+                          decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(12), border: Border.all(color: WebsiteColors.border)),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text((item['title'] ?? '').toString(), style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800)),
+                              if ((item['description'] ?? item['body'] ?? '').toString().isNotEmpty) ...[
+                                const SizedBox(height: 4),
+                                Text((item['description'] ?? item['body']).toString(), style: const TextStyle(fontSize: 13, color: WebsiteColors.textMuted)),
+                              ],
+                            ],
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _DynamicFeedSection extends StatelessWidget {
+  final InstituteWebsiteBundle bundle;
+  final WebsitePageSection section;
+  final String feedType;
+  const _DynamicFeedSection({required this.bundle, required this.section, required this.feedType});
+
+  @override
+  Widget build(BuildContext context) {
+    final limit = int.tryParse((section.config['limit'] ?? 6).toString()) ?? 6;
+    final String feedKey;
+    switch (feedType) {
+      case 'achievements_grid':
+        feedKey = 'achievements';
+        break;
+      case 'announcements_list':
+        feedKey = 'announcements';
+        break;
+      default:
+        feedKey = section.config['feed_key']?.toString() ?? 'news';
+    }
+    final list = bundle.feedList(feedKey);
+    if (list.isEmpty) {
+      return _GenericCardGridSection(bundle: bundle, section: section);
+    }
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 34),
+      child: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 1280),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              if (section.title.isNotEmpty) ...[
+                WebsiteSectionHeading(title: section.title, subtitle: section.subtitle),
+                const SizedBox(height: 20),
+              ],
+              WebsiteResponsiveGrid(
+                itemCount: list.take(limit).length,
+                desktopCols: 3,
+                tabletCols: 2,
+                mobileCols: 1,
+                spacing: 16,
+                runSpacing: 16,
+                itemBuilder: (_, idx) {
+                  final item = list[idx];
+                  return Container(
+                    padding: const EdgeInsets.all(18),
+                    decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(14), border: Border.all(color: WebsiteColors.border)),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        if ((item['image_url'] ?? '').toString().isNotEmpty) ...[
+                          ClipRRect(
+                            borderRadius: BorderRadius.circular(10),
+                            child: WebsiteMediaImage(url: item['image_url'].toString(), height: 140, width: double.infinity),
+                          ),
+                          const SizedBox(height: 12),
+                        ],
+                        Text((item['title'] ?? '').toString(), style: const TextStyle(fontSize: 15.5, fontWeight: FontWeight.w800, color: WebsiteColors.navyDark)),
+                        if ((item['summary'] ?? item['description'] ?? '').toString().isNotEmpty) ...[
+                          const SizedBox(height: 6),
+                          Text((item['summary'] ?? item['description']).toString(), maxLines: 3, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 13, color: WebsiteColors.textMuted)),
+                        ],
+                      ],
+                    ),
+                  );
+                },
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _ContactInfoSection extends StatelessWidget {
+  final InstituteWebsiteBundle bundle;
+  final WebsitePageSection section;
+  const _ContactInfoSection({required this.bundle, required this.section});
+
+  @override
+  Widget build(BuildContext context) {
+    final info = bundle.institute;
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 30),
+      child: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 1120),
+          child: Container(
+            padding: const EdgeInsets.all(24),
+            decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(16), border: Border.all(color: WebsiteColors.border)),
+            child: Wrap(
+              spacing: 28,
+              runSpacing: 16,
+              children: [
+                if (info.address.isNotEmpty) _infoTile(Icons.location_on_outlined, 'Campus Address', info.address, bundle.theme.primary),
+                if (info.phone.isNotEmpty) _infoTile(Icons.phone_outlined, 'Phone', info.phone, bundle.theme.primary),
+                if (info.email.isNotEmpty) _infoTile(Icons.mail_outline_rounded, 'Email', info.email, bundle.theme.primary),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _infoTile(IconData icon, String title, String val, Color primary) {
+    return ConstrainedBox(
+      constraints: const BoxConstraints(minWidth: 220, maxWidth: 340),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          CircleAvatar(radius: 18, backgroundColor: primary.withValues(alpha: 0.1), child: Icon(icon, size: 18, color: primary)),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(title, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: WebsiteColors.textMuted)),
+                const SizedBox(height: 2),
+                Text(val, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: WebsiteColors.navyDark)),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _LiveDynamicFormSection extends StatefulWidget {
+  final InstituteWebsiteBundle bundle;
+  final WebsitePageSection section;
+  const _LiveDynamicFormSection({required this.bundle, required this.section});
+
+  @override
+  State<_LiveDynamicFormSection> createState() => _LiveDynamicFormSectionState();
+}
+
+class _LiveDynamicFormSectionState extends State<_LiveDynamicFormSection> {
+  final _nameCtrl = TextEditingController();
+  final _emailCtrl = TextEditingController();
+  final _phoneCtrl = TextEditingController();
+  final _msgCtrl = TextEditingController();
+
+  bool _loadingSchema = true;
+  bool _submitting = false;
+  bool _submitted = false;
+  bool _hasError = false;
+  String? _statusMsg;
+
+  Map<String, dynamic>? _formDef;
+  List<Map<String, dynamic>> _fields = [];
+  final Map<String, TextEditingController> _textCtrls = {};
+  final Map<String, dynamic> _values = {};
+  int _activeStep = 1;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadSchema();
+  }
+
+  @override
+  void dispose() {
+    _nameCtrl.dispose();
+    _emailCtrl.dispose();
+    _phoneCtrl.dispose();
+    _msgCtrl.dispose();
+    for (final c in _textCtrls.values) {
+      c.dispose();
+    }
+    super.dispose();
+  }
+
+  String get _formSlug => (widget.section.config['form_slug'] ?? 'contact-enquiry').toString().trim();
+
+  Future<void> _loadSchema() async {
+    setState(() => _loadingSchema = true);
+    try {
+      final host = TenantDomainService.instance.activeHost;
+      final res = await ApiService().get(
+        '/v1/public/forms/$_formSlug',
+        query: {if (host.isNotEmpty) 'host': host},
+        useCache: false,
+      );
+      final data = res['data'];
+      if (data is Map) {
+        final fMap = Map<String, dynamic>.from(data);
+        final rawFields = (fMap['fields'] as List? ?? const []).whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList();
+        for (final f in rawFields) {
+          final key = (f['field_key'] ?? '').toString();
+          final defVal = f['default_value'];
+          if (key.isNotEmpty) {
+            if (defVal != null && defVal.toString().isNotEmpty) {
+              _values[key] = defVal.toString();
+            }
+            _textCtrls.putIfAbsent(key, () => TextEditingController(text: (defVal ?? '').toString()));
+          }
+        }
+        if (mounted) {
+          setState(() {
+            _formDef = fMap;
+            _fields = rawFields;
+            _loadingSchema = false;
+          });
+          return;
+        }
+      }
+    } catch (_) {
+      // Fallback to 4-field standard enquiry layout if custom slug isn't provisioned yet
+    }
+    if (mounted) setState(() => _loadingSchema = false);
+  }
+
+  bool _isFieldVisible(Map<String, dynamic> f) {
+    final cond = f['conditional_logic'];
+    if (cond is! Map || cond.isEmpty) return true;
+    final refKey = (cond['field_key'] ?? '').toString().trim();
+    if (refKey.isEmpty) return true;
+    final op = (cond['operator'] ?? 'equals').toString().toLowerCase();
+    final target = (cond['value'] ?? '').toString();
+    final actual = (_values[refKey] ?? _textCtrls[refKey]?.text ?? '').toString();
+
+    bool matched = false;
+    if (op == 'equals') {
+      matched = actual.toLowerCase() == target.toLowerCase();
+    } else if (op == 'not_equals') {
+      matched = actual.toLowerCase() != target.toLowerCase();
+    } else if (op == 'contains') {
+      matched = actual.toLowerCase().contains(target.toLowerCase());
+    } else if (op == 'greater_than') {
+      matched = (double.tryParse(actual) ?? 0) > (double.tryParse(target) ?? 0);
+    } else if (op == 'less_than') {
+      matched = (double.tryParse(actual) ?? 0) < (double.tryParse(target) ?? 0);
+    }
+    final action = (cond['action'] ?? 'show').toString().toLowerCase();
+    return action == 'hide' ? !matched : matched;
+  }
+
+  String? _validateStep(int stepFilter, {bool checkAll = false}) {
+    for (final f in _fields) {
+      final fStep = (f['step_number'] as num?)?.toInt() ?? 1;
+      if (!checkAll && fStep != stepFilter) continue;
+      if (!_isFieldVisible(f)) continue;
+      final fType = (f['field_type'] ?? 'text').toString();
+      if (fType == 'heading' || fType == 'paragraph' || fType == 'divider') continue;
+
+      final key = (f['field_key'] ?? '').toString();
+      final label = (f['label'] ?? key).toString();
+      final errCustom = (f['error_message'] ?? '').toString().trim();
+      final req = f['is_required'] == true;
+      final rawVal = _values.containsKey(key) ? _values[key] : _textCtrls[key]?.text;
+      final strVal = rawVal is bool ? (rawVal ? 'true' : '') : (rawVal ?? '').toString().trim();
+
+      if (req && (strVal.isEmpty || ((fType == 'consent' || fType == 'checkbox') && rawVal != true))) {
+        return errCustom.isNotEmpty ? errCustom : '$label is required.';
+      }
+      if (strVal.isEmpty) continue;
+      final minLen = (f['min_length'] as num?)?.toInt();
+      final maxLen = (f['max_length'] as num?)?.toInt();
+      if (minLen != null && strVal.length < minLen) {
+        return errCustom.isNotEmpty ? errCustom : '$label must be at least $minLen characters.';
+      }
+      if (maxLen != null && strVal.length > maxLen) {
+        return errCustom.isNotEmpty ? errCustom : '$label cannot exceed $maxLen characters.';
+      }
+      if (fType == 'email' && !RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(strVal)) {
+        return errCustom.isNotEmpty ? errCustom : 'Enter a valid email address for $label.';
+      }
+      if (fType == 'url' && !RegExp(r'^https?://[^\s]+').hasMatch(strVal)) {
+        return errCustom.isNotEmpty ? errCustom : 'Enter a valid URL starting with http(s):// for $label.';
+      }
+      if (fType == 'number') {
+        final numVal = num.tryParse(strVal);
+        if (numVal == null) return errCustom.isNotEmpty ? errCustom : '$label must be a valid number.';
+        final minV = (f['min_value'] as num?);
+        final maxV = (f['max_value'] as num?);
+        if (minV != null && numVal < minV) return errCustom.isNotEmpty ? errCustom : '$label must be at least $minV.';
+        if (maxV != null && numVal > maxV) return errCustom.isNotEmpty ? errCustom : '$label cannot exceed $maxV.';
+      }
+    }
+    return null;
+  }
+
+  Future<void> _submit() async {
+    final host = TenantDomainService.instance.activeHost;
+    final endpoint = '/v1/public/forms/$_formSlug/submit${host.isNotEmpty ? '?host=$host' : ''}';
+
+    if (_fields.isNotEmpty) {
+      final err = _validateStep(_activeStep, checkAll: true);
+      if (err != null) {
+        setState(() {
+          _hasError = true;
+          _statusMsg = err;
+        });
+        return;
+      }
+      final payload = <String, dynamic>{};
+      for (final f in _fields) {
+        final fType = (f['field_type'] ?? 'text').toString();
+        if (fType == 'heading' || fType == 'paragraph' || fType == 'divider') continue;
+        if (!_isFieldVisible(f)) continue;
+        final key = (f['field_key'] ?? '').toString();
+        if (_values.containsKey(key)) {
+          payload[key] = _values[key];
+        } else if (_textCtrls.containsKey(key)) {
+          payload[key] = _textCtrls[key]!.text.trim();
+        }
+      }
+      setState(() {
+        _submitting = true;
+        _hasError = false;
+        _statusMsg = null;
+      });
+      try {
+        final res = await ApiService().post(endpoint, payload);
+        if (mounted) {
+          setState(() {
+            _submitted = true;
+            _hasError = false;
+            _statusMsg = (res['message'] ?? _formDef?['success_message'] ?? 'Thank you! Your submission has been received.').toString();
+          });
+          for (final c in _textCtrls.values) {
+            c.clear();
+          }
+          _values.clear();
+        }
+      } catch (e) {
+        if (mounted) {
+          setState(() {
+            _hasError = true;
+            _statusMsg = e.toString().replaceFirst('Exception: ', '');
+          });
+        }
+      } finally {
+        if (mounted) setState(() => _submitting = false);
+      }
+      return;
+    }
+
+    if (_nameCtrl.text.trim().isEmpty || _emailCtrl.text.trim().isEmpty) {
+      setState(() {
+        _hasError = true;
+        _statusMsg = 'Please enter both your name and email address.';
+      });
+      return;
+    }
+    setState(() {
+      _submitting = true;
+      _hasError = false;
+      _statusMsg = null;
+    });
+    try {
+      await ApiService().post(endpoint, {
+        'full_name': _nameCtrl.text.trim(),
+        'email': _emailCtrl.text.trim(),
+        'phone': _phoneCtrl.text.trim(),
+        'message': _msgCtrl.text.trim(),
+      });
+      if (mounted) {
+        setState(() {
+          _submitted = true;
+          _hasError = false;
+          _statusMsg = 'Thank you! Your enquiry has been submitted.';
+        });
+        _nameCtrl.clear();
+        _emailCtrl.clear();
+        _phoneCtrl.clear();
+        _msgCtrl.clear();
+      }
+    } catch (e) {
+      if (mounted) {
+        setState(() {
+          _hasError = true;
+          _statusMsg = 'Unable to submit right now: $e';
+        });
+      }
+    } finally {
+      if (mounted) setState(() => _submitting = false);
+    }
+  }
+
+  Widget _buildSchemaField(Map<String, dynamic> f) {
+    final fType = (f['field_type'] ?? 'text').toString();
+    final key = (f['field_key'] ?? '').toString();
+    final label = (f['label'] ?? key).toString();
+    final hint = (f['placeholder'] ?? '').toString();
+    final helpText = (f['help_text'] ?? '').toString();
+    final req = f['is_required'] == true;
+    final optsRaw = (f['options'] as List? ?? const []);
+    final opts = optsRaw.map((o) {
+      if (o is Map) {
+        return ((o['value'] ?? o['label'] ?? '').toString(), (o['label'] ?? o['value'] ?? '').toString());
+      }
+      return (o.toString(), o.toString());
+    }).where((e) => e.$1.isNotEmpty).toList();
+
+    if (fType == 'heading') {
+      return Padding(
+        padding: const EdgeInsets.only(top: 6, bottom: 2),
+        child: Text(label, style: const TextStyle(fontSize: 16.5, fontWeight: FontWeight.w800, color: WebsiteColors.navyDark)),
+      );
+    }
+    if (fType == 'paragraph') {
+      return Text(hint.isNotEmpty ? hint : label, style: const TextStyle(fontSize: 13.5, height: 1.5, color: WebsiteColors.textMuted));
+    }
+    if (fType == 'divider') {
+      return const Divider(height: 16, color: WebsiteColors.border);
+    }
+    if (fType == 'hidden') {
+      return const SizedBox.shrink();
+    }
+
+    Widget control;
+    if (fType == 'select') {
+      final cur = _values[key]?.toString();
+      control = DropdownButtonFormField<String>(
+        initialValue: opts.any((o) => o.$1 == cur) ? cur : null,
+        items: opts.map((o) => DropdownMenuItem(value: o.$1, child: Text(o.$2))).toList(),
+        onChanged: (v) => setState(() => _values[key] = v),
+        decoration: InputDecoration(hintText: hint.isNotEmpty ? hint : 'Select $label'),
+      );
+    } else if (fType == 'radio' || fType == 'yes_no') {
+      final choices = fType == 'yes_no' && opts.isEmpty ? [('Yes', 'Yes'), ('No', 'No')] : opts;
+      control = Wrap(
+        spacing: 12,
+        children: choices.map((o) {
+          final selected = _values[key]?.toString() == o.$1;
+          return ChoiceChip(
+            label: Text(o.$2),
+            selected: selected,
+            onSelected: (_) => setState(() => _values[key] = o.$1),
+          );
+        }).toList(),
+      );
+    } else if (fType == 'multi_select') {
+      final selSet = (_values[key] is List ? (_values[key] as List).map((e) => e.toString()).toSet() : <String>{});
+      control = Wrap(
+        spacing: 8,
+        runSpacing: 6,
+        children: opts.map((o) {
+          final on = selSet.contains(o.$1);
+          return FilterChip(
+            label: Text(o.$2),
+            selected: on,
+            onSelected: (v) {
+              setState(() {
+                final next = Set<String>.from(selSet);
+                if (v) {
+                  next.add(o.$1);
+                } else {
+                  next.remove(o.$1);
+                }
+                _values[key] = next.toList();
+              });
+            },
+          );
+        }).toList(),
+      );
+    } else if (fType == 'checkbox' || fType == 'consent') {
+      final checked = _values[key] == true;
+      control = CheckboxListTile(
+        contentPadding: EdgeInsets.zero,
+        controlAffinity: ListTileControlAffinity.leading,
+        value: checked,
+        onChanged: (v) => setState(() => _values[key] = v == true),
+        title: Text(hint.isNotEmpty ? hint : label, style: const TextStyle(fontSize: 13.5)),
+      );
+    } else {
+      final ctrl = _textCtrls.putIfAbsent(key, () => TextEditingController());
+      final lines = (fType == 'textarea' || fType == 'address') ? 3 : 1;
+      control = TextField(
+        controller: ctrl,
+        maxLines: lines,
+        keyboardType: fType == 'email'
+            ? TextInputType.emailAddress
+            : (fType == 'number' ? TextInputType.number : (fType == 'phone' ? TextInputType.phone : TextInputType.text)),
+        onChanged: (v) => setState(() => _values[key] = v),
+        decoration: InputDecoration(hintText: hint.isNotEmpty ? hint : 'Enter $label'),
+      );
+    }
+
+    if (fType == 'checkbox' || fType == 'consent') {
+      return Padding(padding: const EdgeInsets.only(bottom: 10), child: control);
+    }
+
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          WebsiteLabeledField(label: label, required: req, child: control),
+          if (helpText.isNotEmpty) ...[
+            const SizedBox(height: 3),
+            Text(helpText, style: const TextStyle(fontSize: 11.5, color: WebsiteColors.textMuted)),
+          ],
+        ],
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final formTitle = (_formDef?['title'] ?? (widget.section.title.isNotEmpty ? widget.section.title : 'Send an Enquiry')).toString();
+    final formDesc = (_formDef?['description'] ?? '').toString();
+    final submitLbl = (_formDef?['submit_label'] ?? 'Submit Enquiry').toString();
+    final steps = _fields.map((f) => (f['step_number'] as num?)?.toInt() ?? 1).toSet().toList()..sort();
+    final maxStep = steps.isNotEmpty ? steps.last : 1;
+    final visibleFields = _fields.where((f) {
+      final fStep = (f['step_number'] as num?)?.toInt() ?? 1;
+      return (!(_formDef?['is_multi_step'] == true) || fStep == _activeStep) && _isFieldVisible(f);
+    }).toList();
+
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 34),
+      child: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 760),
+          child: Container(
+            padding: const EdgeInsets.all(24),
+            decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(16), border: Border.all(color: WebsiteColors.border)),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(formTitle, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800, color: WebsiteColors.navyDark)),
+                if (formDesc.isNotEmpty) ...[
+                  const SizedBox(height: 4),
+                  Text(formDesc, style: const TextStyle(fontSize: 13.5, color: WebsiteColors.textMuted)),
+                ],
+                if (_formDef?['is_multi_step'] == true && maxStep > 1) ...[
+                  const SizedBox(height: 10),
+                  Text('Step $_activeStep of $maxStep', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: widget.bundle.theme.primary)),
+                ],
+                const SizedBox(height: 14),
+                if (_loadingSchema)
+                  const Padding(padding: EdgeInsets.symmetric(vertical: 20), child: Center(child: CircularProgressIndicator()))
+                else if (_submitted && _statusMsg != null) ...[
+                  Container(
+                    padding: const EdgeInsets.all(14),
+                    decoration: BoxDecoration(color: const Color(0xFFF0FDF4), borderRadius: BorderRadius.circular(10), border: Border.all(color: const Color(0xFFBBF7D0))),
+                    child: Text(_statusMsg!, style: const TextStyle(fontWeight: FontWeight.w700, color: Color(0xFF166534))),
+                  ),
+                  const SizedBox(height: 12),
+                  OutlinedButton(onPressed: () => setState(() => _submitted = false), child: const Text('Submit Another Response')),
+                ] else if (_fields.isNotEmpty) ...[
+                  ...visibleFields.map(_buildSchemaField),
+                  const SizedBox(height: 8),
+                  Row(
+                    children: [
+                      if (_formDef?['is_multi_step'] == true && _activeStep > 1) ...[
+                        OutlinedButton(onPressed: () => setState(() => _activeStep -= 1), child: const Text('Previous')),
+                        const SizedBox(width: 10),
+                      ],
+                      Expanded(
+                        child: ElevatedButton(
+                          onPressed: _submitting
+                              ? null
+                              : () {
+                                  if (_formDef?['is_multi_step'] == true && _activeStep < maxStep) {
+                                    final err = _validateStep(_activeStep);
+                                    if (err != null) {
+                                      setState(() {
+                                        _hasError = true;
+                                        _statusMsg = err;
+                                      });
+                                      return;
+                                    }
+                                    setState(() {
+                                      _hasError = false;
+                                      _statusMsg = null;
+                                      _activeStep += 1;
+                                    });
+                                    return;
+                                  }
+                                  _submit();
+                                },
+                          style: ElevatedButton.styleFrom(backgroundColor: widget.bundle.theme.primary, foregroundColor: Colors.white, padding: const EdgeInsets.symmetric(vertical: 14)),
+                          child: _submitting
+                              ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+                              : Text(_formDef?['is_multi_step'] == true && _activeStep < maxStep ? 'Next Step' : submitLbl),
+                        ),
+                      ),
+                    ],
+                  ),
+                ] else ...[
+                  WebsiteLabeledField(
+                    label: 'Full Name',
+                    required: true,
+                    child: TextField(controller: _nameCtrl, decoration: const InputDecoration(hintText: 'Enter your full name')),
+                  ),
+                  const SizedBox(height: 10),
+                  WebsiteLabeledField(
+                    label: 'Email Address',
+                    required: true,
+                    child: TextField(controller: _emailCtrl, decoration: const InputDecoration(hintText: 'Enter your email address')),
+                  ),
+                  const SizedBox(height: 10),
+                  WebsiteLabeledField(
+                    label: 'Phone Number',
+                    child: TextField(controller: _phoneCtrl, decoration: const InputDecoration(hintText: 'Enter 10-digit mobile number')),
+                  ),
+                  const SizedBox(height: 10),
+                  WebsiteLabeledField(
+                    label: 'Message / Query',
+                    required: true,
+                    child: TextField(controller: _msgCtrl, maxLines: 3, decoration: const InputDecoration(hintText: 'Type your message or enquiry here...')),
+                  ),
+                  const SizedBox(height: 14),
+                  ElevatedButton(
+                    onPressed: _submitting ? null : _submit,
+                    style: ElevatedButton.styleFrom(backgroundColor: widget.bundle.theme.primary, foregroundColor: Colors.white, padding: const EdgeInsets.symmetric(vertical: 14)),
+                    child: _submitting ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white)) : const Text('Submit Enquiry'),
+                  ),
+                ],
+                if (_statusMsg != null && !_submitted) ...[
+                  const SizedBox(height: 10),
+                  Text(_statusMsg!, style: TextStyle(fontWeight: FontWeight.w600, color: _hasError ? Colors.redAccent : widget.bundle.theme.primary)),
+                ],
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _NewsletterBoxSection extends StatelessWidget {
+  final InstituteWebsiteBundle bundle;
+  final WebsitePageSection section;
+  const _NewsletterBoxSection({required this.bundle, required this.section});
+
+  @override
+  Widget build(BuildContext context) {
+    return _CtaBannerSection(bundle: bundle, section: section);
+  }
+}
+
+class _SubpageModulePreviewCard extends StatelessWidget {
+  final InstituteWebsiteBundle bundle;
+  final WebsitePageSection section;
+  const _SubpageModulePreviewCard({required this.bundle, required this.section});
+
+  @override
+  Widget build(BuildContext context) {
+    final cfg = section.config;
+    final desc = (cfg['description'] ?? cfg['body'] ?? section.subtitle).toString();
+    final items = (cfg['items'] as List? ?? cfg['cards'] as List? ?? cfg['kpis'] as List? ?? const [])
+        .whereType<Map>()
+        .map((e) => Map<String, dynamic>.from(e))
+        .toList();
+    return Container(
+      margin: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
+      padding: const EdgeInsets.all(20),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: WebsiteColors.border),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              CircleAvatar(
+                radius: 17,
+                backgroundColor: bundle.theme.primary.withValues(alpha: 0.12),
+                child: Icon(Icons.widgets_outlined, size: 18, color: bundle.theme.primary),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                  section.title.isNotEmpty ? section.title : section.sectionType.replaceAll('_', ' ').toUpperCase(),
+                  style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: WebsiteColors.navyDark),
+                ),
+              ),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+                decoration: BoxDecoration(color: WebsiteColors.softBlueBg, borderRadius: BorderRadius.circular(999)),
+                child: Text(section.sectionType, style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: bundle.theme.primary)),
+              ),
+            ],
+          ),
+          if (desc.isNotEmpty) ...[
+            const SizedBox(height: 10),
+            Text(desc, style: const TextStyle(fontSize: 13.5, color: WebsiteColors.textMuted, height: 1.5)),
+          ],
+          if ((cfg['years'] is List)) ...[
+            const SizedBox(height: 10),
+            Wrap(
+              spacing: 8,
+              runSpacing: 6,
+              children: [
+                for (final y in (cfg['years'] as List))
+                  Chip(label: Text(y.toString(), style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700))),
+                if ((cfg['download_label'] ?? '').toString().isNotEmpty)
+                  Chip(
+                    avatar: const Icon(Icons.download_rounded, size: 15, color: Colors.white),
+                    backgroundColor: bundle.theme.primary,
+                    label: Text(cfg['download_label'].toString(), style: const TextStyle(color: Colors.white, fontSize: 11.5, fontWeight: FontWeight.w700)),
+                  ),
+              ],
+            ),
+          ],
+          if (items.isNotEmpty) ...[
+            const SizedBox(height: 14),
+            WebsiteResponsiveGrid(
+              itemCount: items.take(6).length,
+              desktopCols: 3,
+              tabletCols: 2,
+              mobileCols: 1,
+              spacing: 12,
+              runSpacing: 12,
+              itemBuilder: (_, idx) {
+                final it = items[idx];
+                return Container(
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(color: WebsiteColors.pageBg, borderRadius: BorderRadius.circular(10), border: Border.all(color: WebsiteColors.border)),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text((it['title'] ?? it['label'] ?? '').toString(), style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: WebsiteColors.navyDark)),
+                      if ((it['date'] ?? it['value'] ?? it['subtitle'] ?? '').toString().isNotEmpty) ...[
+                        const SizedBox(height: 3),
+                        Text((it['date'] ?? it['value'] ?? it['subtitle']).toString(), style: const TextStyle(fontSize: 12, color: WebsiteColors.textMuted)),
+                      ],
+                    ],
+                  ),
+                );
+              },
+            ),
+          ],
+        ],
       ),
     );
   }

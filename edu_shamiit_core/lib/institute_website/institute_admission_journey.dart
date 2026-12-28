@@ -32,8 +32,9 @@ class _BandHeader extends StatelessWidget {
         borderRadius: BorderRadius.circular(10),
         border: Border.all(color: const Color(0xFFCEE0FC)),
       ),
-      child: LayoutBuilder(
-        builder: (context, c) {
+      child: Builder(
+        builder: (context) {
+          final maxW = WebsiteAvailableWidth.of(context);
           final header = Row(
             mainAxisSize: MainAxisSize.min,
             children: [
@@ -45,7 +46,7 @@ class _BandHeader extends StatelessWidget {
             ],
           );
           if (trailing == null) return header;
-          if (c.maxWidth >= 500) {
+          if (maxW >= 500) {
             return Row(
               children: [
                 Expanded(child: header),
@@ -392,13 +393,21 @@ class _InstituteAdmissionWizardScreenState extends ConsumerState<InstituteAdmiss
         ..fields['tracking_token'] = _trackingToken ?? ''
         ..files.add(http.MultipartFile.fromBytes('file', pf.bytes!, filename: pf.name));
       final streamed = await req.send();
+      final respBody = await streamed.stream.bytesToString();
+      if (streamed.statusCode >= 300) {
+        if (mounted) {
+          setState(() => _error = 'Failed to upload "$docLabel" (HTTP ${streamed.statusCode}). Please verify file format/size.');
+        }
+        return;
+      }
       setState(() {
-        _uploadedDocs[docCode] = {'file_name': pf.name, 'size': pf.size, 'status': streamed.statusCode < 300 ? 'uploaded' : 'staged'};
+        _error = null;
+        _uploadedDocs[docCode] = {'file_name': pf.name, 'size': pf.size, 'status': 'uploaded', 'response': respBody};
       });
-    } catch (_) {
-      setState(() {
-        _uploadedDocs[docCode] = {'file_name': pf.name, 'size': pf.size, 'status': 'staged'};
-      });
+    } catch (e) {
+      if (mounted) {
+        setState(() => _error = 'Document upload failed for "$docLabel": $e');
+      }
     } finally {
       if (mounted) setState(() => _uploadingDoc = false);
     }
@@ -539,14 +548,15 @@ class _InstituteAdmissionWizardScreenState extends ConsumerState<InstituteAdmiss
         fatherName: _fatherName.text.trim(),
         motherName: _motherName.text.trim(),
       ),
-      child: LayoutBuilder(
-        builder: (context, c) {
+      child: Builder(
+        builder: (context) {
+          final isWide = MediaQuery.sizeOf(context).width >= 900;
           final formCard = _WhiteSectionCard(
             padding: const EdgeInsets.all(22),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                if (c.maxWidth < 720) ...[
+                if (!isWide) ...[
                   SingleChildScrollView(
                     scrollDirection: Axis.horizontal,
                     child: Row(
@@ -655,7 +665,7 @@ class _InstituteAdmissionWizardScreenState extends ConsumerState<InstituteAdmiss
             ),
           );
 
-          if (c.maxWidth >= 720) {
+          if (isWide) {
             return Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -672,9 +682,8 @@ class _InstituteAdmissionWizardScreenState extends ConsumerState<InstituteAdmiss
   }
 
   Widget _buildStep1Student() {
-    return LayoutBuilder(
-      builder: (context, c) {
-        final photoBox = Container(
+    final isWide = MediaQuery.sizeOf(context).width >= 820;
+    final photoBox = Container(
           padding: const EdgeInsets.all(14),
           decoration: BoxDecoration(color: WebsiteColors.pageBg, borderRadius: BorderRadius.circular(12), border: Border.all(color: WebsiteColors.border)),
           child: Column(
@@ -778,7 +787,7 @@ class _InstituteAdmissionWizardScreenState extends ConsumerState<InstituteAdmiss
           ],
         );
 
-        if (c.maxWidth >= 600) {
+        if (isWide) {
           return Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -789,8 +798,6 @@ class _InstituteAdmissionWizardScreenState extends ConsumerState<InstituteAdmiss
           );
         }
         return Column(children: [photoBox, const SizedBox(height: 14), fields]);
-      },
-    );
   }
 
   Widget _buildStep2Parents() {
@@ -1131,32 +1138,27 @@ class _InstituteAdmissionWizardScreenState extends ConsumerState<InstituteAdmiss
   }
 
   Widget _tf(TextEditingController c, String label) {
+    final isReq = label.trim().endsWith('*');
+    final cleanLabel = isReq ? label.trim().substring(0, label.trim().length - 1).trim() : label.trim();
     return Padding(
       padding: const EdgeInsets.only(bottom: 11),
-      child: TextField(controller: c, decoration: InputDecoration(labelText: label, border: const OutlineInputBorder())),
+      child: WebsiteLabeledField(
+        label: cleanLabel,
+        required: isReq,
+        child: TextField(
+          controller: c,
+          decoration: InputDecoration(hintText: 'Enter ${cleanLabel.toLowerCase()}'),
+        ),
+      ),
     );
   }
 
   Widget _twoCol(Widget a, Widget b) {
-    return LayoutBuilder(
-      builder: (context, c) {
-        if (c.maxWidth >= 520) {
-          return Row(crossAxisAlignment: CrossAxisAlignment.start, children: [Expanded(child: a), const SizedBox(width: 11), Expanded(child: b)]);
-        }
-        return Column(children: [a, b]);
-      },
-    );
+    return WebsiteFormPair(left: a, right: b, breakpoint: 780, spacing: 11);
   }
 
   Widget _threeCol(Widget a, Widget b, Widget d) {
-    return LayoutBuilder(
-      builder: (context, c) {
-        if (c.maxWidth >= 600) {
-          return Row(crossAxisAlignment: CrossAxisAlignment.start, children: [Expanded(child: a), const SizedBox(width: 10), Expanded(child: b), const SizedBox(width: 10), Expanded(child: d)]);
-        }
-        return Column(children: [a, b, d]);
-      },
-    );
+    return WebsiteFormTriple(first: a, second: b, third: d, breakpoint: 920, spacing: 10);
   }
 }
 
@@ -1255,7 +1257,7 @@ class InstituteAdmissionSuccessScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final displayApp = appNumber.isNotEmpty ? appNumber : 'GWS2026-000348';
+    final displayApp = appNumber.isNotEmpty ? appNumber : 'ADM2026-000001';
     return InstituteSubpageFrame(
       slug: 'admissions/apply',
       fallbackTitle: 'Online Admission Application',
@@ -1317,8 +1319,9 @@ class InstituteAdmissionSuccessScreen extends ConsumerWidget {
             ),
           ),
           const SizedBox(height: 16),
-          LayoutBuilder(
-            builder: (context, c) {
+          Builder(
+            builder: (context) {
+              final maxW = WebsiteAvailableWidth.of(context);
               final nextSteps = _WhiteSectionCard(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -1383,7 +1386,7 @@ class InstituteAdmissionSuccessScreen extends ConsumerWidget {
                 ],
               );
 
-              if (c.maxWidth >= 700) {
+              if (maxW >= 700) {
                 return Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
@@ -1404,8 +1407,7 @@ class InstituteAdmissionSuccessScreen extends ConsumerWidget {
                                       crossAxisAlignment: CrossAxisAlignment.start,
                                       children: [
                                         WebsiteMediaImage(
-                                          url: '/api/v1/public/media-asset/student_aarav_sharma.png',
-                                          fallbackAsset: 'student_aarav_sharma.png',
+                                          url: '',
                                           width: 82,
                                           height: 92,
                                           borderRadius: BorderRadius.circular(11),
@@ -1540,6 +1542,9 @@ class _InstituteAdmissionTrackScreenState extends ConsumerState<InstituteAdmissi
     final docs = (_bundle?['documents'] as List? ?? const []).whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList();
     final timeline = (_bundle?['timeline'] as List? ?? const []).whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList();
     final offer = _bundle?['offer'] is Map ? Map<String, dynamic>.from(_bundle!['offer'] as Map) : null;
+    final instName = (ref.watch(instituteWebsiteProvider).valueOrNull?.displayBrandName ?? 'Campus Admissions').trim();
+    final screenWidth = MediaQuery.sizeOf(context).width;
+    final isWide = screenWidth >= 1120;
 
     return InstituteSubpageFrame(
       slug: 'admissions/track',
@@ -1558,136 +1563,280 @@ class _InstituteAdmissionTrackScreenState extends ConsumerState<InstituteAdmissi
         children: [
           _WhiteSectionCard(
             child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Wrap(
-                  spacing: 10,
-                  runSpacing: 8,
-                  children: [
-                    ChoiceChip(
-                      avatar: Icon(Icons.mail_outline_rounded, size: 16, color: _byEmailDob ? Colors.white : WebsiteColors.primaryBlue),
-                      label: Text('Track with Email & DOB', style: TextStyle(fontWeight: FontWeight.w700, color: _byEmailDob ? Colors.white : WebsiteColors.navyDark)),
-                      selected: _byEmailDob,
-                      selectedColor: WebsiteColors.primaryBlue,
-                      backgroundColor: WebsiteColors.pageBg,
-                      onSelected: (_) => setState(() => _byEmailDob = true),
-                    ),
-                    ChoiceChip(
-                      avatar: Icon(Icons.vpn_key_outlined, size: 16, color: !_byEmailDob ? Colors.white : WebsiteColors.primaryBlue),
-                      label: Text('Track with Token', style: TextStyle(fontWeight: FontWeight.w700, color: !_byEmailDob ? Colors.white : WebsiteColors.navyDark)),
-                      selected: !_byEmailDob,
-                      selectedColor: WebsiteColors.primaryBlue,
-                      backgroundColor: WebsiteColors.pageBg,
-                      onSelected: (_) => setState(() => _byEmailDob = false),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 14),
-                LayoutBuilder(
-                  builder: (context, c) {
-                    return Wrap(
-                      spacing: 12,
-                      runSpacing: 12,
-                      crossAxisAlignment: WrapCrossAlignment.center,
-                      children: [
-                        SizedBox(
-                          width: c.maxWidth >= 700 ? 225 : double.infinity,
+                if (isWide)
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.end,
+                    children: [
+                      _trackModeToggle(),
+                      const SizedBox(width: 16),
+                      Expanded(
+                        child: WebsiteLabeledField(
+                          label: 'Application Number',
+                          required: true,
                           child: TextField(
                             controller: _appCtrl,
-                            decoration: const InputDecoration(labelText: 'Application Number *', hintText: 'e.g. GWS2026-000348', border: OutlineInputBorder()),
+                            decoration: const InputDecoration(hintText: 'e.g. ADM2026-000348'),
                           ),
                         ),
-                        if (_byEmailDob) ...[
-                          SizedBox(
-                            width: c.maxWidth >= 700 ? 245 : double.infinity,
+                      ),
+                      const SizedBox(width: 12),
+                      if (_byEmailDob) ...[
+                        Expanded(
+                          child: WebsiteLabeledField(
+                            label: 'Registered Email',
+                            required: true,
                             child: TextField(
                               controller: _emailCtrl,
-                              decoration: const InputDecoration(labelText: 'Registered Email *', hintText: 'parent@example.com', border: OutlineInputBorder()),
+                              decoration: const InputDecoration(hintText: 'parent@example.com'),
                             ),
                           ),
-                          SizedBox(
-                            width: c.maxWidth >= 700 ? 185 : double.infinity,
+                        ),
+                        const SizedBox(width: 12),
+                        SizedBox(
+                          width: 175,
+                          child: WebsiteLabeledField(
+                            label: 'DOB (YYYY-MM-DD)',
+                            required: true,
                             child: TextField(
                               controller: _dobCtrl,
-                              decoration: const InputDecoration(labelText: 'DOB (YYYY-MM-DD) *', hintText: '2016-03-15', border: OutlineInputBorder()),
+                              decoration: const InputDecoration(hintText: '2016-03-15'),
                             ),
                           ),
-                        ] else
-                          SizedBox(
-                            width: c.maxWidth >= 700 ? 320 : double.infinity,
+                        ),
+                      ] else
+                        Expanded(
+                          flex: 2,
+                          child: WebsiteLabeledField(
+                            label: 'Tracking Token',
+                            required: true,
                             child: TextField(
                               controller: _tokenCtrl,
-                              decoration: const InputDecoration(labelText: 'Tracking Token *', hintText: 'Enter tracking token', border: OutlineInputBorder()),
+                              decoration: const InputDecoration(hintText: 'Enter secure tracking token'),
                             ),
                           ),
-                        ElevatedButton.icon(
-                          onPressed: _loading ? null : _lookup,
-                          icon: const Icon(Icons.search_rounded),
-                          label: Text(_loading ? 'Checking...' : 'Track Application'),
-                          style: ElevatedButton.styleFrom(backgroundColor: WebsiteColors.primaryBlue, foregroundColor: Colors.white, padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 18)),
                         ),
-                      ],
-                    );
-                  },
-                ),
-                if (_error != null) ...[
+                      const SizedBox(width: 12),
+                      SizedBox(
+                        height: 46,
+                        child: ElevatedButton.icon(
+                          onPressed: _loading ? null : _lookup,
+                          icon: const Icon(Icons.search_rounded, size: 18),
+                          label: Text(_loading ? 'Checking...' : 'Track Application', style: const TextStyle(fontWeight: FontWeight.w700)),
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: WebsiteColors.primaryBlue,
+                            foregroundColor: Colors.white,
+                            padding: const EdgeInsets.symmetric(horizontal: 22),
+                          ),
+                        ),
+                      ),
+                    ],
+                  )
+                else ...[
+                  _trackModeToggle(),
+                  const SizedBox(height: 14),
+                  WebsiteLabeledField(
+                    label: 'Application Number',
+                    required: true,
+                    child: TextField(
+                      controller: _appCtrl,
+                      decoration: const InputDecoration(hintText: 'e.g. ADM2026-000348'),
+                    ),
+                  ),
                   const SizedBox(height: 10),
-                  Text(_error!, style: const TextStyle(color: Colors.redAccent, fontWeight: FontWeight.w600)),
+                  if (_byEmailDob) ...[
+                    WebsiteFormPair(
+                      left: WebsiteLabeledField(
+                        label: 'Registered Email',
+                        required: true,
+                        child: TextField(
+                          controller: _emailCtrl,
+                          decoration: const InputDecoration(hintText: 'parent@example.com'),
+                        ),
+                      ),
+                      right: WebsiteLabeledField(
+                        label: 'DOB (YYYY-MM-DD)',
+                        required: true,
+                        child: TextField(
+                          controller: _dobCtrl,
+                          decoration: const InputDecoration(hintText: '2016-03-15'),
+                        ),
+                      ),
+                    ),
+                  ] else
+                    WebsiteLabeledField(
+                      label: 'Tracking Token',
+                      required: true,
+                      child: TextField(
+                        controller: _tokenCtrl,
+                        decoration: const InputDecoration(hintText: 'Enter secure tracking token'),
+                      ),
+                    ),
+                  const SizedBox(height: 14),
+                  SizedBox(
+                    height: 46,
+                    child: ElevatedButton.icon(
+                      onPressed: _loading ? null : _lookup,
+                      icon: const Icon(Icons.search_rounded, size: 18),
+                      label: Text(_loading ? 'Checking...' : 'Track Application', style: const TextStyle(fontWeight: FontWeight.w700)),
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: WebsiteColors.primaryBlue,
+                        foregroundColor: Colors.white,
+                      ),
+                    ),
+                  ),
+                ],
+                if (_error != null) ...[
+                  const SizedBox(height: 12),
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+                    decoration: BoxDecoration(color: const Color(0xFFFEF2F2), borderRadius: BorderRadius.circular(9), border: Border.all(color: const Color(0xFFFECACA))),
+                    child: Text(_error!, style: const TextStyle(color: Color(0xFFB91C1C), fontWeight: FontWeight.w600, fontSize: 12.5)),
+                  ),
                 ],
               ],
             ),
           ),
+          if (app == null) ...[
+            const SizedBox(height: 16),
+            _WhiteSectionCard(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Row(
+                    children: [
+                      const Icon(Icons.timeline_rounded, color: WebsiteColors.primaryBlue, size: 20),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text('Admission Evaluation Workflow ($instName)', style: const TextStyle(fontSize: 16.5, fontWeight: FontWeight.w800, color: WebsiteColors.navyDark)),
+                      ),
+                      TextButton.icon(
+                        onPressed: () => context.go('/admissions/apply'),
+                        icon: const Icon(Icons.edit_document, size: 15),
+                        label: const Text('New Application'),
+                      ),
+                    ],
+                  ),
+                  const Divider(height: 22, color: WebsiteColors.border),
+                  const _TrackerProgressBar(activeStep: 0),
+                  const SizedBox(height: 16),
+                  Container(
+                    padding: const EdgeInsets.all(14),
+                    decoration: BoxDecoration(color: WebsiteColors.softBlueBg, borderRadius: BorderRadius.circular(11), border: Border.all(color: const Color(0xFFBFDBFE))),
+                    child: isWide
+                        ? Row(
+                            children: [
+                              const Icon(Icons.info_outline_rounded, color: WebsiteColors.primaryBlue, size: 20),
+                              const SizedBox(width: 10),
+                              const Expanded(
+                                child: Text(
+                                  'Enter your Application Number along with your Registered Email & Date of Birth (or Tracking Token from your confirmation email) above to view real-time document verification, interview schedule, and fee payment status.',
+                                  style: TextStyle(fontSize: 12.5, color: WebsiteColors.navyDark, height: 1.45),
+                                ),
+                              ),
+                              const SizedBox(width: 12),
+                              OutlinedButton(
+                                onPressed: () => context.go('/admissions/contact'),
+                                child: const Text('Need Help?'),
+                              ),
+                            ],
+                          )
+                        : Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              const Row(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Icon(Icons.info_outline_rounded, color: WebsiteColors.primaryBlue, size: 20),
+                                  SizedBox(width: 10),
+                                  Expanded(
+                                    child: Text(
+                                      'Enter your Application Number along with your Registered Email & Date of Birth (or Tracking Token from your confirmation email) above to view real-time document verification, interview schedule, and fee payment status.',
+                                      style: TextStyle(fontSize: 12.5, color: WebsiteColors.navyDark, height: 1.45),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                              const SizedBox(height: 10),
+                              OutlinedButton(
+                                onPressed: () => context.go('/admissions/contact'),
+                                child: const Text('Need Help?'),
+                              ),
+                            ],
+                          ),
+                  ),
+                ],
+              ),
+            ),
+          ],
           if (app != null) ...[
             const SizedBox(height: 16),
             _WhiteSectionCard(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  LayoutBuilder(
-                    builder: (context, c) {
+                  Row(
+                    children: [
+                      const Icon(Icons.assignment_turned_in_outlined, color: WebsiteColors.primaryBlue, size: 19),
+                      const SizedBox(width: 8),
+                      const Expanded(child: Text('Application Status', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800, color: WebsiteColors.navyDark))),
+                      OutlinedButton.icon(
+                        onPressed: _loading ? null : _lookup,
+                        icon: const Icon(Icons.refresh_rounded, size: 15),
+                        label: const Text('Refresh', style: TextStyle(fontSize: 12)),
+                      ),
+                    ],
+                  ),
+                  const Divider(height: 22, color: WebsiteColors.border),
+                  Builder(
+                    builder: (_) {
                       final photo = WebsiteMediaImage(
-                        url: (app['student_photo_url'] ?? '/api/v1/public/media-asset/student_aarav_sharma.png').toString(),
-                        fallbackAsset: 'student_aarav_sharma.png',
-                        width: 78,
-                        height: 86,
+                        url: (app['student_photo_url'] ?? '').toString(),
+                        width: 82,
+                        height: 92,
                         borderRadius: BorderRadius.circular(11),
                       );
                       final info = Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text('${app['applicant_full_name'] ?? ''}', style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w900, color: WebsiteColors.navyDark)),
-                          const SizedBox(height: 3),
+                          const SizedBox(height: 4),
                           Text('Applying for: ${app['applying_grade'] ?? ''}  •  Session: ${app['academic_session'] ?? ''}', style: const TextStyle(fontSize: 13, color: WebsiteColors.textMuted)),
+                          const SizedBox(height: 3),
                           Text('Application No: ${app['application_number']}  •  ${app['applicant_email'] ?? ''}', style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: WebsiteColors.primaryBlue)),
                         ],
                       );
-                      final badge = Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
-                        decoration: BoxDecoration(color: const Color(0xFFDCFCE7), borderRadius: BorderRadius.circular(999)),
-                        child: Text(
-                          (app['status'] ?? 'submitted').toString().replaceAll('_', ' ').toUpperCase(),
-                          style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800, color: Color(0xFF166534)),
+                      final statusBadge = Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                        decoration: BoxDecoration(color: const Color(0xFFF0FDF4), borderRadius: BorderRadius.circular(12), border: Border.all(color: const Color(0xFFBBF7D0))),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            const Text('Current Status', style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w700, color: WebsiteColors.textMuted)),
+                            const SizedBox(height: 3),
+                            Text(
+                              (app['status'] ?? 'submitted').toString().replaceAll('_', ' ').toUpperCase(),
+                              style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w900, color: Color(0xFF166534)),
+                            ),
+                          ],
                         ),
                       );
-                      if (c.maxWidth >= 560) {
+                      if (screenWidth >= 700) {
                         return Row(
                           children: [
                             photo,
                             const SizedBox(width: 16),
                             Expanded(child: info),
-                            const SizedBox(width: 12),
-                            badge,
+                            const SizedBox(width: 14),
+                            statusBadge,
                           ],
                         );
                       }
                       return Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Row(
-                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [photo, badge],
-                          ),
+                          Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, crossAxisAlignment: CrossAxisAlignment.start, children: [photo, statusBadge]),
                           const SizedBox(height: 12),
                           info,
                         ],
@@ -1695,16 +1844,15 @@ class _InstituteAdmissionTrackScreenState extends ConsumerState<InstituteAdmissi
                     },
                   ),
                   const Divider(height: 28, color: WebsiteColors.border),
-                  // 5-Node Progress Tracker
-                  const _TrackerProgressBar(),
+                  _TrackerProgressBar(activeStep: _statusStepIndex((app['status'] ?? '').toString())),
                 ],
               ),
             ),
             if (offer != null) ...[
               const SizedBox(height: 16),
               _WhiteSectionCard(
-                child: LayoutBuilder(
-                  builder: (context, c) {
+                child: Builder(
+                  builder: (_) {
                     final offerBox = Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
@@ -1723,7 +1871,7 @@ class _InstituteAdmissionTrackScreenState extends ConsumerState<InstituteAdmissi
                       label: const Text('Pay Admission Fee Online'),
                       style: ElevatedButton.styleFrom(backgroundColor: WebsiteColors.primaryBlue, foregroundColor: Colors.white, padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16)),
                     );
-                    if (c.maxWidth >= 600) {
+                    if (screenWidth >= 680) {
                       return Row(children: [Expanded(child: offerBox), const SizedBox(width: 16), payBtn]);
                     }
                     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [offerBox, const SizedBox(height: 12), payBtn]);
@@ -1732,8 +1880,8 @@ class _InstituteAdmissionTrackScreenState extends ConsumerState<InstituteAdmissi
               ),
             ],
             const SizedBox(height: 16),
-            LayoutBuilder(
-              builder: (context, c) {
+            Builder(
+              builder: (_) {
                 final docsCard = _WhiteSectionCard(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -1788,17 +1936,40 @@ class _InstituteAdmissionTrackScreenState extends ConsumerState<InstituteAdmissi
                   ),
                 );
 
-                if (c.maxWidth >= 680) {
+                final quickActionsCard = _WhiteSectionCard(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      const Text('Quick Actions', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: WebsiteColors.navyDark)),
+                      const Divider(height: 20),
+                      OutlinedButton.icon(
+                        onPressed: () => openWebsiteDocumentUrl(context, '/api/v1/public/admission-applications/${app['application_number']}/acknowledgement.pdf?token=${Uri.encodeComponent(_tokenCtrl.text.trim())}'),
+                        icon: const Icon(Icons.download_rounded, size: 16),
+                        label: const Text('Download Application (PDF)'),
+                      ),
+                      const SizedBox(height: 8),
+                      OutlinedButton.icon(
+                        onPressed: () => context.go('/admissions/contact'),
+                        icon: const Icon(Icons.support_agent_rounded, size: 16),
+                        label: const Text('Contact Admissions Office'),
+                      ),
+                    ],
+                  ),
+                );
+
+                if (screenWidth >= 1040) {
                   return Row(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Expanded(child: docsCard),
-                      const SizedBox(width: 16),
-                      Expanded(child: activityCard),
+                      Expanded(flex: 4, child: docsCard),
+                      const SizedBox(width: 14),
+                      Expanded(flex: 5, child: activityCard),
+                      const SizedBox(width: 14),
+                      Expanded(flex: 3, child: quickActionsCard),
                     ],
                   );
                 }
-                return Column(children: [docsCard, const SizedBox(height: 14), activityCard]);
+                return Column(children: [docsCard, const SizedBox(height: 14), activityCard, const SizedBox(height: 14), quickActionsCard]);
               },
             ),
           ],
@@ -1806,53 +1977,116 @@ class _InstituteAdmissionTrackScreenState extends ConsumerState<InstituteAdmissi
       ),
     );
   }
+
+  int _statusStepIndex(String status) {
+    final s = status.toLowerCase();
+    if (s.contains('enroll') || s.contains('paid')) return 5;
+    if (s.contains('offer') || s.contains('select') || s.contains('decision')) return 4;
+    if (s.contains('assess') || s.contains('inter')) return 3;
+    if (s.contains('review') || s.contains('verif')) return 2;
+    return 1;
+  }
+
+  Widget _trackModeToggle() {
+    return Container(
+      padding: const EdgeInsets.all(4),
+      decoration: BoxDecoration(
+        color: WebsiteColors.pageBg,
+        borderRadius: BorderRadius.circular(11),
+        border: Border.all(color: WebsiteColors.border),
+      ),
+      child: Wrap(
+        spacing: 4,
+        runSpacing: 4,
+        children: [
+          _modePill('Email & DOB', Icons.mail_outline_rounded, _byEmailDob, () => setState(() => _byEmailDob = true)),
+          _modePill('Tracking Token', Icons.vpn_key_outlined, !_byEmailDob, () => setState(() => _byEmailDob = false)),
+        ],
+      ),
+    );
+  }
+
+  Widget _modePill(String label, IconData icon, bool selected, VoidCallback onTap) {
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(8),
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 140),
+        padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 9),
+        decoration: BoxDecoration(
+          color: selected ? WebsiteColors.primaryBlue : Colors.transparent,
+          borderRadius: BorderRadius.circular(8),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(icon, size: 15, color: selected ? Colors.white : WebsiteColors.primaryBlue),
+            const SizedBox(width: 6),
+            Text(label, style: TextStyle(fontSize: 12.2, fontWeight: FontWeight.w700, color: selected ? Colors.white : WebsiteColors.navyDark)),
+          ],
+        ),
+      ),
+    );
+  }
 }
 
 class _TrackerProgressBar extends StatelessWidget {
-  const _TrackerProgressBar();
+  final int activeStep;
+  const _TrackerProgressBar({this.activeStep = 4});
 
   @override
   Widget build(BuildContext context) {
-    const nodes = [
-      ('Application\nSubmitted', 'Completed', true),
-      ('Application\nReview', 'Completed', true),
-      ('Interaction /\nAssessment', 'Completed', true),
-      ('Admission\nDecision', 'Offered', true),
-      ('Fee &\nEnrollment', 'Action Needed', false),
+    final nodes = [
+      ('Application\nSubmitted', activeStep >= 1 ? 'Completed' : 'Pending', activeStep >= 1),
+      ('Application\nReview', activeStep >= 2 ? 'Completed' : (activeStep == 1 ? 'In Review' : 'Pending'), activeStep >= 2),
+      ('Interaction /\nAssessment', activeStep >= 3 ? 'Completed' : (activeStep == 2 ? 'Scheduled' : 'Pending'), activeStep >= 3),
+      ('Admission\nDecision', activeStep >= 4 ? 'Offered' : 'Pending', activeStep >= 4),
+      ('Fee &\nEnrollment', activeStep >= 5 ? 'Enrolled' : (activeStep == 4 ? 'Action Needed' : 'Pending'), activeStep >= 5),
     ];
-    return LayoutBuilder(
-      builder: (context, c) {
-        final barWidth = c.maxWidth < 520 ? 520.0 : c.maxWidth;
-        return SingleChildScrollView(
-          scrollDirection: Axis.horizontal,
-          child: SizedBox(
-            width: barWidth,
-            child: Row(
+    final w = MediaQuery.sizeOf(context).width;
+    final barWidth = w < 640 ? 520.0 : null;
+    final content = Row(
+      children: [
+        for (int i = 0; i < nodes.length; i++) ...[
+          Expanded(
+            child: Column(
               children: [
-                for (int i = 0; i < nodes.length; i++) ...[
-                  Expanded(
-                    child: Column(
-                      children: [
-                        CircleAvatar(
-                          radius: 16,
-                          backgroundColor: nodes[i].$3 ? WebsiteColors.emerald : WebsiteColors.primaryBlue,
-                          child: Icon(nodes[i].$3 ? Icons.check_rounded : Icons.credit_card_rounded, size: 17, color: Colors.white),
-                        ),
-                        const SizedBox(height: 6),
-                        Text(nodes[i].$1, textAlign: TextAlign.center, style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800)),
-                        Text(nodes[i].$2, style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w700, color: nodes[i].$3 ? WebsiteColors.emerald : WebsiteColors.primaryBlue)),
-                      ],
-                    ),
+                CircleAvatar(
+                  radius: 17,
+                  backgroundColor: nodes[i].$3
+                      ? WebsiteColors.emerald
+                      : (i == activeStep ? WebsiteColors.primaryBlue : const Color(0xFFE2E8F0)),
+                  child: Icon(
+                    nodes[i].$3 ? Icons.check_rounded : (i == 4 ? Icons.credit_card_rounded : Icons.schedule_rounded),
+                    size: 17,
+                    color: nodes[i].$3 || i == activeStep ? Colors.white : WebsiteColors.textMuted,
                   ),
-                  if (i < nodes.length - 1)
-                    Expanded(child: Container(height: 3, color: nodes[i].$3 ? WebsiteColors.emerald : WebsiteColors.border)),
-                ],
+                ),
+                const SizedBox(height: 6),
+                Text(nodes[i].$1, textAlign: TextAlign.center, style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800, color: WebsiteColors.navyDark)),
+                Text(
+                  nodes[i].$2,
+                  style: TextStyle(
+                    fontSize: 10.5,
+                    fontWeight: FontWeight.w700,
+                    color: nodes[i].$3 ? WebsiteColors.emerald : (i == activeStep ? WebsiteColors.primaryBlue : WebsiteColors.textMuted),
+                  ),
+                ),
               ],
             ),
           ),
-        );
-      },
+          if (i < nodes.length - 1)
+            Expanded(child: Container(height: 3, color: nodes[i].$3 ? WebsiteColors.emerald : WebsiteColors.border)),
+        ],
+      ],
     );
+    if (barWidth != null) {
+      return SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        child: SizedBox(width: barWidth, child: content),
+      );
+    }
+    return content;
   }
 }
 
@@ -1879,7 +2113,7 @@ class _InstituteAdmissionPayScreenState extends ConsumerState<InstituteAdmission
 
   @override
   Widget build(BuildContext context) {
-    final appNo = widget.appNumber.isNotEmpty ? widget.appNumber : 'GWS2026-000348';
+    final appNo = widget.appNumber.isNotEmpty ? widget.appNumber : 'ADM2026-000001';
     final amt = widget.amount.isNotEmpty ? widget.amount : '75000';
 
     return InstituteSubpageFrame(
@@ -1894,8 +2128,9 @@ class _InstituteAdmissionPayScreenState extends ConsumerState<InstituteAdmission
       ],
       showLeftSidebar: false,
       showRightRail: false,
-      child: LayoutBuilder(
-        builder: (context, c) {
+      child: Builder(
+        builder: (context) {
+          final payW = MediaQuery.sizeOf(context).width;
           final leftProfile = _WhiteSectionCard(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -1910,8 +2145,7 @@ class _InstituteAdmissionPayScreenState extends ConsumerState<InstituteAdmission
                 const Divider(height: 20, color: WebsiteColors.border),
                 Center(
                   child: WebsiteMediaImage(
-                    url: '/api/v1/public/media-asset/student_aarav_sharma.png',
-                    fallbackAsset: 'student_aarav_sharma.png',
+                    url: '',
                     width: 96,
                     height: 104,
                     borderRadius: BorderRadius.circular(11),
@@ -1998,7 +2232,7 @@ class _InstituteAdmissionPayScreenState extends ConsumerState<InstituteAdmission
                   desktopCols: 4,
                   tabletCols: 2,
                   mobileCols: 2,
-                  desktopBreakpoint: 520,
+                  desktopBreakpoint: 560,
                   tabletBreakpoint: 300,
                   spacing: 10,
                   runSpacing: 10,
@@ -2016,20 +2250,22 @@ class _InstituteAdmissionPayScreenState extends ConsumerState<InstituteAdmission
                       onTap: () => setState(() => _method = m.$1),
                       borderRadius: BorderRadius.circular(11),
                       child: Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 14),
+                        constraints: const BoxConstraints(minHeight: 112),
+                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 12),
                         decoration: BoxDecoration(
                           color: sel ? WebsiteColors.softBlueBg : Colors.white,
                           borderRadius: BorderRadius.circular(11),
                           border: Border.all(color: sel ? WebsiteColors.primaryBlue : WebsiteColors.border, width: sel ? 2 : 1),
                         ),
                         child: Column(
+                          mainAxisSize: MainAxisSize.min,
                           mainAxisAlignment: MainAxisAlignment.center,
                           children: [
                             Icon(m.$3, color: WebsiteColors.primaryBlue, size: 22),
                             const SizedBox(height: 6),
-                            Text(m.$1, textAlign: TextAlign.center, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800)),
-                            const SizedBox(height: 2),
-                            Text(m.$2, textAlign: TextAlign.center, style: const TextStyle(fontSize: 10.5, color: WebsiteColors.textMuted)),
+                            Text(m.$1, textAlign: TextAlign.center, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800)),
+                            const SizedBox(height: 3),
+                            Text(m.$2, textAlign: TextAlign.center, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 10.5, color: WebsiteColors.textMuted, height: 1.25)),
                           ],
                         ),
                       ),
@@ -2067,7 +2303,6 @@ class _InstituteAdmissionPayScreenState extends ConsumerState<InstituteAdmission
                             ? null
                             : () async {
                                 setState(() => _processing = true);
-                                String orderId = 'ORD-${DateTime.now().millisecondsSinceEpoch}';
                                 try {
                                   final host = TenantDomainService.instance.activeHost;
                                   final res = await ApiService().post(
@@ -2079,11 +2314,20 @@ class _InstituteAdmissionPayScreenState extends ConsumerState<InstituteAdmission
                                       'idempotency_key': '${appNo}_${DateTime.now().minute}',
                                     },
                                   );
-                                  if (res['gateway_order_id'] != null) orderId = res['gateway_order_id'].toString();
-                                } catch (_) {}
-                                if (!context.mounted) return;
-                                setState(() => _processing = false);
-                                context.go('/admissions/payment-success?app=$appNo&amount=$amt&order=$orderId&method=${Uri.encodeComponent(_method)}');
+                                  final orderId = (res['gateway_order_id'] ?? res['data']?['gateway_order_id'] ?? '').toString();
+                                  if (orderId.isEmpty) {
+                                    throw Exception('Gateway did not return an order reference.');
+                                  }
+                                  if (!context.mounted) return;
+                                  setState(() => _processing = false);
+                                  context.go('/admissions/payment-success?app=$appNo&amount=$amt&order=$orderId&method=${Uri.encodeComponent(_method)}');
+                                } catch (e) {
+                                  if (!context.mounted) return;
+                                  setState(() => _processing = false);
+                                  ScaffoldMessenger.of(context).showSnackBar(
+                                    SnackBar(content: Text('Payment initiation failed: $e'), backgroundColor: Colors.redAccent),
+                                  );
+                                }
                               },
                         icon: const Icon(Icons.lock_rounded, size: 17),
                         label: Text(_processing ? 'Connecting...' : 'Pay Now  ₹$amt'),
@@ -2154,7 +2398,7 @@ class _InstituteAdmissionPayScreenState extends ConsumerState<InstituteAdmission
             ],
           );
 
-          if (c.maxWidth >= 980) {
+          if (payW >= 980) {
             return Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -2166,7 +2410,7 @@ class _InstituteAdmissionPayScreenState extends ConsumerState<InstituteAdmission
               ],
             );
           }
-          if (c.maxWidth >= 700) {
+          if (payW >= 700) {
             return Column(
               children: [
                 Row(
@@ -2230,9 +2474,9 @@ class InstituteAdmissionPaymentSuccessScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final appNo = appNumber.isNotEmpty ? appNumber : 'GWS2026-000348';
-    final amt = amount.isNotEmpty ? amount : '75000';
-    final ord = orderId.isNotEmpty ? orderId : 'TXN7845920361';
+    final appNo = appNumber.isNotEmpty ? appNumber : '—';
+    final amt = amount.isNotEmpty ? amount : '0';
+    final ord = orderId.isNotEmpty ? orderId : 'PENDING-VERIFICATION';
 
     return InstituteSubpageFrame(
       slug: 'admissions/payment-success',

@@ -20,13 +20,15 @@
 
   <title>EduSHAMIIT Portal</title>
   <link rel="manifest" href="manifest.json?v=2">
+  <link rel="sitemap" type="application/xml" title="Sitemap" href="/sitemap.xml">
+  <link rel="alternate" type="application/rss+xml" title="News RSS Feed" href="/rss.xml">
 
   <!-- Passkeys Web SDK -->
   <script src="bundle.js"></script>
 
-  <!-- Image Cropper Web setup -->
-  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/cropperjs/1.6.1/cropper.css" />
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/cropperjs/1.6.1/cropper.js"></script>
+  <!-- Self-hosted Image Cropper Web setup (zero external CDN exposure) -->
+  <link rel="stylesheet" href="vendor/cropper/cropper.css" />
+  <script src="vendor/cropper/cropper.js"></script>
 </head>
 <body>
   <script>

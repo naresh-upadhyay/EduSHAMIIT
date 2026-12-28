@@ -142,10 +142,16 @@ async def get_public_media_asset(filename: str):
                 ".webp": "image/webp",
                 ".svg": "image/svg+xml",
             }.get(ext, "application/octet-stream")
+            headers = {
+                "Cache-Control": "public, max-age=86400",
+                "X-Content-Type-Options": "nosniff",
+            }
+            if media_type == "image/svg+xml":
+                headers["Content-Security-Policy"] = "sandbox; default-src 'none'; style-src 'unsafe-inline'"
             return FileResponse(
                 path=str(candidate),
                 media_type=media_type,
-                headers={"Cache-Control": "public, max-age=86400"},
+                headers=headers,
             )
     raise HTTPException(status_code=404, detail="Media asset not found")
 
@@ -242,6 +248,7 @@ async def get_public_institute_website(
             if isinstance(s, dict):
                 s["config"] = _sanitize_section_config(str(s.get("section_type") or ""), s.get("config"))
 
+    bundle["integrations"] = await call_sp("fn_public_get_integrations", "%s::UUID", (inst_id,)) or {}
     bundle["host"] = ctx["host"]
     bundle["active_campus_id"] = cid
     return {"success": True, "data": bundle}
@@ -458,11 +465,16 @@ async def get_public_contact_info(request: Request, host: Optional[str] = Query(
 
 class NewsletterIn(BaseModel):
     email: str = Field(..., min_length=5, max_length=200)
+    recaptcha_token: Optional[str] = Field(None, max_length=4000)
 
 
 @router.post("/newsletter")
 async def subscribe_newsletter(payload: NewsletterIn, request: Request, host: Optional[str] = Query(None)):
     ctx = await resolve_public_institute(request, host=host)
+    ip_addr = (request.client.host if request.client else "")[:64]
+    from app.services.seo_ssr_service import verify_recaptcha_token
+    if not await verify_recaptcha_token(ctx["institute_id"], payload.recaptcha_token, ip_addr):
+        raise HTTPException(status_code=400, detail="reCAPTCHA verification failed. Please retry.")
     email = payload.email.strip().lower()
     if not re.match(r"^[^@\s]+@[^@\s]+\.[^@\s]+$", email):
         raise HTTPException(status_code=400, detail="Please enter a valid email address")
@@ -484,14 +496,20 @@ async def submit_public_form(slug: str, payload: Dict[str, Any], request: Reques
     if payload.get("_website") or payload.get("honeypot"):
         return {"success": True, "message": "Thank you! Your submission has been received."}
 
+    ip_addr = (request.client.host if request.client else "unknown")[:64]
+    from app.services.seo_ssr_service import verify_recaptcha_token
+    if not await verify_recaptcha_token(ctx["institute_id"], payload.get("recaptcha_token"), ip_addr):
+        raise HTTPException(status_code=400, detail="reCAPTCHA verification failed. Please retry.")
+
     sanitized: Dict[str, Any] = {}
     for k, val in payload.items():
+        if k in ("recaptcha_token", "_website", "honeypot"):
+            continue
         if isinstance(val, str):
             sanitized[k] = _sanitize_html(val)[:4000]
         else:
             sanitized[k] = val
 
-    ip_addr = (request.client.host if request.client else "unknown")[:64]
     res = await call_sp(
         "fn_public_submit_form",
         "%s::UUID, %s, %s::JSONB, %s",
@@ -508,6 +526,8 @@ class AnalyticsEventIn(BaseModel):
     referrer: Optional[str] = Field(None, max_length=500)
     device_type: Optional[str] = Field(None, max_length=32)
     campus_id: Optional[str] = None
+    duration_ms: Optional[int] = Field(None, ge=0, le=86400000)
+    is_bounce: Optional[bool] = None
 
 
 @router.post("/analytics/event")
@@ -521,7 +541,7 @@ async def track_public_analytics_event(payload: AnalyticsEventIn, request: Reque
     session_hash = hashlib.sha256(f"{ctx['institute_id']}:{ip_addr}:{ua}".encode()).hexdigest()[:24]
     await call_sp(
         "fn_public_track_analytics",
-        "%s::UUID, %s::UUID, %s, %s, %s, %s, %s",
+        "%s::UUID, %s::UUID, %s, %s, %s, %s, %s, %s::INTEGER, %s::BOOLEAN",
         (
             ctx["institute_id"],
             _safe_uuid(payload.campus_id),
@@ -530,6 +550,8 @@ async def track_public_analytics_event(payload: AnalyticsEventIn, request: Reque
             (payload.referrer or "")[:500] or None,
             (payload.device_type or "")[:32] or None,
             session_hash,
+            payload.duration_ms,
+            payload.is_bounce,
         ),
     )
     return {"success": True}
@@ -537,48 +559,120 @@ async def track_public_analytics_event(payload: AnalyticsEventIn, request: Reque
 
 @router.get("/sitemap.xml")
 async def get_public_sitemap_xml(request: Request, host: Optional[str] = Query(None)):
+    from app.services.seo_ssr_service import site_origin
     ctx = await resolve_public_institute(request, host=host)
     inst_id = ctx["institute_id"]
-    base = f"https://{ctx['host']}"
-    static_paths = [
-        "/", "/about", "/about/principal-message", "/about/leadership", "/about/journey",
-        "/about/accreditations", "/about/policies", "/academics", "/academics/programmes",
-        "/academics/grades", "/academics/assessment", "/academics/calendar",
-        "/academics/teaching-learning", "/academics/student-support",
-        "/admissions", "/admissions/process", "/admissions/eligibility", "/admissions/fees",
-        "/admissions/important-dates", "/admissions/downloads", "/admissions/faqs",
-        "/admissions/contact", "/admissions/apply", "/admissions/track",
-        "/campus-life", "/campus-life/co-curricular", "/campus-life/sports",
-        "/campus-life/clubs", "/campus-life/arts-culture", "/campus-life/community-service",
-        "/campus-life/trips", "/campus-life/events", "/campus-life/gallery",
-        "/campus-life/student-life", "/facilities", "/facilities/classrooms",
-        "/facilities/laboratories", "/facilities/library", "/facilities/sports",
-        "/facilities/arts-spaces", "/facilities/technology", "/facilities/health-safety",
-        "/facilities/transport", "/facilities/cafeteria", "/facilities/campus-security",
-        "/news-events", "/careers", "/contact",
-    ]
-    pages = await call_sp("fn_public_get_sitemap_slugs", "%s::UUID", (inst_id,))
-    urls = list(static_paths)
-    for p in pages or []:
-        s = str(p.get("slug") or "").strip("/")
-        if s and f"/{s}" not in urls:
-            urls.append(f"/page/{s}")
+    base = site_origin(request, ctx["host"]) or f"https://{ctx['host']}"
+    pages = await call_sp("fn_public_get_sitemap_slugs", "%s::UUID", (inst_id,)) or []
 
-    items_xml = "\n".join(
-        f"  <url><loc>{html.escape(base + u)}</loc></url>" for u in dict.fromkeys(urls)
-    )
+    seen = set()
+    entries = []
+    for p in pages:
+        raw_slug = str(p.get("slug") or "/").strip()
+        rel = "/" if raw_slug in ("", "/", "home") else ("/" + raw_slug.strip("/"))
+        if rel in seen:
+            continue
+        seen.add(rel)
+        upd = str(p.get("updated_at") or "")[:10]
+        prio = str(p.get("priority") or ("1.0" if rel == "/" else "0.85"))
+        freq = "daily" if rel == "/" else "weekly"
+        lastmod_xml = f"<lastmod>{html.escape(upd)}</lastmod>" if len(upd) == 10 else ""
+        entries.append(
+            f"  <url><loc>{html.escape(base + rel)}</loc>{lastmod_xml}<changefreq>{freq}</changefreq><priority>{html.escape(prio)}</priority></url>"
+        )
+
     xml = (
         '<?xml version="1.0" encoding="UTF-8"?>\n'
         '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
-        f"{items_xml}\n"
-        "</urlset>\n"
+        + "\n".join(entries)
+        + "\n</urlset>\n"
     )
     return Response(content=xml, media_type="application/xml")
 
 
 @router.get("/robots.txt", response_class=PlainTextResponse)
 async def get_public_robots_txt(request: Request, host: Optional[str] = Query(None)):
+    from app.services.seo_ssr_service import site_origin
     ctx = await resolve_public_institute(request, host=host)
+    base = site_origin(request, ctx["host"]) or f"https://{ctx['host']}"
     return PlainTextResponse(
-        f"User-agent: *\nAllow: /\nDisallow: /admin\nDisallow: /student\nDisallow: /api/\nSitemap: https://{ctx['host']}/api/v1/public/sitemap.xml\n"
+        "User-agent: *\n"
+        "Allow: /\n"
+        "Disallow: /admin/\n"
+        "Disallow: /admin\n"
+        "Disallow: /student/\n"
+        "Disallow: /teacher/\n"
+        "Disallow: /staff/\n"
+        "Disallow: /partners/\n"
+        "Disallow: /login\n"
+        "Disallow: /api/\n"
+        "Disallow: /auth/\n"
+        "Disallow: /rest/\n\n"
+        f"Sitemap: {base}/sitemap.xml\n"
     )
+
+
+@router.get("/rss.xml")
+async def get_public_rss_xml(request: Request, host: Optional[str] = Query(None)):
+    from email.utils import format_datetime
+    from app.services.seo_ssr_service import site_origin
+    ctx = await resolve_public_institute(request, host=host)
+    inst_id = ctx["institute_id"]
+    base = site_origin(request, ctx["host"]) or f"https://{ctx['host']}"
+    data = await call_sp("fn_public_seo_render_data", "%s::UUID, %s", (inst_id, "/")) or {}
+    inst = data.get("institute") or {}
+    org_name = str(inst.get("name") or ctx["institute_name"] or "Institute Portal")
+    news = data.get("recent_news") or []
+    items_xml = []
+    for n in news:
+        slug = str(n.get("slug") or "").strip("/")
+        if not slug:
+            continue
+        link = f"{base}/news-events/{slug}"
+        pub_s = str(n.get("published_at") or "")
+        pub_tag = f"<pubDate>{html.escape(pub_s)}</pubDate>" if pub_s else ""
+        items_xml.append(
+            f"  <item><title>{html.escape(str(n.get('title') or ''))}</title>"
+            f"<link>{html.escape(link)}</link><guid isPermaLink=\"true\">{html.escape(link)}</guid>"
+            f"<description>{html.escape(str(n.get('summary') or ''))}</description>{pub_tag}</item>"
+        )
+    rss = (
+        '<?xml version="1.0" encoding="UTF-8"?>\n'
+        '<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom">\n'
+        "<channel>\n"
+        f"  <title>{html.escape(org_name)} — News &amp; Announcements</title>\n"
+        f"  <link>{html.escape(base + '/news-events')}</link>\n"
+        f'  <atom:link href="{html.escape(base + "/rss.xml")}" rel="self" type="application/rss+xml"/>\n'
+        f"  <description>Latest official news, circulars and academic updates from {html.escape(org_name)}.</description>\n"
+        + "\n".join(items_xml)
+        + "\n</channel>\n</rss>\n"
+    )
+    return Response(content=rss, media_type="application/rss+xml")
+
+
+@router.get("/indexnow-key.txt", response_class=PlainTextResponse)
+@router.get("/indexnow-key/{key_candidate}.txt", response_class=PlainTextResponse)
+async def get_public_indexnow_key(
+    request: Request,
+    key_candidate: Optional[str] = None,
+    host: Optional[str] = Query(None),
+):
+    ctx = await resolve_public_institute(request, host=host)
+    integ = await call_sp("fn_public_get_integrations", "%s::UUID", (ctx["institute_id"],)) or {}
+    actual_key = str(integ.get("indexnow_key") or "").strip()
+    if not actual_key:
+        raise HTTPException(status_code=404, detail="IndexNow key not configured")
+    if key_candidate and key_candidate.strip() != actual_key:
+        raise HTTPException(status_code=404, detail="Not found")
+    return PlainTextResponse(actual_key)
+
+
+@router.get("/seo-render")
+async def seo_bot_render_endpoint(
+    request: Request,
+    path: str = Query("/"),
+    host: Optional[str] = Query(None),
+):
+    from app.services.seo_ssr_service import render_bot_seo_html
+    ctx = await resolve_public_institute(request, host=host)
+    return await render_bot_seo_html(ctx["institute_id"], path, request, resolved_host=ctx["host"])

@@ -20,6 +20,7 @@ from email.header import Header
 from email.mime.application import MIMEApplication
 from email.mime.multipart import MIMEMultipart
 from email.mime.text import MIMEText
+from email.utils import formataddr, formatdate
 from typing import Any, Dict, List, Optional, Tuple
 
 import httpx
@@ -145,9 +146,11 @@ def _dispatch_email_sync(job: Dict[str, Any]) -> Dict[str, Any]:
     plain_body = job.get("message_body") or ""
     html_body = job.get("html_body") or f"<div style='font-family:sans-serif;line-height:1.6'><p>{plain_body.replace(chr(10), '<br>')}</p></div>"
 
+    msg_domain = sender_email.split("@")[-1].strip() if "@" in sender_email else "shamiit.com"
     msg = MIMEMultipart("mixed")
-    msg["From"] = f"{sender_name} <{sender_email}>" if sender_name else sender_email
+    msg["From"] = formataddr((sender_name, sender_email)) if sender_name else sender_email
     msg["To"] = to_email
+    msg["Date"] = formatdate(localtime=True)
     msg["Subject"] = Header(subject, "utf-8")
     if reply_to:
         msg["Reply-To"] = reply_to
@@ -163,7 +166,7 @@ def _dispatch_email_sync(job: Dict[str, Any]) -> Dict[str, Any]:
             part.add_header("Content-Disposition", "attachment", filename=att.get("filename", "attachment.bin"))
             msg.attach(part)
 
-    msg_id = f"<mq-{job['queue_code']}-{uuid.uuid4().hex[:10]}@edushamiit>"
+    msg_id = f"<mq-{job['queue_code']}-{uuid.uuid4().hex[:10]}@{msg_domain}>"
     msg["Message-ID"] = msg_id
 
     try:

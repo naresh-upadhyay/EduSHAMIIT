@@ -937,7 +937,76 @@ final routerProvider = Provider<GoRouter>((ref) {
           ),
           GoRoute(
             path: '/admin/website',
-            pageBuilder: (_, state) => NoTransitionPage(key: state.pageKey, child: const InstituteWebsiteCmsScreen()),
+            pageBuilder: (_, state) => NoTransitionPage(key: state.pageKey, child: const WebsiteCmsDashboardScreen()),
+          ),
+          GoRoute(
+            path: '/admin/website/pages',
+            pageBuilder: (_, state) => NoTransitionPage(
+              key: state.pageKey,
+              child: WebsiteCmsPagesScreen(openCreateOnLoad: state.uri.queryParameters['create'] == 'true'),
+            ),
+          ),
+          GoRoute(
+            path: '/admin/website/pages/:id/edit',
+            pageBuilder: (_, state) => NoTransitionPage(
+              key: state.pageKey,
+              child: WebsiteCmsPageBuilderScreen(
+                pageId: state.pathParameters['id'],
+                openSettingsOnLoad: true,
+              ),
+            ),
+          ),
+          GoRoute(
+            path: '/admin/website/builder',
+            pageBuilder: (_, state) => NoTransitionPage(key: state.pageKey, child: const WebsiteCmsPageBuilderScreen()),
+          ),
+          GoRoute(
+            path: '/admin/website/builder/:id',
+            pageBuilder: (_, state) => NoTransitionPage(
+              key: state.pageKey,
+              child: WebsiteCmsPageBuilderScreen(pageId: state.pathParameters['id']),
+            ),
+          ),
+          GoRoute(
+            path: '/admin/website/content',
+            pageBuilder: (_, state) => NoTransitionPage(key: state.pageKey, child: const WebsiteCmsContentScreen()),
+          ),
+          GoRoute(
+            path: '/admin/website/media',
+            pageBuilder: (_, state) => NoTransitionPage(key: state.pageKey, child: const WebsiteCmsMediaLibraryScreen()),
+          ),
+          GoRoute(
+            path: '/admin/website/navigation',
+            pageBuilder: (_, state) => NoTransitionPage(key: state.pageKey, child: const WebsiteCmsNavigationScreen()),
+          ),
+          GoRoute(
+            path: '/admin/website/theme',
+            pageBuilder: (_, state) => NoTransitionPage(key: state.pageKey, child: const WebsiteCmsThemeScreen()),
+          ),
+          GoRoute(
+            path: '/admin/website/forms',
+            pageBuilder: (_, state) => NoTransitionPage(
+              key: state.pageKey,
+              child: WebsiteCmsFormsScreen(initialEnquiryId: state.uri.queryParameters['enquiryId']),
+            ),
+          ),
+          GoRoute(
+            path: '/admin/website/forms/:id/builder',
+            pageBuilder: (_, state) => NoTransitionPage(
+              key: state.pageKey,
+              child: WebsiteCmsFormsScreen(initialFormId: state.pathParameters['id']),
+            ),
+          ),
+          GoRoute(
+            path: '/admin/website/seo',
+            pageBuilder: (_, state) => NoTransitionPage(key: state.pageKey, child: const WebsiteCmsSeoAnalyticsScreen()),
+          ),
+          GoRoute(
+            path: '/admin/website/settings',
+            pageBuilder: (_, state) {
+              final tab = int.tryParse(state.uri.queryParameters['tab'] ?? '0') ?? 0;
+              return NoTransitionPage(key: state.pageKey, child: WebsiteCmsSettingsScreen(initialTab: tab));
+            },
           ),
           GoRoute(
             path: '/admin/roles',

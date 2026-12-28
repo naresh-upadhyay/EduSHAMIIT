@@ -195,7 +195,7 @@ async def upload_admission_document(
     ts = int(datetime.now(timezone.utc).timestamp())
     storage_path = f"admissions/{inst_id}/{app_row['application_number']}/{safe_code}_{ts}.{ext}"
     supabase_url = settings.SUPABASE_URL.rstrip("/")
-    upload_url = f"{supabase_url}/storage/v1/object/avatars/{storage_path}"
+    upload_url = f"{supabase_url}/storage/v1/object/admission-documents/{storage_path}"
     headers = {
         "apikey": settings.SUPABASE_SERVICE_ROLE_KEY,
         "Authorization": f"Bearer {settings.SUPABASE_SERVICE_ROLE_KEY}",
@@ -207,14 +207,78 @@ async def upload_admission_document(
         if up.status_code not in (200, 201):
             raise HTTPException(status_code=500, detail="Failed to store document securely")
 
-    public_url = f"{get_public_supabase_url(supabase_url)}/storage/v1/object/public/avatars/{storage_path}"
+    # Store protected API download URL instead of exposing public storage bucket URLs for PII docs
+    private_ref_url = f"/api/v1/public/admission-applications/{app_row['application_number']}/documents/file?storage_path={storage_path}"
     v_status = "resubmitted" if app_row["status"] == "documents_required" else "pending"
     doc = await call_sp(
         "fn_admission_record_document",
         "%s::UUID, %s::UUID, %s, %s, %s, %s, %s, %s, %s::BIGINT, %s",
-        (inst_id, str(app_row["id"]), safe_code, doc_label[:120], orig_name[:180], storage_path, public_url, verified_mime, len(raw_bytes), v_status),
+        (inst_id, str(app_row["id"]), safe_code, doc_label[:120], orig_name[:180], storage_path, private_ref_url, verified_mime, len(raw_bytes), v_status),
     )
+    if isinstance(doc, dict) and doc.get("id"):
+        doc["download_url"] = f"/api/v1/public/admission-applications/{app_row['application_number']}/documents/{doc['id']}/download"
     return {"success": True, "data": doc}
+
+
+@router.get("/admission-applications/{app_number}/documents/{doc_id}/download")
+async def download_private_admission_document(
+    app_number: str,
+    doc_id: str,
+    request: Request,
+    token: Optional[str] = Query(None),
+    email: Optional[str] = Query(None),
+    dob: Optional[str] = Query(None),
+    host: Optional[str] = Query(None),
+    x_tracking_token: Optional[str] = Header(None),
+):
+    ctx = await resolve_public_institute(request, host=host)
+    inst_id = ctx["institute_id"]
+    did = _safe_uuid(doc_id)
+    if not did:
+        raise HTTPException(status_code=400, detail="Invalid document ID")
+    row = await call_sp(
+        "fn_admission_get_document_for_access",
+        "%s::UUID, %s, %s::UUID",
+        (inst_id, app_number.strip(), did),
+    )
+    if not isinstance(row, dict) or not row.get("id"):
+        raise HTTPException(status_code=404, detail="Document not found")
+
+    ok = _verify_app_token(row, x_tracking_token or token)
+    if not ok and email and dob:
+        email_ok = str(row.get("applicant_email") or "").strip().lower() == email.strip().lower()
+        dob_val = row.get("applicant_dob")
+        dob_str = dob_val.isoformat() if hasattr(dob_val, "isoformat") else str(dob_val or "")
+        ok = email_ok and bool(dob_str) and (dob_str[:10] == dob.strip()[:10])
+    if not ok:
+        raise HTTPException(status_code=403, detail="Invalid verification for document download")
+
+    storage_path = str(row.get("storage_path") or "").lstrip("/")
+    if not storage_path:
+        raise HTTPException(status_code=404, detail="Document path missing")
+
+    supabase_url = settings.SUPABASE_URL.rstrip("/")
+    headers = {
+        "apikey": settings.SUPABASE_SERVICE_ROLE_KEY,
+        "Authorization": f"Bearer {settings.SUPABASE_SERVICE_ROLE_KEY}",
+    }
+    async with httpx.AsyncClient(timeout=20.0) as client:
+        dl = await client.get(f"{supabase_url}/storage/v1/object/admission-documents/{storage_path}", headers=headers)
+        if dl.status_code != 200:
+            dl = await client.get(f"{supabase_url}/storage/v1/object/avatars/{storage_path}", headers=headers)
+        if dl.status_code != 200:
+            raise HTTPException(status_code=404, detail="Stored document not found")
+
+    fname = str(row.get("file_name") or "document").replace('"', "_")
+    return Response(
+        content=dl.content,
+        media_type=str(row.get("mime_type") or "application/octet-stream"),
+        headers={
+            "Content-Disposition": f'inline; filename="{fname}"',
+            "Cache-Control": "private, no-store",
+            "X-Content-Type-Options": "nosniff",
+        },
+    )
 
 
 @router.post("/admission-applications/{app_number}/submit")

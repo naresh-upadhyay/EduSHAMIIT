@@ -975,6 +975,7 @@ async def test_system_email_smtp(
     def _run_test():
         from email.mime.text import MIMEText
         from email.header import Header
+        from email.utils import formataddr, formatdate, make_msgid
         if enc == "SSL_TLS":
             srv = smtplib.SMTP_SSL(host, port, timeout=10)
         else:
@@ -988,8 +989,12 @@ async def test_system_email_smtp(
             if payload.send_test_email and payload.recipient_email:
                 msg = MIMEText("SMTP configuration test succeeded from EduSHAMIIT System Configuration.", "plain", "utf-8")
                 sender = payload.sender_email or smtp_user
-                msg["From"] = f"{payload.sender_name or 'EduSHAMIIT'} <{sender}>"
+                msg_domain = sender.split("@")[-1].strip() if "@" in sender else "shamiit.com"
+                msg["From"] = formataddr((payload.sender_name or "EduSHAMIIT", sender))
                 msg["To"] = payload.recipient_email
+                msg["Reply-To"] = sender
+                msg["Date"] = formatdate(localtime=True)
+                msg["Message-ID"] = make_msgid(domain=msg_domain)
                 msg["Subject"] = Header("EduSHAMIIT SMTP Test", "utf-8")
                 srv.send_message(msg)
 

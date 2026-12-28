@@ -140,28 +140,33 @@ class _InstituteCampusLifeScreenState extends ConsumerState<InstituteCampusLifeS
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                LayoutBuilder(
-                  builder: (context, c) {
-                    const txt = Column(
+                Builder(
+                  builder: (context) {
+                    final maxW = WebsiteAvailableWidth.of(context);
+                    final bundle = ref.watch(instituteWebsiteProvider).valueOrNull;
+                    final instName = (bundle?.institute.name.trim().isNotEmpty ?? false) ? bundle!.institute.name : 'Our School';
+                    final pageMeta = ref.watch(institutePageDetailProvider(_slugForSection(widget.sectionType))).valueOrNull;
+                    final meta = pageMeta?.metadata ?? const {};
+                    final txt = Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text('Life at Greenwood', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w900, color: WebsiteColors.navyDark)),
-                        SizedBox(height: 8),
+                        Text((meta['intro_title'] ?? 'Life at $instName').toString(), style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w900, color: WebsiteColors.navyDark)),
+                        const SizedBox(height: 8),
                         Text(
-                          'Campus life is a rich blend of learning, exploration, creativity and personal growth — providing diverse opportunities for every student to shine.',
-                          style: TextStyle(fontSize: 13.8, color: WebsiteColors.textDark, height: 1.58),
+                          (meta['intro_body'] ?? 'Campus life is a rich blend of learning, exploration, creativity and personal growth — providing diverse opportunities for every student to shine.').toString(),
+                          style: const TextStyle(fontSize: 13.8, color: WebsiteColors.textDark, height: 1.58),
                         ),
                       ],
                     );
                     final img = WebsiteMediaImage(
-                      url: '/api/v1/public/media-asset/life_hero_students.png',
+                      url: (meta['intro_image'] ?? '/api/v1/public/media-asset/life_hero_students.png').toString(),
                       fallbackAsset: 'life_hero_students.png',
                       height: 165,
                       width: double.infinity,
                       borderRadius: BorderRadius.circular(12),
                     );
-                    if (c.maxWidth >= 560) {
-                      return Row(children: [const Expanded(flex: 6, child: txt), const SizedBox(width: 18), Expanded(flex: 5, child: img)]);
+                    if (maxW >= 560) {
+                      return Row(children: [Expanded(flex: 6, child: txt), const SizedBox(width: 18), Expanded(flex: 5, child: img)]);
                     }
                     return Column(children: [txt, const SizedBox(height: 12), img]);
                   },
