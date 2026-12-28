@@ -294,6 +294,20 @@ async def delete_platform_work_item(
 # ============================================================================
 # ENCRYPTED VAULT SECRETS
 # ============================================================================
+@router.get("/vault/ai-providers")
+async def get_platform_vault_ai_providers(
+    actor: dict = Depends(require_platform_permission("platform.vault.read")),
+):
+    """Return masked status of tenant-scoped AI provider credentials (Grok, Gemini, Groq, OpenAI, OpenRouter, Cloudflare)."""
+    pid, is_root = actor_partner_scope(actor)
+    items = await call_sp(
+        "fn_platform_get_ai_provider_catalog",
+        "%s::UUID, %s::BOOLEAN, %s::UUID",
+        (pid, is_root, actor["id"]),
+    )
+    return {"success": True, "data": items if isinstance(items, list) else []}
+
+
 @router.get("/vault/secrets")
 async def list_platform_vault_secrets(
     search: Optional[str] = Query(None),
@@ -739,22 +753,30 @@ async def send_platform_ai_message(body: AiChatSendRequest, actor: dict = Depend
     if not prompt:
         raise HTTPException(status_code=400, detail="Message cannot be empty")
 
-    # Fetch live SaaS summary via stored procedure (zero institute student PII)
-    pid, is_root = actor_partner_scope(actor)
-    summary: Dict[str, Any] = await call_sp(
-        "fn_platform_get_dashboard_summary",
-        "%s::INT, %s::TIMESTAMPTZ, %s::TIMESTAMPTZ, %s, %s, %s::UUID, %s::BOOLEAN",
-        (30, None, None, "students", "DESC", pid, is_root),
-    ) or {}
-    kpis = summary.get("kpis") or {}
-
-    reply_text = (
-        f"EduSHAMIIT Platform Intelligence Report (Live Telemetry):\n"
-        f"- Registered Institutes: {kpis.get('total_institutes', 0)} (Active: {kpis.get('active_institutes', 0)}, Trial: {kpis.get('trial_institutes', 0)}, Suspended: {kpis.get('suspended_institutes', 0)})\n"
-        f"- Monthly Recurring Revenue (MRR): ₹{kpis.get('mrr', 0)} | Open Tickets: {kpis.get('open_tickets', 0)} | Active Support Sessions: {kpis.get('active_support_sessions', 0)}\n\n"
-        f"Regarding your query (\"{prompt}\"): All tenant boundaries remain strictly enforced. Use Institute Directory for status changes, "
-        f"Support Sessions for time-bound audited institute troubleshooting, and Subscriptions & Billing to review plan quotas or payment webhooks."
+    from app.services.platform_ai_tools import (
+        actor_has_any_permission,
+        run_platform_ai_chat,
     )
+
+    pid, is_root = actor_partner_scope(actor)
+    history: List[Dict[str, str]] = []
+    if body.conversation_id:
+        prev = await call_sp("fn_platform_get_ai_messages", "%s::UUID, %s::UUID", (body.conversation_id, actor["id"]))
+        if isinstance(prev, dict) and prev.get("success"):
+            for m in (prev.get("messages") or [])[-12:]:
+                history.append({"role": str(m.get("role") or "user"), "content": str(m.get("content") or "")})
+
+    ai_result = await run_platform_ai_chat(actor=actor, prompt=prompt, history=history)
+    reply_text = ai_result.get("reply") or "Unable to generate a response."
+
+    kpis: Dict[str, Any] = ai_result.get("telemetry") or {}
+    if not kpis and actor_has_any_permission(actor, ("platform.dashboard.read", "platform.analytics.read")):
+        summary = await call_sp(
+            "fn_platform_get_dashboard_summary",
+            "%s::INT, %s::TIMESTAMPTZ, %s::TIMESTAMPTZ, %s, %s, %s::UUID, %s::BOOLEAN",
+            (30, None, None, "students", "DESC", pid, is_root),
+        ) or {}
+        kpis = summary.get("kpis") or {}
 
     saved = await call_sp(
         "fn_platform_save_ai_turn",
@@ -765,7 +787,12 @@ async def send_platform_ai_message(body: AiChatSendRequest, actor: dict = Depend
             body.title,
             prompt,
             reply_text,
-            json.dumps({"kpis": kpis}),
+            json.dumps({
+                "kpis": kpis,
+                "provider": ai_result.get("provider"),
+                "model": ai_result.get("model"),
+                "tools_used": ai_result.get("tools_used") or [],
+            }),
         ),
     )
     if not isinstance(saved, dict) or not saved.get("success"):
@@ -776,6 +803,10 @@ async def send_platform_ai_message(body: AiChatSendRequest, actor: dict = Depend
         "data": {
             "conversation_id": saved.get("conversation_id"),
             "reply": reply_text,
+            "provider": ai_result.get("provider"),
+            "model": ai_result.get("model"),
+            "tools_used": ai_result.get("tools_used") or [],
+            "granted_tools": ai_result.get("granted_tools") or [],
             "telemetry": kpis,
         },
     }

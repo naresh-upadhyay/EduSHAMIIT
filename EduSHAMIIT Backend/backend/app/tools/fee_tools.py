@@ -1,33 +1,87 @@
 """
-Fee Tools - 2 LangChain @tool functions for EduSHAMIIT fee management.
-Handles fee status queries and Razorpay payment link generation.
+Fee Tools - Role- & Tenant-Scoped Read-Only Fee Lookup (Zero Destructive Actions)
+================================================================================
+- Enforces student/parent self-scope (prevents IDOR across student_ids).
+- Queries live `student_fee_invoices` & `student_fee_payments` (with legacy fallback).
+- Payment link creation / collection / refunds are handled manually in `/admin/student-fees`.
 """
 from langchain_core.tools import tool
 from app.services.supabase_client import get_supabase
-from app.middleware.auth import get_current_user_id
-import os
-import uuid
+from app.middleware.auth import get_current_user_context, get_current_user_id
+from app.services.rbac_service import has_permission
 
 
 def get_fee_tools(institute_id: str):
-    """Return fee management tools scoped to this institute."""
+    """Return RBAC-gated fee tools scoped to this institute."""
 
     @tool
     def get_fee_status(student_id: str = "") -> dict:
         """Get fee payment status, pending dues, and payment history for a student.
-        Input: student_id (UUID, optional — defaults to the logged-in student).
-        Use when a student, parent, or admin asks about fees, dues, pending payments,
-        or fee balance."""
+        Input: student_id (UUID, optional — locked to self for students or ward_student_id for parents).
+        Use when a student, parent, or authorized finance/admin staff asks about a student's fee balance."""
         try:
+            user = get_current_user_context()
+            role = (user.get("role") or "").lower().strip()
+            uid = user.get("id") or get_current_user_id()
+
+            if role in ("student", "guest"):
+                if student_id and str(student_id).strip() != str(uid):
+                    return {"success": False, "error": "Access denied: Students can only view their own fee status."}
+                sid = uid
+            elif role == "parent":
+                ward_id = str(user.get("ward_student_id") or "").strip()
+                if not ward_id:
+                    return {"success": False, "error": "No linked student ward found on your parent profile."}
+                if student_id and str(student_id).strip() != ward_id:
+                    return {"success": False, "error": "Access denied: Parents can only view their linked child's fees."}
+                sid = ward_id
+            else:
+                if user and user.get("permissions") and not user.get("is_system_root") and "*" not in set(user.get("permissions") or []):
+                    if not has_permission(
+                        user,
+                        "fee_management.screen.student_fees.view",
+                        "fee_management.screen.student_fees.read",
+                        "fee_management.access",
+                        "fees.view",
+                        "academic_student_portal.screen.fees.view",
+                    ):
+                        return {"success": False, "error": "Permission denied: Missing fee view permission."}
+                sid = student_id or uid
+
+            if not sid:
+                return {"success": False, "error": "Missing student_id."}
+
             supabase = get_supabase()
-            sid = student_id or get_current_user_id()
+            inv_resp = supabase.table("student_fee_invoices").select(
+                "id, invoice_number, fee_type, total_billed, paid_amount, balance_amount, status, due_date"
+            ).eq("institute_id", institute_id).eq("student_id", sid).execute()
+            invoices = inv_resp.data or []
+
+            if invoices:
+                pay_resp = supabase.table("student_fee_payments").select(
+                    "id, receipt_number, amount_paid, payment_method, payment_date, status"
+                ).eq("institute_id", institute_id).eq("student_id", sid).order("payment_date", ascending=False).limit(5).execute()
+                payments = pay_resp.data or []
+                total_fees = sum(float(i.get("total_billed") or 0) for i in invoices)
+                paid_amount = sum(float(i.get("paid_amount") or 0) for i in invoices)
+                pending_amount = sum(max(0.0, float(i.get("balance_amount") or 0)) for i in invoices)
+                return {
+                    "success": True,
+                    "student_id": sid,
+                    "total_fees": total_fees,
+                    "paid_amount": paid_amount,
+                    "pending_amount": pending_amount,
+                    "invoices": invoices,
+                    "payments": payments,
+                }
+
             fees_resp = supabase.table("fees").select("*").eq("institute_id", institute_id).eq("student_id", sid).execute()
             fees = fees_resp.data or []
             payments_resp = supabase.table("payments").select("*").eq("institute_id", institute_id).eq("student_id", sid).execute()
             payments = payments_resp.data or []
-            total_fees = sum(f.get("amount", 0) for f in fees)
-            paid_amount = sum(p.get("amount", 0) for p in payments if p.get("status") == "success")
-            pending_amount = total_fees - paid_amount
+            total_fees = sum(float(f.get("amount") or 0) for f in fees)
+            paid_amount = sum(float(p.get("amount") or 0) for p in payments if p.get("status") == "success")
+            pending_amount = max(0.0, total_fees - paid_amount)
             return {
                 "success": True,
                 "student_id": sid,
@@ -40,56 +94,4 @@ def get_fee_tools(institute_id: str):
         except Exception as e:
             return {"success": False, "error": str(e)}
 
-    @tool
-    def create_razorpay_link(student_id: str, amount: float, description: str = "Institute Fee Payment") -> dict:
-        """Generate a Razorpay payment link for a student's fee collection.
-        Input: student_id (UUID), amount (in INR), optional description.
-        Use when admin or finance team wants to send a payment link to a student or parent."""
-        try:
-            import razorpay
-            from app.config import settings as _cfg
-            razorpay_key = os.getenv("RAZORPAY_KEY_ID", getattr(_cfg, "RAZORPAY_KEY_ID", ""))
-            razorpay_secret = os.getenv("RAZORPAY_SECRET", getattr(_cfg, "RAZORPAY_SECRET", ""))
-            if not razorpay_key or not razorpay_secret:
-                return {"success": False, "error": "Razorpay not configured"}
-            client = razorpay.Client(auth=(razorpay_key, razorpay_secret))
-            supabase = get_supabase()
-            student_resp = supabase.table("profiles").select("full_name,phone,email").eq("id", student_id).eq("institute_id", institute_id).execute()
-            student = (student_resp.data or [{}])[0]
-            reference_id = f"fee_{student_id}_{uuid.uuid4().hex[:8]}"
-            link_data = {
-                "amount": int(amount * 100),
-                "currency": "INR",
-                "accept_partial": False,
-                "description": description,
-                "customer": {
-                    "name": student.get("full_name", "Student"),
-                    "contact": student.get("phone", ""),
-                    "email": student.get("email", ""),
-                },
-                "notify": {"sms": True, "email": True},
-                "reminder_enable": True,
-                "notes": {"institute_id": institute_id, "student_id": student_id, "reference_id": reference_id},
-            }
-            resp = client.payment_link.create(link_data)
-            supabase.table("payments").insert({
-                "institute_id": institute_id,
-                "student_id": student_id,
-                "amount": amount,
-                "status": "pending",
-                "reference_id": reference_id,
-                "razorpay_link_id": resp.get("id"),
-            }).execute()
-            return {
-                "success": True,
-                "payment_link": resp.get("short_url"),
-                "link_id": resp.get("id"),
-                "reference_id": reference_id,
-                "amount": amount,
-            }
-        except ImportError:
-            return {"success": False, "error": "razorpay not installed"}
-        except Exception as e:
-            return {"success": False, "error": str(e)}
-
-    return [get_fee_status, create_razorpay_link]
+    return [get_fee_status]

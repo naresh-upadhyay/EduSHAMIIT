@@ -13,6 +13,7 @@ class VaultSecretsScreen extends StatefulWidget {
 
 class _VaultSecretsScreenState extends State<VaultSecretsScreen> {
   List<dynamic> _secrets = [];
+  List<dynamic> _aiProviders = [];
   bool _isLoading = true;
   dynamic _selectedSecret;
 
@@ -87,6 +88,12 @@ class _VaultSecretsScreenState extends State<VaultSecretsScreen> {
       _isLoading = true;
     });
     try {
+      try {
+        final aiRes = await ApiService().get('/admin/vault/ai-providers', useCache: false);
+        if (mounted && aiRes['success'] == true && aiRes['data'] is List) {
+          _aiProviders = aiRes['data'] as List<dynamic>;
+        }
+      } catch (_) {}
       final res = await ApiService().get(
           '/admin/vault/secrets?sort_by=$_sortBy&sort_dir=$_sortDir',
           useCache: false);
@@ -243,15 +250,154 @@ class _VaultSecretsScreenState extends State<VaultSecretsScreen> {
     );
   }
 
-  void _showCreateOrEditDialog([dynamic secret]) {
+  void _openAiProviderCredential(Map<String, dynamic> prov) {
+    final sName = (prov['secret_name'] ?? '').toString();
+    dynamic existing;
+    for (final s in _secrets) {
+      final nameU = (s['name'] ?? s['secret_name'] ?? '').toString().toUpperCase();
+      if (nameU == sName.toUpperCase() ||
+          (sName == 'XAI_API_KEY' && nameU == 'GROK_API_KEY') ||
+          (sName == 'GEMINI_API_KEY' && nameU == 'GOOGLE_API_KEY')) {
+        existing = s;
+        break;
+      }
+    }
+    if (existing != null) {
+      _showCreateOrEditDialog(existing);
+    } else {
+      _showCreateOrEditDialog(
+        null,
+        sName,
+        (prov['secret_path'] ?? 'ai').toString(),
+        (prov['secret_type'] ?? 'api_key').toString() == 'other' ? 'Config' : 'API Key',
+        (prov['description'] ?? '').toString(),
+      );
+    }
+  }
+
+  Widget _buildAiProvidersBanner(
+      bool isDark, Color cardBg, Color borderColor, Color textPrimary, Color textSecondary, Color accentColor) {
+    final items = _aiProviders.isNotEmpty
+        ? _aiProviders.whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList()
+        : const <Map<String, dynamic>>[
+            {'provider_key': 'grok', 'label': 'Grok (xAI)', 'secret_name': 'XAI_API_KEY', 'secret_path': 'ai/grok', 'secret_type': 'api_key', 'description': 'xAI Grok API key (xai-...)'},
+            {'provider_key': 'gemini', 'label': 'Google Gemini', 'secret_name': 'GEMINI_API_KEY', 'secret_path': 'ai/gemini', 'secret_type': 'api_key', 'description': 'Google Gemini API key (AIza...)'},
+            {'provider_key': 'groq', 'label': 'Groq Cloud', 'secret_name': 'GROQ_API_KEY', 'secret_path': 'ai/groq', 'secret_type': 'api_key', 'description': 'Groq API key (gsk_...)'},
+            {'provider_key': 'openai', 'label': 'OpenAI', 'secret_name': 'OPENAI_API_KEY', 'secret_path': 'ai/openai', 'secret_type': 'api_key', 'description': 'OpenAI API key (sk-...)'},
+            {'provider_key': 'openrouter', 'label': 'OpenRouter', 'secret_name': 'OPENROUTER_API_KEY', 'secret_path': 'ai/openrouter', 'secret_type': 'api_key', 'description': 'OpenRouter API key'},
+            {'provider_key': 'cloudflare', 'label': 'Cloudflare AI', 'secret_name': 'CLOUDFLARE_API_KEY', 'secret_path': 'ai/cloudflare', 'secret_type': 'api_key', 'description': 'Cloudflare Workers AI Token'},
+            {'provider_key': 'cloudflare_account', 'label': 'Cloudflare Account ID', 'secret_name': 'CLOUDFLARE_ACCOUNT_ID', 'secret_path': 'ai/cloudflare', 'secret_type': 'other', 'description': 'Cloudflare Account ID'},
+            {'provider_key': 'priority', 'label': 'Provider Priority', 'secret_name': 'AI_PROVIDER_PRIORITY', 'secret_path': 'ai', 'secret_type': 'other', 'description': 'Failover priority e.g. grok,gemini,groq'},
+          ];
+
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: cardBg,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: borderColor),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(Icons.auto_awesome_rounded, size: 17, color: accentColor),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  'AI Provider Credentials (Grok, Gemini, Groq, OpenAI, OpenRouter, Cloudflare)',
+                  style: GoogleFonts.outfit(fontSize: 13.5, fontWeight: FontWeight.w700, color: textPrimary),
+                ),
+              ),
+              Text(
+                'Click any provider to configure or rotate key',
+                style: GoogleFonts.dmSans(fontSize: 11, color: textSecondary),
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: items.map((prov) {
+              final sName = '${prov['secret_name'] ?? ''}';
+              final matchInLocal = _secrets.any((s) {
+                final u = '${s['name'] ?? s['secret_name'] ?? ''}'.toUpperCase();
+                return (u == sName.toUpperCase() ||
+                        (sName == 'XAI_API_KEY' && u == 'GROK_API_KEY') ||
+                        (sName == 'GEMINI_API_KEY' && u == 'GOOGLE_API_KEY')) &&
+                    '${s['status'] ?? 'Active'}'.toLowerCase() == 'active';
+              });
+              final configured = (prov['configured'] == true) || matchInLocal;
+              return InkWell(
+                onTap: () => _openAiProviderCredential(prov),
+                borderRadius: BorderRadius.circular(10),
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 7),
+                  decoration: BoxDecoration(
+                    color: configured
+                        ? const Color(0xFF10B981).withValues(alpha: 0.12)
+                        : (isDark ? Colors.white.withValues(alpha: 0.04) : const Color(0xFFF8FAFC)),
+                    borderRadius: BorderRadius.circular(10),
+                    border: Border.all(
+                      color: configured
+                          ? const Color(0xFF10B981).withValues(alpha: 0.45)
+                          : borderColor,
+                    ),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(
+                        configured ? Icons.check_circle_rounded : Icons.vpn_key_outlined,
+                        size: 14,
+                        color: configured ? const Color(0xFF10B981) : accentColor,
+                      ),
+                      const SizedBox(width: 6),
+                      Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(
+                            '${prov['label'] ?? sName}',
+                            style: GoogleFonts.dmSans(fontSize: 11.5, fontWeight: FontWeight.w700, color: textPrimary),
+                          ),
+                          Text(
+                            configured ? '$sName • Configured' : '$sName • Add Key',
+                            style: GoogleFonts.jetBrainsMono(
+                              fontSize: 9.5,
+                              color: configured ? const Color(0xFF10B981) : textSecondary,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+              );
+            }).toList(),
+          ),
+        ],
+      ),
+    );
+  }
+
+  void _showCreateOrEditDialog([
+    dynamic secret,
+    String? prefillName,
+    String? prefillPath,
+    String? prefillType,
+    String? prefillDesc,
+  ]) {
     final isEdit = secret != null;
     final nameController =
-        TextEditingController(text: isEdit ? secret['name'] : '');
+        TextEditingController(text: isEdit ? secret['name'] : (prefillName ?? ''));
     final descController =
-        TextEditingController(text: isEdit ? secret['description'] : '');
+        TextEditingController(text: isEdit ? secret['description'] : (prefillDesc ?? ''));
     final valController = TextEditingController();
     final pathController =
-        TextEditingController(text: isEdit ? secret['path'] : 'secret/data/');
+        TextEditingController(text: isEdit ? secret['path'] : (prefillPath ?? 'secret/data/'));
 
     final List<String> standardTypes = [
       'API Key',
@@ -268,7 +414,7 @@ class _VaultSecretsScreenState extends State<VaultSecretsScreen> {
     ];
 
     String rawType =
-        (isEdit ? (secret['secret_type']?.toString() ?? 'API Key') : 'API Key')
+        (isEdit ? (secret['secret_type']?.toString() ?? 'API Key') : (prefillType ?? 'API Key'))
             .trim();
     if (rawType.isEmpty) rawType = 'API Key';
 
@@ -370,7 +516,49 @@ class _VaultSecretsScreenState extends State<VaultSecretsScreen> {
                           ),
                         ],
                       ),
-                      const SizedBox(height: 24),
+                      const SizedBox(height: 16),
+                      if (!isEdit) ...[
+                        Text('AI PROVIDER CREDENTIALS (GROK, GEMINI, GROQ, OPENAI, OPENROUTER, CLOUDFLARE)',
+                            style: GoogleFonts.dmSans(
+                                fontSize: 10,
+                                fontWeight: FontWeight.bold,
+                                color: isDark
+                                    ? Colors.white38
+                                    : const Color(0xFF94A3B8),
+                                letterSpacing: 1.0)),
+                        const SizedBox(height: 8),
+                        Wrap(
+                          spacing: 6,
+                          runSpacing: 6,
+                          children: [
+                            for (final tpl in const [
+                              ('XAI_API_KEY', 'ai/grok', 'API Key', 'xAI Grok API key (xai-...) for AI Copilot'),
+                              ('GEMINI_API_KEY', 'ai/gemini', 'API Key', 'Google Gemini API key (AIza...)'),
+                              ('GROQ_API_KEY', 'ai/groq', 'API Key', 'Groq Cloud API key (gsk_...)'),
+                              ('OPENAI_API_KEY', 'ai/openai', 'API Key', 'OpenAI API key (sk-...)'),
+                              ('OPENROUTER_API_KEY', 'ai/openrouter', 'API Key', 'OpenRouter API key (sk-or-v1-...)'),
+                              ('CLOUDFLARE_API_KEY', 'ai/cloudflare', 'API Key', 'Cloudflare Workers AI Bearer Token'),
+                              ('CLOUDFLARE_ACCOUNT_ID', 'ai/cloudflare', 'Config', 'Cloudflare Account ID'),
+                              ('AI_PROVIDER_PRIORITY', 'ai', 'Config', 'Failover order e.g. grok,gemini,groq,openai'),
+                            ])
+                              ActionChip(
+                                visualDensity: VisualDensity.compact,
+                                label: Text(tpl.$1, style: GoogleFonts.jetBrainsMono(fontSize: 10.5)),
+                                onPressed: () {
+                                  setModalState(() {
+                                    nameController.text = tpl.$1;
+                                    pathController.text = tpl.$2;
+                                    if (typeItems.contains(tpl.$3)) {
+                                      selectedType = tpl.$3;
+                                    }
+                                    descController.text = tpl.$4;
+                                  });
+                                },
+                              ),
+                          ],
+                        ),
+                        const SizedBox(height: 16),
+                      ],
 
                       // Secret Name
                       Text('SECRET NAME',
@@ -1182,7 +1370,12 @@ class _VaultSecretsScreenState extends State<VaultSecretsScreen> {
             lastRotationAgo,
             lastRotationStr,
             isMobile),
-        const SizedBox(height: 16),
+        const SizedBox(height: 14),
+
+        // AI Provider Quick-Setup Bar
+        _buildAiProvidersBanner(
+            isDark, cardBg, borderColor, textPrimary, textSecondary, accentColor),
+        const SizedBox(height: 14),
 
         // Filter toolbar
         _buildFilterToolbar(isDark, cardBg, borderColor, textPrimary,

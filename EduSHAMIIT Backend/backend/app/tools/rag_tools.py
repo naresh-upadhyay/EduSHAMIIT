@@ -42,15 +42,21 @@ def get_rag_tools(institute_id: str) -> list:
                 query_name="match_documents",
             )
 
+            from app.services.ai_security import detect_direct_prompt_injection, sanitize_untrusted_text
+
+            if detect_direct_prompt_injection(query, mode="internal"):
+                return "Blocked unsafe curriculum search query."
+
             docs = vector_store.similarity_search(query, k=k, filter=filter_dict)
             if not docs:
                 return "No relevant curriculum content found. Answering from general knowledge."
 
-            context = "\n\n---\n\n".join([
-                f"[Source: {d.metadata.get('source', 'Unknown')}]\n{d.page_content}"
-                for d in docs
-            ])
-            return context
+            formatted = []
+            for d in docs:
+                src = sanitize_untrusted_text(str(d.metadata.get("source", "Unknown")), label="source", max_chars=120, wrap_spotlight=False)[0]
+                body, _ = sanitize_untrusted_text(d.page_content, label="curriculum_doc", max_chars=2500, wrap_spotlight=True)
+                formatted.append(f"[Source: {src}]\n{body}")
+            return "\n\n---\n\n".join(formatted)
         except Exception as e:
             return f"Search error: {str(e)}"
 

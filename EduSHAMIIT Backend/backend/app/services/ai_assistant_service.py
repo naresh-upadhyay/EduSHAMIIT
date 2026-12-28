@@ -377,27 +377,46 @@ class AISuggestionsService:
     """Generates dynamic role-specific smart suggestion chips and quick action definitions."""
 
     @staticmethod
-    def get_role_context(role: str) -> Dict[str, Any]:
-        clean_role = (role or "admin").lower()
+    def get_role_context(role: str, user: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
+        from app.services.rbac_service import has_permission
 
-        quick_actions = [
-            {"id": "gen_report", "label": "Generate Report", "icon": "bar_chart", "prompt": "Generate a comprehensive fee and attendance report for this month."},
-            {"id": "student_search", "label": "Student Search", "icon": "person_search", "prompt": "Search student details by name or roll number."},
-            {"id": "att_query", "label": "Attendance Query", "icon": "event_available", "prompt": "Show me today's attendance summary for all classes."},
-            {"id": "fee_report", "label": "Fee Report", "icon": "currency_rupee", "prompt": "Show me the fee collection report for this month for all classes."},
-            {"id": "timetable", "label": "Timetable", "icon": "schedule", "prompt": "Show me the timetable for Class 10."},
-            {"id": "send_notice", "label": "Send Notice", "icon": "campaign", "prompt": "Draft a notice for parents regarding the upcoming institute event."},
+        clean_role = (role or "admin").lower().strip()
+        is_root = bool(isinstance(user, dict) and (user.get("is_system_root") or "*" in (user.get("permissions") or [])))
+        has_hydrated_perms = bool(isinstance(user, dict) and "permissions" in user and (user.get("permissions") is not None))
+        denied = set((user or {}).get("denied_permissions") or []) if isinstance(user, dict) else set()
+
+        def _can(perms: tuple, roles: tuple) -> bool:
+            if any(p in denied for p in perms):
+                return False
+            if is_root:
+                return clean_role not in ("student", "parent") or not perms or any("student" in p or "parent" in p for p in perms)
+            if has_hydrated_perms and (user.get("permissions")):
+                return has_permission(user, *perms)
+            return clean_role in roles
+
+        all_modules = [
+            {"id": "students", "name": "Student Management", "icon": "people", "route": "/admin/students", "perms": ("users.screen.main.view", "users.access", "admissions.screen.main.view"), "roles": ("super_admin", "admin", "principal", "director", "registrar")},
+            {"id": "academics", "name": "Academic Management", "icon": "institute", "route": "/admin/classes", "perms": ("classes.screen.main.view", "classes.access", "academic_teacher_portal.screen.classes.view"), "roles": ("super_admin", "admin", "principal", "director", "teacher")},
+            {"id": "attendance", "name": "Attendance Hub", "icon": "fact_check", "route": "/admin/attendance", "perms": ("attendance.screen.main.view", "attendance.access", "attendance.view", "academic_teacher_portal.screen.attendance.view"), "roles": ("super_admin", "admin", "principal", "director", "teacher", "hr")},
+            {"id": "fees", "name": "Fee Management", "icon": "payments", "route": "/admin/student-fees", "perms": ("fee_management.screen.student_fees.view", "fee_management.access", "fees.view"), "roles": ("super_admin", "admin", "principal", "director", "finance", "accountant")},
+            {"id": "hr", "name": "HR & Staff", "icon": "badge", "route": "/admin/hr/overview", "perms": ("hr_suite.screen.overview.view", "hr_suite.access", "staff_payroll.access"), "roles": ("super_admin", "admin", "principal", "director", "hr")},
+            {"id": "transport", "name": "Transport Fleet", "icon": "directions_bus", "route": "/admin/fleet", "perms": ("bus_tracking.screen.vehicles.view", "bus_tracking.access", "driver_portal.screen.dashboard.view"), "roles": ("super_admin", "admin", "principal", "director", "transport", "driver")},
+            {"id": "library", "name": "Library Circulation", "icon": "menu_book", "route": "/admin/library", "perms": ("library_catalog.screen.main.view", "library_catalog.access"), "roles": ("super_admin", "admin", "principal", "director", "librarian")},
+            {"id": "hostel", "name": "Hostel Management", "icon": "apartment", "route": "/admin/hostel", "perms": ("hostel_mgmt.screen.main.view", "hostel_mgmt.access"), "roles": ("super_admin", "admin", "principal", "director", "warden", "hostel_warden")},
+            {"id": "notices", "name": "Notices & Circulars", "icon": "campaign", "route": "/admin/notices", "perms": ("notices.screen.main.view", "notices.access", "academic_teacher_portal.screen.notices.view"), "roles": ("super_admin", "admin", "principal", "director", "teacher", "hr")},
+            {"id": "timetable", "name": "Timetable Assistant", "icon": "calendar_month", "route": "/admin/timetable", "perms": ("classes.screen.main.view", "classes.access", "academic_teacher_portal.screen.dashboard.view"), "roles": ("super_admin", "admin", "principal", "director", "teacher")},
         ]
 
-        suggested_questions = [
-            "Show me today's attendance.",
-            "Generate class 10 timetable.",
-            "List all pending fees.",
-            "How many students are in Class 9?",
-            "Show recent notices.",
+        connected_modules = [
+            {"id": m["id"], "name": m["name"], "icon": m["icon"], "route": m["route"], "is_accessible": True}
+            for m in all_modules
+            if _can(m["perms"], m["roles"])
         ]
 
-        if clean_role in ("student",):
+        quick_actions = []
+        suggested_questions = []
+
+        if clean_role == "student":
             quick_actions = [
                 {"id": "my_timetable", "label": "My Timetable", "icon": "schedule", "prompt": "Show my timetable for today."},
                 {"id": "my_homework", "label": "Pending Homework", "icon": "assignment", "prompt": "What homework assignments are pending for me?"},
@@ -413,10 +432,29 @@ class AISuggestionsService:
                 "Show my attendance percentage.",
                 "Explain the concept of Photosynthesis.",
             ]
-        elif clean_role in ("teacher",):
+            connected_modules = [
+                {"id": "timetable", "name": "My Timetable", "icon": "calendar_month", "route": "/student/timetable", "is_accessible": True},
+                {"id": "homework", "name": "Homework", "icon": "assignment", "route": "/student/homework", "is_accessible": True},
+                {"id": "attendance", "name": "My Attendance", "icon": "fact_check", "route": "/student/attendance", "is_accessible": True},
+                {"id": "fees", "name": "My Fees", "icon": "payments", "route": "/student/fees", "is_accessible": True},
+                {"id": "exams", "name": "Exams & Results", "icon": "quiz", "route": "/student/exams", "is_accessible": True},
+            ]
+        elif clean_role == "parent":
+            quick_actions = [
+                {"id": "child_att", "label": "Child Attendance", "icon": "fact_check", "prompt": "Show my child's attendance summary."},
+                {"id": "child_res", "label": "Exam Results", "icon": "quiz", "prompt": "Show my child's recent exam results."},
+                {"id": "child_fees", "label": "Fee Balance", "icon": "currency_rupee", "prompt": "Check my child's fee balance and dues."},
+                {"id": "notices", "label": "Notices", "icon": "campaign", "prompt": "Show recent institute notices."},
+            ]
+            suggested_questions = [
+                "Show my child's attendance report.",
+                "What are the pending fee dues?",
+                "Show recent institute circulars.",
+            ]
+        elif clean_role == "teacher":
             quick_actions = [
                 {"id": "class_students", "label": "Class Students", "icon": "group", "prompt": "Get student roster for Class 10-A."},
-                {"id": "attendance_stats", "label": "Attendance Stats", "icon": "fact_check", "prompt": "Show attendance stats for my class today."},
+                {"id": "attendance_stats", "label": "Attendance Stats", "icon": "fact_check", "prompt": "Show attendance stats for today."},
                 {"id": "lesson_plan", "label": "Create Lesson Plan", "icon": "menu_book", "prompt": "Create a 45-minute lesson plan for Class 9 Physics."},
                 {"id": "gen_questions", "label": "Question Paper", "icon": "quiz", "prompt": "Generate 10 mixed questions on Quadratic Equations for Class 10."},
                 {"id": "my_schedule", "label": "Teacher Schedule", "icon": "calendar_month", "prompt": "Show my teaching schedule for this week."},
@@ -424,37 +462,54 @@ class AISuggestionsService:
             ]
             suggested_questions = [
                 "Show attendance stats for Class 10-A.",
-                "Identify at-risk students with low scores in Class 9.",
+                "Identify at-risk students with low scores.",
                 "Create a 45-minute lesson plan on Thermodynamics.",
-                "Generate 5 multiple choice questions on Chemical Reactions.",
-                "Show my pending homework evaluation tasks.",
+                "Show my pending evaluation tasks.",
+                "Where do I mark daily attendance in ERP?",
             ]
-
-        connected_modules = [
-            {"id": "students", "name": "Student Management", "icon": "people", "route": "/admin/students", "is_accessible": True},
-            {"id": "academics", "name": "Academic Management", "icon": "institute", "route": "/admin/classes", "is_accessible": True},
-            {"id": "attendance", "name": "Attendance Hub", "icon": "fact_check", "route": "/admin/attendance", "is_accessible": True},
-            {"id": "fees", "name": "Fee Management", "icon": "payments", "route": "/admin/student-fees", "is_accessible": True},
-            {"id": "hr", "name": "HR & Staff", "icon": "badge", "route": "/admin/recruit/overview", "is_accessible": True},
-            {"id": "transport", "name": "Transport Fleet", "icon": "directions_bus", "route": "/admin/transport", "is_accessible": True},
-            {"id": "library", "name": "Library Circulation", "icon": "menu_book", "route": "/admin/library", "is_accessible": True},
-            {"id": "hostel", "name": "Hostel Management", "icon": "apartment", "route": "/admin/hostel", "is_accessible": True},
-            {"id": "notices", "name": "Notices & Circulars", "icon": "campaign", "route": "/admin/notices", "is_accessible": True},
-            {"id": "timetable", "name": "Timetable Assistant", "icon": "calendar_month", "route": "/admin/timetable", "is_accessible": True},
-        ]
+        else:
+            if _can(("fee_management.screen.student_fees.view", "fee_management.access", "fees.view"), ("super_admin", "admin", "principal", "director", "finance", "accountant")):
+                quick_actions.append({"id": "fee_report", "label": "Fee Report", "icon": "currency_rupee", "prompt": "Show me the fee collection report for this month for all classes."})
+                suggested_questions.append("Show fee collection and pending dues summary.")
+            if _can(("attendance.screen.main.view", "attendance.access", "attendance.view"), ("super_admin", "admin", "principal", "director", "hr")):
+                quick_actions.append({"id": "att_query", "label": "Attendance Query", "icon": "event_available", "prompt": "Show me today's attendance summary for all classes."})
+                suggested_questions.append("Show me today's student and staff attendance.")
+            if _can(("users.screen.main.view", "users.access", "admissions.screen.main.view"), ("super_admin", "admin", "principal", "director", "registrar")):
+                quick_actions.append({"id": "student_search", "label": "Student Search", "icon": "person_search", "prompt": "Show student enrollment overview across all classes."})
+                suggested_questions.append("Show admission pipeline and student enrollment stats.")
+            if _can(("hr_suite.screen.overview.view", "hr_suite.access", "staff_payroll.access"), ("super_admin", "admin", "principal", "director", "hr")):
+                quick_actions.append({"id": "hr_overview", "label": "HR & Workforce", "icon": "badge", "prompt": "Summarize HR staff, pending leaves, and active recruitments."})
+                suggested_questions.append("How many active job openings and pending leaves do we have?")
+            if _can(("library_catalog.screen.main.view", "library_catalog.access"), ("super_admin", "admin", "principal", "director", "librarian")):
+                quick_actions.append({"id": "library_sum", "label": "Library Status", "icon": "menu_book", "prompt": "Show library circulation and overdue books summary."})
+            if _can(("hostel_mgmt.screen.main.view", "hostel_mgmt.access"), ("super_admin", "admin", "principal", "director", "warden", "hostel_warden")):
+                quick_actions.append({"id": "hostel_sum", "label": "Hostel Status", "icon": "apartment", "prompt": "Show hostel bed occupancy and open complaints."})
+            if _can(("bus_tracking.screen.vehicles.view", "bus_tracking.access"), ("super_admin", "admin", "principal", "director", "transport", "driver")):
+                quick_actions.append({"id": "fleet_sum", "label": "Transport Fleet", "icon": "directions_bus", "prompt": "Show transport routes and vehicle fleet summary."})
+            if _can(("notices.screen.main.view", "notices.access"), ("super_admin", "admin", "principal", "director")):
+                quick_actions.append({"id": "draft_notice", "label": "Draft Notice", "icon": "campaign", "prompt": "Draft a notice for parents regarding the upcoming institute event."})
+            quick_actions.append({"id": "nav_guide", "label": "My Permissions & Guide", "icon": "explore", "prompt": "What can you help me with based on my role and permissions?"})
+            if not suggested_questions:
+                suggested_questions = ["What ERP screens can I access?", "Show recent institute notices."]
 
         return {
             "role": clean_role,
             "quick_actions": quick_actions,
             "suggested_questions": suggested_questions,
-            "connected_modules": connected_modules
+            "connected_modules": connected_modules,
         }
 
     @staticmethod
-    async def get_dynamic_suggestions(role: str, user_id: str, institute_id: str) -> Dict[str, Any]:
-        """Generate smart suggestions merging role-based capabilities with user's recent chat activity."""
-        base = AISuggestionsService.get_role_context(role)
+    async def get_dynamic_suggestions(role: str, user_id: str, institute_id: str, user: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
+        """Generate smart suggestions merging role/RBAC capabilities with user's recent chat activity."""
+        base = AISuggestionsService.get_role_context(role, user=user)
         if not user_id or not institute_id:
+            return base
+        import uuid as _uuid
+        try:
+            _uuid.UUID(str(user_id))
+            _uuid.UUID(str(institute_id))
+        except Exception:
             return base
 
         try:

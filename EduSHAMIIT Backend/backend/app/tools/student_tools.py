@@ -627,8 +627,21 @@ def get_student_tools(institute_id: str) -> list:
     @tool
     def get_child_attendance(child_id: str) -> str:
         """Get attendance statistics for a parent's child.
-        Input: child_id (student UUID).
+        Input: child_id (student UUID, locked to parent's ward_student_id).
         Use when parent asks about their child's attendance."""
+        from app.middleware.auth import get_current_user_context
+        user = get_current_user_context()
+        role = (user.get("role") or "").lower().strip()
+        if role == "parent":
+            ward = str(user.get("ward_student_id") or "").strip()
+            if not ward or (child_id and str(child_id).strip() != ward):
+                return "⛔ Access denied: You can only view attendance for your linked child."
+            child_id = ward
+        elif role == "student":
+            uid = str(user.get("id") or "")
+            if child_id and str(child_id).strip() != uid:
+                return "⛔ Access denied: Students can only view their own attendance."
+            child_id = uid
         sb = get_supabase()
         child = sb.table("profiles").select("full_name, class").eq("id", child_id).eq("institute_id", institute_id).single().execute().data
         if not child:
@@ -667,8 +680,21 @@ def get_student_tools(institute_id: str) -> list:
     @tool
     def get_child_results(child_id: str) -> str:
         """Get academic results for a parent's child.
-        Input: child_id (student UUID).
+        Input: child_id (student UUID, locked to parent's ward_student_id).
         Use when parent asks about their child's exam results or performance."""
+        from app.middleware.auth import get_current_user_context
+        user = get_current_user_context()
+        role = (user.get("role") or "").lower().strip()
+        if role == "parent":
+            ward = str(user.get("ward_student_id") or "").strip()
+            if not ward or (child_id and str(child_id).strip() != ward):
+                return "⛔ Access denied: You can only view results for your linked child."
+            child_id = ward
+        elif role == "student":
+            uid = str(user.get("id") or "")
+            if child_id and str(child_id).strip() != uid:
+                return "⛔ Access denied: Students can only view their own results."
+            child_id = uid
         sb = get_supabase()
         child = sb.table("profiles").select("full_name, class").eq("id", child_id).eq("institute_id", institute_id).single().execute().data
         if not child:

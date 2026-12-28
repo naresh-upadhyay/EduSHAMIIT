@@ -29,6 +29,12 @@ def get_current_user_id() -> str:
     return _current_user_context.get().get("id", "")
 
 
+def get_current_user_context() -> Dict[str, Any]:
+    """Get the full authenticated & RBAC-hydrated user context dict (used by AI tools)."""
+    ctx = _current_user_context.get()
+    return dict(ctx) if isinstance(ctx, dict) else {}
+
+
 def set_request_host(host: str):
     """Set the current request host context."""
     return _request_host_context.set(host)

@@ -17,6 +17,7 @@ class _PlatformVaultScreenState extends ConsumerState<PlatformVaultScreen> {
   bool _loading = true;
   String? _error;
   List<Map<String, dynamic>> _items = [];
+  List<Map<String, dynamic>> _aiProviders = [];
   int _total = 0;
   int _page = 1;
   int _pageSize = 15;
@@ -62,6 +63,12 @@ class _PlatformVaultScreenState extends ConsumerState<PlatformVaultScreen> {
       _error = null;
     });
     try {
+      try {
+        final aiRes = await ApiService().get('/platform/vault/ai-providers', useCache: false);
+        if (mounted && aiRes['success'] == true && aiRes['data'] is List) {
+          _aiProviders = (aiRes['data'] as List).whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList();
+        }
+      } catch (_) {}
       final q = [
         if (_search.isNotEmpty) 'search=${Uri.encodeQueryComponent(_search)}',
         if (_typeFilter != 'all') 'secret_type=$_typeFilter',
@@ -152,18 +159,49 @@ class _PlatformVaultScreenState extends ConsumerState<PlatformVaultScreen> {
     }
   }
 
-  Future<void> _openUpsertDialog([Map<String, dynamic>? existing]) async {
+  void _openAiProviderSlot(Map<String, dynamic> prov) {
+    final sName = '${prov['secret_name'] ?? ''}'.toUpperCase();
+    Map<String, dynamic>? existing;
+    for (final s in _items) {
+      final u = '${s['secret_name'] ?? ''}'.toUpperCase();
+      if (u == sName ||
+          (sName == 'XAI_API_KEY' && u == 'GROK_API_KEY') ||
+          (sName == 'GEMINI_API_KEY' && u == 'GOOGLE_API_KEY')) {
+        existing = s;
+        break;
+      }
+    }
+    if (existing != null) {
+      _openUpsertDialog(existing);
+    } else {
+      _openUpsertDialog(
+        null,
+        '${prov['secret_name'] ?? ''}',
+        '${prov['secret_path'] ?? 'ai'}',
+        '${prov['secret_type'] ?? 'api_key'}',
+        '${prov['description'] ?? ''}',
+      );
+    }
+  }
+
+  Future<void> _openUpsertDialog([
+    Map<String, dynamic>? existing,
+    String? prefillName,
+    String? prefillPath,
+    String? prefillType,
+    String? prefillDesc,
+  ]) async {
     final lookups = ref.read(platformLookupsProvider);
     final types = lookups.valuesFor('VAULT_SECRET_TYPE').map((e) => '${e['code']}').toList();
     if (types.isEmpty) types.addAll(['api_key', 'smtp', 'database', 'webhook', 'oauth', 'encryption', 'certificate', 'other']);
     final envs = lookups.valuesFor('VAULT_ENVIRONMENT').map((e) => '${e['code']}').toList();
     if (envs.isEmpty) envs.addAll(['production', 'staging', 'development']);
 
-    final nameCtrl = TextEditingController(text: existing?['secret_name']?.toString() ?? '');
-    final pathCtrl = TextEditingController(text: existing?['secret_path']?.toString() ?? 'platform/prod');
+    final nameCtrl = TextEditingController(text: existing?['secret_name']?.toString() ?? prefillName ?? '');
+    final pathCtrl = TextEditingController(text: existing?['secret_path']?.toString() ?? prefillPath ?? 'platform/prod');
     final valCtrl = TextEditingController();
-    final descCtrl = TextEditingController(text: existing?['description']?.toString() ?? '');
-    String secType = existing?['secret_type']?.toString() ?? types.first;
+    final descCtrl = TextEditingController(text: existing?['description']?.toString() ?? prefillDesc ?? '');
+    String secType = existing?['secret_type']?.toString() ?? prefillType ?? types.first;
     String env = existing?['environment']?.toString() ?? envs.first;
     if (!types.contains(secType)) types.add(secType);
     if (!envs.contains(env)) envs.add(env);
@@ -179,8 +217,43 @@ class _PlatformVaultScreenState extends ConsumerState<PlatformVaultScreen> {
             child: SingleChildScrollView(
               child: Column(
                 mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  TextField(controller: nameCtrl, decoration: const InputDecoration(labelText: 'Secret Name *', hintText: 'RAZORPAY_WEBHOOK_SECRET')),
+                  if (existing == null) ...[
+                    const Text(
+                      'AI PROVIDER QUICK TEMPLATES',
+                      style: TextStyle(fontSize: 10, fontWeight: FontWeight.w800, letterSpacing: 0.9),
+                    ),
+                    const SizedBox(height: 6),
+                    Wrap(
+                      spacing: 6,
+                      runSpacing: 6,
+                      children: [
+                        for (final tpl in const [
+                          ('XAI_API_KEY', 'ai/grok', 'api_key', 'xAI Grok API Key (xai-...) for Partner AI Chat'),
+                          ('GEMINI_API_KEY', 'ai/gemini', 'api_key', 'Google Gemini API Key (AIza...)'),
+                          ('GROQ_API_KEY', 'ai/groq', 'api_key', 'Groq Cloud Inference API Key (gsk_...)'),
+                          ('OPENAI_API_KEY', 'ai/openai', 'api_key', 'OpenAI API Key (sk-...)'),
+                          ('OPENROUTER_API_KEY', 'ai/openrouter', 'api_key', 'OpenRouter Multi-Model Key (sk-or-...)'),
+                          ('CLOUDFLARE_API_KEY', 'ai/cloudflare', 'api_key', 'Cloudflare Workers AI Bearer Token'),
+                          ('CLOUDFLARE_ACCOUNT_ID', 'ai/cloudflare', 'other', 'Cloudflare Account ID'),
+                          ('AI_PROVIDER_PRIORITY', 'ai', 'other', 'Failover order e.g. grok,gemini,groq,openai'),
+                        ])
+                          ActionChip(
+                            visualDensity: VisualDensity.compact,
+                            label: Text(tpl.$1, style: GoogleFonts.jetBrainsMono(fontSize: 10.5)),
+                            onPressed: () => setS(() {
+                              nameCtrl.text = tpl.$1;
+                              pathCtrl.text = tpl.$2;
+                              secType = types.contains(tpl.$3) ? tpl.$3 : types.first;
+                              descCtrl.text = tpl.$4;
+                            }),
+                          ),
+                      ],
+                    ),
+                    const SizedBox(height: 12),
+                  ],
+                  TextField(controller: nameCtrl, decoration: const InputDecoration(labelText: 'Secret Name *', hintText: 'XAI_API_KEY / GEMINI_API_KEY')),
                   const SizedBox(height: 10),
                   TextField(controller: pathCtrl, decoration: const InputDecoration(labelText: 'Secret Namespace / Path')),
                   const SizedBox(height: 10),
@@ -325,6 +398,80 @@ class _PlatformVaultScreenState extends ConsumerState<PlatformVaultScreen> {
               ],
             );
           }),
+          const SizedBox(height: 16),
+          PlatformSectionCard(
+            title: 'AI Provider Credentials (Grok, Gemini, Groq, OpenAI, OpenRouter, Cloudflare)',
+            subtitle: 'Configure any provider key below to activate Tenant-Isolated Partner AI Chat immediately',
+            child: Wrap(
+              spacing: 10,
+              runSpacing: 10,
+              children: (_aiProviders.isNotEmpty
+                      ? _aiProviders
+                      : const [
+                          {'label': 'Grok (xAI)', 'secret_name': 'XAI_API_KEY', 'secret_path': 'ai/grok', 'secret_type': 'api_key', 'description': 'xAI Grok API Key (xai-...)'},
+                          {'label': 'Google Gemini', 'secret_name': 'GEMINI_API_KEY', 'secret_path': 'ai/gemini', 'secret_type': 'api_key', 'description': 'Google Gemini API Key (AIza...)'},
+                          {'label': 'Groq Cloud', 'secret_name': 'GROQ_API_KEY', 'secret_path': 'ai/groq', 'secret_type': 'api_key', 'description': 'Groq API Key (gsk_...)'},
+                          {'label': 'OpenAI', 'secret_name': 'OPENAI_API_KEY', 'secret_path': 'ai/openai', 'secret_type': 'api_key', 'description': 'OpenAI API Key (sk-...)'},
+                          {'label': 'OpenRouter', 'secret_name': 'OPENROUTER_API_KEY', 'secret_path': 'ai/openrouter', 'secret_type': 'api_key', 'description': 'OpenRouter API Key'},
+                          {'label': 'Cloudflare Workers AI', 'secret_name': 'CLOUDFLARE_API_KEY', 'secret_path': 'ai/cloudflare', 'secret_type': 'api_key', 'description': 'Cloudflare Workers AI Token'},
+                          {'label': 'Cloudflare Account ID', 'secret_name': 'CLOUDFLARE_ACCOUNT_ID', 'secret_path': 'ai/cloudflare', 'secret_type': 'other', 'description': 'Cloudflare Account ID'},
+                          {'label': 'Provider Priority', 'secret_name': 'AI_PROVIDER_PRIORITY', 'secret_path': 'ai', 'secret_type': 'other', 'description': 'Failover priority e.g. grok,gemini,groq'},
+                        ])
+                  .map((prov) {
+                final sName = '${prov['secret_name'] ?? ''}';
+                final configured = prov['configured'] == true ||
+                    _items.any((s) => '${s['secret_name']}'.toUpperCase() == sName.toUpperCase() && '${s['status']}'.toLowerCase() == 'active');
+                final inherited = prov['inherited_global'] == true && !configured;
+                return InkWell(
+                  onTap: () => _openAiProviderSlot(Map<String, dynamic>.from(prov)),
+                  borderRadius: BorderRadius.circular(10),
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+                    decoration: BoxDecoration(
+                      color: configured
+                          ? const Color(0xFF10B981).withValues(alpha: 0.1)
+                          : (inherited ? cs.primary.withValues(alpha: 0.08) : Theme.of(context).scaffoldBackgroundColor),
+                      borderRadius: BorderRadius.circular(10),
+                      border: Border.all(
+                        color: configured
+                            ? const Color(0xFF10B981).withValues(alpha: 0.45)
+                            : (inherited ? cs.primary.withValues(alpha: 0.35) : cs.outline.withValues(alpha: 0.25)),
+                      ),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(
+                          configured
+                              ? Icons.check_circle_rounded
+                              : (inherited ? Icons.cloud_done_outlined : Icons.vpn_key_outlined),
+                          size: 15,
+                          color: configured ? const Color(0xFF10B981) : cs.primary,
+                        ),
+                        const SizedBox(width: 8),
+                        Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text('${prov['label'] ?? sName}', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700)),
+                            Text(
+                              configured
+                                  ? '$sName • Tenant Key Active'
+                                  : (inherited ? '$sName • Global Active (Override)' : '$sName • Configure Key'),
+                              style: GoogleFonts.jetBrainsMono(
+                                fontSize: 10,
+                                color: configured ? const Color(0xFF10B981) : cs.onSurface.withValues(alpha: 0.65),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ],
+                    ),
+                  ),
+                );
+              }).toList(),
+            ),
+          ),
           const SizedBox(height: 16),
           PlatformSectionCard(
             title: 'Encrypted Vault Registry ($_total)',

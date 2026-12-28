@@ -100,12 +100,18 @@ async def ingest_document(
             splitter = RecursiveCharacterTextSplitter(chunk_size=500, chunk_overlap=50)
             chunks = splitter.split_documents(docs)
 
+            from app.services.ai_security import sanitize_filename, sanitize_untrusted_text
+            safe_source = sanitize_filename(source or "document.pdf", fallback="document.pdf")
             for chunk in chunks:
+                clean_chunk_text, _ = sanitize_untrusted_text(
+                    chunk.page_content, label="rag_ingest_chunk", max_chars=2000, wrap_spotlight=False
+                )
+                chunk.page_content = clean_chunk_text
                 chunk.metadata.update({
                     "institute_id": institute_id,
-                    "subject": subject,
-                    "grade": grade,
-                    "source": source,
+                    "subject": str(subject or "")[:100],
+                    "grade": str(grade or "")[:50],
+                    "source": safe_source,
                 })
 
             embeddings = PaddedGoogleEmbeddings()

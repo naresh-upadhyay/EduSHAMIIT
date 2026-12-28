@@ -2185,6 +2185,23 @@ async def update_module_request(
 
     return {"success": True, "data": res.data}
 
+@vault_router.get("/vault/ai-providers")
+async def get_admin_vault_ai_providers(
+    user=Depends(require_super_admin_or_director),
+):
+    """Return masked status of canonical AI provider credentials for Admin Vault UI."""
+    from app.services.db_pool import call_sp
+    user_id = user.get("id") if isinstance(user, dict) else getattr(user, "id", None)
+    partner_id = user.get("partner_id") if isinstance(user, dict) else None
+    is_root = not bool(partner_id)
+    items = await call_sp(
+        "fn_platform_get_ai_provider_catalog",
+        "%s::UUID, %s::BOOLEAN, %s::UUID",
+        (partner_id, is_root, user_id),
+    )
+    return {"success": True, "data": items if isinstance(items, list) else []}
+
+
 @vault_router.get("/vault/secrets")
 async def list_vault_secrets(
     sort_by: str = Query("name"),

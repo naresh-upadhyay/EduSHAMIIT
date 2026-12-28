@@ -1,7 +1,10 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_markdown/flutter_markdown.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:edu_shamiit_core/edu_shamiit_core.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 
 class PlatformAiChatScreen extends ConsumerStatefulWidget {
@@ -115,9 +118,10 @@ class _PlatformAiChatScreenState extends ConsumerState<PlatformAiChatScreen> {
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
     const quickPrompts = [
-      'Summarize current MRR, active institutes, and churn posture',
-      'Which tenants need urgent attention or billing follow-up?',
-      'Review DPDP compliance & active support session posture',
+      'Summarize my current MRR, active institutes, and open tickets',
+      'Which AI providers are configured in my Vault right now?',
+      'Which open support tickets need urgent attention?',
+      'Where do I update API keys or manage user roles?',
     ];
 
     return Padding(
@@ -223,10 +227,37 @@ class _PlatformAiChatScreenState extends ConsumerState<PlatformAiChatScreen> {
                                         borderRadius: BorderRadius.circular(14),
                                         border: isUser ? null : Border.all(color: cs.primary.withValues(alpha: 0.25)),
                                       ),
-                                      child: SelectableText(
-                                        '${m['content']}',
-                                        style: GoogleFonts.dmSans(fontSize: 13, height: 1.45, color: isUser ? Colors.white : null),
-                                      ),
+                                      child: isUser
+                                          ? SelectableText(
+                                              '${m['content']}',
+                                              style: GoogleFonts.dmSans(fontSize: 13, height: 1.45, color: Colors.white),
+                                            )
+                                          : MarkdownBody(
+                                              data: '${m['content'] ?? ''}',
+                                              selectable: true,
+                                              styleSheet: MarkdownStyleSheet(
+                                                p: GoogleFonts.dmSans(fontSize: 13, height: 1.5, color: cs.onSurface),
+                                                strong: GoogleFonts.dmSans(fontSize: 13, fontWeight: FontWeight.w700, color: cs.onSurface),
+                                                listBullet: GoogleFonts.dmSans(fontSize: 13, color: cs.onSurface),
+                                                a: GoogleFonts.dmSans(
+                                                  fontSize: 13,
+                                                  fontWeight: FontWeight.w700,
+                                                  color: cs.primary,
+                                                  decoration: TextDecoration.underline,
+                                                ),
+                                              ),
+                                              onTapLink: (_, href, __) async {
+                                                if (href == null || href.isEmpty) return;
+                                                if (href.startsWith('/')) {
+                                                  context.go(href);
+                                                } else {
+                                                  final uri = Uri.tryParse(href);
+                                                  if (uri != null && await canLaunchUrl(uri)) {
+                                                    await launchUrl(uri);
+                                                  }
+                                                }
+                                              },
+                                            ),
                                     ),
                                   );
                                 },
