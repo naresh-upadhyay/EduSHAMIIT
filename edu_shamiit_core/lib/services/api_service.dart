@@ -226,7 +226,7 @@ class ApiService {
           .get(uri, headers: await _headers)
           .timeout(AppConfig.apiTimeout);
       if (response.statusCode >= 200 && response.statusCode < 300) {
-        return response.body;
+        return utf8.decode(response.bodyBytes, allowMalformed: true);
       } else if (response.statusCode == 401) {
         notifyUnauthorizedForResponse(response);
         throw ApiException(_extractErrorMessage(response, fallback: 'Unauthorized: Please login again'));
@@ -337,7 +337,7 @@ class ApiService {
           .post(uri, headers: await _headers, body: jsonEncode(data))
           .timeout(AppConfig.apiTimeout);
       if (response.statusCode >= 200 && response.statusCode < 300) {
-        return response.body;
+        return utf8.decode(response.bodyBytes, allowMalformed: true);
       } else if (response.statusCode == 401) {
         notifyUnauthorizedForResponse(response);
         throw ApiException(_extractErrorMessage(response, fallback: 'Unauthorized: Please login again'));
@@ -422,8 +422,8 @@ class ApiService {
 
   String _extractErrorMessage(http.Response response, {required String fallback}) {
     try {
-      if (response.body.isNotEmpty) {
-        final decoded = jsonDecode(response.body);
+      if (response.bodyBytes.isNotEmpty) {
+        final decoded = jsonDecode(utf8.decode(response.bodyBytes, allowMalformed: true));
         if (decoded is Map && decoded.containsKey('detail') && decoded['detail'] != null) {
           return decoded['detail'].toString();
         }
@@ -438,8 +438,10 @@ class ApiService {
   /// Handle HTTP response
   Map<String, dynamic> _handleResponse(http.Response response) {
     if (response.statusCode >= 200 && response.statusCode < 300) {
-      if (response.body.isEmpty) return {};
-      final dynamic decoded = _deepNormalizeJson(jsonDecode(response.body));
+      if (response.bodyBytes.isEmpty) return {};
+      final dynamic decoded = _deepNormalizeJson(
+        jsonDecode(utf8.decode(response.bodyBytes, allowMalformed: true)),
+      );
       if (decoded is Map<String, dynamic>) {
         return decoded;
       } else if (decoded is Map) {

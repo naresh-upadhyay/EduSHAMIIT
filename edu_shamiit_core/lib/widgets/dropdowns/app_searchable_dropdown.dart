@@ -748,15 +748,27 @@ class _DropdownMenuPopoverState<T> extends State<_DropdownMenuPopover<T>> {
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
                   Flexible(
-                    child: Text(
-                      '${filtered.length} of ${widget.items.length} ${widget.label.toLowerCase()}s',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                          fontSize: 10,
-                          fontWeight: FontWeight.w500,
-                          color: secondaryTextColor),
-                    ),
+                    child: Builder(builder: (_) {
+                      final raw = widget.label.trim().toLowerCase();
+                      final plural = raw.isEmpty
+                          ? 'items'
+                          : (raw.endsWith('y') &&
+                                  !raw.endsWith('ay') &&
+                                  !raw.endsWith('ey') &&
+                                  !raw.endsWith('oy') &&
+                                  !raw.endsWith('uy')
+                              ? '${raw.substring(0, raw.length - 1)}ies'
+                              : (raw.endsWith('s') ? raw : '${raw}s'));
+                      return Text(
+                        '${filtered.length} of ${widget.items.length} $plural',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                            fontSize: 10,
+                            fontWeight: FontWeight.w500,
+                            color: secondaryTextColor),
+                      );
+                    }),
                   ),
                   const SizedBox(width: 8),
                   if (widget.currentValue != null &&

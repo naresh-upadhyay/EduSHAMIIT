@@ -131,6 +131,7 @@ class _InstituteCampusLifeScreenState extends ConsumerState<InstituteCampusLifeS
         ('Educational Trips', 'Enriching learning experiences beyond classrooms.', '/campus-life/trips', 'explore', Color(0xFFECFDF5), Color(0xFF059669)),
         ('Events & Celebrations', 'Year-round academic, cultural & school events.', '/campus-life/events', 'celebration', Color(0xFFEEF2FF), Color(0xFF4F46E5)),
         ('Student Life', 'Supportive, engaging environment for well-being.', '/campus-life/student-life', 'groups', Color(0xFFF3F8FF), Color(0xFF2563EB)),
+        ('Birthday Celebrations', 'Celebrating our students on their special day.', '/campus-life/birthday', 'cake', Color(0xFFFDF2F8), Color(0xFFEC4899)),
       ];
       final strip = allItems.where((x) => (x['image_url'] ?? '').toString().isNotEmpty).take(5).toList();
       return Column(

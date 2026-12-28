@@ -209,44 +209,70 @@ class _InstituteNewsEventsScreenState extends ConsumerState<InstituteNewsEventsS
             ),
             const SizedBox(height: 16),
           ],
-          if (_tab == 'All' || _tab == 'Announcements')
+          if (_tab == 'All' || _tab == 'Announcements') ...[
             for (final a in announcements)
-              Container(
-                margin: const EdgeInsets.only(bottom: 10),
-                padding: const EdgeInsets.all(14),
-                decoration: BoxDecoration(color: WebsiteColors.softBlueBg, borderRadius: BorderRadius.circular(12), border: Border.all(color: WebsiteColors.border)),
-                child: Row(
-                  children: [
-                    const Icon(Icons.campaign_rounded, color: WebsiteColors.primaryBlue),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: WebsiteFormattedText(
-                        text: '${a['title'] ?? ''} — ${a['summary'] ?? ''}',
-                        baseStyle: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13.5, color: WebsiteColors.textDark),
+              InkWell(
+                onTap: () => context.go('/news-events/announcements/${a['slug'] ?? a['id']}'),
+                borderRadius: BorderRadius.circular(12),
+                child: Container(
+                  margin: const EdgeInsets.only(bottom: 10),
+                  padding: const EdgeInsets.all(14),
+                  decoration: BoxDecoration(color: WebsiteColors.softBlueBg, borderRadius: BorderRadius.circular(12), border: Border.all(color: WebsiteColors.border)),
+                  child: Row(
+                    children: [
+                      const Icon(Icons.campaign_rounded, color: WebsiteColors.primaryBlue),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: WebsiteFormattedText(
+                          text: '${a['title'] ?? ''} — ${a['summary'] ?? ''}',
+                          baseStyle: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13.5, color: WebsiteColors.textDark),
+                        ),
                       ),
-                    ),
-                  ],
+                      const Icon(Icons.chevron_right_rounded, color: WebsiteColors.primaryBlue),
+                    ],
+                  ),
                 ),
               ),
-          if (_tab == 'All' || _tab == 'Achievements')
+            Align(
+              alignment: Alignment.centerRight,
+              child: TextButton(
+                onPressed: () => context.go('/news-events/announcements'),
+                child: const Text('View All Announcements →'),
+              ),
+            ),
+          ],
+          if (_tab == 'All' || _tab == 'Achievements') ...[
             for (final ch in achievements.take(5))
-              Container(
-                margin: const EdgeInsets.only(bottom: 10),
-                padding: const EdgeInsets.all(14),
-                decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(12), border: Border.all(color: WebsiteColors.border)),
-                child: Row(
-                  children: [
-                    const Icon(Icons.emoji_events_rounded, color: WebsiteColors.amber),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: WebsiteFormattedText(
-                        text: '${ch['title'] ?? ''} — ${ch['summary'] ?? ''}',
-                        baseStyle: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13.5, color: WebsiteColors.textDark),
+              InkWell(
+                onTap: () => context.go('/news-events/achievements/${ch['slug'] ?? ch['id']}'),
+                borderRadius: BorderRadius.circular(12),
+                child: Container(
+                  margin: const EdgeInsets.only(bottom: 10),
+                  padding: const EdgeInsets.all(14),
+                  decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(12), border: Border.all(color: WebsiteColors.border)),
+                  child: Row(
+                    children: [
+                      const Icon(Icons.emoji_events_rounded, color: WebsiteColors.amber),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: WebsiteFormattedText(
+                          text: '${ch['title'] ?? ''} — ${ch['summary'] ?? ''}',
+                          baseStyle: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13.5, color: WebsiteColors.textDark),
+                        ),
                       ),
-                    ),
-                  ],
+                      const Icon(Icons.chevron_right_rounded, color: WebsiteColors.primaryBlue),
+                    ],
+                  ),
                 ),
               ),
+            Align(
+              alignment: Alignment.centerRight,
+              child: TextButton(
+                onPressed: () => context.go('/news-events/achievements'),
+                child: const Text('View All Achievements →'),
+              ),
+            ),
+          ],
           if (galleries.isNotEmpty && _tab == 'All') ...[
             const SizedBox(height: 6),
             Container(

@@ -715,3 +715,212 @@ async def seo_bot_render_endpoint(
     from app.services.seo_ssr_service import render_bot_seo_html
     ctx = await resolve_public_institute(request, host=host)
     return await render_bot_seo_html(ctx["institute_id"], path, request, resolved_host=ctx["host"])
+
+
+# =============================================================================
+# Public Announcements, Achievements, Academic Achievements & Birthdays APIs
+# =============================================================================
+class PublicBirthdayWishPayload(BaseModel):
+    student_profile_id: Optional[str] = None
+    campus_id: Optional[str] = None
+    sender_name: str = Field(..., min_length=2, max_length=100)
+    sender_role: str = Field("Well-wisher", max_length=60)
+    message: str = Field(..., min_length=2, max_length=500)
+
+
+async def _localize_public_data(inst_id: str, cid: Optional[str], data: Any) -> Any:
+    inst_ctx = await call_sp("fn_public_institute_context", "%s::UUID, %s::UUID", (inst_id, cid)) or {}
+    if isinstance(inst_ctx, dict) and inst_ctx:
+        return _localize_payload_recursive(data, {str(k): str(v or "") for k, v in inst_ctx.items()})
+    return data
+
+
+@router.get("/announcements")
+async def get_public_announcements_listing(
+    request: Request,
+    host: Optional[str] = Query(None),
+    campus_id: Optional[str] = Query(None),
+    category: Optional[str] = Query(None),
+    academic_session: Optional[str] = Query(None),
+    month: Optional[int] = Query(None, ge=1, le=12),
+    search: Optional[str] = Query(None),
+    sort: str = Query("latest"),
+    page: int = Query(1, ge=1),
+    page_size: int = Query(5, ge=1, le=50),
+):
+    ctx = await resolve_public_institute(request, host=host)
+    inst_id = ctx["institute_id"]
+    cid = _safe_uuid(campus_id)
+    data = await call_sp(
+        "fn_public_list_announcements",
+        "%s::UUID, %s::UUID, %s, %s, %s::INTEGER, %s, %s, %s::INTEGER, %s::INTEGER",
+        (inst_id, cid, category, academic_session, month, search, sort, page, page_size),
+    ) or {}
+    localized = await _localize_public_data(inst_id, cid, data)
+    return {"success": True, "data": localized}
+
+
+@router.get("/announcements/{slug}")
+async def get_public_announcement_detail(
+    slug: str,
+    request: Request,
+    host: Optional[str] = Query(None),
+    increment_view: bool = Query(True),
+):
+    ctx = await resolve_public_institute(request, host=host)
+    inst_id = ctx["institute_id"]
+    data = await call_sp(
+        "fn_public_get_announcement_by_slug",
+        "%s::UUID, %s, %s::BOOLEAN",
+        (inst_id, slug, increment_view),
+    ) or {}
+    if not data.get("found"):
+        raise HTTPException(status_code=404, detail="Announcement not found")
+    localized = await _localize_public_data(inst_id, None, data)
+    return {"success": True, "data": localized}
+
+
+@router.get("/achievements/categories")
+async def get_public_achievement_categories(
+    request: Request,
+    host: Optional[str] = Query(None),
+    campus_id: Optional[str] = Query(None),
+):
+    ctx = await resolve_public_institute(request, host=host)
+    inst_id = ctx["institute_id"]
+    cid = _safe_uuid(campus_id)
+    data = await call_sp(
+        "fn_public_list_achievements",
+        "%s::UUID, %s::UUID, %s, %s, %s, %s, %s::INTEGER, %s::INTEGER, %s, %s, %s::INTEGER, %s::INTEGER",
+        (inst_id, cid, None, None, None, None, None, None, None, "latest", 1, 1),
+    ) or {}
+    return {
+        "success": True,
+        "data": {
+            "categories": data.get("categories", []),
+            "levels": data.get("levels", []),
+            "statistics": data.get("statistics", {}),
+            "academic_statistics": data.get("academic_statistics", {}),
+        },
+    }
+
+
+@router.get("/achievements/statistics")
+async def get_public_achievement_statistics(
+    request: Request,
+    host: Optional[str] = Query(None),
+    campus_id: Optional[str] = Query(None),
+):
+    ctx = await resolve_public_institute(request, host=host)
+    inst_id = ctx["institute_id"]
+    cid = _safe_uuid(campus_id)
+    data = await call_sp(
+        "fn_public_list_achievements",
+        "%s::UUID, %s::UUID, %s, %s, %s, %s, %s::INTEGER, %s::INTEGER, %s, %s, %s::INTEGER, %s::INTEGER",
+        (inst_id, cid, None, None, None, None, None, None, None, "latest", 1, 1),
+    ) or {}
+    return {
+        "success": True,
+        "data": {
+            "statistics": data.get("statistics", {}),
+            "academic_statistics": data.get("academic_statistics", {}),
+            "categories": data.get("categories", []),
+        },
+    }
+
+
+@router.get("/achievements")
+async def get_public_achievements_listing(
+    request: Request,
+    host: Optional[str] = Query(None),
+    campus_id: Optional[str] = Query(None),
+    category: Optional[str] = Query(None),
+    level: Optional[str] = Query(None),
+    class_grade: Optional[str] = Query(None),
+    academic_session: Optional[str] = Query(None),
+    month: Optional[int] = Query(None, ge=1, le=12),
+    year: Optional[int] = Query(None, ge=2000, le=2100),
+    search: Optional[str] = Query(None),
+    sort: str = Query("latest"),
+    page: int = Query(1, ge=1),
+    page_size: int = Query(9, ge=1, le=60),
+):
+    ctx = await resolve_public_institute(request, host=host)
+    inst_id = ctx["institute_id"]
+    cid = _safe_uuid(campus_id)
+    data = await call_sp(
+        "fn_public_list_achievements",
+        "%s::UUID, %s::UUID, %s, %s, %s, %s, %s::INTEGER, %s::INTEGER, %s, %s, %s::INTEGER, %s::INTEGER",
+        (inst_id, cid, category, level, class_grade, academic_session, month, year, search, sort, page, page_size),
+    ) or {}
+    localized = await _localize_public_data(inst_id, cid, data)
+    return {"success": True, "data": localized}
+
+
+@router.get("/achievements/{slug}")
+async def get_public_achievement_detail(
+    slug: str,
+    request: Request,
+    host: Optional[str] = Query(None),
+    increment_view: bool = Query(True),
+):
+    ctx = await resolve_public_institute(request, host=host)
+    inst_id = ctx["institute_id"]
+    data = await call_sp(
+        "fn_public_get_achievement_by_slug",
+        "%s::UUID, %s, %s::BOOLEAN",
+        (inst_id, slug, increment_view),
+    ) or {}
+    if not data.get("found"):
+        raise HTTPException(status_code=404, detail="Achievement not found")
+    localized = await _localize_public_data(inst_id, None, data)
+    return {"success": True, "data": localized}
+
+
+@router.get("/birthdays")
+async def get_public_birthdays(
+    request: Request,
+    host: Optional[str] = Query(None),
+    campus_id: Optional[str] = Query(None),
+    month: Optional[int] = Query(None, ge=1, le=12),
+    year: Optional[int] = Query(None, ge=2000, le=2100),
+    client_date: Optional[str] = Query(None),
+):
+    ctx = await resolve_public_institute(request, host=host)
+    inst_id = ctx["institute_id"]
+    cid = _safe_uuid(campus_id)
+    safe_cdate = client_date if (client_date and re.match(r"^\d{4}-\d{2}-\d{2}$", client_date.strip())) else None
+    data = await call_sp(
+        "fn_public_get_birthdays",
+        "%s::UUID, %s::UUID, %s::INTEGER, %s::INTEGER, %s::DATE",
+        (inst_id, cid, month, year, safe_cdate),
+    ) or {}
+    localized = await _localize_public_data(inst_id, cid, data)
+    return {"success": True, "data": localized}
+
+
+@router.post("/birthdays/wishes")
+async def post_public_birthday_wish(
+    payload: PublicBirthdayWishPayload,
+    request: Request,
+    host: Optional[str] = Query(None),
+):
+    ctx = await resolve_public_institute(request, host=host)
+    inst_id = ctx["institute_id"]
+    try:
+        res = await call_sp(
+            "fn_public_send_birthday_wish",
+            "%s::UUID, %s::UUID, %s::UUID, %s, %s, %s",
+            (
+                inst_id,
+                _safe_uuid(payload.campus_id),
+                _safe_uuid(payload.student_profile_id),
+                html.escape(payload.sender_name.strip()),
+                html.escape(payload.sender_role.strip()),
+                html.escape(payload.message.strip()),
+            ),
+        )
+        return {"success": True, "data": res or {}}
+    except Exception as e:
+        raise HTTPException(status_code=400, detail=str(e))
+

@@ -1347,7 +1347,7 @@ class _WebsiteCmsPageBuilderScreenState extends ConsumerState<WebsiteCmsPageBuil
                                   'primary_route': '/admissions/apply',
                                   'secondary_label': 'Explore Campus',
                                   'secondary_route': '/about',
-                                  'image_url': '/api/v1/public/media-asset/campus_front_banner.png',
+                                  'image_url': '/api/v1/public/media-asset/subpage_hero_campus.png',
                                 }
                               ];
                               _mutateSelectedConfig('slides', next);

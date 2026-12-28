@@ -159,7 +159,7 @@ final routerProvider = Provider<GoRouter>((ref) {
           path == '/contact' ||
           path == '/privacy-policy' ||
           path == '/terms-conditions' ||
-          path == '/news-events' ||
+          path.startsWith('/news-events') ||
           path == '/get-started' ||
           path == '/faq' ||
           path == '/user-guides' ||
@@ -186,7 +186,7 @@ final routerProvider = Provider<GoRouter>((ref) {
         }
         if (path.startsWith('/careers') ||
             path == '/contact' ||
-            path == '/news-events' ||
+            path.startsWith('/news-events') ||
             path == '/privacy-policy' ||
             path == '/terms-conditions' ||
             path.startsWith('/about') ||
@@ -348,6 +348,7 @@ final routerProvider = Provider<GoRouter>((ref) {
           GoRoute(path: '/campus-life/events', pageBuilder: (_, state) => NoTransitionPage(key: state.pageKey, child: const InstituteCampusLifeScreen(sectionType: 'events'))),
           GoRoute(path: '/campus-life/gallery', pageBuilder: (_, state) => NoTransitionPage(key: state.pageKey, child: const InstituteCampusLifeScreen(sectionType: 'gallery'))),
           GoRoute(path: '/campus-life/student-life', pageBuilder: (_, state) => NoTransitionPage(key: state.pageKey, child: const InstituteCampusLifeScreen(sectionType: 'student_life'))),
+          GoRoute(path: '/campus-life/birthday', pageBuilder: (_, state) => NoTransitionPage(key: state.pageKey, child: const InstituteBirthdayScreen())),
           // Facilities module
           GoRoute(path: '/facilities', pageBuilder: (_, state) => NoTransitionPage(key: state.pageKey, child: const InstituteFacilitiesScreen(category: 'overview'))),
           GoRoute(path: '/facilities/classrooms', pageBuilder: (_, state) => NoTransitionPage(key: state.pageKey, child: const InstituteFacilitiesScreen(category: 'classrooms'))),
@@ -360,8 +361,46 @@ final routerProvider = Provider<GoRouter>((ref) {
           GoRoute(path: '/facilities/transport', pageBuilder: (_, state) => NoTransitionPage(key: state.pageKey, child: const InstituteFacilitiesScreen(category: 'transport'))),
           GoRoute(path: '/facilities/cafeteria', pageBuilder: (_, state) => NoTransitionPage(key: state.pageKey, child: const InstituteFacilitiesScreen(category: 'cafeteria'))),
           GoRoute(path: '/facilities/campus-security', pageBuilder: (_, state) => NoTransitionPage(key: state.pageKey, child: const InstituteFacilitiesScreen(category: 'campus_security'))),
-          // News & Events, Careers, Contact, Custom CMS pages
+          // News & Events, Announcements, Achievements, Careers, Contact, Custom CMS pages
           GoRoute(path: '/news-events', pageBuilder: (_, state) => NoTransitionPage(key: state.pageKey, child: const InstituteNewsEventsScreen())),
+          GoRoute(
+            path: '/news-events/announcements',
+            pageBuilder: (_, state) => NoTransitionPage(
+              key: state.pageKey,
+              child: InstituteAnnouncementsPublicScreen(initialCategory: state.uri.queryParameters['category']),
+            ),
+          ),
+          GoRoute(
+            path: '/news-events/announcements/:slug',
+            pageBuilder: (_, state) => NoTransitionPage(
+              key: state.pageKey,
+              child: InstituteAnnouncementDetailScreen(slug: state.pathParameters['slug'] ?? ''),
+            ),
+          ),
+          GoRoute(
+            path: '/news-events/achievements',
+            pageBuilder: (_, state) => NoTransitionPage(
+              key: state.pageKey,
+              child: InstituteAchievementsPublicScreen(
+                academicMode: false,
+                initialCategory: state.uri.queryParameters['category'],
+              ),
+            ),
+          ),
+          GoRoute(
+            path: '/news-events/achievements/academic',
+            pageBuilder: (_, state) => NoTransitionPage(
+              key: state.pageKey,
+              child: const InstituteAchievementsPublicScreen(academicMode: true),
+            ),
+          ),
+          GoRoute(
+            path: '/news-events/achievements/:slug',
+            pageBuilder: (_, state) => NoTransitionPage(
+              key: state.pageKey,
+              child: InstituteAchievementDetailScreen(slug: state.pathParameters['slug'] ?? ''),
+            ),
+          ),
           GoRoute(path: '/careers', pageBuilder: (_, state) => NoTransitionPage(key: state.pageKey, child: const InstituteCustomCmsPageScreen(slug: 'careers'))),
           GoRoute(path: '/contact', pageBuilder: (_, state) => NoTransitionPage(key: state.pageKey, child: const InstituteContactScreen())),
           GoRoute(
@@ -970,6 +1009,68 @@ final routerProvider = Provider<GoRouter>((ref) {
           GoRoute(
             path: '/admin/website/content',
             pageBuilder: (_, state) => NoTransitionPage(key: state.pageKey, child: const WebsiteCmsContentScreen()),
+          ),
+          GoRoute(
+            path: '/admin/website/news-events/announcements',
+            pageBuilder: (_, state) => NoTransitionPage(
+              key: state.pageKey,
+              child: WebsiteCmsNewsEventsAnnouncementsScreen(
+                initialTab: 0,
+                initialEditId: state.uri.queryParameters['editId'],
+              ),
+            ),
+          ),
+          GoRoute(
+            path: '/admin/website/news-events/announcement-categories',
+            pageBuilder: (_, state) => NoTransitionPage(
+              key: state.pageKey,
+              child: const WebsiteCmsNewsEventsAnnouncementsScreen(initialTab: 1),
+            ),
+          ),
+          GoRoute(
+            path: '/admin/website/news-events/announcement-details',
+            pageBuilder: (_, state) => NoTransitionPage(
+              key: state.pageKey,
+              child: const WebsiteCmsNewsEventsAnnouncementsScreen(initialTab: 2),
+            ),
+          ),
+          GoRoute(
+            path: '/admin/website/news-events/achievements',
+            pageBuilder: (_, state) => NoTransitionPage(
+              key: state.pageKey,
+              child: WebsiteCmsNewsEventsAchievementsScreen(
+                initialTab: 0,
+                initialEditId: state.uri.queryParameters['editId'],
+              ),
+            ),
+          ),
+          GoRoute(
+            path: '/admin/website/news-events/achievement-categories',
+            pageBuilder: (_, state) => NoTransitionPage(
+              key: state.pageKey,
+              child: const WebsiteCmsNewsEventsAchievementsScreen(initialTab: 1),
+            ),
+          ),
+          GoRoute(
+            path: '/admin/website/news-events/achievement-levels',
+            pageBuilder: (_, state) => NoTransitionPage(
+              key: state.pageKey,
+              child: const WebsiteCmsNewsEventsAchievementsScreen(initialTab: 2),
+            ),
+          ),
+          GoRoute(
+            path: '/admin/website/news-events/achievement-gallery',
+            pageBuilder: (_, state) => NoTransitionPage(
+              key: state.pageKey,
+              child: const WebsiteCmsNewsEventsAchievementsScreen(initialTab: 3),
+            ),
+          ),
+          GoRoute(
+            path: '/admin/website/news-events/achievement-settings',
+            pageBuilder: (_, state) => NoTransitionPage(
+              key: state.pageKey,
+              child: const WebsiteCmsNewsEventsAchievementsScreen(initialTab: 4),
+            ),
           ),
           GoRoute(
             path: '/admin/website/media',

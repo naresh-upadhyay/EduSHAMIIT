@@ -190,6 +190,13 @@ IconData resolveWebsiteIcon(String? name, {IconData fallback = Icons.school_roun
     case 'trophy':
     case 'emoji_events':
       return Icons.emoji_events_rounded;
+    case 'cake':
+    case 'birthday':
+      return Icons.cake_rounded;
+    case 'campaign':
+    case 'announcement':
+    case 'announcements':
+      return Icons.campaign_rounded;
     default:
       return fallback;
   }
@@ -859,6 +866,7 @@ class InstituteWebsiteBundle {
             WebsiteNavItem(id: 'cl-8', parentId: 'campus-life', label: 'Events & Celebrations', routePath: '/campus-life/events', iconName: 'celebration'),
             WebsiteNavItem(id: 'cl-9', parentId: 'campus-life', label: 'Campus Gallery', routePath: '/campus-life/gallery', iconName: 'photo_library'),
             WebsiteNavItem(id: 'cl-10', parentId: 'campus-life', label: 'Student Life', routePath: '/campus-life/student-life', iconName: 'groups'),
+            WebsiteNavItem(id: 'cl-11', parentId: 'campus-life', label: 'Birthday Celebrations', routePath: '/campus-life/birthday', iconName: 'cake'),
           ],
         ),
         WebsiteNavItem(
@@ -880,7 +888,19 @@ class InstituteWebsiteBundle {
             WebsiteNavItem(id: 'fc-11', parentId: 'facilities', label: 'Campus & Security', routePath: '/facilities/campus-security', iconName: 'security'),
           ],
         ),
-        WebsiteNavItem(id: 'news', label: 'News & Events', routePath: '/news-events', sortOrder: 7),
+        WebsiteNavItem(
+          id: 'news',
+          label: 'News & Events',
+          routePath: '/news-events',
+          sortOrder: 7,
+          children: [
+            WebsiteNavItem(id: 'ne-1', parentId: 'news', label: 'News & Events Hub', routePath: '/news-events', iconName: 'newspaper'),
+            WebsiteNavItem(id: 'ne-2', parentId: 'news', label: 'Announcements', routePath: '/news-events/announcements', iconName: 'campaign'),
+            WebsiteNavItem(id: 'ne-3', parentId: 'news', label: 'Achievements', routePath: '/news-events/achievements', iconName: 'emoji_events'),
+            WebsiteNavItem(id: 'ne-4', parentId: 'news', label: 'Academic Achievements', routePath: '/news-events/achievements/academic', iconName: 'school'),
+            WebsiteNavItem(id: 'ne-5', parentId: 'news', label: 'Upcoming Events', routePath: '/campus-life/events', iconName: 'celebration'),
+          ],
+        ),
         WebsiteNavItem(id: 'contact', label: 'Contact', routePath: '/contact', sortOrder: 8),
       ];
 }

@@ -1633,3 +1633,475 @@ async def rollback_cms_config_version(
     invalidate_domain_cache()
     await invalidate_seo_ssr_cache()
     return {"success": True, "data": _mask_settings_secrets(res.get("data") or {})}
+
+
+# =============================================================================
+# Website CMS -> News & Events (Announcements, Categories, Achievements,
+# Levels, Gallery, Settings, Students Picker) & Birthday Moderation
+# =============================================================================
+@router.get("/announcements")
+async def list_cms_announcements(
+    category: Optional[str] = Query(None),
+    academic_session: Optional[str] = Query(None),
+    status: Optional[str] = Query(None),
+    priority: Optional[str] = Query(None),
+    search: Optional[str] = Query(None),
+    user: dict = Depends(get_current_user),
+    institute_id: str = Depends(require_institute_id),
+):
+    _require_cms_role(user)
+    rows = await call_sp(
+        "fn_cms_list_announcements",
+        "%s::UUID, %s, %s, %s, %s, %s",
+        (institute_id, category, academic_session, status, priority, search),
+    )
+    return {"success": True, "data": rows or []}
+
+
+@router.get("/announcements/{item_id}")
+async def get_cms_announcement_detail(
+    item_id: str,
+    user: dict = Depends(get_current_user),
+    institute_id: str = Depends(require_institute_id),
+):
+    _require_cms_role(user)
+    data = await call_sp(
+        "fn_cms_get_announcement_detail",
+        "%s::UUID, %s::UUID",
+        (institute_id, _safe_uuid(item_id)),
+    ) or {}
+    if not data.get("found"):
+        raise HTTPException(status_code=404, detail="Announcement not found")
+    return {"success": True, "data": data}
+
+
+@router.post("/announcements")
+async def upsert_cms_announcement_full(
+    payload: Dict[str, Any],
+    request: Request,
+    background_tasks: BackgroundTasks,
+    user: dict = Depends(get_current_user),
+    institute_id: str = Depends(require_institute_id),
+):
+    wf = str(payload.get("workflow_status") or "draft").strip().lower()
+    perm = "can_approve_content" if wf in ("approved", "published") else "can_create_content"
+    await _require_cms_permission(user, institute_id, perm, request)
+
+    clean = dict(payload)
+    if isinstance(clean.get("body_md"), str):
+        clean["body_md"] = _sanitize_html(clean["body_md"])
+    if isinstance(clean.get("instructions_html"), str):
+        clean["instructions_html"] = _sanitize_html(clean["instructions_html"])
+
+    data = await call_sp(
+        "fn_cms_upsert_announcement_full",
+        "%s::UUID, %s::UUID, %s::JSONB",
+        (institute_id, _safe_uuid(user.get("id")), json.dumps(clean)),
+    )
+    invalidate_domain_cache()
+    await invalidate_seo_ssr_cache()
+    item = (data or {}).get("item") or {}
+    if item.get("workflow_status") == "published" and item.get("slug"):
+        background_tasks.add_task(ping_indexnow_for_institute, institute_id, None, f"news-events/announcements/{item['slug']}")
+    return {"success": True, "data": data}
+
+
+@router.post("/announcements/{item_id}/duplicate")
+async def duplicate_cms_announcement(
+    item_id: str,
+    request: Request,
+    user: dict = Depends(get_current_user),
+    institute_id: str = Depends(require_institute_id),
+):
+    await _require_cms_permission(user, institute_id, "can_create_content", request)
+    data = await call_sp(
+        "fn_cms_duplicate_announcement",
+        "%s::UUID, %s::UUID, %s::UUID",
+        (institute_id, _safe_uuid(item_id), _safe_uuid(user.get("id"))),
+    ) or {}
+    if not data.get("found"):
+        raise HTTPException(status_code=404, detail="Announcement not found")
+    return {"success": True, "data": data}
+
+
+@router.delete("/announcements/{item_id}")
+async def delete_cms_announcement(
+    item_id: str,
+    request: Request,
+    user: dict = Depends(get_current_user),
+    institute_id: str = Depends(require_institute_id),
+):
+    await _require_cms_permission(user, institute_id, "can_approve_content", request)
+    await call_sp(
+        "fn_cms_delete_content",
+        "%s::UUID, %s, %s::UUID",
+        (institute_id, "announcement", _safe_uuid(item_id)),
+    )
+    invalidate_domain_cache()
+    await invalidate_seo_ssr_cache()
+    return {"success": True}
+
+
+@router.get("/announcement-categories")
+async def list_cms_announcement_categories(
+    user: dict = Depends(get_current_user),
+    institute_id: str = Depends(require_institute_id),
+):
+    _require_cms_role(user)
+    rows = await call_sp("fn_cms_list_announcement_categories", "%s::UUID", (institute_id,))
+    return {"success": True, "data": rows or []}
+
+
+@router.post("/announcement-categories")
+async def upsert_cms_announcement_category(
+    payload: Dict[str, Any],
+    request: Request,
+    user: dict = Depends(get_current_user),
+    institute_id: str = Depends(require_institute_id),
+):
+    await _require_cms_permission(user, institute_id, "can_create_content", request)
+    row = await call_sp(
+        "fn_cms_upsert_announcement_category",
+        "%s::UUID, %s::JSONB",
+        (institute_id, json.dumps(payload)),
+    )
+    invalidate_domain_cache()
+    return {"success": True, "data": row or {}}
+
+
+@router.delete("/announcement-categories/{cat_id}")
+async def delete_cms_announcement_category(
+    cat_id: str,
+    request: Request,
+    reassign_to: Optional[str] = Query(None),
+    user: dict = Depends(get_current_user),
+    institute_id: str = Depends(require_institute_id),
+):
+    await _require_cms_permission(user, institute_id, "can_approve_content", request)
+    res = await call_sp(
+        "fn_cms_delete_announcement_category",
+        "%s::UUID, %s::UUID, %s",
+        (institute_id, _safe_uuid(cat_id), reassign_to),
+    ) or {}
+    if not res.get("deleted"):
+        raise HTTPException(status_code=409 if res.get("in_use") else 404, detail=res.get("error") or "Unable to delete category")
+    invalidate_domain_cache()
+    return {"success": True, "data": res}
+
+
+@router.get("/achievements")
+async def list_cms_achievements(
+    category: Optional[str] = Query(None),
+    level: Optional[str] = Query(None),
+    academic_session: Optional[str] = Query(None),
+    class_grade: Optional[str] = Query(None),
+    status: Optional[str] = Query(None),
+    search: Optional[str] = Query(None),
+    user: dict = Depends(get_current_user),
+    institute_id: str = Depends(require_institute_id),
+):
+    _require_cms_role(user)
+    rows = await call_sp(
+        "fn_cms_list_achievements",
+        "%s::UUID, %s, %s, %s, %s, %s, %s",
+        (institute_id, category, level, academic_session, class_grade, status, search),
+    )
+    return {"success": True, "data": rows or []}
+
+
+@router.get("/achievements/{item_id}")
+async def get_cms_achievement_detail(
+    item_id: str,
+    user: dict = Depends(get_current_user),
+    institute_id: str = Depends(require_institute_id),
+):
+    _require_cms_role(user)
+    data = await call_sp(
+        "fn_cms_get_achievement_detail",
+        "%s::UUID, %s::UUID",
+        (institute_id, _safe_uuid(item_id)),
+    ) or {}
+    if not data.get("found"):
+        raise HTTPException(status_code=404, detail="Achievement not found")
+    return {"success": True, "data": data}
+
+
+@router.post("/achievements")
+async def upsert_cms_achievement_full(
+    payload: Dict[str, Any],
+    request: Request,
+    background_tasks: BackgroundTasks,
+    user: dict = Depends(get_current_user),
+    institute_id: str = Depends(require_institute_id),
+):
+    wf = str(payload.get("workflow_status") or "draft").strip().lower()
+    perm = "can_approve_content" if wf in ("approved", "published") else "can_create_content"
+    await _require_cms_permission(user, institute_id, perm, request)
+
+    clean = dict(payload)
+    if isinstance(clean.get("body_md"), str):
+        clean["body_md"] = _sanitize_html(clean["body_md"])
+    if isinstance(clean.get("principal_message"), str):
+        clean["principal_message"] = _sanitize_html(clean["principal_message"])
+
+    data = await call_sp(
+        "fn_cms_upsert_achievement_full",
+        "%s::UUID, %s::UUID, %s::JSONB",
+        (institute_id, _safe_uuid(user.get("id")), json.dumps(clean)),
+    )
+    invalidate_domain_cache()
+    await invalidate_seo_ssr_cache()
+    item = (data or {}).get("item") or {}
+    if item.get("workflow_status") == "published" and item.get("slug"):
+        background_tasks.add_task(ping_indexnow_for_institute, institute_id, None, f"news-events/achievements/{item['slug']}")
+    return {"success": True, "data": data}
+
+
+@router.post("/achievements/{item_id}/duplicate")
+async def duplicate_cms_achievement(
+    item_id: str,
+    request: Request,
+    user: dict = Depends(get_current_user),
+    institute_id: str = Depends(require_institute_id),
+):
+    await _require_cms_permission(user, institute_id, "can_create_content", request)
+    data = await call_sp(
+        "fn_cms_duplicate_achievement",
+        "%s::UUID, %s::UUID, %s::UUID",
+        (institute_id, _safe_uuid(item_id), _safe_uuid(user.get("id"))),
+    ) or {}
+    if not data.get("found"):
+        raise HTTPException(status_code=404, detail="Achievement not found")
+    return {"success": True, "data": data}
+
+
+@router.delete("/achievements/{item_id}")
+async def delete_cms_achievement(
+    item_id: str,
+    request: Request,
+    user: dict = Depends(get_current_user),
+    institute_id: str = Depends(require_institute_id),
+):
+    await _require_cms_permission(user, institute_id, "can_approve_content", request)
+    await call_sp(
+        "fn_cms_delete_content",
+        "%s::UUID, %s, %s::UUID",
+        (institute_id, "achievement", _safe_uuid(item_id)),
+    )
+    invalidate_domain_cache()
+    await invalidate_seo_ssr_cache()
+    return {"success": True}
+
+
+@router.get("/achievement-categories")
+async def list_cms_achievement_categories(
+    user: dict = Depends(get_current_user),
+    institute_id: str = Depends(require_institute_id),
+):
+    _require_cms_role(user)
+    rows = await call_sp("fn_cms_list_achievement_categories", "%s::UUID", (institute_id,))
+    return {"success": True, "data": rows or []}
+
+
+@router.post("/achievement-categories")
+async def upsert_cms_achievement_category(
+    payload: Dict[str, Any],
+    request: Request,
+    user: dict = Depends(get_current_user),
+    institute_id: str = Depends(require_institute_id),
+):
+    await _require_cms_permission(user, institute_id, "can_create_content", request)
+    row = await call_sp(
+        "fn_cms_upsert_achievement_category",
+        "%s::UUID, %s::JSONB",
+        (institute_id, json.dumps(payload)),
+    )
+    invalidate_domain_cache()
+    return {"success": True, "data": row or {}}
+
+
+@router.delete("/achievement-categories/{cat_id}")
+async def delete_cms_achievement_category(
+    cat_id: str,
+    request: Request,
+    reassign_to: Optional[str] = Query(None),
+    user: dict = Depends(get_current_user),
+    institute_id: str = Depends(require_institute_id),
+):
+    await _require_cms_permission(user, institute_id, "can_approve_content", request)
+    res = await call_sp(
+        "fn_cms_delete_achievement_category",
+        "%s::UUID, %s::UUID, %s",
+        (institute_id, _safe_uuid(cat_id), reassign_to),
+    ) or {}
+    if not res.get("deleted"):
+        raise HTTPException(status_code=409 if res.get("in_use") else 404, detail=res.get("error") or "Unable to delete category")
+    invalidate_domain_cache()
+    return {"success": True, "data": res}
+
+
+@router.get("/achievement-levels")
+async def list_cms_achievement_levels(
+    user: dict = Depends(get_current_user),
+    institute_id: str = Depends(require_institute_id),
+):
+    _require_cms_role(user)
+    rows = await call_sp("fn_cms_list_achievement_levels", "%s::UUID", (institute_id,))
+    return {"success": True, "data": rows or []}
+
+
+@router.post("/achievement-levels")
+async def upsert_cms_achievement_level(
+    payload: Dict[str, Any],
+    request: Request,
+    user: dict = Depends(get_current_user),
+    institute_id: str = Depends(require_institute_id),
+):
+    await _require_cms_permission(user, institute_id, "can_create_content", request)
+    row = await call_sp(
+        "fn_cms_upsert_achievement_level",
+        "%s::UUID, %s::JSONB",
+        (institute_id, json.dumps(payload)),
+    )
+    invalidate_domain_cache()
+    return {"success": True, "data": row or {}}
+
+
+@router.delete("/achievement-levels/{level_id}")
+async def delete_cms_achievement_level(
+    level_id: str,
+    request: Request,
+    user: dict = Depends(get_current_user),
+    institute_id: str = Depends(require_institute_id),
+):
+    await _require_cms_permission(user, institute_id, "can_approve_content", request)
+    res = await call_sp("fn_cms_delete_achievement_level", "%s::UUID, %s::UUID", (institute_id, _safe_uuid(level_id)))
+    invalidate_domain_cache()
+    return {"success": True, "data": res or {}}
+
+
+@router.get("/achievement-gallery")
+async def list_cms_achievement_gallery(
+    achievement_id: Optional[str] = Query(None),
+    category: Optional[str] = Query(None),
+    academic_session: Optional[str] = Query(None),
+    user: dict = Depends(get_current_user),
+    institute_id: str = Depends(require_institute_id),
+):
+    _require_cms_role(user)
+    rows = await call_sp(
+        "fn_cms_list_achievement_gallery",
+        "%s::UUID, %s::UUID, %s, %s",
+        (institute_id, _safe_uuid(achievement_id), category, academic_session),
+    )
+    return {"success": True, "data": rows or []}
+
+
+@router.post("/achievement-gallery")
+async def upsert_cms_achievement_gallery_item(
+    payload: Dict[str, Any],
+    request: Request,
+    user: dict = Depends(get_current_user),
+    institute_id: str = Depends(require_institute_id),
+):
+    await _require_cms_permission(user, institute_id, "can_create_content", request)
+    row = await call_sp(
+        "fn_cms_upsert_achievement_gallery_item",
+        "%s::UUID, %s::JSONB",
+        (institute_id, json.dumps(payload)),
+    )
+    invalidate_domain_cache()
+    return {"success": True, "data": row or {}}
+
+
+@router.delete("/achievement-gallery/{media_id}")
+async def delete_cms_achievement_gallery_item(
+    media_id: str,
+    request: Request,
+    user: dict = Depends(get_current_user),
+    institute_id: str = Depends(require_institute_id),
+):
+    await _require_cms_permission(user, institute_id, "can_approve_content", request)
+    res = await call_sp(
+        "fn_cms_delete_achievement_gallery_item",
+        "%s::UUID, %s::UUID",
+        (institute_id, _safe_uuid(media_id)),
+    )
+    invalidate_domain_cache()
+    return {"success": True, "data": res or {}}
+
+
+@router.get("/students/search")
+async def search_cms_students(
+    search: Optional[str] = Query(None),
+    class_name: Optional[str] = Query(None),
+    user: dict = Depends(get_current_user),
+    institute_id: str = Depends(require_institute_id),
+):
+    _require_cms_role(user)
+    rows = await call_sp(
+        "fn_cms_search_students",
+        "%s::UUID, %s, %s",
+        (institute_id, search, class_name),
+    )
+    return {"success": True, "data": rows or []}
+
+
+@router.get("/news-events/settings")
+async def get_cms_news_events_settings(
+    user: dict = Depends(get_current_user),
+    institute_id: str = Depends(require_institute_id),
+):
+    _require_cms_role(user)
+    data = await call_sp("fn_cms_get_news_events_settings", "%s::UUID", (institute_id,))
+    return {"success": True, "data": data or {}}
+
+
+@router.put("/news-events/settings")
+async def save_cms_news_events_settings(
+    payload: Dict[str, Any],
+    request: Request,
+    user: dict = Depends(get_current_user),
+    institute_id: str = Depends(require_institute_id),
+):
+    await _require_cms_permission(user, institute_id, "can_manage_settings", request)
+    data = await call_sp(
+        "fn_cms_save_news_events_settings",
+        "%s::UUID, %s::UUID, %s::JSONB",
+        (institute_id, _safe_uuid(user.get("id")), json.dumps(payload)),
+    )
+    invalidate_domain_cache()
+    await invalidate_seo_ssr_cache()
+    return {"success": True, "data": data or {}}
+
+
+@router.get("/birthdays/manage")
+async def get_cms_birthdays_manage(
+    user: dict = Depends(get_current_user),
+    institute_id: str = Depends(require_institute_id),
+):
+    _require_cms_role(user)
+    data = await call_sp(
+        "fn_cms_manage_birthday_items",
+        "%s::UUID, %s, %s::JSONB",
+        (institute_id, "list", "{}"),
+    )
+    return {"success": True, "data": data or {}}
+
+
+@router.post("/birthdays/manage")
+async def action_cms_birthdays_manage(
+    payload: Dict[str, Any],
+    request: Request,
+    user: dict = Depends(get_current_user),
+    institute_id: str = Depends(require_institute_id),
+):
+    await _require_cms_permission(user, institute_id, "can_create_content", request)
+    action = str(payload.get("action") or "list").strip()
+    data = await call_sp(
+        "fn_cms_manage_birthday_items",
+        "%s::UUID, %s, %s::JSONB",
+        (institute_id, action, json.dumps(payload)),
+    )
+    invalidate_domain_cache()
+    return {"success": True, "data": data or {}}

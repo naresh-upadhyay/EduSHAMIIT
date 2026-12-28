@@ -76,6 +76,10 @@ class _AnnouncementsScreenState extends ConsumerState<AnnouncementsScreen> {
   DateTime? _formScheduledAt;
   DateTime? _formExpiresAt;
 
+  bool _formIsPublic = false;
+  String _formPublicCategory = 'Notices';
+  String _formAcademicSession = '2026-27';
+
   @override
   void initState() {
     super.initState();
@@ -239,6 +243,9 @@ class _AnnouncementsScreenState extends ConsumerState<AnnouncementsScreen> {
       _formStatus = "Draft";
       _formScheduledAt = null;
       _formExpiresAt = null;
+      _formIsPublic = false;
+      _formPublicCategory = 'Notices';
+      _formAcademicSession = '2026-27';
       _isCreatingOrEditing = true;
     });
   }
@@ -277,6 +284,12 @@ class _AnnouncementsScreenState extends ConsumerState<AnnouncementsScreen> {
       _formStatus = announcement['status'] ?? "Draft";
       _formScheduledAt = scheduled;
       _formExpiresAt = expires;
+      _formIsPublic = announcement['is_public'] == true ||
+          _formAudiences.any((a) => a.toLowerCase() == 'public');
+      _formPublicCategory =
+          (announcement['public_category'] ?? 'Notices').toString();
+      _formAcademicSession =
+          (announcement['academic_session'] ?? '2026-27').toString();
       _isCreatingOrEditing = true;
     });
   }
@@ -309,6 +322,9 @@ class _AnnouncementsScreenState extends ConsumerState<AnnouncementsScreen> {
       "institute_id": _formInstituteId,
       "priority": _formPriority,
       "status": _formStatus,
+      "is_public": _formIsPublic,
+      "public_category": _formPublicCategory,
+      "academic_session": _formAcademicSession,
       "scheduled_at": _formScheduledAt?.toUtc().toIso8601String(),
       "expires_at": _formExpiresAt?.toUtc().toIso8601String()
     };
@@ -785,13 +801,38 @@ class _AnnouncementsScreenState extends ConsumerState<AnnouncementsScreen> {
                                       crossAxisAlignment:
                                           CrossAxisAlignment.start,
                                       children: [
-                                        Text(
-                                          ann['title'] ?? "",
-                                          style: const TextStyle(
-                                              fontWeight: FontWeight.bold,
-                                              fontSize: 12),
-                                          maxLines: 1,
-                                          overflow: TextOverflow.ellipsis,
+                                        Row(
+                                          children: [
+                                            Flexible(
+                                              child: Text(
+                                                ann['title'] ?? "",
+                                                style: const TextStyle(
+                                                    fontWeight: FontWeight.bold,
+                                                    fontSize: 12),
+                                                maxLines: 1,
+                                                overflow: TextOverflow.ellipsis,
+                                              ),
+                                            ),
+                                            if (ann['is_public'] == true) ...[
+                                              const SizedBox(width: 6),
+                                              Container(
+                                                padding: const EdgeInsets.symmetric(
+                                                    horizontal: 6, vertical: 2),
+                                                decoration: BoxDecoration(
+                                                  color: const Color(0xFFDBEAFE),
+                                                  borderRadius: BorderRadius.circular(4),
+                                                ),
+                                                child: const Text(
+                                                  'PUBLIC WEBSITE',
+                                                  style: TextStyle(
+                                                    fontSize: 9,
+                                                    fontWeight: FontWeight.w800,
+                                                    color: Color(0xFF1D4ED8),
+                                                  ),
+                                                ),
+                                              ),
+                                            ],
+                                          ],
                                         ),
                                         const SizedBox(height: 4),
                                         Text(
@@ -1838,8 +1879,14 @@ class _AnnouncementsScreenState extends ConsumerState<AnnouncementsScreen> {
                             setState(() {
                               if (selected) {
                                 _formAudiences.add(roleName);
+                                if (roleName.toLowerCase() == 'public') {
+                                  _formIsPublic = true;
+                                }
                               } else {
                                 _formAudiences.remove(roleName);
+                                if (roleName.toLowerCase() == 'public') {
+                                  _formIsPublic = false;
+                                }
                               }
                             });
                           },
@@ -1944,6 +1991,106 @@ class _AnnouncementsScreenState extends ConsumerState<AnnouncementsScreen> {
                 ),
               ),
             ],
+          ),
+          const SizedBox(height: 16),
+          Container(
+            padding: const EdgeInsets.all(14),
+            decoration: BoxDecoration(
+              color: isDark ? const Color(0xFF0F172A) : const Color(0xFFF0F6FF),
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(
+                color: _formIsPublic
+                    ? theme.colorScheme.primary.withValues(alpha: 0.45)
+                    : (isDark ? Colors.white12 : const Color(0xFFDDE6F2)),
+              ),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Icon(Icons.public_rounded,
+                        size: 18, color: theme.colorScheme.primary),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'Publish to Public Website',
+                            style: TextStyle(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w700,
+                              color: isDark ? Colors.white : const Color(0xFF0F172A),
+                            ),
+                          ),
+                          const Text(
+                            'When enabled and status is Published, this announcement automatically appears on the public Announcements page.',
+                            style: TextStyle(fontSize: 11, color: Color(0xFF64748B)),
+                          ),
+                        ],
+                      ),
+                    ),
+                    Switch(
+                      value: _formIsPublic,
+                      onChanged: (v) {
+                        setState(() {
+                          _formIsPublic = v;
+                          if (v && !_formAudiences.any((a) => a.toLowerCase() == 'public')) {
+                            _formAudiences.add('public');
+                          } else if (!v) {
+                            _formAudiences.removeWhere((a) => a.toLowerCase() == 'public');
+                          }
+                        });
+                      },
+                    ),
+                  ],
+                ),
+                if (_formIsPublic) ...[
+                  const SizedBox(height: 12),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: CMSLookupDropdown(
+                          lookupKey: 'ANNOUNCEMENT_CATEGORY',
+                          label: 'Public Website Category',
+                          value: _formPublicCategory,
+                          extraFallbackOptions: const [
+                            SystemLookupOption(code: 'Circulars', label: 'Circulars'),
+                            SystemLookupOption(code: 'Notices', label: 'Notices'),
+                            SystemLookupOption(code: 'Academic Updates', label: 'Academic Updates'),
+                            SystemLookupOption(code: 'Examinations', label: 'Examinations'),
+                            SystemLookupOption(code: 'Holidays', label: 'Holidays'),
+                          ],
+                          onChanged: (v) {
+                            if (v != null && v.isNotEmpty) {
+                              setState(() => _formPublicCategory = v);
+                            }
+                          },
+                        ),
+                      ),
+                      const SizedBox(width: 14),
+                      Expanded(
+                        child: CMSLookupDropdown(
+                          lookupKey: 'ACADEMIC_YEAR',
+                          label: 'Academic Session',
+                          value: _formAcademicSession,
+                          extraFallbackOptions: const [
+                            SystemLookupOption(code: '2026-27', label: '2026-27'),
+                            SystemLookupOption(code: '2025-26', label: '2025-26'),
+                          ],
+                          onChanged: (v) {
+                            if (v != null && v.isNotEmpty) {
+                              setState(() => _formAcademicSession = v);
+                            }
+                          },
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ],
+            ),
           ),
           const SizedBox(height: 24),
           Row(

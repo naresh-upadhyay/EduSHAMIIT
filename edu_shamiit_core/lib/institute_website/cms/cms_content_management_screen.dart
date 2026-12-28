@@ -490,7 +490,7 @@ class _WebsiteCmsContentScreenState extends ConsumerState<WebsiteCmsContentScree
                     children: [
                       WebsiteMediaImage(
                         url: (it['image_url'] ?? it['cover_image_url'] ?? '').toString(),
-                        fallbackAsset: 'campus_front_banner.png',
+                        fallbackAsset: 'subpage_hero_campus.png',
                         width: 42,
                         height: 32,
                         borderRadius: BorderRadius.circular(6),

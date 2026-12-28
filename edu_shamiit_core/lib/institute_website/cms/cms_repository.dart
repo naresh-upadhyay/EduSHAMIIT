@@ -478,6 +478,176 @@ class WebsiteCmsRepository {
     final res = await _api.post('/v1/admin/website/settings/webhooks/test', {'url': url});
     return Map<String, dynamic>.from(res);
   }
+
+  // ─── News & Events CMS: Announcements, Categories, Achievements, Levels, Gallery, Settings ───
+  Future<List<Map<String, dynamic>>> listCmsAnnouncements({
+    String? category,
+    String? academicSession,
+    String? status,
+    String? priority,
+    String? search,
+  }) async {
+    final q = <String, dynamic>{};
+    if (category != null && category.isNotEmpty && category != 'all') q['category'] = category;
+    if (academicSession != null && academicSession.isNotEmpty && academicSession != 'all') q['academic_session'] = academicSession;
+    if (status != null && status.isNotEmpty && status != 'all') q['status'] = status;
+    if (priority != null && priority.isNotEmpty && priority != 'all') q['priority'] = priority;
+    if (search != null && search.trim().isNotEmpty) q['search'] = search.trim();
+    final res = await _api.get('/v1/admin/website/announcements', query: q, useCache: false);
+    return (res['data'] as List? ?? const []).whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList();
+  }
+
+  Future<Map<String, dynamic>> getCmsAnnouncementDetail(String id) async {
+    final res = await _api.get('/v1/admin/website/announcements/$id', useCache: false);
+    return (res['data'] as Map?)?.cast<String, dynamic>() ?? const {};
+  }
+
+  Future<Map<String, dynamic>> upsertCmsAnnouncementFull(Map<String, dynamic> payload) async {
+    final res = await _api.post('/v1/admin/website/announcements', payload);
+    return (res['data'] as Map?)?.cast<String, dynamic>() ?? const {};
+  }
+
+  Future<Map<String, dynamic>> duplicateCmsAnnouncement(String id) async {
+    final res = await _api.post('/v1/admin/website/announcements/$id/duplicate', {});
+    return (res['data'] as Map?)?.cast<String, dynamic>() ?? const {};
+  }
+
+  Future<void> deleteCmsAnnouncement(String id) async {
+    await _api.delete('/v1/admin/website/announcements/$id');
+  }
+
+  Future<List<Map<String, dynamic>>> listAnnouncementCategories() async {
+    final res = await _api.get('/v1/admin/website/announcement-categories', useCache: false);
+    return (res['data'] as List? ?? const []).whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList();
+  }
+
+  Future<Map<String, dynamic>> upsertAnnouncementCategory(Map<String, dynamic> payload) async {
+    final res = await _api.post('/v1/admin/website/announcement-categories', payload);
+    return (res['data'] as Map?)?.cast<String, dynamic>() ?? const {};
+  }
+
+  Future<void> deleteAnnouncementCategory(String id, {String? reassignTo}) async {
+    await _api.delete(
+      '/v1/admin/website/announcement-categories/$id${reassignTo != null && reassignTo.isNotEmpty ? '?reassign_to=${Uri.encodeComponent(reassignTo)}' : ''}',
+    );
+  }
+
+  Future<List<Map<String, dynamic>>> listCmsAchievements({
+    String? category,
+    String? level,
+    String? academicSession,
+    String? classGrade,
+    String? status,
+    String? search,
+  }) async {
+    final q = <String, dynamic>{};
+    if (category != null && category.isNotEmpty && category != 'all') q['category'] = category;
+    if (level != null && level.isNotEmpty && level != 'all') q['level'] = level;
+    if (academicSession != null && academicSession.isNotEmpty && academicSession != 'all') q['academic_session'] = academicSession;
+    if (classGrade != null && classGrade.isNotEmpty && classGrade != 'all') q['class_grade'] = classGrade;
+    if (status != null && status.isNotEmpty && status != 'all') q['status'] = status;
+    if (search != null && search.trim().isNotEmpty) q['search'] = search.trim();
+    final res = await _api.get('/v1/admin/website/achievements', query: q, useCache: false);
+    return (res['data'] as List? ?? const []).whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList();
+  }
+
+  Future<Map<String, dynamic>> getCmsAchievementDetail(String id) async {
+    final res = await _api.get('/v1/admin/website/achievements/$id', useCache: false);
+    return (res['data'] as Map?)?.cast<String, dynamic>() ?? const {};
+  }
+
+  Future<Map<String, dynamic>> upsertCmsAchievementFull(Map<String, dynamic> payload) async {
+    final res = await _api.post('/v1/admin/website/achievements', payload);
+    return (res['data'] as Map?)?.cast<String, dynamic>() ?? const {};
+  }
+
+  Future<Map<String, dynamic>> duplicateCmsAchievement(String id) async {
+    final res = await _api.post('/v1/admin/website/achievements/$id/duplicate', {});
+    return (res['data'] as Map?)?.cast<String, dynamic>() ?? const {};
+  }
+
+  Future<void> deleteCmsAchievement(String id) async {
+    await _api.delete('/v1/admin/website/achievements/$id');
+  }
+
+  Future<List<Map<String, dynamic>>> listAchievementCategories() async {
+    final res = await _api.get('/v1/admin/website/achievement-categories', useCache: false);
+    return (res['data'] as List? ?? const []).whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList();
+  }
+
+  Future<Map<String, dynamic>> upsertAchievementCategory(Map<String, dynamic> payload) async {
+    final res = await _api.post('/v1/admin/website/achievement-categories', payload);
+    return (res['data'] as Map?)?.cast<String, dynamic>() ?? const {};
+  }
+
+  Future<void> deleteAchievementCategory(String id, {String? reassignTo}) async {
+    await _api.delete(
+      '/v1/admin/website/achievement-categories/$id${reassignTo != null && reassignTo.isNotEmpty ? '?reassign_to=${Uri.encodeComponent(reassignTo)}' : ''}',
+    );
+  }
+
+  Future<List<Map<String, dynamic>>> listAchievementLevels() async {
+    final res = await _api.get('/v1/admin/website/achievement-levels', useCache: false);
+    return (res['data'] as List? ?? const []).whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList();
+  }
+
+  Future<Map<String, dynamic>> upsertAchievementLevel(Map<String, dynamic> payload) async {
+    final res = await _api.post('/v1/admin/website/achievement-levels', payload);
+    return (res['data'] as Map?)?.cast<String, dynamic>() ?? const {};
+  }
+
+  Future<void> deleteAchievementLevel(String id) async {
+    await _api.delete('/v1/admin/website/achievement-levels/$id');
+  }
+
+  Future<List<Map<String, dynamic>>> listAchievementGallery({
+    String? achievementId,
+    String? category,
+    String? academicSession,
+  }) async {
+    final q = <String, dynamic>{};
+    if (achievementId != null && achievementId.isNotEmpty) q['achievement_id'] = achievementId;
+    if (category != null && category.isNotEmpty && category != 'all') q['category'] = category;
+    if (academicSession != null && academicSession.isNotEmpty && academicSession != 'all') q['academic_session'] = academicSession;
+    final res = await _api.get('/v1/admin/website/achievement-gallery', query: q, useCache: false);
+    return (res['data'] as List? ?? const []).whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList();
+  }
+
+  Future<Map<String, dynamic>> upsertAchievementGalleryItem(Map<String, dynamic> payload) async {
+    final res = await _api.post('/v1/admin/website/achievement-gallery', payload);
+    return (res['data'] as Map?)?.cast<String, dynamic>() ?? const {};
+  }
+
+  Future<void> deleteAchievementGalleryItem(String id) async {
+    await _api.delete('/v1/admin/website/achievement-gallery/$id');
+  }
+
+  Future<List<Map<String, dynamic>>> searchStudents({String? search, String? className}) async {
+    final q = <String, dynamic>{};
+    if (search != null && search.trim().isNotEmpty) q['search'] = search.trim();
+    if (className != null && className.isNotEmpty && className != 'all') q['class_name'] = className;
+    final res = await _api.get('/v1/admin/website/students/search', query: q, useCache: false);
+    return (res['data'] as List? ?? const []).whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList();
+  }
+
+  Future<Map<String, dynamic>> getNewsEventsSettings() async {
+    final res = await _api.get('/v1/admin/website/news-events/settings', useCache: false);
+    return (res['data'] as Map?)?.cast<String, dynamic>() ?? const {};
+  }
+
+  Future<Map<String, dynamic>> saveNewsEventsSettings(Map<String, dynamic> payload) async {
+    final res = await _api.put('/v1/admin/website/news-events/settings', payload);
+    return (res['data'] as Map?)?.cast<String, dynamic>() ?? const {};
+  }
+
+  Future<Map<String, dynamic>> manageBirthdays({String action = 'list', Map<String, dynamic>? payload}) async {
+    if (action == 'list') {
+      final res = await _api.get('/v1/admin/website/birthdays/manage', useCache: false);
+      return (res['data'] as Map?)?.cast<String, dynamic>() ?? const {};
+    }
+    final res = await _api.post('/v1/admin/website/birthdays/manage', {'action': action, ...?payload});
+    return (res['data'] as Map?)?.cast<String, dynamic>() ?? const {};
+  }
 }
 
 final websiteCmsRepositoryProvider = Provider<WebsiteCmsRepository>((ref) => WebsiteCmsRepository());
