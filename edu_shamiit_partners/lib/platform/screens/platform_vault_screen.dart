@@ -449,21 +449,30 @@ class _PlatformVaultScreenState extends ConsumerState<PlatformVaultScreen> {
                           color: configured ? const Color(0xFF10B981) : cs.primary,
                         ),
                         const SizedBox(width: 8),
-                        Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Text('${prov['label'] ?? sName}', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700)),
-                            Text(
-                              configured
-                                  ? '$sName • Tenant Key Active'
-                                  : (inherited ? '$sName • Global Active (Override)' : '$sName • Configure Key'),
-                              style: GoogleFonts.jetBrainsMono(
-                                fontSize: 10,
-                                color: configured ? const Color(0xFF10B981) : cs.onSurface.withValues(alpha: 0.65),
+                        Flexible(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Text(
+                                '${prov['label'] ?? sName}',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
                               ),
-                            ),
-                          ],
+                              Text(
+                                configured
+                                    ? '$sName • Tenant Key Active'
+                                    : (inherited ? '$sName • Global Active (Override)' : '$sName • Configure Key'),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: GoogleFonts.jetBrainsMono(
+                                  fontSize: 10,
+                                  color: configured ? const Color(0xFF10B981) : cs.onSurface.withValues(alpha: 0.65),
+                                ),
+                              ),
+                            ],
+                          ),
                         ),
                       ],
                     ),

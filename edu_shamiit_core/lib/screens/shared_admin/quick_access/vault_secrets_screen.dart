@@ -307,13 +307,23 @@ class _VaultSecretsScreenState extends State<VaultSecretsScreen> {
               Expanded(
                 child: Text(
                   'AI Provider Credentials (Grok, Gemini, Groq, OpenAI, OpenRouter, Cloudflare)',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                   style: GoogleFonts.outfit(fontSize: 13.5, fontWeight: FontWeight.w700, color: textPrimary),
                 ),
               ),
-              Text(
-                'Click any provider to configure or rotate key',
-                style: GoogleFonts.dmSans(fontSize: 11, color: textSecondary),
-              ),
+              if (MediaQuery.of(context).size.width >= 768) ...[
+                const SizedBox(width: 8),
+                Flexible(
+                  flex: 0,
+                  child: Text(
+                    'Click any provider to configure or rotate key',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: GoogleFonts.dmSans(fontSize: 11, color: textSecondary),
+                  ),
+                ),
+              ],
             ],
           ),
           const SizedBox(height: 10),
@@ -355,22 +365,28 @@ class _VaultSecretsScreenState extends State<VaultSecretsScreen> {
                         color: configured ? const Color(0xFF10B981) : accentColor,
                       ),
                       const SizedBox(width: 6),
-                      Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Text(
-                            '${prov['label'] ?? sName}',
-                            style: GoogleFonts.dmSans(fontSize: 11.5, fontWeight: FontWeight.w700, color: textPrimary),
-                          ),
-                          Text(
-                            configured ? '$sName • Configured' : '$sName • Add Key',
-                            style: GoogleFonts.jetBrainsMono(
-                              fontSize: 9.5,
-                              color: configured ? const Color(0xFF10B981) : textSecondary,
+                      Flexible(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(
+                              '${prov['label'] ?? sName}',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: GoogleFonts.dmSans(fontSize: 11.5, fontWeight: FontWeight.w700, color: textPrimary),
                             ),
-                          ),
-                        ],
+                            Text(
+                              configured ? '$sName • Configured' : '$sName • Add Key',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: GoogleFonts.jetBrainsMono(
+                                fontSize: 9.5,
+                                color: configured ? const Color(0xFF10B981) : textSecondary,
+                              ),
+                            ),
+                          ],
+                        ),
                       ),
                     ],
                   ),
@@ -1349,98 +1365,108 @@ class _VaultSecretsScreenState extends State<VaultSecretsScreen> {
     final isWideScreen = MediaQuery.of(context).size.width >= 1200;
     final isMobile = MediaQuery.of(context).size.width < 768;
 
-    final mainLayout = Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        // Header Block
-        _buildHeader(isDark, textPrimary, textSecondary, accentColor, isMobile),
-        const SizedBox(height: 16),
-
-        // Metrics Row
-        _buildMetricsRow(
-            isDark,
-            cardBg,
-            borderColor,
-            textPrimary,
-            textSecondary,
-            totalSecrets,
-            activeSecrets,
-            activePct,
-            expiringSoon,
-            lastRotationAgo,
-            lastRotationStr,
-            isMobile),
-        const SizedBox(height: 14),
-
-        // AI Provider Quick-Setup Bar
-        _buildAiProvidersBanner(
-            isDark, cardBg, borderColor, textPrimary, textSecondary, accentColor),
-        const SizedBox(height: 14),
-
-        // Filter toolbar
-        _buildFilterToolbar(isDark, cardBg, borderColor, textPrimary,
-            textSecondary, textMuted, isMobile),
-        const SizedBox(height: 16),
-
-        // Main Pane Row
-        isMobile
-            ? SizedBox(
-                height: 480,
-                child: _selectedSecret != null
-                    ? _buildDetailPane(isDark, cardBg, borderColor, textPrimary,
-                        textSecondary, textMuted, accentColor)
-                    : _buildTablePane(
-                        isDark,
-                        cardBg,
-                        borderColor,
-                        textPrimary,
-                        textSecondary,
-                        textMuted,
-                        accentColor,
-                        paginatedSecrets,
-                        filteredSecrets.length,
-                        startIndex,
-                        endIndex,
-                        displayPage,
-                        maxPage),
-              )
-            : Expanded(
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    // Left Table Pane
-                    Expanded(
-                      flex: isWideScreen && _selectedSecret != null ? 7 : 10,
-                      child: _buildTablePane(
-                          isDark,
-                          cardBg,
-                          borderColor,
-                          textPrimary,
-                          textSecondary,
-                          textMuted,
-                          accentColor,
-                          paginatedSecrets,
-                          filteredSecrets.length,
-                          startIndex,
-                          endIndex,
-                          displayPage,
-                          maxPage),
-                    ),
-
-                    // Right Detail Pane
-                    if (_selectedSecret != null) ...[
-                      const SizedBox(width: 24),
-                      Expanded(
-                        flex: isWideScreen ? 3 : 4,
-                        child: _buildDetailPane(isDark, cardBg, borderColor,
-                            textPrimary, textSecondary, textMuted, accentColor),
-                      ),
-                    ],
-                  ],
+    Widget buildBodyContent(bool useScrollableLayout) {
+      final Widget mainPane = isMobile
+          ? SizedBox(
+              height: 480,
+              child: _selectedSecret != null
+                  ? _buildDetailPane(isDark, cardBg, borderColor, textPrimary,
+                      textSecondary, textMuted, accentColor)
+                  : _buildTablePane(
+                      isDark,
+                      cardBg,
+                      borderColor,
+                      textPrimary,
+                      textSecondary,
+                      textMuted,
+                      accentColor,
+                      paginatedSecrets,
+                      filteredSecrets.length,
+                      startIndex,
+                      endIndex,
+                      displayPage,
+                      maxPage),
+            )
+          : Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                // Left Table Pane
+                Expanded(
+                  flex: isWideScreen && _selectedSecret != null ? 7 : 10,
+                  child: _buildTablePane(
+                      isDark,
+                      cardBg,
+                      borderColor,
+                      textPrimary,
+                      textSecondary,
+                      textMuted,
+                      accentColor,
+                      paginatedSecrets,
+                      filteredSecrets.length,
+                      startIndex,
+                      endIndex,
+                      displayPage,
+                      maxPage),
                 ),
-              ),
-      ],
-    );
+
+                // Right Detail Pane
+                if (_selectedSecret != null) ...[
+                  const SizedBox(width: 24),
+                  Expanded(
+                    flex: isWideScreen ? 3 : 4,
+                    child: _buildDetailPane(isDark, cardBg, borderColor,
+                        textPrimary, textSecondary, textMuted, accentColor),
+                  ),
+                ],
+              ],
+            );
+
+      final mainLayout = Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          // Header Block
+          _buildHeader(
+              isDark, textPrimary, textSecondary, accentColor, isMobile),
+          const SizedBox(height: 16),
+
+          // Metrics Row
+          _buildMetricsRow(
+              isDark,
+              cardBg,
+              borderColor,
+              textPrimary,
+              textSecondary,
+              totalSecrets,
+              activeSecrets,
+              activePct,
+              expiringSoon,
+              lastRotationAgo,
+              lastRotationStr,
+              isMobile),
+          const SizedBox(height: 14),
+
+          // AI Provider Quick-Setup Bar
+          _buildAiProvidersBanner(isDark, cardBg, borderColor, textPrimary,
+              textSecondary, accentColor),
+          const SizedBox(height: 14),
+
+          // Filter toolbar
+          _buildFilterToolbar(isDark, cardBg, borderColor, textPrimary,
+              textSecondary, textMuted, isMobile),
+          const SizedBox(height: 16),
+
+          // Main Pane Row
+          if (useScrollableLayout)
+            isMobile ? mainPane : SizedBox(height: 460, child: mainPane)
+          else
+            Expanded(child: mainPane),
+        ],
+      );
+
+      return useScrollableLayout
+          ? SingleChildScrollView(child: mainLayout)
+          : mainLayout;
+    }
 
     return Theme(
       data: isDark ? ThemeData.dark() : ThemeData.light(),
@@ -1450,11 +1476,15 @@ class _VaultSecretsScreenState extends State<VaultSecretsScreen> {
             ? Center(
                 child: CircularProgressIndicator(
                     color: Theme.of(context).colorScheme.primary))
-            : Padding(
-                padding: EdgeInsets.all(isMobile ? 12.0 : 24.0),
-                child: isMobile
-                    ? SingleChildScrollView(child: mainLayout)
-                    : mainLayout,
+            : LayoutBuilder(
+                builder: (context, constraints) {
+                  final bool useScrollableLayout =
+                      isMobile || constraints.maxHeight < 760;
+                  return Padding(
+                    padding: EdgeInsets.all(isMobile ? 12.0 : 24.0),
+                    child: buildBodyContent(useScrollableLayout),
+                  );
+                },
               ),
       ),
     );
