@@ -311,7 +311,7 @@ class _PlatformCalendarScreenState extends ConsumerState<PlatformCalendarScreen>
                                   columns: [
                                     DataColumn(label: const Text('Event'), onSort: (_, asc) => _onSort('title', asc)),
                                     DataColumn(label: const Text('Category'), onSort: (_, asc) => _onSort('event_type', asc)),
-                                    DataColumn(label: const Text('Start (UTC)'), onSort: (_, asc) => _onSort('start_at', asc)),
+                                    DataColumn(label: Text('Start (${DateFormatter.utcOffsetLabel})'), onSort: (_, asc) => _onSort('start_at', asc)),
                                     DataColumn(label: const Text('Location / Scope'), onSort: (_, asc) => _onSort('institute_name', asc)),
                                     DataColumn(label: const Text('Status'), onSort: (_, asc) => _onSort('status', asc)),
                                     const DataColumn(label: Text('Actions')),
@@ -327,7 +327,7 @@ class _PlatformCalendarScreenState extends ConsumerState<PlatformCalendarScreen>
                                       ],
                                     )),
                                     DataCell(Text('${ev['event_type']}')),
-                                    DataCell(Text('${ev['start_at']}'.replaceFirst('T', ' ').substring(0, ('${ev['start_at']}'.length).clamp(0, 16)), style: GoogleFonts.jetBrainsMono(fontSize: 11.5))),
+                                    DataCell(Text(DateFormatter.formatDateTime(ev['start_at']), style: GoogleFonts.jetBrainsMono(fontSize: 11.5))),
                                     DataCell(Text('${ev['institute_name'] ?? ev['location'] ?? 'Platform'}')),
                                     DataCell(PlatformStatusBadge('${ev['status'] ?? 'scheduled'}')),
                                     DataCell(Row(

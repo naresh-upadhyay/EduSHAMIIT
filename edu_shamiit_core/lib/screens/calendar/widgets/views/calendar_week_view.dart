@@ -128,7 +128,7 @@ class _CalendarWeekViewWidgetState extends ConsumerState<CalendarWeekViewWidget>
                     width: timeColWidth,
                     child: Center(
                       child: Text(
-                        isMobile ? '' : 'GMT+5:30',
+                        isMobile ? '' : DateFormatter.utcOffsetLabel,
                         style: TextStyle(
                             fontSize: (10 * ts).roundToDouble(),
                             fontWeight: FontWeight.bold,
@@ -137,9 +137,10 @@ class _CalendarWeekViewWidgetState extends ConsumerState<CalendarWeekViewWidget>
                     ),
                   ),
                   ...weekDays.map((day) {
-                    final isToday = day.year == DateTime.now().year &&
-                        day.month == DateTime.now().month &&
-                        day.day == DateTime.now().day;
+                    final configNow = DateFormatter.wallNowInConfig();
+                    final isToday = day.year == configNow.year &&
+                        day.month == configNow.month &&
+                        day.day == configNow.day;
                     final isSelectedDay = day.year == selectedDate.year &&
                         day.month == selectedDate.month &&
                         day.day == selectedDate.day;
@@ -270,9 +271,9 @@ class _CalendarWeekViewWidgetState extends ConsumerState<CalendarWeekViewWidget>
                               final timeBadge = e.isAllDay
                                   ? 'All Day'
                                   : (isStart
-                                      ? DateFormatter.formatTime(e.startTime)
+                                      ? DateFormatter.formatWallTime(e.startTime)
                                       : (isEnd
-                                          ? 'ends ${DateFormatter.formatTime(e.endTime)}'
+                                          ? 'ends ${DateFormatter.formatWallTime(e.endTime)}'
                                           : 'all day'));
 
                               return InkWell(
@@ -339,32 +340,32 @@ class _CalendarWeekViewWidgetState extends ConsumerState<CalendarWeekViewWidget>
                       // Hour Grid Background Lines
                       Column(
                         children: List.generate(24, (hour) {
-                          final displayHour = hour == 0
-                              ? '12:00 AM'
-                              : hour < 12
-                                  ? '${hour.toString().padLeft(2, '0')}:00 AM'
-                                  : hour == 12
-                                      ? '12:00 PM'
-                                      : '${(hour - 12).toString().padLeft(2, '0')}:00 PM';
+                          final displayHour =
+                              DateFormatter.formatHourAxisLabel(hour);
 
                           return SizedBox(
                             height: 60.0,
                             child: Row(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
                               children: [
                                 SizedBox(
                                   width: timeColWidth,
-                                  child: Padding(
-                                    padding:
-                                        const EdgeInsets.only(right: 8, top: 4),
-                                    child: Text(
-                                      displayHour,
-                                      textAlign: TextAlign.right,
-                                      style: TextStyle(
-                                        fontSize: (10 * ts).roundToDouble(),
-                                        fontWeight: FontWeight.w600,
-                                        color: isDark
-                                            ? const Color(0xFFCBD5E1)
-                                            : const Color(0xFF94A3B8),
+                                  child: Align(
+                                    alignment: Alignment.topRight,
+                                    child: Padding(
+                                      padding: const EdgeInsets.only(
+                                          right: 8, top: 2),
+                                      child: Text(
+                                        displayHour,
+                                        textAlign: TextAlign.right,
+                                        style: TextStyle(
+                                          fontSize: (10 * ts).roundToDouble(),
+                                          fontWeight: FontWeight.w600,
+                                          height: 1.0,
+                                          color: isDark
+                                              ? const Color(0xFFCBD5E1)
+                                              : const Color(0xFF94A3B8),
+                                        ),
                                       ),
                                     ),
                                   ),
@@ -470,12 +471,14 @@ class _CalendarWeekViewWidgetState extends ConsumerState<CalendarWeekViewWidget>
 
   Widget _buildCurrentTimeIndicator(
       BuildContext context, List<DateTime> weekDays) {
-    final now = DateTime.now();
+    final now = DateFormatter.wallNowInConfig();
     final todayIndex = weekDays.indexWhere(
         (d) => d.year == now.year && d.month == now.month && d.day == now.day);
 
     if (todayIndex == -1) return const SizedBox.shrink();
 
+    final isMobile = MediaQuery.of(context).size.width < 600;
+    final double timeColWidth = isMobile ? 48.0 : 70.0;
     final minutesFromMidnight = now.hour * 60 + now.minute;
     final topPosition = (minutesFromMidnight / 60.0) * 60.0;
 
@@ -486,7 +489,7 @@ class _CalendarWeekViewWidgetState extends ConsumerState<CalendarWeekViewWidget>
       child: Row(
         children: [
           Container(
-            width: 70,
+            width: timeColWidth,
             alignment: Alignment.centerRight,
             padding: const EdgeInsets.only(right: 6),
             child: Container(
@@ -496,7 +499,7 @@ class _CalendarWeekViewWidgetState extends ConsumerState<CalendarWeekViewWidget>
                 borderRadius: BorderRadius.circular(4),
               ),
               child: Text(
-                DateFormatter.formatTime(now),
+                DateFormatter.formatWallTime(now),
                 style: const TextStyle(
                     fontSize: 9,
                     fontWeight: FontWeight.bold,
@@ -505,24 +508,29 @@ class _CalendarWeekViewWidgetState extends ConsumerState<CalendarWeekViewWidget>
             ),
           ),
           Expanded(
-            child: Stack(
-              children: [
-                const Divider(
-                    color: Color(0xFFEF4444), height: 1, thickness: 2),
-                Positioned(
-                  left: (todayIndex *
-                      (MediaQuery.of(context).size.width - 70) /
-                      7),
-                  child: Container(
-                    width: 10,
-                    height: 10,
-                    decoration: const BoxDecoration(
-                      color: Color(0xFFEF4444),
-                      shape: BoxShape.circle,
+            child: LayoutBuilder(
+              builder: (context, constraints) {
+                final colWidth = constraints.maxWidth / weekDays.length;
+                return Stack(
+                  clipBehavior: Clip.none,
+                  children: [
+                    const Divider(
+                        color: Color(0xFFEF4444), height: 1, thickness: 2),
+                    Positioned(
+                      left: (todayIndex * colWidth).clamp(0.0, constraints.maxWidth - 10),
+                      top: -4.5,
+                      child: Container(
+                        width: 10,
+                        height: 10,
+                        decoration: const BoxDecoration(
+                          color: Color(0xFFEF4444),
+                          shape: BoxShape.circle,
+                        ),
+                      ),
                     ),
-                  ),
-                ),
-              ],
+                  ],
+                );
+              },
             ),
           ),
         ],
@@ -534,7 +542,7 @@ class _CalendarWeekViewWidgetState extends ConsumerState<CalendarWeekViewWidget>
       double height, int totalLanes, String? currentUserId) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final timeSpan =
-        '${DateFormatter.formatTime(event.startTime)} – ${DateFormatter.formatTime(event.endTime)}';
+        '${DateFormatter.formatWallTime(event.startTime)} – ${DateFormatter.formatWallTime(event.endTime)}';
 
     // Google Calendar Solid Opaque Card Fills
     final cardBg = isDark
@@ -607,7 +615,7 @@ class _CalendarWeekViewWidgetState extends ConsumerState<CalendarWeekViewWidget>
                           children: [
                             Expanded(
                               child: Text(
-                                '${DateFormatter.formatTime(event.startTime)} ${event.title}',
+                                '${DateFormatter.formatWallTime(event.startTime)} ${event.title}',
                                 style: TextStyle(
                                   fontSize: totalLanes > 2 ? 8.5 : 9.5,
                                   fontWeight: FontWeight.w800,

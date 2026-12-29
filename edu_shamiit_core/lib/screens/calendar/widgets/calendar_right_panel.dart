@@ -211,7 +211,7 @@ class CalendarRightPanelWidget extends ConsumerWidget {
                 cellDate.month == selectedDate.month &&
                 cellDate.day == selectedDate.day;
 
-            final now = DateTime.now();
+            final now = DateFormatter.wallNowInConfig();
             final isToday = cellDate.year == now.year &&
                 cellDate.month == now.month &&
                 cellDate.day == now.day;
@@ -548,7 +548,7 @@ class CalendarRightPanelWidget extends ConsumerWidget {
     final currentUser = ApiService.isPlatformMode ? ApiService.platformUser : ref.watch(authProvider).userData;
     final currentUserId = currentUser?['id']?.toString();
 
-    final now = DateTime.now();
+    final now = DateFormatter.wallNowInConfig();
     // Filter REAL assigned items from active visible dataset that are IN THE FUTURE from current time
     final dataset =
         state.schedules.isNotEmpty ? state.schedules : state.rawSchedules;
@@ -729,7 +729,7 @@ class CalendarRightPanelWidget extends ConsumerWidget {
                               ),
                               const SizedBox(height: 2),
                               Text(
-                                'Due ${DateFormatter.formatCustom(item.startTime, 'E')}, ${DateFormatter.formatTime(item.startTime)}',
+                                'Due ${DateFormatter.formatWallCustom(item.startTime, 'E')}, ${DateFormatter.formatWallTime(item.startTime)}',
                                 style: TextStyle(
                                   fontSize: 11,
                                   fontWeight: FontWeight.w600,
@@ -761,7 +761,7 @@ class CalendarRightPanelWidget extends ConsumerWidget {
     final isDark = theme.brightness == Brightness.dark;
     final primaryColor = theme.primaryColor;
 
-    final now = DateTime.now();
+    final now = DateFormatter.wallNowInConfig();
     // Filter REAL schedules with reminders or type Reminder from active visible dataset that are IN THE FUTURE from current time
     final dataset =
         state.schedules.isNotEmpty ? state.schedules : state.rawSchedules;
@@ -906,7 +906,7 @@ class CalendarRightPanelWidget extends ConsumerWidget {
                               ),
                               const SizedBox(height: 2),
                               Text(
-                                '${DateFormatter.formatCustom(s.startTime, 'E')}, ${DateFormatter.formatTime(s.startTime)}',
+                                '${DateFormatter.formatWallCustom(s.startTime, 'E')}, ${DateFormatter.formatWallTime(s.startTime)}',
                                 style: TextStyle(
                                   fontSize: 11,
                                   fontWeight: FontWeight.w600,

@@ -1259,8 +1259,16 @@ async def get_schedules(
     # Also fetch recurring schedules and expand virtual instances across the window
     if start_date and end_date:
         try:
-            req_start = datetime.fromisoformat(start_date.replace("Z", "+00:00")).replace(tzinfo=None)
-            req_end = datetime.fromisoformat(end_date.replace("Z", "+00:00")).replace(tzinfo=None)
+            def _to_utc_aware(dt_raw: str) -> datetime:
+                dt_obj = datetime.fromisoformat(dt_raw.replace("Z", "+00:00"))
+                if dt_obj.tzinfo is None:
+                    return dt_obj.replace(tzinfo=ZoneInfo("UTC"))
+                return dt_obj.astimezone(ZoneInfo("UTC"))
+
+            req_start_utc = _to_utc_aware(norm_start_date or start_date)
+            req_end_utc = _to_utc_aware(norm_end_date or end_date)
+            req_start = req_start_utc.replace(tzinfo=None)
+            req_end = req_end_utc.replace(tzinfo=None)
 
             rec_conds = [
                 "s.institute_id = %s",
@@ -1468,39 +1476,51 @@ async def get_schedules(
                         except Exception:
                             rec_limit = None
 
-                # Generate occurrences from original start date
-                cur_day = orig_start.date()
-                end_projection_day = req_end.date()
+                # Generate occurrences from original local start date using IANA ZoneInfo
+                tz_str = rec.get("timezone") or "Asia/Kolkata"
+                try:
+                    local_tz = ZoneInfo(tz_str)
+                except Exception:
+                    local_tz = ZoneInfo("Asia/Kolkata")
+
+                orig_start_utc = (
+                    orig_start.astimezone(ZoneInfo("UTC"))
+                    if getattr(orig_start, "tzinfo", None) is not None
+                    else orig_start.replace(tzinfo=ZoneInfo("UTC"))
+                )
+                orig_local_dt = orig_start_utc.astimezone(local_tz)
+                orig_local_date = orig_local_dt.date()
+                orig_local_time = orig_local_dt.time()
+
+                cur_day = orig_local_date
+                end_projection_day = req_end_utc.astimezone(local_tz).date() + timedelta(days=1)
                 occurrence_idx = 0
 
                 # Count prior occurrences if after_count is used
                 if end_type == "after_count":
-                    count_day = orig_start.date()
+                    count_day = orig_local_date
                     while count_day < cur_day:
                         if freq == "daily":
-                            diff_days = (count_day - orig_start.date()).days
+                            diff_days = (count_day - orig_local_date).days
                             if diff_days >= 0 and diff_days % interval == 0:
                                 occurrence_idx += 1
                         elif freq == "weekly":
-                            diff_weeks = (count_day - orig_start.date()).days // 7
+                            diff_weeks = (count_day - orig_local_date).days // 7
                             if diff_weeks >= 0 and diff_weeks % interval == 0:
                                 if days_of_week:
                                     wk_days = [_get_wk_day(d) for d in days_of_week]
                                     if count_day.weekday() in wk_days:
                                         occurrence_idx += 1
-                                elif count_day.weekday() == orig_start.weekday():
+                                elif count_day.weekday() == orig_local_date.weekday():
                                     occurrence_idx += 1
-                        elif freq == "monthly" and count_day.day == orig_start.day:
-                            diff_months = (count_day.year - orig_start.year) * 12 + (count_day.month - orig_start.month)
+                        elif freq == "monthly" and count_day.day == orig_local_date.day:
+                            diff_months = (count_day.year - orig_local_date.year) * 12 + (count_day.month - orig_local_date.month)
                             if diff_months >= 0 and diff_months % interval == 0:
                                 occurrence_idx += 1
                         count_day += timedelta(days=1)
 
                 while cur_day <= end_projection_day:
-                    tz_str = rec.get("timezone") or "Asia/Kolkata"
-                    tz_offset = timedelta(hours=5, minutes=30) if ("Kolkata" in tz_str or "IST" in tz_str or "5:30" in tz_str) else timedelta(0)
-                    orig_local_date = (orig_start + tz_offset).date()
-                    inst_local_dt = datetime.combine(cur_day, orig_start.time()) + tz_offset
+                    inst_local_dt = datetime.combine(cur_day, orig_local_time, tzinfo=local_tz)
                     inst_local_date = inst_local_dt.date()
                     inst_local_str = inst_local_date.strftime("%Y-%m-%d")
 
@@ -1560,10 +1580,7 @@ async def get_schedules(
 
                     if matches_rule and not is_excluded:
 
-                        orig_tz = getattr(orig_start, "tzinfo", None)
-                        inst_start = datetime.combine(cur_day, orig_start.time())
-                        if orig_tz is not None:
-                            inst_start = inst_start.replace(tzinfo=orig_tz)
+                        inst_start = inst_local_dt.astimezone(ZoneInfo("UTC"))
                         inst_end = inst_start + duration
 
                         # Check if parent or standalone override for this date is already present in rows
@@ -1579,15 +1596,15 @@ async def get_schedules(
                                 or (
                                     r.get("recurrence_exception_type") == "override"
                                     and (
-                                        (isinstance(r.get("start_time"), datetime) and (r["start_time"].astimezone(ZoneInfo(rec.get("timezone") or "Asia/Kolkata")).date().isoformat() if r["start_time"].tzinfo else r["start_time"].date().isoformat()) == inst_local_str)
+                                        (isinstance(r.get("start_time"), datetime) and (r["start_time"].astimezone(local_tz).date().isoformat() if r["start_time"].tzinfo else r["start_time"].date().isoformat()) == inst_local_str)
                                         or (isinstance(r.get("start_time"), str) and str(r["start_time"])[:10] == inst_local_str)
                                     )
                                 )
                             )
                             for r in rows
                         )
-                        inst_start_naive = inst_local_dt.replace(tzinfo=None) if getattr(inst_local_dt, "tzinfo", None) else inst_local_dt
-                        if not already_present and inst_start_naive >= req_start and inst_start_naive <= req_end:
+                        inst_start_utc_naive = inst_start.replace(tzinfo=None)
+                        if not already_present and inst_start_utc_naive >= req_start and inst_start_utc_naive <= req_end:
                             inst_dict = dict(rec)
                             inst_dict["id"] = f"{rec['id']}_inst_{inst_local_str}"
                             inst_dict["start_time"] = inst_start

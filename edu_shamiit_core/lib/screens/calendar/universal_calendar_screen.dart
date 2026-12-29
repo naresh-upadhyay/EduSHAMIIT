@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:edu_shamiit_core/utils/responsive.dart';
 import '../../../services/api_service.dart';
+import '../../../utils/date_formatter.dart';
 import 'models/calendar_models.dart';
 import 'providers/calendar_provider.dart';
 import 'widgets/calendar_header.dart';
@@ -279,7 +280,7 @@ class _UniversalCalendarScreenState extends ConsumerState<UniversalCalendarScree
             onScopeSelected: (scope) async {
               final instanceDate = schedule.id.contains('_inst_')
                   ? schedule.id.split('_inst_')[1]
-                  : schedule.startTime.toLocal().toIso8601String().split('T')[0];
+                  : DateFormatter.formatIsoDate(schedule.startTime);
               await notifier.deleteSchedule(
                 schedule.id,
                 recurrenceScope: scope,
@@ -352,6 +353,7 @@ class _UniversalCalendarScreenState extends ConsumerState<UniversalCalendarScree
               'schedule_type': type,
               'start_time': start.toIso8601String(),
               'end_time': end.toIso8601String(),
+              'timezone': DateFormatter.canonicalTimezone,
               'category': 'General',
               'color': primaryHex,
             };

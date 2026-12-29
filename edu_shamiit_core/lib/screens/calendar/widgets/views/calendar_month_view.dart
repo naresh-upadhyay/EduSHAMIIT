@@ -82,10 +82,11 @@ class CalendarMonthView extends StatelessWidget {
               final isValidDay = dayNum > 0 && dayNum <= daysInMonth;
               final cellDate = isValidDay ? DateTime(selectedDate.year, selectedDate.month, dayNum) : null;
 
+              final configNow = DateFormatter.wallNowInConfig();
               final isToday = cellDate != null &&
-                  cellDate.year == DateTime.now().year &&
-                  cellDate.month == DateTime.now().month &&
-                  cellDate.day == DateTime.now().day;
+                  cellDate.year == configNow.year &&
+                  cellDate.month == configNow.month &&
+                  cellDate.day == configNow.day;
 
               final dayEvents = cellDate != null
                   ? schedules.where((s) => isEventOnDay(s, cellDate)).toList()
@@ -172,7 +173,7 @@ class CalendarMonthView extends StatelessWidget {
                                     ),
                                   ),
                                   child: Text(
-                                    '${DateFormatter.formatTime(event.startTime)} ${event.title}',
+                                    '${DateFormatter.formatWallTime(event.startTime)} ${event.title}',
                                     style: TextStyle(
                                       fontSize: (10 * ts).roundToDouble(),
                                       fontWeight: FontWeight.w700,

@@ -376,7 +376,7 @@ class _CreateEditScheduleDialogState extends State<CreateEditScheduleDialog>
       case 'UTC':
         return Duration.zero;
       default:
-        return const Duration(hours: 5, minutes: 30);
+        return DateFormatter.parseTimezoneOffset(tz);
     }
   }
 
@@ -418,7 +418,7 @@ class _CreateEditScheduleDialogState extends State<CreateEditScheduleDialog>
     _fetchTransportRoutes();
     _fetchCalendars();
 
-    final now = widget.defaultDateTime ?? DateTime.now();
+    final now = widget.defaultDateTime ?? DateFormatter.wallNowInConfig();
     final defaultHour = widget.defaultHour ?? 10;
 
     _titleController.text = init?.title ?? '';
@@ -447,7 +447,7 @@ class _CreateEditScheduleDialogState extends State<CreateEditScheduleDialog>
     }
 
     _isAllDay = init?.isAllDay ?? false;
-    _timezone = init?.timezone ?? 'Asia/Kolkata';
+    _timezone = init?.timezone ?? DateFormatter.canonicalTimezone;
 
     if (init != null) {
       if (init.id.contains('_inst_')) {
@@ -457,7 +457,7 @@ class _CreateEditScheduleDialogState extends State<CreateEditScheduleDialog>
         }
       } else {
         _originalInstanceDate =
-            DateFormat('yyyy-MM-dd').format(init.startTime.toLocal());
+            DateFormat('yyyy-MM-dd').format(init.startTime);
       }
 
       final utcStart = init.startTimeUtc ?? init.startTime.toUtc();
@@ -2018,7 +2018,7 @@ class _CreateEditScheduleDialogState extends State<CreateEditScheduleDialog>
             }
             final effectiveTimezone = timezonesMap.containsKey(_timezone)
                 ? _timezone
-                : 'Asia/Kolkata';
+                : DateFormatter.canonicalTimezone;
 
             return AppSearchableDropdownFormField<String>.fromMenuItems(
               key: ValueKey('tz_dropdown_$effectiveTimezone'),

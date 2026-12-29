@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../utils/date_formatter.dart';
 
 /// Supported Calendar View Modes
 enum CalendarViewMode {
@@ -247,33 +248,66 @@ class ScheduleModel {
       } catch (_) {}
     }
 
-    DateTime start = DateTime.now();
-    DateTime end = DateTime.now().add(const Duration(hours: 1));
+    DateTime start = DateFormatter.wallNowInConfig();
+    DateTime end = start.add(const Duration(hours: 1));
     DateTime? startUtc;
     DateTime? endUtc;
-    DateTime toIstDisplay(DateTime dt, String raw) {
-      if (dt.isUtc || raw.contains('Z') || raw.contains('+') || RegExp(r'T.*-\d{2}').hasMatch(raw)) {
-        final utc = dt.toUtc();
-        return utc.add(const Duration(hours: 5, minutes: 30));
+    (DateTime, DateTime?) parseScheduleField(dynamic rawVal, DateTime fallback) {
+      if (rawVal == null) return (fallback, null);
+      if (rawVal is DateTime) {
+        final utc = rawVal.isUtc ? rawVal : rawVal.toUtc();
+        return (DateFormatter.toConfigWallClock(utc) ?? rawVal, utc);
       }
-      return dt;
+      final str = rawVal.toString().trim();
+      final parsed = DateTime.tryParse(str);
+      if (parsed == null) return (fallback, null);
+      final hasExplicitTz = parsed.isUtc ||
+          str.endsWith('Z') ||
+          str.endsWith('z') ||
+          str.contains('+') ||
+          RegExp(r'T.*-\d{2}').hasMatch(str);
+      if (hasExplicitTz) {
+        final utc = parsed.toUtc();
+        return (DateFormatter.toConfigWallClock(utc) ?? parsed, utc);
+      }
+      final wall = DateTime(
+        parsed.year,
+        parsed.month,
+        parsed.day,
+        parsed.hour,
+        parsed.minute,
+        parsed.second,
+        parsed.millisecond,
+        parsed.microsecond,
+      );
+      final derivedUtc = DateTime.utc(
+        wall.year,
+        wall.month,
+        wall.day,
+        wall.hour,
+        wall.minute,
+        wall.second,
+        wall.millisecond,
+        wall.microsecond,
+      ).subtract(DateFormatter.timezoneOffset);
+      return (wall, derivedUtc);
     }
 
     if (json['start_time'] != null) {
-      final str = json['start_time'].toString();
-      final parsed = DateTime.tryParse(str);
-      if (parsed != null) {
-        startUtc = parsed.toUtc();
-        start = toIstDisplay(parsed, str);
-      }
+      final (wall, utc) = parseScheduleField(json['start_time'], start);
+      start = wall;
+      startUtc = utc;
+    }
+    if (json['start_time_utc'] != null) {
+      startUtc = DateFormatter.parseUtc(json['start_time_utc']) ?? startUtc;
     }
     if (json['end_time'] != null) {
-      final str = json['end_time'].toString();
-      final parsed = DateTime.tryParse(str);
-      if (parsed != null) {
-        endUtc = parsed.toUtc();
-        end = toIstDisplay(parsed, str);
-      }
+      final (wall, utc) = parseScheduleField(json['end_time'], start.add(const Duration(hours: 1)));
+      end = wall;
+      endUtc = utc;
+    }
+    if (json['end_time_utc'] != null) {
+      endUtc = DateFormatter.parseUtc(json['end_time_utc']) ?? endUtc;
     }
 
     RecurrenceRuleModel? recRule;
@@ -337,7 +371,7 @@ class ScheduleModel {
       startTimeUtc: startUtc,
       endTimeUtc: endUtc,
       isAllDay: json['is_all_day'] == true,
-      timezone: json['timezone']?.toString() ?? 'Asia/Kolkata',
+      timezone: json['timezone']?.toString() ?? DateFormatter.canonicalTimezone,
       locationName: json['location_name']?.toString() ?? json['room']?.toString(),
       locationAddress: json['location_address']?.toString(),
       building: json['building']?.toString(),

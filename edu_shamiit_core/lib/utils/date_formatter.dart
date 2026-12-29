@@ -23,6 +23,47 @@ class DateFormatter {
   static bool get is24Hour =>
       _timeFormat.contains('24') || _timeFormat.contains('HH:mm');
 
+  /// Short UTC offset label for UI headers, e.g. `GMT+5:30`, `GMT+4`, `GMT-5`, or `UTC`.
+  static String get utcOffsetLabel {
+    final totalMinutes = _timezoneOffset.inMinutes;
+    if (totalMinutes == 0) return 'UTC';
+    final sign = totalMinutes < 0 ? '-' : '+';
+    final absMinutes = totalMinutes.abs();
+    final h = absMinutes ~/ 60;
+    final m = absMinutes % 60;
+    return m == 0
+        ? 'GMT$sign$h'
+        : 'GMT$sign$h:${m.toString().padLeft(2, '0')}';
+  }
+
+  /// Canonical IANA/UTC identifier extracted from configured [_timezone], e.g. `Asia/Kolkata`.
+  static String get canonicalTimezone {
+    final raw = _timezone.trim();
+    if (raw.isEmpty) return 'Asia/Kolkata';
+    final stripped = raw.replaceFirst(RegExp(r'^\([^)]*\)\s*'), '').trim();
+    return stripped.isNotEmpty ? stripped : raw;
+  }
+
+  /// Human-readable active timezone label, e.g. `Asia/Kolkata (GMT+5:30)` or `UTC`.
+  static String get timezoneDisplayLabel {
+    final tzName = canonicalTimezone;
+    final offset = utcOffsetLabel;
+    if (tzName.toUpperCase() == 'UTC') return 'UTC';
+    return '$tzName ($offset)';
+  }
+
+  /// Formats an integer hour (`0..23`) respecting the configured 12h/24h preference.
+  static String formatHourAxisLabel(int hour) {
+    final h = hour.clamp(0, 23);
+    if (is24Hour) {
+      return '${h.toString().padLeft(2, '0')}:00';
+    }
+    if (h == 0) return '12:00 AM';
+    if (h < 12) return '${h.toString().padLeft(2, '0')}:00 AM';
+    if (h == 12) return '12:00 PM';
+    return '${(h - 12).toString().padLeft(2, '0')}:00 PM';
+  }
+
   /// Updates active formatting preferences and notifies listeners if changed.
   static void configure({
     String? timezone,
@@ -152,6 +193,47 @@ class DateFormatter {
       shifted.second,
       shifted.millisecond,
       shifted.microsecond,
+    );
+  }
+
+  /// Current instant converted to a non-UTC wall-clock [DateTime] in the configured timezone.
+  /// Safe for grid placement, `.hour`, `.minute`, and day comparisons without device-OS drift.
+  static DateTime wallNowInConfig() {
+    final shifted = DateTime.now().toUtc().add(_timezoneOffset);
+    return DateTime(
+      shifted.year,
+      shifted.month,
+      shifted.day,
+      shifted.hour,
+      shifted.minute,
+      shifted.second,
+      shifted.millisecond,
+      shifted.microsecond,
+    );
+  }
+
+  /// Converts an API timestamp or UTC [DateTime] into a non-UTC wall-clock [DateTime]
+  /// in the active configured timezone so calendar grid positions and wall formatters match.
+  static DateTime? toConfigWallClock(
+    dynamic input, {
+    bool assumeNaiveAsUtc = true,
+    bool preserveMidnightDate = false,
+  }) {
+    final d = parse(
+      input,
+      assumeNaiveAsUtc: assumeNaiveAsUtc,
+      preserveMidnightDate: preserveMidnightDate,
+    );
+    if (d == null) return null;
+    return DateTime(
+      d.year,
+      d.month,
+      d.day,
+      d.hour,
+      d.minute,
+      d.second,
+      d.millisecond,
+      d.microsecond,
     );
   }
 
@@ -373,6 +455,49 @@ class DateFormatter {
     if (d == null) return fallback;
     return DateFormat(pattern).format(d);
   }
+
+  static DateTime _ensureWall(DateTime wall) {
+    if (wall.isUtc) {
+      final shifted = wall.add(_timezoneOffset);
+      return DateTime(
+        shifted.year,
+        shifted.month,
+        shifted.day,
+        shifted.hour,
+        shifted.minute,
+        shifted.second,
+        shifted.millisecond,
+        shifted.microsecond,
+      );
+    }
+    return wall;
+  }
+
+  /// Formats an already-converted wall-clock [DateTime] without applying another timezone shift.
+  static String formatWallTime(DateTime wall, {bool withSeconds = false}) =>
+      DateFormat(timePattern(withSeconds: withSeconds)).format(_ensureWall(wall));
+
+  /// Formats an already-converted wall-clock [DateTime]'s calendar date without re-shifting.
+  static String formatWallDate(DateTime wall) =>
+      DateFormat(datePattern).format(_ensureWall(wall));
+
+  /// Formats an already-converted wall-clock [DateTime]'s short date without re-shifting.
+  static String formatWallShortDate(DateTime wall) =>
+      DateFormat(shortDatePattern).format(_ensureWall(wall));
+
+  /// Formats an already-converted wall-clock [DateTime] with weekday without re-shifting.
+  static String formatWallDateWithWeekday(
+    DateTime wall, {
+    bool shortWeekday = true,
+  }) {
+    final w = _ensureWall(wall);
+    final wk = DateFormat(shortWeekday ? 'EEE' : 'EEEE').format(w);
+    return '${DateFormat(datePattern).format(w)}, $wk';
+  }
+
+  /// Formats an already-converted wall-clock [DateTime] with a custom [pattern] without re-shifting.
+  static String formatWallCustom(DateTime wall, String pattern) =>
+      DateFormat(pattern).format(_ensureWall(wall));
 
   /// Canonical ISO `yyyy-MM-dd` formatter strictly for API query/payload serialization.
   static String formatIsoDate(DateTime d) =>

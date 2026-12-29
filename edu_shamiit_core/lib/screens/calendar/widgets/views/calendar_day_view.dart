@@ -72,8 +72,8 @@ class CalendarDayView extends ConsumerWidget {
               Expanded(
                 child: Text(
                   isMobile
-                      ? DateFormatter.formatShortDate(selectedDate)
-                      : DateFormatter.formatDateWithWeekday(selectedDate, shortWeekday: false),
+                      ? DateFormatter.formatWallShortDate(selectedDate)
+                      : DateFormatter.formatWallDateWithWeekday(selectedDate, shortWeekday: false),
                   style: TextStyle(
                     fontSize: (14.5 * ts).roundToDouble(),
                     fontWeight: FontWeight.w800,
@@ -139,7 +139,7 @@ class CalendarDayView extends ConsumerWidget {
                     children: allDayAndMultiDayEvents.map((e) {
                       final isStart = DateUtils.isSameDay(e.startTime, selectedDate);
                       final isEnd = DateUtils.isSameDay(e.endTime, selectedDate);
-                      final timeBadge = e.isAllDay ? 'All Day' : (isStart ? DateFormatter.formatTime(e.startTime) : (isEnd ? 'ends ${DateFormatter.formatTime(e.endTime)}' : 'all day'));
+                      final timeBadge = e.isAllDay ? 'All Day' : (isStart ? DateFormatter.formatWallTime(e.startTime) : (isEnd ? 'ends ${DateFormatter.formatWallTime(e.endTime)}' : 'all day'));
 
                       return InkWell(
                         onTap: () => onEventTap(e),
@@ -186,13 +186,7 @@ class CalendarDayView extends ConsumerWidget {
                 children: [
                   Column(
                     children: List.generate(24, (hour) {
-                      final timeStr = hour == 0
-                          ? '12:00 AM'
-                          : hour < 12
-                              ? '${hour.toString().padLeft(2, '0')}:00 AM'
-                              : hour == 12
-                                  ? '12:00 PM'
-                                  : '${(hour - 12).toString().padLeft(2, '0')}:00 PM';
+                      final timeStr = DateFormatter.formatHourAxisLabel(hour);
 
                       return InkWell(
                         onTap: () => onSlotTap(selectedDate, hour),
@@ -206,17 +200,22 @@ class CalendarDayView extends ConsumerWidget {
                             ),
                           ),
                       child: Row(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
                             children: [
                               SizedBox(
                                 width: timeColWidth,
-                                child: Padding(
-                                  padding: EdgeInsets.only(left: isMobile ? 4 : 16, top: 8),
-                                  child: Text(
-                                    timeStr,
-                                    style: TextStyle(
-                                      fontSize: (11 * ts).roundToDouble(),
-                                      fontWeight: FontWeight.bold,
-                                      color: isDark ? const Color(0xFFCBD5E1) : const Color(0xFF94A3B8),
+                                child: Align(
+                                  alignment: Alignment.topLeft,
+                                  child: Padding(
+                                    padding: EdgeInsets.only(left: isMobile ? 4 : 16, top: 4),
+                                    child: Text(
+                                      timeStr,
+                                      style: TextStyle(
+                                        fontSize: (11 * ts).roundToDouble(),
+                                        fontWeight: FontWeight.bold,
+                                        height: 1.0,
+                                        color: isDark ? const Color(0xFFCBD5E1) : const Color(0xFF94A3B8),
+                                      ),
                                     ),
                                   ),
                                 ),
@@ -265,7 +264,7 @@ class CalendarDayView extends ConsumerWidget {
                                   ? Color.lerp(event.color, Colors.white, 0.55)!
                                   : _getDarkerAccent(event.color);
 
-                              final tooltipMsg = '${event.title}\n⏰ ${DateFormatter.formatTime(event.startTime)} – ${DateFormatter.formatTime(event.endTime)}\n📍 ${event.locationName ?? event.room ?? "General"}\n🏷️ Type: ${event.scheduleType}';
+                              final tooltipMsg = '${event.title}\n⏰ ${DateFormatter.formatWallTime(event.startTime)} – ${DateFormatter.formatWallTime(event.endTime)}\n📍 ${event.locationName ?? event.room ?? "General"}\n🏷️ Type: ${event.scheduleType}';
 
                                return Positioned(
                                  top: pe.top,
@@ -388,7 +387,7 @@ class CalendarDayView extends ConsumerWidget {
                                                 ),
                                                 const SizedBox(height: 2),
                                                 Text(
-                                                  '${DateFormatter.formatTime(event.startTime)} – ${DateFormatter.formatTime(event.endTime)}${isMobile ? '' : '  •  ${event.locationName ?? event.room ?? "General"}'}',
+                                                  '${DateFormatter.formatWallTime(event.startTime)} – ${DateFormatter.formatWallTime(event.endTime)}${isMobile ? '' : '  •  ${event.locationName ?? event.room ?? "General"}'}',
                                                   style: TextStyle(
                                                      fontSize: (11.5 * ts).roundToDouble(),
                                                     fontWeight: FontWeight.w600,

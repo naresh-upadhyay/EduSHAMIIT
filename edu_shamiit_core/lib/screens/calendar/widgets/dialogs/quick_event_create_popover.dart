@@ -169,7 +169,7 @@ class _QuickEventCreatePopoverState extends State<QuickEventCreatePopover> {
                   const SizedBox(width: 8),
                   Expanded(
                     child: Text(
-                      '${DateFormatter.formatShortDate(start)} • ${DateFormatter.formatTime(start)} – ${DateFormatter.formatTime(end)}',
+                      '${DateFormatter.formatWallShortDate(start)} • ${DateFormatter.formatWallTime(start)} – ${DateFormatter.formatWallTime(end)}',
                       style: TextStyle(
                         fontSize: 12,
                         fontWeight: FontWeight.w600,

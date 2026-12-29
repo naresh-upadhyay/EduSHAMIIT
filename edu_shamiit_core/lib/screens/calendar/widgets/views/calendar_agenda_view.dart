@@ -23,7 +23,7 @@ class CalendarAgendaView extends ConsumerWidget {
     final primaryColor = theme.primaryColor;
     final currentUser = ref.watch(authProvider).userData;
     final currentUserId = currentUser?['id']?.toString();
-    final now = DateTime.now();
+    final now = DateFormatter.wallNowInConfig();
 
     if (schedules.isEmpty) {
       return Padding(
@@ -130,7 +130,7 @@ class CalendarAgendaView extends ConsumerWidget {
                     ),
                     const SizedBox(width: 10),
                     Text(
-                      DateFormatter.formatDateWithWeekday(date, shortWeekday: false)
+                      DateFormatter.formatWallDateWithWeekday(date, shortWeekday: false)
                           .toUpperCase(),
                       style: TextStyle(
                         fontSize: (13 * ts).roundToDouble(),
@@ -212,7 +212,7 @@ class CalendarAgendaView extends ConsumerWidget {
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
                                     Text(
-                                      DateFormatter.formatTime(e.startTime),
+                                      DateFormatter.formatWallTime(e.startTime),
                                       style: TextStyle(
                                         fontSize: (14 * ts).roundToDouble(),
                                         fontWeight: FontWeight.w800,
@@ -222,7 +222,7 @@ class CalendarAgendaView extends ConsumerWidget {
                                       ),
                                     ),
                                     Text(
-                                      'to ${DateFormatter.formatTime(e.endTime)}',
+                                      'to ${DateFormatter.formatWallTime(e.endTime)}',
                                       style: TextStyle(
                                         fontSize: (11 * ts).roundToDouble(),
                                         fontWeight: FontWeight.w600,

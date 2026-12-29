@@ -70,11 +70,7 @@ class CalendarTimelineView extends StatelessWidget {
                   scrollDirection: Axis.horizontal,
                   child: Row(
                     children: List.generate(24, (hour) {
-                      final hStr = hour < 12
-                          ? '${hour.toString().padLeft(2, '0')}:00'
-                          : hour == 12
-                              ? '12:00'
-                              : '${(hour - 12).toString().padLeft(2, '0')}:00 PM';
+                      final hStr = DateFormatter.formatHourAxisLabel(hour);
                       return SizedBox(
                         width: 80,
                         child: Center(
@@ -199,7 +195,7 @@ class CalendarTimelineView extends StatelessWidget {
                                 final durationMin = (endMin - startMin).clamp(30, 24 * 60);
                                 final left = (startMin / 60.0) * 80.0;
                                 final width = (durationMin / 60.0) * 80.0;
-                                final tooltipMsg = '${event.title}\n⏰ ${DateFormatter.formatTime(event.startTime)} – ${DateFormatter.formatTime(event.endTime)}\n📍 ${event.locationName ?? event.room ?? "General"}\n🏷️ Type: ${event.scheduleType}';
+                                final tooltipMsg = '${event.title}\n⏰ ${DateFormatter.formatWallTime(event.startTime)} – ${DateFormatter.formatWallTime(event.endTime)}\n📍 ${event.locationName ?? event.room ?? "General"}\n🏷️ Type: ${event.scheduleType}';
 
                                 return Positioned(
                                   left: left,
@@ -248,7 +244,7 @@ class CalendarTimelineView extends StatelessWidget {
                                           if (width > 55) ...[
                                             const SizedBox(height: 1),
                                             Text(
-                                              '${DateFormatter.formatTime(event.startTime)} – ${DateFormatter.formatTime(event.endTime)}',
+                                              '${DateFormatter.formatWallTime(event.startTime)} – ${DateFormatter.formatWallTime(event.endTime)}',
                                               style: TextStyle(
                                                 fontSize: 8.5,
                                                 fontWeight: FontWeight.w700,

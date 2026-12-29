@@ -182,7 +182,7 @@ class _EventDetailDialogState extends ConsumerState<EventDetailDialog> {
         instanceDate = parts[1];
       }
     } else {
-      instanceDate = DateFormat('yyyy-MM-dd').format(s.startTime.toLocal());
+      instanceDate = DateFormat('yyyy-MM-dd').format(s.startTime);
     }
 
     showDialog(
@@ -391,8 +391,8 @@ class _EventDetailDialogState extends ConsumerState<EventDetailDialog> {
     final double ts = (screenWidth / 550).clamp(0.72, 1.0);
 
     final timeSpan = isMobile
-        ? '${DateFormatter.formatDateWithWeekday(s.startTime, preserveMidnightDate: false)}\n${DateFormatter.formatTime(s.startTime)} \u2013 ${DateFormatter.formatTime(s.endTime)}'
-        : '${DateFormatter.formatDateWithWeekday(s.startTime, shortWeekday: false, preserveMidnightDate: false)}\n${DateFormatter.formatTime(s.startTime)} \u2013 ${DateFormatter.formatTime(s.endTime)}';
+        ? '${DateFormatter.formatWallDateWithWeekday(s.startTime)}\n${DateFormatter.formatWallTime(s.startTime)} \u2013 ${DateFormatter.formatWallTime(s.endTime)}'
+        : '${DateFormatter.formatWallDateWithWeekday(s.startTime, shortWeekday: false)}\n${DateFormatter.formatWallTime(s.startTime)} \u2013 ${DateFormatter.formatWallTime(s.endTime)}';
 
     final dialogWidth = isMobile
         ? screenWidth - 16

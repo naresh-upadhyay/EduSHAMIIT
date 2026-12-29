@@ -94,22 +94,22 @@ class CalendarState {
   String get formattedDateRange {
     switch (viewMode) {
       case CalendarViewMode.day:
-        return DateFormatter.formatDate(selectedDate);
+        return DateFormatter.formatWallDate(selectedDate);
       case CalendarViewMode.threeDay:
         final end3 = selectedDate.add(const Duration(days: 2));
         if (selectedDate.month == end3.month) {
           return '${selectedDate.day} – ${end3.day} ${DateFormat('MMMM yyyy').format(selectedDate)}';
         }
-        return '${DateFormatter.formatShortDate(selectedDate)} – ${DateFormatter.formatDate(end3)}';
+        return '${DateFormatter.formatWallShortDate(selectedDate)} – ${DateFormatter.formatWallDate(end3)}';
       case CalendarViewMode.week:
         final monday = selectedDate.subtract(Duration(days: selectedDate.weekday - 1));
         final sunday = monday.add(const Duration(days: 6));
         if (monday.month == sunday.month) {
           return '${monday.day} – ${sunday.day} ${DateFormat('MMMM yyyy').format(monday)}';
         } else if (monday.year == sunday.year) {
-          return '${DateFormatter.formatShortDate(monday)} – ${DateFormatter.formatDate(sunday)}';
+          return '${DateFormatter.formatWallShortDate(monday)} – ${DateFormatter.formatWallDate(sunday)}';
         }
-        return '${DateFormatter.formatDate(monday)} – ${DateFormatter.formatDate(sunday)}';
+        return '${DateFormatter.formatWallDate(monday)} – ${DateFormatter.formatWallDate(sunday)}';
       case CalendarViewMode.month:
         return DateFormat('MMMM yyyy').format(selectedDate);
       case CalendarViewMode.year:
@@ -118,7 +118,7 @@ class CalendarState {
       case CalendarViewMode.timeline:
         final startW = selectedDate.subtract(Duration(days: selectedDate.weekday - 1));
         final endW = startW.add(const Duration(days: 6));
-        return '${DateFormatter.formatShortDate(startW)} – ${DateFormatter.formatDate(endW)}';
+        return '${DateFormatter.formatWallShortDate(startW)} – ${DateFormatter.formatWallDate(endW)}';
     }
   }
 }
@@ -127,7 +127,7 @@ class CalendarNotifier extends StateNotifier<CalendarState> {
   CalendarNotifier()
       : super(
           CalendarState(
-            selectedDate: DateTime.now(),
+            selectedDate: DateFormatter.wallNowInConfig(),
             summary: CalendarSummaryModel(),
           ),
         ) {
@@ -214,7 +214,7 @@ class CalendarNotifier extends StateNotifier<CalendarState> {
 
   /// Date Navigation Controls
   void goToToday() {
-    state = state.copyWith(selectedDate: DateTime.now());
+    state = state.copyWith(selectedDate: DateFormatter.wallNowInConfig());
     fetchSchedules();
   }
 
@@ -239,7 +239,11 @@ class CalendarNotifier extends StateNotifier<CalendarState> {
     _rawSchedules = mergedRaw;
 
     state = state.copyWith(
-      selectedDate: target.startTime,
+      selectedDate: DateTime(
+        target.startTime.year,
+        target.startTime.month,
+        target.startTime.day,
+      ),
       activeFilterPills: updatedPills,
       searchQuery: '',
       selectedStatus: 'All',
@@ -476,9 +480,26 @@ class CalendarNotifier extends StateNotifier<CalendarState> {
           break;
       }
 
+      final startUtc = DateTime.utc(
+        start.year,
+        start.month,
+        start.day,
+        start.hour,
+        start.minute,
+        start.second,
+      ).subtract(DateFormatter.timezoneOffset);
+      final endUtc = DateTime.utc(
+        end.year,
+        end.month,
+        end.day,
+        end.hour,
+        end.minute,
+        end.second,
+      ).subtract(DateFormatter.timezoneOffset);
+
       Map<String, dynamic> queryParams = {
-        'start_date': start.toIso8601String(),
-        'end_date': end.toIso8601String(),
+        'start_date': startUtc.toIso8601String(),
+        'end_date': endUtc.toIso8601String(),
         'limit': 500,
       };
 

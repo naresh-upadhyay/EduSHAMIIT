@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
+import '../../../utils/date_formatter.dart';
 import '../../calendar/models/calendar_models.dart';
 import '../../calendar/providers/calendar_provider.dart';
 import '../../calendar/widgets/dialogs/create_edit_schedule_dialog.dart';
@@ -300,7 +301,7 @@ class StartNewClassDialog extends ConsumerWidget {
     MyClassItem item,
     List<CalendarModel> calendars,
   ) {
-    DateTime startLocal = DateTime.now();
+    DateTime startLocal = DateFormatter.wallNowInConfig();
     DateTime? startUtc;
 
     if (item.scheduledAt != null && item.scheduledAt!.isNotEmpty) {
@@ -310,7 +311,7 @@ class StartNewClassDialog extends ConsumerWidget {
             RegExp(r'[+-]\d{2}:?\d{2}$').hasMatch(item.scheduledAt!);
         if (hasOffset || parsed.isUtc) {
           startUtc = parsed.toUtc();
-          startLocal = parsed.toLocal();
+          startLocal = DateFormatter.toConfigWallClock(startUtc) ?? parsed.toLocal();
         } else {
           startLocal = parsed;
         }
@@ -331,7 +332,7 @@ class StartNewClassDialog extends ConsumerWidget {
       startLocal.day,
       startLocal.hour,
       startLocal.minute,
-    ).subtract(const Duration(hours: 5, minutes: 30));
+    ).subtract(DateFormatter.timezoneOffset);
     final endUtc = startUtc.add(Duration(minutes: duration));
 
     final hasCohort = (item.classId != null && item.classId!.isNotEmpty) ||
@@ -351,7 +352,7 @@ class StartNewClassDialog extends ConsumerWidget {
       endTime: endLocal,
       startTimeUtc: startUtc,
       endTimeUtc: endUtc,
-      timezone: 'Asia/Kolkata',
+      timezone: DateFormatter.canonicalTimezone,
       virtualMeetingUrl: item.meetingLink,
       virtualMeetingProvider: 'edushamiit',
       targetClassSections: hasCohort

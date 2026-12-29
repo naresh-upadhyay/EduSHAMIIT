@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../utils/date_formatter.dart';
 
 class CalendarLegendBarWidget extends StatelessWidget {
   const CalendarLegendBarWidget({super.key});
@@ -78,7 +79,7 @@ class CalendarLegendBarWidget extends StatelessWidget {
                       const SizedBox(width: 6),
                       Flexible(
                         child: Text(
-                          'All times are shown in Asia/Kolkata (IST)',
+                          'All times are shown in ${DateFormatter.timezoneDisplayLabel}',
                           style: TextStyle(
                             fontSize: 12,
                             fontWeight: FontWeight.w500,
