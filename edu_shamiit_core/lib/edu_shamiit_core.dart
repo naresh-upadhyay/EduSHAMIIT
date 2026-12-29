@@ -88,6 +88,7 @@ export 'screens/auth/reset_password_screen.dart';
 export 'screens/auth/password_reset_success_screen.dart';
 export 'screens/auth/contact_us_screen.dart';
 export 'screens/auth/home_screen.dart';
+export 'screens/auth/modules_screen.dart';
 export 'screens/auth/privacy_policy_screen.dart';
 export 'screens/auth/terms_conditions_screen.dart';
 export 'screens/auth/get_started_screen.dart';

@@ -74,8 +74,12 @@ class _SharedJobDetailsScreenState extends State<SharedJobDetailsScreen> {
     });
 
     try {
-      final url = Uri.parse('$_baseUrl/api/public/careers/jobs/${widget.slug}');
-      final resp = await http.get(url).timeout(const Duration(seconds: 12));
+      final url = Uri.parse('$_baseUrl/api/public/careers/jobs/${widget.slug}').replace(
+        queryParameters: {
+          if (TenantDomainService.instance.activeHost.isNotEmpty) 'host': TenantDomainService.instance.activeHost,
+        },
+      );
+      final resp = await http.get(url, headers: TenantDomainService.instance.tenantHeaders).timeout(const Duration(seconds: 12));
 
       if (resp.statusCode == 200) {
         final data = json.decode(resp.body);
@@ -844,7 +848,7 @@ class _SharedJobDetailsScreenState extends State<SharedJobDetailsScreen> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      'Ready to Join the EduSHAMIIT Team?',
+                      'Ready to Join the ${PublicBrandHelper.brandName(widget.websiteConfig, widget.systemName)} Team?',
                       style: GoogleFonts.outfit(fontSize: 20, fontWeight: FontWeight.bold, color: Colors.white),
                     ),
                     const SizedBox(height: 6),

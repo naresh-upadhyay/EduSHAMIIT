@@ -18,7 +18,7 @@ class AppConfig {
   static List<FooterLink> footerQuickLinks = [
     FooterLink(label: 'Home', url: '/'),
     FooterLink(label: 'Features', url: '/#features'),
-    FooterLink(label: 'Modules', url: '/#modules'),
+    FooterLink(label: 'Modules', url: '/modules'),
     FooterLink(label: 'Pricing', url: '/#pricing'),
     FooterLink(label: 'About Us', url: '/#about'),
     FooterLink(label: 'Careers', url: '/careers'),
@@ -27,12 +27,12 @@ class AppConfig {
     FooterLink(label: 'Help Center', url: '/help-center'),
   ];
   static List<FooterLink> footerModules = [
-    FooterLink(label: 'Student Management', url: '/'),
-    FooterLink(label: 'Attendance Management', url: '/'),
-    FooterLink(label: 'Examination Management', url: '/'),
-    FooterLink(label: 'Fee Management', url: '/'),
-    FooterLink(label: 'Transport Management', url: '/'),
-    FooterLink(label: 'Library Management', url: '/'),
+    FooterLink(label: 'Student Management', url: '/modules'),
+    FooterLink(label: 'Attendance Management', url: '/modules'),
+    FooterLink(label: 'Examination Management', url: '/modules'),
+    FooterLink(label: 'Fee Management', url: '/modules'),
+    FooterLink(label: 'Transport Management', url: '/modules'),
+    FooterLink(label: 'Library Management', url: '/modules'),
   ];
   static List<FooterLink> footerSupport = [
     FooterLink(label: 'Help Center', url: '/help-center'),

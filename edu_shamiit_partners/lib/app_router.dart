@@ -71,6 +71,7 @@ final partnersRouterProvider = Provider<GoRouter>((ref) {
         '/password-reset-success',
       };
       final isPublicPortalPath = path == '/' ||
+          path == '/modules' ||
           path == '/contact' ||
           path == '/privacy-policy' ||
           path == '/terms-conditions' ||
@@ -229,12 +230,16 @@ final partnersRouterProvider = Provider<GoRouter>((ref) {
                 builder: (context, ref, _) {
                   final config = ref.watch(systemConfigProvider);
                   final td = TenantDomainService.instance;
-                  final brandName = config?.publicWebsite.brandName ??
-                      config?.systemTitle ??
-                      config?.systemName ??
-                      ((td.isPartnerDomain && (td.companyName ?? '').isNotEmpty)
-                          ? td.companyName!
-                          : 'EduSHAMIIT Partners');
+                  final partnerName = (td.isPartnerDomain && (td.companyName ?? '').isNotEmpty)
+                      ? td.companyName!
+                      : null;
+                  final cfgBrand = config?.publicWebsite.brandName.trim() ?? '';
+                  final brandName = (cfgBrand.isNotEmpty && cfgBrand != 'EduSHAMIIT')
+                      ? cfgBrand
+                      : (partnerName ??
+                          config?.systemTitle ??
+                          config?.systemName ??
+                          'EduSHAMIIT Partners');
                   final brandLogo = config?.publicWebsite.logoUrl ??
                       config?.systemLogo ??
                       td.logoUrl ??
@@ -244,6 +249,39 @@ final partnersRouterProvider = Provider<GoRouter>((ref) {
                     systemLogo: brandLogo,
                     websiteConfig: config?.publicWebsite,
                     initialSection: state.uri.queryParameters['section'],
+                  );
+                },
+              ),
+            ),
+          ),
+          GoRoute(
+            path: '/modules',
+            pageBuilder: (_, state) => NoTransitionPage(
+              key: state.pageKey,
+              child: Consumer(
+                builder: (context, ref, _) {
+                  final config = ref.watch(systemConfigProvider);
+                  final td = TenantDomainService.instance;
+                  final partnerName = (td.isPartnerDomain && (td.companyName ?? '').isNotEmpty)
+                      ? td.companyName!
+                      : null;
+                  final cfgBrand = config?.publicWebsite.brandName.trim() ?? '';
+                  final brandName = (cfgBrand.isNotEmpty && cfgBrand != 'EduSHAMIIT')
+                      ? cfgBrand
+                      : (partnerName ??
+                          config?.systemTitle ??
+                          config?.systemName ??
+                          'EduSHAMIIT Partners');
+                  final brandLogo = config?.publicWebsite.logoUrl ??
+                      config?.systemLogo ??
+                      td.logoUrl ??
+                      td.branding['logo_url']?.toString();
+                  return SharedModulesScreen(
+                    systemName: brandName,
+                    systemLogo: brandLogo,
+                    websiteConfig: config?.publicWebsite,
+                    initialCategory: state.uri.queryParameters['category'],
+                    initialModuleSlug: state.uri.queryParameters['module'],
                   );
                 },
               ),

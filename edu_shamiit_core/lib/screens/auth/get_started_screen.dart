@@ -6,6 +6,8 @@ import 'package:go_router/go_router.dart';
 import 'package:http/http.dart' as http;
 import 'package:edu_shamiit_core/config/app_config.dart';
 import 'package:edu_shamiit_core/providers/public_website_config.dart';
+import 'package:edu_shamiit_core/screens/contact_management/services/contact_api_service.dart';
+import 'package:edu_shamiit_core/services/tenant_domain_service.dart';
 import 'package:edu_shamiit_core/widgets/public_brand_widgets.dart';
 import 'package:edu_shamiit_core/widgets/public_drawer.dart';
 import 'package:edu_shamiit_core/widgets/public_footer.dart';
@@ -207,27 +209,31 @@ class _SharedGetStartedScreenState extends State<SharedGetStartedScreen> {
         });
       } else if (response.statusCode == 401 || response.statusCode == 403 || response.statusCode == 404) {
         // Fallback for public partner/institute visitors: route through public enquiry intake
-        final contactResp = await http.post(
-          Uri.parse('${AppConfig.apiBaseUrl}/contact/submit'),
-          headers: {'Content-Type': 'application/json'},
-          body: json.encode({
-            'name': _fullNameController.text.trim(),
-            'email': _emailController.text.trim(),
-            'mobile': _phoneController.text.trim().isNotEmpty ? _phoneController.text.trim() : _institutePhoneController.text.trim(),
-            'subject': 'Institute Onboarding Request: ${_instituteNameController.text.trim()} ($_selectedPlanCode / $_billingCycle)',
-            'message': 'Institution: ${_instituteNameController.text.trim()}\nAddress: ${_instituteAddressController.text.trim()}\nPhone: ${_institutePhoneController.text.trim()}\nBoard: $_selectedBoard\nPlan: $_selectedPlanCode ($_billingCycle)\nPayment Method: $_paymentMethod',
-            'enquiry_type': 'Partnership & Onboarding',
-          }),
-        );
-        final contactData = json.decode(contactResp.body);
-        if (contactResp.statusCode == 200 && (contactData['success'] == true || contactData['reference_number'] != null)) {
+        final contactData = await ContactApiService.instance.submitPublicEnquiry({
+          'full_name': _fullNameController.text.trim(),
+          'email': _emailController.text.trim(),
+          'mobile_number': _phoneController.text.trim().isNotEmpty
+              ? _phoneController.text.trim()
+              : _institutePhoneController.text.trim(),
+          'category_code': 'GENERAL',
+          'source_channel': 'Get Started Onboarding',
+          'subject': 'Institute Onboarding Request: ${_instituteNameController.text.trim()} ($_selectedPlanCode / $_billingCycle)',
+          'message': 'Institution: ${_instituteNameController.text.trim()}\nAddress: ${_instituteAddressController.text.trim()}\nPhone: ${_institutePhoneController.text.trim()}\nBoard: $_selectedBoard\nPlan: $_selectedPlanCode ($_billingCycle)\nPayment Method: $_paymentMethod',
+          if (TenantDomainService.instance.isPartnerDomain &&
+              (TenantDomainService.instance.partnerId?.isNotEmpty ?? false))
+            'partner_id': TenantDomainService.instance.partnerId,
+          if (!TenantDomainService.instance.isPartnerDomain &&
+              (TenantDomainService.instance.instituteId?.isNotEmpty ?? false))
+            'institute_id': TenantDomainService.instance.instituteId,
+        });
+        if (contactData['success'] == true || contactData['data']?['reference_number'] != null) {
           if (!mounted) return;
           setState(() {
             _currentStep = 3;
           });
         } else {
           _showErrorSnackBar(
-              contactData['detail'] ?? data['detail'] ?? 'Request failed. Please try again.');
+              contactData['detail']?.toString() ?? data['detail']?.toString() ?? 'Request failed. Please try again.');
         }
       } else {
         _showErrorSnackBar(
@@ -576,7 +582,7 @@ class _SharedGetStartedScreenState extends State<SharedGetStartedScreen> {
             ),
             const SizedBox(height: 4),
             Text(
-              'Create your Institute ERP account',
+              'Create your ${PublicBrandHelper.brandName(widget.websiteConfig, widget.systemName)} account',
               style: GoogleFonts.dmSans(
                 fontSize: 14,
                 color: const Color(0xFF64748B),

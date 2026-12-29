@@ -5,6 +5,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:web_socket_channel/web_socket_channel.dart';
 import '../../../config/app_config.dart';
 import '../../../services/api_service.dart';
+import '../../../services/tenant_domain_service.dart';
 import '../../../utils/download_helper.dart';
 
 class LiveChatApiService {
@@ -50,13 +51,17 @@ class LiveChatApiService {
   // PUBLIC WIDGET APIs
   // =========================================================================
   Future<Map<String, dynamic>> fetchPublicBootstrap({String? sessionToken, String sourcePage = '/'}) async {
+    final tds = TenantDomainService.instance;
     final uri = Uri.parse('${AppConfig.apiBaseUrl}/live-chat/public/bootstrap').replace(
       queryParameters: {
         'source_page': sourcePage,
         if (sessionToken != null && sessionToken.isNotEmpty) 'session_token': sessionToken,
+        if (tds.activeHost.isNotEmpty) 'host': tds.activeHost,
+        if (tds.isPartnerDomain && tds.partnerId != null && tds.partnerId!.isNotEmpty) 'partner_id': tds.partnerId!,
+        if (!tds.isPartnerDomain && tds.instituteId != null && tds.instituteId!.isNotEmpty) 'institute_id': tds.instituteId!,
       },
     );
-    final res = await http.get(uri).timeout(AppConfig.apiTimeout);
+    final res = await http.get(uri, headers: tds.tenantHeaders).timeout(AppConfig.apiTimeout);
     return jsonDecode(res.body) as Map<String, dynamic>;
   }
 
@@ -71,13 +76,19 @@ class LiveChatApiService {
     String? mobileNumber,
     bool forceNew = false,
   }) async {
+    final tds = TenantDomainService.instance;
     final res = await http
         .post(
           Uri.parse('${AppConfig.apiBaseUrl}/live-chat/public/conversations'),
-          headers: {'Content-Type': 'application/json'},
+          headers: {
+            'Content-Type': 'application/json',
+            ...tds.tenantHeaders,
+          },
           body: jsonEncode({
             if (sessionToken != null) 'session_token': sessionToken,
             if (conversationId != null) 'conversation_id': conversationId,
+            if (tds.isPartnerDomain && tds.partnerId != null && tds.partnerId!.isNotEmpty) 'partner_id': tds.partnerId,
+            if (!tds.isPartnerDomain && tds.instituteId != null && tds.instituteId!.isNotEmpty) 'institute_id': tds.instituteId,
             'mode': mode,
             'category_code': categoryCode,
             'source_page': sourcePage,

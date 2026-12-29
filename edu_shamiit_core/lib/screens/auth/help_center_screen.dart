@@ -32,7 +32,7 @@ class _SharedHelpCenterScreenState extends State<SharedHelpCenterScreen> {
   final List<Map<String, dynamic>> _defaultTopics = [
     {
       'title': 'Getting Started',
-      'summary': 'Learn the basics and set up Institute ERP for your institution.',
+      'summary': r'Learn the basics and set up $name for your institution.',
       'icon': Icons.rocket_launch_outlined,
       'category': 'Getting Started'
     },
@@ -85,7 +85,7 @@ class _SharedHelpCenterScreenState extends State<SharedHelpCenterScreen> {
       'article': 'welcome'
     },
     {
-      'title': 'How to take attendance in Institute ERP?',
+      'title': r'How to take attendance in $name?',
       'summary':
           'A quick guide to taking daily attendance for students and staff.',
       'category': 'Attendance Management',
@@ -136,48 +136,51 @@ class _SharedHelpCenterScreenState extends State<SharedHelpCenterScreen> {
   List<Map<String, dynamic>> get _topics {
     final cfg = widget.websiteConfig;
     final raw = cfg?.helpCenter['topics'];
-    if (raw is List && raw.isNotEmpty) {
-      return raw.whereType<Map>().map((t) {
-        return {
-          'title': PublicBrandHelper.resolveText(cfg, t['title']?.toString() ?? '', widget.systemName),
-          'summary': PublicBrandHelper.resolveText(cfg, t['summary']?.toString() ?? '', widget.systemName),
-          'icon': PublicBrandHelper.resolveIcon(t['icon']?.toString(), fallback: Icons.menu_book_outlined),
-          'category': t['category']?.toString() ?? 'Getting Started',
-        };
-      }).toList();
-    }
-    return _defaultTopics;
+    final source = (raw is List && raw.isNotEmpty)
+        ? raw.whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList()
+        : _defaultTopics;
+    return source.map((t) {
+      final rawIcon = t['icon'];
+      return {
+        'title': PublicBrandHelper.resolveText(cfg, t['title']?.toString() ?? '', widget.systemName),
+        'summary': PublicBrandHelper.resolveText(cfg, t['summary']?.toString() ?? '', widget.systemName),
+        'icon': rawIcon is IconData
+            ? rawIcon
+            : PublicBrandHelper.resolveIcon(rawIcon?.toString(), fallback: Icons.menu_book_outlined),
+        'category': t['category']?.toString() ?? 'Getting Started',
+      };
+    }).toList();
   }
 
   List<Map<String, dynamic>> get _popularArticles {
     final cfg = widget.websiteConfig;
     final raw = cfg?.helpCenter['popular_articles'];
-    if (raw is List && raw.isNotEmpty) {
-      return raw.whereType<Map>().map((a) {
-        return {
-          'title': PublicBrandHelper.resolveText(cfg, a['title']?.toString() ?? '', widget.systemName),
-          'summary': PublicBrandHelper.resolveText(cfg, a['summary']?.toString() ?? '', widget.systemName),
-          'category': a['category']?.toString() ?? 'Getting Started',
-          'article': a['article']?.toString() ?? 'welcome',
-        };
-      }).toList();
-    }
-    return _defaultPopularArticles;
+    final source = (raw is List && raw.isNotEmpty)
+        ? raw.whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList()
+        : _defaultPopularArticles;
+    return source.map((a) {
+      return {
+        'title': PublicBrandHelper.resolveText(cfg, a['title']?.toString() ?? '', widget.systemName),
+        'summary': PublicBrandHelper.resolveText(cfg, a['summary']?.toString() ?? '', widget.systemName),
+        'category': a['category']?.toString() ?? 'Getting Started',
+        'article': a['article']?.toString() ?? 'welcome',
+      };
+    }).toList();
   }
 
   List<Map<String, dynamic>> get _popularGuides {
     final cfg = widget.websiteConfig;
     final raw = cfg?.helpCenter['popular_guides'];
-    if (raw is List && raw.isNotEmpty) {
-      return raw.whereType<Map>().map((g) {
-        return {
-          'title': PublicBrandHelper.resolveText(cfg, g['title']?.toString() ?? '', widget.systemName),
-          'desc': PublicBrandHelper.resolveText(cfg, g['desc']?.toString() ?? '', widget.systemName),
-          'category': g['category']?.toString() ?? 'Getting Started',
-        };
-      }).toList();
-    }
-    return _defaultPopularGuides;
+    final source = (raw is List && raw.isNotEmpty)
+        ? raw.whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList()
+        : _defaultPopularGuides;
+    return source.map((g) {
+      return {
+        'title': PublicBrandHelper.resolveText(cfg, g['title']?.toString() ?? '', widget.systemName),
+        'desc': PublicBrandHelper.resolveText(cfg, g['desc']?.toString() ?? '', widget.systemName),
+        'category': g['category']?.toString() ?? 'Getting Started',
+      };
+    }).toList();
   }
 
   @override

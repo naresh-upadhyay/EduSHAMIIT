@@ -41,20 +41,20 @@ class _SharedUserGuidesScreenState extends State<SharedUserGuidesScreen> {
     {
       'id': 'welcome',
       'category': 'Getting Started',
-      'title': 'Welcome to Institute ERP',
+      'title': r'Welcome to $name',
       'readTime': '3 min read',
       'icon': Icons.emoji_emotions_outlined,
-      'summary': 'Overview of Institute ERP and its key benefits.',
-      'content': '''
-# Welcome to Institute ERP
+      'summary': r'Overview of $name and its key benefits.',
+      'content': r'''
+# Welcome to $name
 
-We are thrilled to welcome you to Institute ERP, the next-generation, all-in-one institute administration and learning management platform. 
+We are thrilled to welcome you to $name, the next-generation, all-in-one institute administration and learning management platform. 
 
 This guide will introduce you to the core benefits of our platform and give you a brief tour of the key areas of the dashboard.
 
 ---
 
-## 🌟 Key Benefits of Institute ERP
+## 🌟 Key Benefits of $name
 
 1. **Integrated Operations**: Manage academic admissions, scheduling, examinations, fee collection, staff payroll, and student transport in a single, unified database.
 2. **Real-time Live Classes**: Conduct interactive virtual classrooms with live whiteboard overlays, audio/video recording, and live discussion comments.
@@ -120,10 +120,10 @@ Once submitted, your institute starts in New status. Our system superadmins will
       'readTime': '5 min read',
       'icon': Icons.dashboard_outlined,
       'summary': 'Understand the dashboard and its key components.',
-      'content': '''
+      'content': r'''
 # Navigating the Dashboard Interface
 
-The Institute ERP dashboard is designed to present relevant widgets, shortcuts, and key metrics based on your role.
+The $name dashboard is designed to present relevant widgets, shortcuts, and key metrics based on your role.
 
 ---
 
@@ -181,10 +181,10 @@ Enable or disable specific features globally:
       'readTime': '5 min read',
       'icon': Icons.verified_user_outlined,
       'summary': 'Learn about user roles and permission levels.',
-      'content': '''
+      'content': r'''
 # Role-Based Access Control (RBAC)
 
-To protect student privacy and ensure operational safety, Institute ERP uses a strict role-based authorization system.
+To protect student privacy and ensure operational safety, $name uses a strict role-based authorization system.
 
 ---
 
@@ -234,10 +234,10 @@ Managing your institute's faculty and administrative team is straightforward. Fo
       'readTime': '3 min read',
       'icon': Icons.admin_panel_settings_outlined,
       'summary': 'Explaining permissions override matrix and access controls.',
-      'content': '''
+      'content': r'''
 # Managing Staff Access & Roles
 
-Institute ERP employs strict security principles. Here is how to configure custom permissions.
+$name employs strict security principles. Here is how to configure custom permissions.
 
 ---
 
@@ -654,12 +654,12 @@ Protect student records by enabling secure firewall lockout rules.
     {
       'id': 'install-app',
       'category': 'Mobile App',
-      'title': 'Installing the Institute ERP App',
+      'title': r'Installing the $name App',
       'readTime': '3 min read',
       'icon': Icons.install_mobile_outlined,
       'summary': 'Downloading for Android and iOS systems.',
-      'content': '''
-# Installing the Institute ERP App
+      'content': r'''
+# Installing the $name App
 
 Stay connected by downloading our official mobile app on your smartphone device.
 
@@ -668,7 +668,7 @@ Stay connected by downloading our official mobile app on your smartphone device.
 ## 📱 Mobile Installation
 
 1. **App Store Search**:
-   Search for "Institute ERP" on the Google Play Store or Apple App Store.
+   Search for "$name" on the Google Play Store or Apple App Store.
 2. **Download App**:
    Install the application.
 3. **Portal Authentication**:
@@ -798,7 +798,7 @@ The institute instance will transition to the expired status and all user logins
       'name': 'Getting Started',
       'icon': Icons.rocket_launch_outlined,
       'count': 5,
-      'summary': 'New to Institute ERP? Start here. Set up your account and get familiar with the basics.'
+      'summary': r'New to $name? Start here. Set up your account and get familiar with the basics.'
     },
     {
       'name': 'User Management',
@@ -858,7 +858,7 @@ The institute instance will transition to the expired status and all user logins
       'name': 'Mobile App',
       'icon': Icons.phone_android_outlined,
       'count': 2,
-      'summary': 'Use the Institute ERP mobile app for on-the-go access.'
+      'summary': r'Use the $name mobile app for on-the-go access.'
     },
     {
       'name': 'Integrations',
@@ -918,7 +918,16 @@ The institute instance will transition to the expired status and all user logins
               })
           .toList();
     }
-    return _defaultCategories;
+    return _defaultCategories
+        .map((c) => {
+              ...c,
+              'summary': PublicBrandHelper.resolveText(
+                cfg,
+                c['summary']?.toString() ?? '',
+                widget.systemName,
+              ),
+            })
+        .toList();
   }
 
   @override
@@ -2005,7 +2014,7 @@ The institute instance will transition to the expired status and all user logins
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
-          'New to Institute ERP?',
+          'New to ${PublicBrandHelper.brandName(widget.websiteConfig, widget.systemName)}?',
           style: GoogleFonts.outfit(
             fontSize: 18,
             fontWeight: FontWeight.bold,

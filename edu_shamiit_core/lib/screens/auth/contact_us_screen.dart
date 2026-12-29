@@ -423,10 +423,24 @@ class _SharedContactUsScreenState extends State<SharedContactUsScreen> {
     );
   }
 
+  String _firstNonEmpty(List<dynamic> candidates, String fallback) {
+    for (final c in candidates) {
+      final s = c?.toString().trim() ?? '';
+      if (s.isNotEmpty && s.toLowerCase() != 'null') return s;
+    }
+    return fallback;
+  }
+
   @override
   Widget build(BuildContext context) {
-    final name = _institution['name']?.toString() ??
-        PublicBrandHelper.brandName(widget.websiteConfig, widget.systemName);
+    final wc = widget.websiteConfig;
+    final instName = _institution['name']?.toString().trim() ?? '';
+    final wcBrand = wc?.brandName.trim() ?? '';
+    final name = (wcBrand.isNotEmpty && wcBrand != 'Institute ERP')
+        ? wcBrand
+        : (instName.isNotEmpty
+            ? instName
+            : PublicBrandHelper.brandName(wc, widget.systemName));
     final brandColor = PublicBrandHelper.primaryColor(widget.websiteConfig);
     final bgColor = _isDarkForm ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC);
 
@@ -619,6 +633,7 @@ class _SharedContactUsScreenState extends State<SharedContactUsScreen> {
             ),
             if (isDesktop) ...[
               TextButton(onPressed: () => context.go('/'), child: Text('Home', style: GoogleFonts.dmSans(fontSize: 13, fontWeight: FontWeight.w600, color: _isDarkForm ? Colors.white70 : const Color(0xFF475569)))),
+              TextButton(onPressed: () => context.go('/modules'), child: Text('Modules', style: GoogleFonts.dmSans(fontSize: 13, fontWeight: FontWeight.w600, color: _isDarkForm ? Colors.white70 : const Color(0xFF475569)))),
               TextButton(onPressed: () => context.go('/help-center'), child: Text('Help Center', style: GoogleFonts.dmSans(fontSize: 13, fontWeight: FontWeight.w600, color: _isDarkForm ? Colors.white70 : const Color(0xFF475569)))),
               const SizedBox(width: 12),
               OutlinedButton(
@@ -631,6 +646,20 @@ class _SharedContactUsScreenState extends State<SharedContactUsScreen> {
                 ),
                 child: Text('Login', style: GoogleFonts.dmSans(fontSize: 13, fontWeight: FontWeight.bold)),
               ),
+              if (widget.websiteConfig?.isSectionVisible('get_started_btn') ?? true) ...[
+                const SizedBox(width: 10),
+                ElevatedButton(
+                  onPressed: () => context.go('/get-started'),
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: brandColor,
+                    foregroundColor: Colors.white,
+                    elevation: 0,
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+                  ),
+                  child: Text('Get Started', style: GoogleFonts.dmSans(fontSize: 13, fontWeight: FontWeight.bold)),
+                ),
+              ],
             ] else
               Builder(
                 builder: (ctx) => IconButton(
@@ -647,25 +676,34 @@ class _SharedContactUsScreenState extends State<SharedContactUsScreen> {
   Widget _buildLeftBanner({bool compact = false}) {
     final wc = widget.websiteConfig;
     final cMap = wc?.contact ?? const <String, dynamic>{};
-    final email = _effectiveConfig['contact_email']?.toString() ??
-        (cMap['email']?.toString().isNotEmpty == true
-            ? cMap['email'].toString()
-            : AppConfig.contactEmail);
-    final phone = _effectiveConfig['contact_phone']?.toString() ??
-        (cMap['phone']?.toString().isNotEmpty == true
-            ? cMap['phone'].toString()
-            : AppConfig.contactPhone);
-    final hours = _effectiveConfig['support_hours']?.toString() ??
-        (cMap['hours']?.toString().isNotEmpty == true
-            ? cMap['hours'].toString()
-            : AppConfig.supportHours);
-    final liveChat = _effectiveConfig['live_chat_info']?.toString() ?? AppConfig.liveChatInfo;
-    final whatsapp = _effectiveConfig['whatsapp_number']?.toString() ?? phone;
+    final email = _firstNonEmpty(
+      [_effectiveConfig['contact_email'], _institution['email'], cMap['email']],
+      AppConfig.contactEmail,
+    );
+    final phone = _firstNonEmpty(
+      [_effectiveConfig['contact_phone'], _institution['phone'], cMap['phone']],
+      AppConfig.contactPhone,
+    );
+    final hours = _firstNonEmpty(
+      [_effectiveConfig['support_hours'], cMap['support_hours'], cMap['hours']],
+      AppConfig.supportHours,
+    );
+    final liveChat = _firstNonEmpty(
+      [_effectiveConfig['live_chat_info'], cMap['live_chat_info']],
+      AppConfig.liveChatInfo,
+    );
+    final whatsapp = _firstNonEmpty(
+      [_effectiveConfig['whatsapp_number'], cMap['whatsapp']],
+      phone,
+    );
     final heroTitle = cMap['hero_title']?.toString();
-    final heroSub = _effectiveConfig['hero_subtitle']?.toString() ??
-        (cMap['hero_subtitle']?.toString().isNotEmpty == true
-            ? cMap['hero_subtitle'].toString()
-            : null);
+    final heroSubRaw = _firstNonEmpty(
+      [_effectiveConfig['hero_subtitle'], cMap['hero_subtitle']],
+      '',
+    );
+    final heroSub = heroSubRaw.isNotEmpty
+        ? PublicBrandHelper.resolveText(wc, heroSubRaw, widget.systemName)
+        : null;
 
     return Container(
       decoration: BoxDecoration(
@@ -741,11 +779,11 @@ class _SharedContactUsScreenState extends State<SharedContactUsScreen> {
   }
 
   Widget _buildCampusesPanel() {
-    final instAddr = _institution['address']?.toString().trim();
-    final cfgAddr = _effectiveConfig['contact_address']?.toString().trim();
-    final fallbackAddr = (instAddr != null && instAddr.isNotEmpty)
-        ? instAddr
-        : ((cfgAddr != null && cfgAddr.isNotEmpty) ? cfgAddr : AppConfig.contactAddress);
+    final cMap = widget.websiteConfig?.contact ?? const <String, dynamic>{};
+    final fallbackAddr = _firstNonEmpty(
+      [_institution['address'], _effectiveConfig['contact_address'], cMap['address']],
+      AppConfig.contactAddress,
+    );
     return Container(
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(

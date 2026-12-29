@@ -481,11 +481,40 @@ async def _schedule_ring_timeout(conversation_id: str, institute_id: str, timeou
 
 @router.get("/public/bootstrap")
 async def get_public_live_chat_bootstrap(
+    request: Request,
     institute_id: Optional[str] = Query(None),
+    partner_id: Optional[str] = Query(None),
+    host: Optional[str] = Query(None),
     session_token: Optional[str] = Query(None),
     source_page: str = Query("/"),
 ):
-    res = await call_sp("fn_lc_get_public_bootstrap", "%s::UUID, %s, %s", (institute_id, session_token, source_page)) or {"success": False}
+    eff_inst = institute_id if (institute_id and institute_id not in ("All Institutions", "all", "null")) else None
+    eff_part = partner_id if (partner_id and partner_id not in ("All Institutions", "all", "null")) else None
+    if not eff_inst and not eff_part:
+        try:
+            from app.services.domain_service import (
+                extract_request_hostname,
+                is_local_or_ip_host,
+                is_reserved_platform_host,
+                resolve_tenant_by_host,
+            )
+            req_host, _ = extract_request_hostname(request, explicit_host=host)
+            if req_host and not is_local_or_ip_host(req_host) and not is_reserved_platform_host(req_host):
+                tenant = await resolve_tenant_by_host(req_host)
+                if tenant:
+                    is_p = bool(tenant.get("is_partner_domain") or tenant.get("portal_type") in ("partner", "partners_console"))
+                    if is_p and tenant.get("partner_id"):
+                        eff_part = str(tenant["partner_id"])
+                    elif tenant.get("institute_id"):
+                        eff_inst = str(tenant["institute_id"])
+        except Exception:
+            pass
+
+    res = await call_sp(
+        "fn_lc_get_public_bootstrap",
+        "%s::UUID, %s, %s, %s::UUID",
+        (eff_inst, session_token, source_page, eff_part),
+    ) or {"success": False}
     if isinstance(res, dict) and res.get("success") and res.get("institute_id"):
         avail = await _evaluate_support_availability(str(res["institute_id"]))
         cfg = res.setdefault("config", {})
@@ -509,8 +538,31 @@ async def start_or_resume_public_conversation(payload: StartConversationPayload,
     ip = request.client.host if request.client else "unknown"
     await _check_rate_limit(f"lc_start:{ip}", limit=30, window_seconds=300)
 
+    eff_inst = payload.institute_id if (payload.institute_id and payload.institute_id not in ("All Institutions", "all", "null")) else None
+    eff_part = None
+    if not eff_inst:
+        try:
+            from app.services.domain_service import (
+                extract_request_hostname,
+                is_local_or_ip_host,
+                is_reserved_platform_host,
+                resolve_tenant_by_host,
+            )
+            req_host, _ = extract_request_hostname(request)
+            if req_host and not is_local_or_ip_host(req_host) and not is_reserved_platform_host(req_host):
+                tenant = await resolve_tenant_by_host(req_host)
+                if tenant:
+                    is_p = bool(tenant.get("is_partner_domain") or tenant.get("portal_type") in ("partner", "partners_console"))
+                    if is_p and tenant.get("partner_id"):
+                        eff_part = str(tenant["partner_id"])
+                    elif tenant.get("institute_id"):
+                        eff_inst = str(tenant["institute_id"])
+        except Exception:
+            pass
+
     sp_payload = {
-        "institute_id": payload.institute_id,
+        "institute_id": eff_inst,
+        "partner_id": eff_part,
         "session_token": payload.session_token,
         "conversation_id": payload.conversation_id,
         "mode": payload.mode,
@@ -539,10 +591,12 @@ async def start_or_resume_public_conversation(payload: StartConversationPayload,
                 msgs[0]["body_text"] = new_body
                 if msgs[0].get("id"):
                     await call_sp("fn_lc_update_message_body", "%s::UUID, %s", (str(msgs[0]["id"]), new_body))
-    await live_chat_ws_manager.broadcast_inbox(
-        str(conv["institute_id"]),
-        {"type": "inbox_refresh", "conversation_id": str(conv["id"])},
-    )
+    conv_scope_id = str(conv.get("institute_id") or conv.get("partner_id") or "")
+    if conv_scope_id:
+        await live_chat_ws_manager.broadcast_inbox(
+            conv_scope_id,
+            {"type": "inbox_refresh", "conversation_id": str(conv["id"])},
+        )
     return res
 
 
@@ -550,7 +604,22 @@ async def start_or_resume_public_conversation(payload: StartConversationPayload,
 async def get_public_conversation_messages(conversation_id: str, session_token: str = Query(...)):
     conv = await _verify_visitor_conversation(conversation_id, session_token)
     msgs = await call_sp("fn_lc_get_public_messages", "%s::UUID", (conversation_id,)) or []
-    avail = await _evaluate_support_availability(str(conv["institute_id"]))
+    avail_scope = str(conv["institute_id"]) if conv.get("institute_id") else None
+    avail = await _evaluate_support_availability(avail_scope) if avail_scope else {
+        "support_available": False,
+        "availability_status": "ONLINE",
+        "availability_reason": "AI Assistant is active 24/7. Leave an enquiry anytime to reach our partner support desk.",
+        "is_holiday": False,
+        "holiday_name": None,
+        "within_working_hours": True,
+        "timezone": "Asia/Kolkata",
+        "today_hours_text": "Mon - Sat: 9:00 AM - 6:00 PM (Asia/Kolkata)",
+        "ring_timeout_seconds": 300,
+        "ring_all_selected_agents": False,
+        "available_agents_count": 0,
+        "selected_agent_ids": [],
+        "schedule": {},
+    }
     return {
         "success": True,
         "conversation": {
@@ -622,7 +691,8 @@ async def upload_public_chat_attachment(
 
 async def _handle_visitor_message_core(conversation_id: str, payload: PublicMessagePayload):
     conv = await _verify_visitor_conversation(conversation_id, payload.session_token)
-    institute_id = str(conv["institute_id"])
+    institute_id = str(conv["institute_id"]) if conv.get("institute_id") else None
+    broadcast_scope = institute_id or (str(conv["partner_id"]) if conv.get("partner_id") else "global")
     clean_text = _strip_html(_sanitize_html(payload.message_text.strip())) or payload.message_text.strip()
     if not clean_text:
         raise HTTPException(status_code=422, detail="Message text cannot be empty")
@@ -641,12 +711,12 @@ async def _handle_visitor_message_core(conversation_id: str, payload: PublicMess
         conversation_id,
         {"type": "new_message", "message": visitor_msg},
     )
-    await live_chat_ws_manager.broadcast_inbox(institute_id, {"type": "inbox_refresh", "conversation_id": conversation_id})
+    await live_chat_ws_manager.broadcast_inbox(broadcast_scope, {"type": "inbox_refresh", "conversation_id": conversation_id})
 
     # Only pause AI once a real human agent has actually accepted/joined the chat.
     # While ringing / waiting for an agent (or on holiday/offline), AI stays engaged!
     handover_st = str(conv.get("handover_status") or "AI_ACTIVE")
-    if handover_st == "AGENT_JOINED":
+    if handover_st == "AGENT_JOINED" and institute_id:
         await _notify_agents_in_app(
             institute_id,
             f"New chat message [{conv['reference_number']}]",
@@ -656,7 +726,7 @@ async def _handle_visitor_message_core(conversation_id: str, payload: PublicMess
         )
         return conv, visitor_msg, "NO_AI_AGENT_ACTIVE"
 
-    if handover_st in ("WAITING_FOR_AGENT", "AGENT_ASSIGNED", "CONNECTING"):
+    if handover_st in ("WAITING_FOR_AGENT", "AGENT_ASSIGNED", "CONNECTING") and institute_id:
         await _notify_agents_in_app(
             institute_id,
             f"Visitor Waiting [{conv['reference_number']}]",
@@ -679,7 +749,7 @@ async def _handle_visitor_message_core(conversation_id: str, payload: PublicMess
 
     # Retrieve strictly PUBLIC approved KB chunks
     kb_chunks = await call_sp("fn_lc_public_search_knowledge", "%s::UUID, %s, 4", (institute_id, clean_text)) or []
-    quick_actions = await _run_automation_for_message(institute_id, conversation_id, clean_text)
+    quick_actions = await _run_automation_for_message(institute_id, conversation_id, clean_text) if institute_id else []
     for kb in kb_chunks:
         meta = kb.get("metadata") or {}
         if meta.get("quick_action_label") and meta.get("quick_action_route"):
@@ -761,7 +831,7 @@ async def send_public_chat_message(conversation_id: str, payload: PublicMessageP
     if not isinstance(ai_ctx, dict) or not ai_ctx.get("run_ai"):
         return {"success": True, "visitor_message": visitor_msg, "ai_message": ai_ctx}
 
-    institute_id = str(conv["institute_id"])
+    institute_id = str(conv["institute_id"]) if conv.get("institute_id") else None
     cfg = ai_ctx["cfg"]
     ai_cfg = cfg.get("ai") or {}
     kb_chunks = ai_ctx["kb_chunks"]
@@ -769,10 +839,10 @@ async def send_public_chat_message(conversation_id: str, payload: PublicMessageP
 
     chat_ctx = await call_sp("fn_lc_get_ai_chat_context", "%s::UUID, %s::UUID, 24", (conversation_id, institute_id)) or {}
     hist = chat_ctx.get("history") or []
-    inst_info = chat_ctx.get("institution") or {"name": "Institute ERP"}
+    inst_info = chat_ctx.get("institution") or {"name": "Platform Portal"}
 
     waiting_for_agent = str(conv.get("handover_status") or "") in ("WAITING_FOR_AGENT", "AGENT_ASSIGNED", "CONNECTING")
-    avail = await _evaluate_support_availability(institute_id, cfg)
+    avail = await _evaluate_support_availability(institute_id, cfg) if institute_id else {"support_available": False, "availability_reason": "Please leave a formal enquiry via our Contact Us page if you need human follow-up."}
     avail_note = "" if avail["support_available"] else avail["availability_reason"]
     visitor_name = (conv.get("visitor_full_name") or "").strip()
 
@@ -780,7 +850,7 @@ async def send_public_chat_message(conversation_id: str, payload: PublicMessageP
     meta_done: Dict[str, Any] = {}
     async for ev in process_public_support_message(
         question=ai_ctx["clean_text"],
-        institute_id=institute_id,
+        institute_id=institute_id or str(conv.get("partner_id") or ""),
         history=hist[:-1],
         knowledge_chunks=kb_chunks,
         ai_config=ai_cfg,
@@ -844,7 +914,7 @@ async def stream_public_chat_message(conversation_id: str, payload: PublicMessag
             yield f"data: {json.dumps({'type': 'done'})}\n\n"
             return
 
-        institute_id = str(conv["institute_id"])
+        institute_id = str(conv["institute_id"]) if conv.get("institute_id") else None
         cfg = ai_ctx["cfg"]
         ai_cfg = cfg.get("ai") or {}
         kb_chunks = ai_ctx["kb_chunks"]
@@ -852,10 +922,10 @@ async def stream_public_chat_message(conversation_id: str, payload: PublicMessag
 
         chat_ctx = await call_sp("fn_lc_get_ai_chat_context", "%s::UUID, %s::UUID, 24", (conversation_id, institute_id)) or {}
         hist = chat_ctx.get("history") or []
-        inst_info = chat_ctx.get("institution") or {"name": "Institute ERP"}
+        inst_info = chat_ctx.get("institution") or {"name": "Platform Portal"}
 
         waiting_for_agent = str(conv.get("handover_status") or "") in ("WAITING_FOR_AGENT", "AGENT_ASSIGNED", "CONNECTING")
-        avail = await _evaluate_support_availability(institute_id, cfg)
+        avail = await _evaluate_support_availability(institute_id, cfg) if institute_id else {"support_available": False, "availability_reason": "Please leave a formal enquiry via our Contact Us page if you need human follow-up."}
         avail_note = "" if avail["support_available"] else avail["availability_reason"]
         visitor_name = (conv.get("visitor_full_name") or "").strip()
 
@@ -863,7 +933,7 @@ async def stream_public_chat_message(conversation_id: str, payload: PublicMessag
         meta_done: Dict[str, Any] = {}
         async for ev in process_public_support_message(
             question=ai_ctx["clean_text"],
-            institute_id=institute_id,
+            institute_id=institute_id or str(conv.get("partner_id") or ""),
             history=hist[:-1],
             knowledge_chunks=kb_chunks,
             ai_config=ai_cfg,
@@ -915,10 +985,24 @@ async def stream_public_chat_message(conversation_id: str, payload: PublicMessag
 @router.post("/public/conversations/{conversation_id}/handover")
 async def request_public_human_handover(conversation_id: str, payload: PublicHandoverPayload):
     conv = await _verify_visitor_conversation(conversation_id, payload.session_token)
-    institute_id = str(conv["institute_id"])
+    institute_id = str(conv["institute_id"]) if conv.get("institute_id") else None
     chat_ctx = await call_sp("fn_lc_get_ai_chat_context", "%s::UUID, %s::UUID, 24", (conversation_id, institute_id)) or {}
     hist = chat_ctx.get("history") or []
     ai_summary = await generate_public_support_summary(hist)
+
+    if not institute_id:
+        notice_msg = "Our partner desk handles specialized requests via formal enquiry tickets so the right specialist responds promptly. Please submit an enquiry on our Contact page!"
+        offline_res = {
+            "success": True,
+            "support_available": False,
+            "availability": {"support_available": False, "availability_status": "ONLINE", "availability_reason": notice_msg},
+            "handover_status": "SUPPORT_UNAVAILABLE",
+            "reference_number": conv["reference_number"],
+            "system_message": notice_msg,
+            "ai_summary": ai_summary,
+        }
+        await live_chat_ws_manager.broadcast_conversation(conversation_id, {"type": "handover_status", "data": offline_res})
+        return offline_res
 
     avail = await _evaluate_support_availability(institute_id)
     if not avail["support_available"]:

@@ -116,6 +116,10 @@ async def get_tenant_by_host(
             "institute_code": tenant.get("institute_code") or tenant.get("partner_code"),
             "logo_url": tenant.get("logo_url"),
             "address": tenant.get("address"),
+            "city": tenant.get("city"),
+            "state": tenant.get("state"),
+            "country": tenant.get("country"),
+            "pincode": tenant.get("pincode"),
             "phone": tenant.get("phone"),
             "institute_email": tenant.get("institute_email"),
             "subscription_status": tenant.get("subscription_status"),
@@ -123,6 +127,48 @@ async def get_tenant_by_host(
             "system_config": tenant.get("system_config"),
         },
     }
+
+
+@router.get("/modules")
+async def get_public_modules_catalog(
+    request: Request,
+    institute_id: Optional[str] = Query(None),
+    partner_id: Optional[str] = Query(None),
+    host: Optional[str] = Query(None),
+):
+    """
+    Returns dynamic DB-backed platform modules catalog + tenant-personalized branding
+    and CMS `modules_config` overrides for the public View All Modules showcase (`/modules`).
+    """
+    from app.services.domain_service import (
+        extract_request_hostname,
+        is_local_or_ip_host,
+        is_reserved_platform_host,
+        resolve_tenant_by_host,
+    )
+
+    eff_scope = "global"
+    eff_id: Optional[str] = None
+    if partner_id and partner_id not in ("All Institutions", "all", "null"):
+        eff_scope, eff_id = "partner", partner_id
+    elif institute_id and institute_id not in ("All Institutions", "all", "null"):
+        eff_scope, eff_id = "institute", institute_id
+    else:
+        try:
+            req_host, _ = extract_request_hostname(request, explicit_host=host)
+            if req_host and not is_local_or_ip_host(req_host) and not is_reserved_platform_host(req_host):
+                tenant = await resolve_tenant_by_host(req_host)
+                if tenant:
+                    is_p = bool(tenant.get("is_partner_domain") or tenant.get("portal_type") in ("partner", "partners_console"))
+                    if is_p and tenant.get("partner_id"):
+                        eff_scope, eff_id = "partner", str(tenant["partner_id"])
+                    elif tenant.get("institute_id"):
+                        eff_scope, eff_id = "institute", str(tenant["institute_id"])
+        except Exception:
+            pass
+
+    data = await call_sp("fn_public_get_modules_catalog", "%s, %s::UUID", (eff_scope, eff_id)) or {}
+    return {"success": True, "data": data}
 
 
 @router.get("/website-config")
@@ -253,7 +299,27 @@ async def sync_federated_partner_tenant(
     new_email = str(payload.get("owner_email") or "").strip().lower()
     old_email = str(payload.get("old_owner_email") or "").strip().lower()
     owner_password = str(payload.get("owner_password") or "").strip()
-    branding_json = json.dumps(payload.get("branding") or {}, default=str)
+    raw_branding = dict(payload.get("branding") or {}) if isinstance(payload.get("branding"), dict) else {}
+    owner_phone = str(payload.get("owner_phone") or raw_branding.get("owner_phone") or "").strip()
+    support_email = str(payload.get("contact_email") or raw_branding.get("contact_email") or new_email or "").strip().lower()
+    support_phone = str(payload.get("contact_phone") or owner_phone or raw_branding.get("contact_phone") or "").strip()
+    address = str(payload.get("address") or raw_branding.get("address") or "").strip()
+    city = str(payload.get("city") or raw_branding.get("city") or "").strip()
+    state = str(payload.get("state") or raw_branding.get("state") or "").strip()
+    country = str(payload.get("country") or raw_branding.get("country") or "India").strip()
+    pincode = str(payload.get("pincode") or raw_branding.get("pincode") or "").strip()
+    for bk, bv in (
+        ("contact_email", support_email),
+        ("contact_phone", support_phone),
+        ("address", address),
+        ("city", city),
+        ("state", state),
+        ("country", country),
+        ("pincode", pincode),
+    ):
+        if bv and not raw_branding.get(bk):
+            raw_branding[bk] = bv
+    branding_json = json.dumps(raw_branding, default=str)
 
     if owner_password and len(owner_password) < 8:
         raise HTTPException(status_code=400, detail="owner_password must be at least 8 characters")
@@ -296,8 +362,8 @@ async def sync_federated_partner_tenant(
         await exec_sql(
             """
             INSERT INTO public.federated_partners
-                (id, company_name, partner_code, status, primary_domain, owner_email, owner_name, branding, deleted_at, updated_at)
-            VALUES (%s::uuid, %s, %s, 'archived', NULL, %s, %s, %s::jsonb, NOW(), NOW())
+                (id, company_name, partner_code, status, primary_domain, owner_email, owner_name, owner_phone, support_email, support_phone, address, city, state, country, pincode, branding, deleted_at, updated_at)
+            VALUES (%s::uuid, %s, %s, 'archived', NULL, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s::jsonb, NOW(), NOW())
             ON CONFLICT (id) DO UPDATE SET
                 status = 'archived',
                 archived_primary_domain = COALESCE(NULLIF(TRIM(public.federated_partners.primary_domain), ''), public.federated_partners.archived_primary_domain),
@@ -308,7 +374,13 @@ async def sync_federated_partner_tenant(
             SET status = 'suspended', updated_at = NOW()
             WHERE partner_id = %s::uuid AND COALESCE(is_platform_owner, FALSE) = FALSE;
             """,
-            (partner_id, company_name, partner_code, new_email or None, owner_name, branding_json, partner_id),
+            (
+                partner_id, company_name, partner_code,
+                new_email or None, owner_name, owner_phone or None,
+                support_email or None, support_phone or None,
+                address or None, city or None, state or None, country or 'India', pincode or None,
+                branding_json, partner_id,
+            ),
             fetch=False,
         )
         domains_payload = payload.get("domains")
@@ -340,8 +412,8 @@ async def sync_federated_partner_tenant(
     await exec_sql(
         """
         INSERT INTO public.federated_partners
-            (id, company_name, partner_code, status, primary_domain, archived_primary_domain, owner_email, owner_name, branding, deleted_at, updated_at)
-        VALUES (%s::uuid, %s, %s, %s, %s, %s, %s, %s, %s::jsonb, NULL, NOW())
+            (id, company_name, partner_code, status, primary_domain, archived_primary_domain, owner_email, owner_name, owner_phone, support_email, support_phone, address, city, state, country, pincode, branding, deleted_at, updated_at)
+        VALUES (%s::uuid, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s::jsonb, NULL, NOW())
         ON CONFLICT (id) DO UPDATE SET
             company_name = COALESCE(NULLIF(EXCLUDED.company_name, ''), public.federated_partners.company_name),
             partner_code = COALESCE(NULLIF(EXCLUDED.partner_code, ''), public.federated_partners.partner_code),
@@ -350,7 +422,15 @@ async def sync_federated_partner_tenant(
             archived_primary_domain = COALESCE(NULLIF(%s, ''), public.federated_partners.archived_primary_domain),
             owner_email = COALESCE(NULLIF(EXCLUDED.owner_email, ''), public.federated_partners.owner_email),
             owner_name = COALESCE(NULLIF(EXCLUDED.owner_name, ''), public.federated_partners.owner_name),
-            branding = COALESCE(EXCLUDED.branding, public.federated_partners.branding),
+            owner_phone = COALESCE(NULLIF(EXCLUDED.owner_phone, ''), public.federated_partners.owner_phone),
+            support_email = COALESCE(NULLIF(EXCLUDED.support_email, ''), public.federated_partners.support_email),
+            support_phone = COALESCE(NULLIF(EXCLUDED.support_phone, ''), public.federated_partners.support_phone),
+            address = COALESCE(NULLIF(EXCLUDED.address, ''), public.federated_partners.address),
+            city = COALESCE(NULLIF(EXCLUDED.city, ''), public.federated_partners.city),
+            state = COALESCE(NULLIF(EXCLUDED.state, ''), public.federated_partners.state),
+            country = COALESCE(NULLIF(EXCLUDED.country, ''), public.federated_partners.country),
+            pincode = COALESCE(NULLIF(EXCLUDED.pincode, ''), public.federated_partners.pincode),
+            branding = COALESCE(public.federated_partners.branding, '{}'::jsonb) || COALESCE(EXCLUDED.branding, '{}'::jsonb),
             deleted_at = NULL,
             updated_at = NOW();
         UPDATE public.platform_users
@@ -367,6 +447,14 @@ async def sync_federated_partner_tenant(
             custom_dom or None,
             new_email or None,
             owner_name,
+            owner_phone or None,
+            support_email or None,
+            support_phone or None,
+            address or None,
+            city or None,
+            state or None,
+            country or 'India',
+            pincode or None,
             branding_json,
             custom_dom or "",
             custom_dom or None,
@@ -376,6 +464,33 @@ async def sync_federated_partner_tenant(
         ),
         fetch=False,
     )
+
+    try:
+        await call_sp(
+            "fn_seed_partner_public_website_defaults",
+            "%s::UUID, %s::JSONB",
+            (
+                partner_id,
+                json.dumps(
+                    {
+                        "company_name": company_name,
+                        "owner_email": new_email,
+                        "contact_email": support_email,
+                        "owner_phone": owner_phone,
+                        "contact_phone": support_phone,
+                        "address": address,
+                        "city": city,
+                        "state": state,
+                        "country": country,
+                        "pincode": pincode,
+                        "branding": raw_branding,
+                    },
+                    default=str,
+                ),
+            ),
+        )
+    except Exception:
+        pass
 
     domains_payload = payload.get("domains")
     if isinstance(domains_payload, list):

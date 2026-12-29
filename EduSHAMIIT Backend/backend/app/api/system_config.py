@@ -219,6 +219,9 @@ async def get_public_system_config(
             p_name = pw_cfg.get("brand_name") or (resolved_tenant or {}).get("company_name") or "EduSHAMIIT Partners"
             p_logo = pw_cfg.get("logo_url") or (resolved_tenant or {}).get("logo_url") or p_brand.get("logo_url")
             p_color = pw_cfg.get("primary_color") or p_brand.get("brand_color") or p_brand.get("primary_color") or "#4F46E5"
+            p_email = pw_cfg.get("contact_config", {}).get("email") or (resolved_tenant or {}).get("institute_email") or ""
+            p_phone = pw_cfg.get("contact_config", {}).get("phone") or (resolved_tenant or {}).get("phone") or ""
+            p_addr = pw_cfg.get("contact_config", {}).get("address") or (resolved_tenant or {}).get("address") or ""
             base_partner_data = {
                 "system_name": p_name,
                 "system_title": pw_cfg.get("brand_tagline") or f"{p_name} Partner Portal",
@@ -236,9 +239,9 @@ async def get_public_system_config(
                 "default_timezone": "(UTC+05:30) Asia/Kolkata",
                 "date_format": "May 24, 2025 (MMM DD, YYYY)",
                 "time_format": "12-hour",
-                "contact_email": (resolved_tenant or {}).get("institute_email") or "",
-                "contact_phone": (resolved_tenant or {}).get("phone") or "",
-                "contact_address": (resolved_tenant or {}).get("address") or "",
+                "contact_email": p_email,
+                "contact_phone": p_phone,
+                "contact_address": p_addr,
                 "live_chat_info": "",
             }
             return {"success": True, "data": _merge_public_website_into_config(base_partner_data, pw_cfg)}

@@ -130,9 +130,12 @@ class _SharedCareersScreenState extends State<SharedCareersScreen> {
   Future<void> _fetchStats() async {
     try {
       final url = Uri.parse('$_baseUrl/api/public/careers/stats').replace(
-        queryParameters: {'institute_id': _activeInstituteId},
+        queryParameters: {
+          if (_activeInstituteId.isNotEmpty) 'institute_id': _activeInstituteId,
+          if (TenantDomainService.instance.activeHost.isNotEmpty) 'host': TenantDomainService.instance.activeHost,
+        },
       );
-      final resp = await http.get(url).timeout(const Duration(seconds: 10));
+      final resp = await http.get(url, headers: TenantDomainService.instance.tenantHeaders).timeout(const Duration(seconds: 10));
       if (resp.statusCode == 200) {
         final data = json.decode(resp.body);
         if (data['success'] == true && data['data'] != null) {
@@ -149,9 +152,12 @@ class _SharedCareersScreenState extends State<SharedCareersScreen> {
   Future<void> _fetchFilters() async {
     try {
       final url = Uri.parse('$_baseUrl/api/public/careers/filters').replace(
-        queryParameters: {'institute_id': _activeInstituteId},
+        queryParameters: {
+          if (_activeInstituteId.isNotEmpty) 'institute_id': _activeInstituteId,
+          if (TenantDomainService.instance.activeHost.isNotEmpty) 'host': TenantDomainService.instance.activeHost,
+        },
       );
-      final resp = await http.get(url).timeout(const Duration(seconds: 10));
+      final resp = await http.get(url, headers: TenantDomainService.instance.tenantHeaders).timeout(const Duration(seconds: 10));
       if (resp.statusCode == 200) {
         final data = json.decode(resp.body);
         if (data['success'] == true && data['data'] != null) {
@@ -180,7 +186,8 @@ class _SharedCareersScreenState extends State<SharedCareersScreen> {
   Future<void> _fetchJobs({int page = 1}) async {
     try {
       final params = <String, String>{
-        'institute_id': _activeInstituteId,
+        if (_activeInstituteId.isNotEmpty) 'institute_id': _activeInstituteId,
+        if (TenantDomainService.instance.activeHost.isNotEmpty) 'host': TenantDomainService.instance.activeHost,
         'page': page.toString(),
         'page_size': _pageSize.toString(),
       };
@@ -201,7 +208,7 @@ class _SharedCareersScreenState extends State<SharedCareersScreen> {
       }
 
       final uri = Uri.parse('$_baseUrl/api/public/careers/jobs').replace(queryParameters: params);
-      final resp = await http.get(uri).timeout(const Duration(seconds: 10));
+      final resp = await http.get(uri, headers: TenantDomainService.instance.tenantHeaders).timeout(const Duration(seconds: 10));
 
       if (resp.statusCode == 200) {
         final data = json.decode(resp.body);
@@ -646,7 +653,7 @@ class _SharedCareersScreenState extends State<SharedCareersScreen> {
           ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 700),
             child: Text(
-              'Be a part of our mission to provide quality education and shape the future. Explore exciting career opportunities at EduSHAMIIT.',
+              'Be a part of our mission to provide quality education and shape the future. Explore exciting career opportunities at ${PublicBrandHelper.brandName(widget.websiteConfig, widget.systemName)}.',
               style: GoogleFonts.outfit(
                 fontSize: isDesktop ? 15 : 13,
                 color: Colors.white.withValues(alpha: 0.85),

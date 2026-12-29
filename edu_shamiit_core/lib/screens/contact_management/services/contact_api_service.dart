@@ -5,6 +5,7 @@ import 'package:http_parser/http_parser.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../../../config/app_config.dart';
 import '../../../services/api_service.dart';
+import '../../../services/tenant_domain_service.dart';
 import '../../../utils/download_helper.dart';
 import '../models/contact_models.dart';
 
@@ -14,16 +15,38 @@ class ContactApiService {
 
   final ApiService _api = ApiService();
 
+  Map<String, String> _tenantQueryParams({String? instituteId, String? partnerId}) {
+    final tds = TenantDomainService.instance;
+    final params = <String, String>{};
+    final host = tds.activeHost;
+    if (host.isNotEmpty) {
+      params['host'] = host;
+    }
+    final effPartner = (partnerId != null && partnerId.isNotEmpty)
+        ? partnerId
+        : (tds.isPartnerDomain && tds.partnerId != null && tds.partnerId!.isNotEmpty ? tds.partnerId : null);
+    if (effPartner != null && effPartner.isNotEmpty) {
+      params['partner_id'] = effPartner;
+    }
+    final effInst = (instituteId != null && instituteId.isNotEmpty)
+        ? instituteId
+        : (!tds.isPartnerDomain && tds.instituteId != null && tds.instituteId!.isNotEmpty ? tds.instituteId : null);
+    if (effInst != null && effInst.isNotEmpty) {
+      params['institute_id'] = effInst;
+    }
+    return params;
+  }
+
   // =========================================================================
   // PUBLIC ENDPOINTS
   // =========================================================================
-  Future<Map<String, dynamic>> fetchPublicMetadata({String? instituteId}) async {
+  Future<Map<String, dynamic>> fetchPublicMetadata({String? instituteId, String? partnerId}) async {
     final uri = Uri.parse('${AppConfig.apiBaseUrl}/contact/public/metadata').replace(
-      queryParameters: {
-        if (instituteId != null && instituteId.isNotEmpty) 'institute_id': instituteId,
-      },
+      queryParameters: _tenantQueryParams(instituteId: instituteId, partnerId: partnerId),
     );
-    final res = await http.get(uri).timeout(AppConfig.apiTimeout);
+    final res = await http
+        .get(uri, headers: TenantDomainService.instance.tenantHeaders)
+        .timeout(AppConfig.apiTimeout);
     final decoded = jsonDecode(res.body);
     if (res.statusCode >= 200 && res.statusCode < 300 && decoded is Map<String, dynamic>) {
       return decoded;
@@ -35,12 +58,13 @@ class ContactApiService {
     Uint8List bytes,
     String filename, {
     String? instituteId,
+    String? partnerId,
   }) async {
     final uri = Uri.parse('${AppConfig.apiBaseUrl}/contact/public/attachments');
     final req = http.MultipartRequest('POST', uri);
-    if (instituteId != null && instituteId.isNotEmpty) {
-      req.fields['institute_id'] = instituteId;
-    }
+    req.headers.addAll(TenantDomainService.instance.tenantHeaders);
+    final tParams = _tenantQueryParams(instituteId: instituteId, partnerId: partnerId);
+    req.fields.addAll(tParams);
     final ext = filename.contains('.') ? filename.split('.').last.toLowerCase() : '';
     MediaType? mediaType;
     if (ext == 'pdf') {
@@ -61,11 +85,21 @@ class ContactApiService {
   }
 
   Future<Map<String, dynamic>> submitPublicEnquiry(Map<String, dynamic> payload) async {
+    final tds = TenantDomainService.instance;
+    final bodyPayload = Map<String, dynamic>.from(payload);
+    if (tds.isPartnerDomain && tds.partnerId != null && tds.partnerId!.isNotEmpty) {
+      bodyPayload.putIfAbsent('partner_id', () => tds.partnerId);
+    } else if (tds.instituteId != null && tds.instituteId!.isNotEmpty) {
+      bodyPayload.putIfAbsent('institute_id', () => tds.instituteId);
+    }
     final res = await http
         .post(
           Uri.parse('${AppConfig.apiBaseUrl}/contact/submit'),
-          headers: {'Content-Type': 'application/json'},
-          body: jsonEncode(payload),
+          headers: {
+            'Content-Type': 'application/json',
+            ...tds.tenantHeaders,
+          },
+          body: jsonEncode(bodyPayload),
         )
         .timeout(AppConfig.apiTimeout);
     final decoded = jsonDecode(res.body) as Map<String, dynamic>;

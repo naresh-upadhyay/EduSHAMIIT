@@ -593,7 +593,10 @@ class _SharedHomeScreenState extends State<SharedHomeScreen> {
           ),
           const SizedBox(height: 40),
           ElevatedButton(
-            onPressed: () => context.go('/user-guides'),
+            onPressed: () {
+              final r = mods['cta_route']?.toString().trim();
+              context.go((r != null && r.isNotEmpty) ? r : '/modules');
+            },
             style: ElevatedButton.styleFrom(
               backgroundColor: primary,
               foregroundColor: Colors.white,
@@ -655,7 +658,7 @@ class _SharedHomeScreenState extends State<SharedHomeScreen> {
           ),
           const Spacer(),
           InkWell(
-            onTap: () => context.go('/help-center'),
+            onTap: () => context.go('/modules'),
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [

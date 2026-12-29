@@ -440,10 +440,38 @@ class SavedViewPayload(BaseModel):
 # PUBLIC ENDPOINTS
 # ============================================================================
 @router.get("/public/metadata")
-async def get_public_contact_metadata(institute_id: Optional[str] = Query(None)):
+async def get_public_contact_metadata(
+    request: Request,
+    institute_id: Optional[str] = Query(None),
+    partner_id: Optional[str] = Query(None),
+    host: Optional[str] = Query(None),
+):
+    eff_inst = institute_id if (institute_id and institute_id not in ("All Institutions", "all", "null")) else None
+    eff_part = partner_id if (partner_id and partner_id not in ("All Institutions", "all", "null")) else None
+
+    if not eff_inst and not eff_part:
+        try:
+            from app.services.domain_service import (
+                extract_request_hostname,
+                is_local_or_ip_host,
+                is_reserved_platform_host,
+                resolve_tenant_by_host,
+            )
+            req_host, _ = extract_request_hostname(request, explicit_host=host)
+            if req_host and not is_local_or_ip_host(req_host) and not is_reserved_platform_host(req_host):
+                tenant = await resolve_tenant_by_host(req_host)
+                if tenant:
+                    is_p = bool(tenant.get("is_partner_domain") or tenant.get("portal_type") in ("partner", "partners_console"))
+                    if is_p and tenant.get("partner_id"):
+                        eff_part = str(tenant["partner_id"])
+                    elif tenant.get("institute_id"):
+                        eff_inst = str(tenant["institute_id"])
+        except Exception:
+            pass
+
     rows = await exec_sql(
-        "SELECT public.fn_contact_get_public_metadata(%s::UUID) AS res;",
-        (institute_id,),
+        "SELECT public.fn_contact_get_public_metadata(%s::UUID, %s::UUID) AS res;",
+        (eff_inst, eff_part),
     )
     res = rows[0]["res"] if rows else {"success": False}
     return res
@@ -454,6 +482,8 @@ async def upload_public_contact_attachment(
     request: Request,
     file: UploadFile = File(...),
     institute_id: Optional[str] = Form(None),
+    partner_id: Optional[str] = Form(None),
+    host: Optional[str] = Form(None),
 ):
     client_ip = request.client.host if request.client else "unknown"
     await _check_rate_limit(f"upload:{client_ip}", limit=25, window_seconds=300)
@@ -466,13 +496,42 @@ async def upload_public_contact_attachment(
     if ext in blocked_exts:
         raise HTTPException(status_code=400, detail=f"File type .{ext} is not permitted for security reasons.")
 
-    # Resolve institute config for allowed extensions & max size
-    cfg_rows = await exec_sql(
-        "SELECT institute_id, published_config FROM public.contact_page_configs WHERE (%s::UUID IS NULL OR institute_id = %s::UUID) ORDER BY created_at ASC LIMIT 1;",
-        (institute_id, institute_id),
-    )
-    eff_institute_id = str(cfg_rows[0]["institute_id"]) if cfg_rows else institute_id
-    cfg = (cfg_rows[0]["published_config"] if cfg_rows else {}) or {}
+    eff_inst = institute_id if (institute_id and institute_id not in ("All Institutions", "all", "null")) else None
+    eff_part = partner_id if (partner_id and partner_id not in ("All Institutions", "all", "null")) else None
+    if not eff_inst and not eff_part:
+        try:
+            from app.services.domain_service import (
+                extract_request_hostname,
+                is_local_or_ip_host,
+                is_reserved_platform_host,
+                resolve_tenant_by_host,
+            )
+            req_host, _ = extract_request_hostname(request, explicit_host=host)
+            if req_host and not is_local_or_ip_host(req_host) and not is_reserved_platform_host(req_host):
+                tenant = await resolve_tenant_by_host(req_host)
+                if tenant:
+                    is_p = bool(tenant.get("is_partner_domain") or tenant.get("portal_type") in ("partner", "partners_console"))
+                    if is_p and tenant.get("partner_id"):
+                        eff_part = str(tenant["partner_id"])
+                    elif tenant.get("institute_id"):
+                        eff_inst = str(tenant["institute_id"])
+        except Exception:
+            pass
+
+    cfg = {}
+    if eff_inst:
+        cfg_rows = await exec_sql(
+            "SELECT institute_id, published_config FROM public.contact_page_configs WHERE institute_id = %s::UUID LIMIT 1;",
+            (eff_inst,),
+        )
+        cfg = (cfg_rows[0]["published_config"] if cfg_rows else {}) or {}
+    elif not eff_part:
+        cfg_rows = await exec_sql(
+            "SELECT institute_id, published_config FROM public.contact_page_configs ORDER BY created_at ASC LIMIT 1;",
+        )
+        eff_inst = str(cfg_rows[0]["institute_id"]) if cfg_rows else None
+        cfg = (cfg_rows[0]["published_config"] if cfg_rows else {}) or {}
+
     allowed_exts = [str(e).lower().lstrip(".") for e in (cfg.get("allowed_extensions") or ["pdf", "jpg", "jpeg", "png", "doc", "docx"])]
     max_mb = int(cfg.get("max_attachment_mb") or 5)
 
@@ -494,7 +553,7 @@ async def upload_public_contact_attachment(
         )
 
     sha256 = hashlib.sha256(content).hexdigest()
-    safe_dir = ATTACHMENT_ROOT / (eff_institute_id or "default")
+    safe_dir = ATTACHMENT_ROOT / (eff_inst or eff_part or "default")
     safe_dir.mkdir(parents=True, exist_ok=True)
     stored_name = f"{uuid.uuid4().hex}.{ext}"
     target_path = safe_dir / stored_name
@@ -503,11 +562,11 @@ async def upload_public_contact_attachment(
     rows = await exec_sql(
         """
         INSERT INTO public.contact_enquiry_attachments (
-            institute_id, original_filename, stored_filename, storage_path, mime_type, file_size, sha256_hash, is_public
-        ) VALUES (%s::UUID, %s, %s, %s, %s, %s, %s, TRUE)
+            institute_id, partner_id, original_filename, stored_filename, storage_path, mime_type, file_size, sha256_hash, is_public
+        ) VALUES (%s::UUID, %s::UUID, %s, %s, %s, %s, %s, %s, TRUE)
         RETURNING id, original_filename, mime_type, file_size, sha256_hash, created_at;
         """,
-        (eff_institute_id, Path(file.filename).name[:255], stored_name, str(target_path), verified_mime, len(content), sha256),
+        (eff_inst, eff_part, Path(file.filename).name[:255], stored_name, str(target_path), verified_mime, len(content), sha256),
     )
     att = dict(rows[0])
     att["id"] = str(att["id"])
@@ -535,8 +594,31 @@ async def submit_contact_query(payload: ContactQueryCreate, request: Request):
     clean_subject = html.unescape(payload.subject.strip())
     clean_message = _strip_html(_sanitize_html(payload.message.strip())) or payload.message.strip()
 
+    eff_inst = payload.institute_id if (payload.institute_id and payload.institute_id not in ("All Institutions", "all", "null")) else None
+    eff_part = None
+    if not eff_inst:
+        try:
+            from app.services.domain_service import (
+                extract_request_hostname,
+                is_local_or_ip_host,
+                is_reserved_platform_host,
+                resolve_tenant_by_host,
+            )
+            req_host, _ = extract_request_hostname(request)
+            if req_host and not is_local_or_ip_host(req_host) and not is_reserved_platform_host(req_host):
+                tenant = await resolve_tenant_by_host(req_host)
+                if tenant:
+                    is_p = bool(tenant.get("is_partner_domain") or tenant.get("portal_type") in ("partner", "partners_console"))
+                    if is_p and tenant.get("partner_id"):
+                        eff_part = str(tenant["partner_id"])
+                    elif tenant.get("institute_id"):
+                        eff_inst = str(tenant["institute_id"])
+        except Exception:
+            pass
+
     sp_payload = {
-        "institute_id": payload.institute_id,
+        "institute_id": eff_inst,
+        "partner_id": eff_part,
         "campus_id": payload.campus_id,
         "full_name": payload.full_name.strip(),
         "email": payload.email.strip(),
@@ -567,17 +649,21 @@ async def submit_contact_query(payload: ContactQueryCreate, request: Request):
 
     query_id = str(res["query_id"])
     msg_id = str(res["message_id"])
-    institute_id = str(res["institute_id"])
+    institute_id = str(res["institute_id"]) if res.get("institute_id") else None
+    partner_id = str(res["partner_id"]) if res.get("partner_id") else eff_part
 
     # Link pre-uploaded attachments to this enquiry and initial submission message
     if payload.attachment_ids:
         await exec_sql(
             """
             UPDATE public.contact_enquiry_attachments
-            SET query_id = %s::UUID, message_id = %s::UUID, institute_id = COALESCE(institute_id, %s::UUID)
+            SET query_id = %s::UUID,
+                message_id = %s::UUID,
+                institute_id = COALESCE(institute_id, %s::UUID),
+                partner_id = COALESCE(partner_id, %s::UUID)
             WHERE id = ANY(%s::UUID[]) AND query_id IS NULL;
             """,
-            (query_id, msg_id, institute_id, payload.attachment_ids),
+            (query_id, msg_id, institute_id, partner_id, payload.attachment_ids),
         )
         att_rows = await exec_sql(
             "SELECT id, original_filename, mime_type, file_size FROM public.contact_enquiry_attachments WHERE query_id = %s::UUID;",
@@ -588,46 +674,47 @@ async def submit_contact_query(payload: ContactQueryCreate, request: Request):
             (json.dumps([{k: (str(v) if k == "id" else v) for k, v in a.items()} for a in att_rows]), msg_id),
         )
 
-    # Notify admins & assigned staff in-app
-    try:
-        notify_targets: List[str] = []
-        if res.get("assigned_to"):
-            notify_targets.append(str(res["assigned_to"]))
-        adm_rows = await exec_sql(
-            "SELECT id FROM public.profiles WHERE institute_id = %s::UUID AND LOWER(role) IN ('super_admin','admin','director') ORDER BY created_at ASC LIMIT 3;",
-            (institute_id,),
-        )
-        for ar in adm_rows:
-            sid = str(ar["id"])
-            if sid not in notify_targets:
-                notify_targets.append(sid)
-
-        for uid in notify_targets:
-            await exec_sql(
-                """
-                INSERT INTO public.notifications (
-                    institute_id, user_id, title, body, message, type, category,
-                    reference_id, reference_type, action_url, portal_scope, priority, status
-                )
-                VALUES (%s::UUID, %s::UUID, %s, %s, %s, 'contact_enquiry', 'CONTACT_MANAGEMENT', %s::UUID, 'contact_query', %s, 'admin', %s, 'New');
-                """,
-                (
-                    institute_id,
-                    uid,
-                    f"New Contact Enquiry [{res['reference_number']}]",
-                    f"{payload.full_name.strip()} submitted '{clean_subject}'",
-                    f"{payload.full_name.strip()} submitted '{clean_subject}'",
-                    query_id,
-                    f"/admin/parent-requests?query_id={query_id}",
-                    str(res.get("priority") or "medium").lower(),
-                ),
+    # Notify admins & assigned staff in-app (when scoped to an institute)
+    if institute_id:
+        try:
+            notify_targets: List[str] = []
+            if res.get("assigned_to"):
+                notify_targets.append(str(res["assigned_to"]))
+            adm_rows = await exec_sql(
+                "SELECT id FROM public.profiles WHERE institute_id = %s::UUID AND LOWER(role) IN ('super_admin','admin','director') ORDER BY created_at ASC LIMIT 3;",
+                (institute_id,),
             )
-    except Exception as e:
-        logger.warning("[Contact Notification] In-app notify failed: %s", e)
+            for ar in adm_rows:
+                sid = str(ar["id"])
+                if sid not in notify_targets:
+                    notify_targets.append(sid)
+
+            for uid in notify_targets:
+                await exec_sql(
+                    """
+                    INSERT INTO public.notifications (
+                        institute_id, user_id, title, body, message, type, category,
+                        reference_id, reference_type, action_url, portal_scope, priority, status
+                    )
+                    VALUES (%s::UUID, %s::UUID, %s, %s, %s, 'contact_enquiry', 'CONTACT_MANAGEMENT', %s::UUID, 'contact_query', %s, 'admin', %s, 'New');
+                    """,
+                    (
+                        institute_id,
+                        uid,
+                        f"New Contact Enquiry [{res['reference_number']}]",
+                        f"{payload.full_name.strip()} submitted '{clean_subject}'",
+                        f"{payload.full_name.strip()} submitted '{clean_subject}'",
+                        query_id,
+                        f"/admin/parent-requests?query_id={query_id}",
+                        str(res.get("priority") or "medium").lower(),
+                    ),
+                )
+        except Exception as e:
+            logger.warning("[Contact Notification] In-app notify failed: %s", e)
 
     # Send Auto-Acknowledgement Email via Message Queue
     auto_ack_sent = False
-    if res.get("auto_ack_enabled", True):
+    if institute_id and res.get("auto_ack_enabled", True):
         try:
             institute_rows = await exec_sql("SELECT name FROM public.institutes WHERE id = %s::UUID LIMIT 1;", (institute_id,))
             inst_name = institute_rows[0]["name"] if institute_rows else "Institute ERP"

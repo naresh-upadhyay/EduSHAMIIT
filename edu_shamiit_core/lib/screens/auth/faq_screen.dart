@@ -33,15 +33,15 @@ class _SharedFaqScreenState extends State<SharedFaqScreen> {
   final List<Map<String, dynamic>> _defaultFaqs = [
     {
       'category': 'Getting Started',
-      'question': 'How do I get started with Institute ERP?',
+      'question': r'How do I get started with $name?',
       'answer':
-          'You can get started by clicking the "Get Started" button in the top right, filling in your administrator and institute details, selecting a subscription plan, and completing the mock payment. Once submitted, the request goes to the superadmin for activation. Upon approval, your credentials will work immediately.'
+          'You can get started by clicking the "Get Started" button in the top right, filling in your administrator and institute details, selecting a subscription plan, and completing the onboarding request. Upon activation, your credentials will work immediately.'
     },
     {
       'category': 'Getting Started',
-      'question': 'What are the hardware requirements for Institute ERP?',
+      'question': r'What are the hardware requirements for $name?',
       'answer':
-          'Institute ERP is completely web-based and cloud-hosted. All you need is a device (computer, tablet, or smartphone) with a modern web browser (such as Chrome, Firefox, Safari, or Edge) and an active internet connection.'
+          r'$name is completely web-based and cloud-hosted. All you need is a device (computer, tablet, or smartphone) with a modern web browser (such as Chrome, Firefox, Safari, or Edge) and an active internet connection.'
     },
     {
       'category': 'Getting Started',
@@ -58,9 +58,9 @@ class _SharedFaqScreenState extends State<SharedFaqScreen> {
     {
       'category': 'Getting Started',
       'question':
-          'Can we customize Institute ERP according to our institute\'s needs?',
+          r"Can we customize $name according to our institute's needs?",
       'answer':
-          'Yes, Institute ERP has highly configurable settings, custom templates for report cards, fee receipts, and various modules that can be toggled on or off depending on your institute\'s unique requirements.'
+          r"Yes, $name has highly configurable settings, custom templates for report cards, fee receipts, and various modules that can be toggled on or off depending on your institute's unique requirements."
     },
     {
       'category': 'Account & Security',
@@ -73,11 +73,11 @@ class _SharedFaqScreenState extends State<SharedFaqScreen> {
       'question':
           'Can we set different access permissions for different users?',
       'answer':
-          'Yes. Institute ERP features robust Role-Based Access Control (RBAC). You can define specific permissions for students, teachers, principals, finance officers, HR personnel, and custom staff roles.'
+          r'Yes. $name features robust Role-Based Access Control (RBAC). You can define specific permissions for students, teachers, principals, finance officers, HR personnel, and custom staff roles.'
     },
     {
       'category': 'Account & Security',
-      'question': 'Does Institute ERP support multi-factor authentication (MFA)?',
+      'question': r'Does $name support multi-factor authentication (MFA)?',
       'answer':
           'Yes, you can enable MFA or secure OTP-based login options through the security settings in your user profile dashboard.'
     },
@@ -89,9 +89,9 @@ class _SharedFaqScreenState extends State<SharedFaqScreen> {
     },
     {
       'category': 'Features & Modules',
-      'question': 'What modules are included in Institute ERP?',
+      'question': r'What modules are included in $name?',
       'answer':
-          'Institute ERP includes Student & Staff Information Management, Attendance Tracking, Examination & Report Card Generation, Online Fees & Payments, Library Cataloging, Transport Route Tracking, Live Classes, and IoT Controller configurations.'
+          r'$name includes Student & Staff Information Management, Attendance Tracking, Examination & Report Card Generation, Online Fees & Payments, Library Cataloging, Transport Route Tracking, Live Classes, and IoT Controller configurations.'
     },
     {
       'category': 'Features & Modules',
@@ -137,7 +137,7 @@ class _SharedFaqScreenState extends State<SharedFaqScreen> {
     },
     {
       'category': 'Data & Security',
-      'question': 'Is my institute data secure with Institute ERP?',
+      'question': r'Is my institute data secure with $name?',
       'answer':
           'Yes, security is our top priority. We use industry-standard SSL/TLS encryption for all data in transit, and databases are encrypted at rest with regular daily automated backups.'
     },
@@ -155,13 +155,13 @@ class _SharedFaqScreenState extends State<SharedFaqScreen> {
     },
     {
       'category': 'Support & Services',
-      'question': 'What kind of support does Institute ERP provide?',
+      'question': r'What kind of support does $name provide?',
       'answer':
           'We offer 24/7 email and ticket-based support, and premium phone support for Premium/Enterprise plans. We also assign dedicated onboarding managers for large institutes.'
     },
     {
       'category': 'Support & Services',
-      'question': 'How often is Institute ERP updated?',
+      'question': r'How often is $name updated?',
       'answer':
           'We release regular system updates and feature enhancements every month. All updates are automatically deployed to the cloud, so you always use the latest version without any downtime.'
     }
