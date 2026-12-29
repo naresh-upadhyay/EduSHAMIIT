@@ -230,7 +230,11 @@ async def _enforce_partner_domain_user(
             identity["all_institutes_scope"] = False
     elif identity.get("partner_id"):
         pass
-    elif allowed_partner_ids:
+    elif allowed_partner_ids and not (
+        bool(identity.get("is_platform_owner"))
+        and not identity.get("partner_id")
+        and bool(identity.get("all_institutes_scope", True))
+    ):
         identity["partner_id"] = sorted(allowed_partner_ids)[0]
         identity["is_root_platform_owner"] = False
         identity["all_institutes_scope"] = False
@@ -264,6 +268,239 @@ async def _enforce_partner_domain_user(
                     status_code=403,
                     detail=f"Partner organization is {fp_st if fp_st != 'active' else 'archived'}. Contact SHAMIIT Support.",
                 )
+
+
+def _is_valid_uuid_str(val: Any) -> bool:
+    if not val:
+        return False
+    try:
+        uuid.UUID(str(val).strip())
+        return True
+    except Exception:
+        return False
+
+
+async def _ensure_local_platform_user_from_central(
+    *,
+    email: str,
+    central_data: Dict[str, Any],
+    fallback_full_name: str = "",
+) -> Optional[str]:
+    """
+    Idempotently mirror a verified SHAMIIT Master Central Identity response into local
+    EduSHAMIIT tables (federated_partners, auth.users, platform_users,
+    federated_partner_users, platform_user_roles).
+    Only call AFTER Master has verified credentials/MFA/OTP/Google and domain access.
+    """
+    from app.services.db_pool import exec_one, exec_sql
+    from app.services.domain_service import invalidate_domain_cache, normalize_hostname
+
+    clean_email = (email or "").strip().lower()
+    if not clean_email or "@" not in clean_email:
+        return None
+
+    c_user = central_data.get("user") if isinstance(central_data.get("user"), dict) else {}
+    c_org = central_data.get("organization") if isinstance(central_data.get("organization"), dict) else {}
+    if not c_org and isinstance(central_data.get("primary_organization"), dict):
+        c_org = central_data["primary_organization"]
+    c_domain_org = (
+        central_data.get("domain_organization")
+        if isinstance(central_data.get("domain_organization"), dict)
+        else {}
+    )
+    c_memberships = central_data.get("memberships") if isinstance(central_data.get("memberships"), list) else []
+
+    raw_orgs: list[Dict[str, Any]] = []
+    if c_org:
+        raw_orgs.append(c_org)
+    if c_domain_org:
+        raw_orgs.append(c_domain_org)
+    for m in c_memberships:
+        if isinstance(m, dict):
+            raw_orgs.append(m)
+
+    partner_orgs: Dict[str, Dict[str, Any]] = {}
+    is_hq_root = bool(
+        c_user.get("is_company_owner")
+        or (
+            c_user.get("is_platform_owner")
+            and str(c_org.get("org_type") or c_user.get("org_type") or "").upper() == "COMPANY_HQ"
+        )
+    )
+
+    for org in raw_orgs:
+        org_type = str(org.get("org_type") or "").strip().upper()
+        role_code = str(org.get("role_code") or "").strip().lower()
+        oid = str(org.get("org_id") or org.get("id") or "").strip()
+        if org_type == "COMPANY_HQ" and role_code in ("company_owner", "platform_owner", "super_admin"):
+            is_hq_root = True
+        if org_type != "PARTNER" or not _is_valid_uuid_str(oid):
+            continue
+        prev = partner_orgs.get(oid, {})
+        partner_orgs[oid] = {
+            "id": oid,
+            "name": str(org.get("org_name") or org.get("name") or prev.get("name") or "Partner Portal").strip(),
+            "code": str(org.get("org_code") or org.get("code") or prev.get("code") or f"PRT-{oid[:6].upper()}").strip(),
+            "domain": normalize_hostname(
+                str(org.get("org_domain") or org.get("primary_domain") or org.get("domain") or prev.get("domain") or "")
+            ),
+            "status": str(org.get("org_status") or org.get("status") or prev.get("status") or "active").strip().lower(),
+        }
+
+    # Only provision accounts that actually hold PARTNER or HQ platform/owner access
+    if not partner_orgs and not is_hq_root:
+        return None
+
+    # 1. Upsert all authorized PARTNER orgs into public.federated_partners
+    for pid, pinfo in partner_orgs.items():
+        dom = pinfo["domain"]
+        if dom:
+            await exec_sql(
+                """
+                UPDATE public.federated_partners
+                SET primary_domain = NULL, updated_at = NOW()
+                WHERE id <> %s::uuid
+                  AND LOWER(TRIM(COALESCE(primary_domain, ''))) = LOWER(%s);
+                """,
+                (pid, dom),
+                fetch=False,
+            )
+        await exec_sql(
+            """
+            INSERT INTO public.federated_partners
+                (id, company_name, partner_code, status, primary_domain, archived_primary_domain, deleted_at, updated_at)
+            VALUES (%s::uuid, %s, %s, %s, %s, %s, NULL, NOW())
+            ON CONFLICT (id) DO UPDATE SET
+                company_name = COALESCE(NULLIF(EXCLUDED.company_name, ''), public.federated_partners.company_name),
+                partner_code = COALESCE(NULLIF(EXCLUDED.partner_code, ''), public.federated_partners.partner_code),
+                status = COALESCE(NULLIF(EXCLUDED.status, ''), public.federated_partners.status),
+                primary_domain = COALESCE(NULLIF(EXCLUDED.primary_domain, ''), public.federated_partners.primary_domain),
+                archived_primary_domain = COALESCE(NULLIF(EXCLUDED.archived_primary_domain, ''), public.federated_partners.archived_primary_domain),
+                deleted_at = NULL,
+                updated_at = NOW();
+            """,
+            (pid, pinfo["name"], pinfo["code"], pinfo["status"], dom or None, dom or None),
+            fetch=False,
+        )
+    if partner_orgs:
+        invalidate_domain_cache()
+
+    # 2. Ensure local platform_users (+ backing auth.users row) exists without clobbering existing flags
+    full_name = str(c_user.get("full_name") or fallback_full_name or clean_email.split("@")[0]).strip()
+    existing_pu = await exec_one(
+        """
+        SELECT id::text AS id, is_platform_owner, partner_id::text AS partner_id, status
+        FROM public.platform_users
+        WHERE LOWER(email) = LOWER(%s) AND deleted_at IS NULL
+        ORDER BY COALESCE(is_platform_owner, FALSE) DESC, created_at ASC
+        LIMIT 1;
+        """,
+        (clean_email,),
+    )
+    user_id = str(existing_pu["id"]) if existing_pu else ""
+    primary_partner_id = None
+    if str(c_org.get("org_type") or "").upper() == "PARTNER" and _is_valid_uuid_str(c_org.get("org_id") or c_org.get("id")):
+        primary_partner_id = str(c_org.get("org_id") or c_org.get("id")).strip()
+    elif partner_orgs:
+        primary_partner_id = next(iter(partner_orgs.keys()))
+
+    if not user_id:
+        existing_au = await exec_one(
+            "SELECT id::text AS id FROM auth.users WHERE LOWER(email) = LOWER(%s) AND deleted_at IS NULL LIMIT 1;",
+            (clean_email,),
+        )
+        if existing_au and existing_au.get("id"):
+            user_id = str(existing_au["id"])
+        else:
+            sb = get_supabase()
+            auth_resp = await sb.auth().admin_create_user(
+                {
+                    "email": clean_email,
+                    "password": secrets.token_urlsafe(18) + "A1#",
+                    "email_confirm": True,
+                    "user_metadata": {
+                        "full_name": full_name,
+                        "email_verified": True,
+                        **({"partner_id": primary_partner_id} if (primary_partner_id and not is_hq_root) else {}),
+                    },
+                }
+            )
+            user_id = str(auth_resp.user.id)
+
+        await exec_sql(
+            """
+            INSERT INTO public.platform_users (
+                id, email, full_name, department, designation, status,
+                is_platform_owner, all_institutes_scope, partner_id, mfa_enabled, mfa_enforced
+            ) VALUES (
+                %s::uuid, %s, %s, %s, %s, 'active',
+                %s, %s, %s::uuid, FALSE, FALSE
+            )
+            ON CONFLICT (id) DO UPDATE SET
+                email = EXCLUDED.email,
+                full_name = COALESCE(NULLIF(public.platform_users.full_name, ''), EXCLUDED.full_name),
+                updated_at = NOW();
+            """,
+            (
+                user_id,
+                clean_email,
+                full_name,
+                "Executive Leadership" if is_hq_root else "Partner Operations",
+                "Platform Owner" if is_hq_root else "Partner Owner",
+                bool(is_hq_root),
+                bool(is_hq_root),
+                None if is_hq_root else primary_partner_id,
+            ),
+            fetch=False,
+        )
+
+    # 3. Upsert ALL authorized PARTNER memberships into public.federated_partner_users
+    for pid, pinfo in partner_orgs.items():
+        if pinfo["status"] in ("archived", "terminated", "cancelled"):
+            continue
+        await exec_sql(
+            """
+            INSERT INTO public.federated_partner_users (platform_user_id, partner_id, email, updated_at)
+            VALUES (%s::uuid, %s::uuid, %s, NOW())
+            ON CONFLICT (platform_user_id, partner_id) DO UPDATE SET
+                email = EXCLUDED.email,
+                updated_at = NOW();
+            """,
+            (user_id, pid, clean_email),
+            fetch=False,
+        )
+
+    # 4. Ensure appropriate role assignment without stripping existing roles
+    if is_hq_root:
+        role_row = await exec_one(
+            """
+            SELECT id::text AS id FROM public.platform_roles
+            WHERE code IN ('PLATFORM_OWNER', 'PLATFORM_SUPER_ADMIN') AND is_active = TRUE
+            ORDER BY CASE WHEN code = 'PLATFORM_OWNER' THEN 0 ELSE 1 END
+            LIMIT 1;
+            """
+        )
+    else:
+        role_row = await exec_one(
+            """
+            SELECT id::text AS id FROM public.platform_roles
+            WHERE code IN ('PARTNER_OWNER', 'PLATFORM_SUPER_ADMIN') AND is_active = TRUE
+            ORDER BY CASE WHEN code = 'PARTNER_OWNER' THEN 0 ELSE 1 END
+            LIMIT 1;
+            """
+        )
+    if role_row and role_row.get("id"):
+        await exec_sql(
+            """
+            INSERT INTO public.platform_user_roles (platform_user_id, role_id, is_active)
+            VALUES (%s::uuid, %s::uuid, TRUE)
+            ON CONFLICT (platform_user_id, role_id) DO UPDATE SET is_active = TRUE;
+            """,
+            (user_id, role_row["id"]),
+            fetch=False,
+        )
+
+    return user_id
 
 
 @router.post("/login")
@@ -309,35 +546,44 @@ async def platform_login(body: PlatformLoginRequest, request: Request):
                 "data": {"mfa_required": True, "mfa_token": mfa_token, "email": email},
             }
         if c_status == 200 and c_body.get("success"):
-            local_row = await exec_one(
-                "SELECT id::text FROM public.platform_users WHERE LOWER(email) = %s AND deleted_at IS NULL LIMIT 1;",
-                (email,),
+            c_data = c_body.get("data") if isinstance(c_body.get("data"), dict) else {}
+            user_id = await _ensure_local_platform_user_from_central(
+                email=email,
+                central_data=c_data,
             )
-            if local_row:
-                user_id = str(local_row["id"])
-                identity = await call_sp("fn_platform_resolve_identity", "%s::UUID", (user_id,))
-                if not isinstance(identity, dict) or not identity.get("is_platform_user"):
-                    raise HTTPException(
-                        status_code=403,
-                        detail="This account is not authorized for Platform Owner Administration",
-                    )
-                if str(identity.get("status") or "").lower() != "active":
-                    raise HTTPException(status_code=403, detail="Platform account is disabled or suspended")
-                await _enforce_partner_domain_user(request, user_id, identity)
-                session_resp = await _finalize_platform_login_session(
-                    identity=identity,
-                    user_id=user_id,
-                    email=email,
-                    request=request,
-                    totp_code=body.totp_code,
-                    audit_action="PLATFORM_CENTRAL_LOGIN_SUCCESS",
+            if not user_id:
+                local_row = await exec_one(
+                    "SELECT id::text FROM public.platform_users WHERE LOWER(email) = %s AND deleted_at IS NULL LIMIT 1;",
+                    (email,),
                 )
-                if isinstance(session_resp, dict) and isinstance(session_resp.get("data"), dict):
-                    session_resp["auth_provider"] = "central_shamiit"
-                    c_data = c_body.get("data") if isinstance(c_body.get("data"), dict) else {}
-                    if c_data.get("access_token") or c_data.get("token"):
-                        session_resp["data"]["central_token"] = c_data.get("access_token") or c_data.get("token")
-                return session_resp
+                user_id = str(local_row["id"]) if local_row else None
+            if not user_id:
+                raise HTTPException(
+                    status_code=403,
+                    detail="This account is not authorized for Platform Owner Administration",
+                )
+            identity = await call_sp("fn_platform_resolve_identity", "%s::UUID", (user_id,))
+            if not isinstance(identity, dict) or not identity.get("is_platform_user"):
+                raise HTTPException(
+                    status_code=403,
+                    detail="This account is not authorized for Platform Owner Administration",
+                )
+            if str(identity.get("status") or "").lower() != "active":
+                raise HTTPException(status_code=403, detail="Platform account is disabled or suspended")
+            await _enforce_partner_domain_user(request, user_id, identity)
+            session_resp = await _finalize_platform_login_session(
+                identity=identity,
+                user_id=user_id,
+                email=email,
+                request=request,
+                totp_code=body.totp_code,
+                audit_action="PLATFORM_CENTRAL_LOGIN_SUCCESS",
+            )
+            if isinstance(session_resp, dict) and isinstance(session_resp.get("data"), dict):
+                session_resp["auth_provider"] = "central_shamiit"
+                if c_data.get("access_token") or c_data.get("token"):
+                    session_resp["data"]["central_token"] = c_data.get("access_token") or c_data.get("token")
+            return session_resp
         elif c_status == 403 or (c_status == 401 and "mfa" in c_detail.lower()):
             raise HTTPException(status_code=c_status, detail=c_detail or "Authentication denied by central identity service")
 
@@ -422,21 +668,30 @@ async def platform_verify_mfa(body: PlatformMfaVerifyRequest, request: Request):
         c_email = str(c_user.get("email") or c_data.get("email") or "").strip().lower()
         if not c_email:
             raise HTTPException(status_code=401, detail="Central MFA response missing user email")
-        local_row = await exec_one(
-            "SELECT id::text, email FROM public.platform_users WHERE LOWER(email) = %s AND status = 'active' AND deleted_at IS NULL LIMIT 1;",
-            (c_email,),
+        user_id = await _ensure_local_platform_user_from_central(
+            email=c_email,
+            central_data=c_data,
         )
-        if not local_row:
+        if not user_id:
+            local_row = await exec_one(
+                "SELECT id::text, email FROM public.platform_users WHERE LOWER(email) = %s AND status = 'active' AND deleted_at IS NULL LIMIT 1;",
+                (c_email,),
+            )
+            user_id = str(local_row["id"]) if local_row else None
+        if not user_id:
             raise HTTPException(status_code=403, detail="Platform account not active on this portal")
-        user_id = str(local_row["id"])
         identity = await call_sp("fn_platform_resolve_identity", "%s::UUID", (user_id,))
+        if not isinstance(identity, dict) or not identity.get("is_platform_user"):
+            raise HTTPException(status_code=403, detail="Platform account not authorized on this portal")
+        if str(identity.get("status") or "").lower() != "active":
+            raise HTTPException(status_code=403, detail="Platform account not active on this portal")
         await _enforce_partner_domain_user(request, user_id, identity)
         jti = str(uuid.uuid4())
         ip, ua, dev_browser = _parse_ua(request)
         device_name, browser_name = dev_browser.split("|", 1)
         token, exp = _mint_platform_jwt(
             user_id,
-            local_row["email"],
+            c_email,
             jti,
             identity.get("roles") or [],
             mfa_pending=False,
@@ -445,7 +700,7 @@ async def platform_verify_mfa(body: PlatformMfaVerifyRequest, request: Request):
         reg = await call_sp(
             "fn_platform_register_login_session",
             "%s::UUID, %s, %s, %s, %s, %s, %s, %s::BOOLEAN, %s::TIMESTAMPTZ",
-            (user_id, local_row["email"], jti, ip, ua, device_name, browser_name, True, exp.isoformat()),
+            (user_id, c_email, jti, ip, ua, device_name, browser_name, True, exp.isoformat()),
         )
         await record_platform_audit(identity, "PLATFORM_CENTRAL_MFA_VERIFIED", "platform_auth", user_id, request=request)
         return {
@@ -535,8 +790,14 @@ async def platform_list_oauth_providers(request: Request):
 @router.post("/oauth/google/exchange")
 async def platform_google_oauth_exchange(request: Request, body: dict):
     """Verify Google OAuth ticket / GoTrue token / id_token, match existing platform user by email, and enforce 2FA."""
-    from app.services.domain_service import assert_domain_tenant_match
-    from app.services.master_hub_client import schedule_master_sync
+    from app.services.domain_service import (
+        assert_domain_tenant_match,
+        extract_request_hostname,
+    )
+    from app.services.master_hub_client import (
+        proxy_central_identity_post,
+        schedule_master_sync,
+    )
     from app.services.mfa_sync_service import verify_google_oauth_token
     from app.services.db_pool import exec_one
 
@@ -548,13 +809,42 @@ async def platform_google_oauth_exchange(request: Request, body: dict):
         code_verifier=body.get("code_verifier"),
     )
     email = verified["email"]
+    req_host, _ = extract_request_hostname(request)
     row = await exec_one(
         "SELECT id::text FROM public.platform_users WHERE LOWER(email) = %s AND deleted_at IS NULL LIMIT 1;",
         (email,),
     )
-    if not row:
+    user_id = str(row["id"]) if row else None
+
+    # Sync multi-org memberships from Master Central Identity Hub (and auto-provision if missing locally)
+    ctx_res = await proxy_central_identity_post(
+        "/resolve-context",
+        {
+            "email": email,
+            "host": req_host or "",
+            "app_code": "edushamiit_partners",
+        },
+    )
+    if isinstance(ctx_res, dict) and int(ctx_res.get("status_code") or 0) == 200:
+        ctx_body = ctx_res.get("body") if isinstance(ctx_res.get("body"), dict) else {}
+        ctx_data = ctx_body.get("data") if isinstance(ctx_body.get("data"), dict) else {}
+        ctx_memberships = ctx_data.get("memberships") if isinstance(ctx_data.get("memberships"), list) else []
+        if ctx_data.get("is_custom_domain") and not ctx_data.get("is_unregistered_domain") and not ctx_memberships:
+            raise HTTPException(
+                status_code=403,
+                detail=f"Access denied: Your Google account does not belong to '{req_host}'.",
+            )
+        if ctx_memberships:
+            synced_uid = await _ensure_local_platform_user_from_central(
+                email=email,
+                central_data=ctx_data,
+                fallback_full_name=str(verified.get("full_name") or ""),
+            )
+            if synced_uid:
+                user_id = synced_uid
+
+    if not user_id:
         raise HTTPException(status_code=403, detail="This Google account is not authorized for Partner/Platform Administration.")
-    user_id = str(row["id"])
     identity = await call_sp("fn_platform_resolve_identity", "%s::UUID", (user_id,))
     if not isinstance(identity, dict) or not identity.get("is_platform_user"):
         raise HTTPException(status_code=403, detail="This account is not authorized for Platform Administration.")
@@ -719,7 +1009,8 @@ async def platform_verify_login_otp(body: PlatformVerifyLoginOtpRequest, request
     if isinstance(central_res, dict):
         c_status = int(central_res.get("status_code") or 0)
         c_body = central_res.get("body") if isinstance(central_res.get("body"), dict) else {}
-        if c_status == 200 and (c_body.get("success") or c_body.get("mfa_required")):
+        if c_status == 200 and (c_body.get("mfa_required") or (c_body.get("data") or {}).get("mfa_required")):
+            mfa_token = str(c_body.get("mfa_token") or (c_body.get("data") or {}).get("mfa_token") or "")
             c_data = c_body.get("data") if isinstance(c_body.get("data"), dict) else {}
             c_email = str(
                 (c_data.get("user") or {}).get("email")
@@ -727,13 +1018,33 @@ async def platform_verify_login_otp(body: PlatformVerifyLoginOtpRequest, request
                 or (pu_row or {}).get("email")
                 or ident_str
             ).strip().lower()
-            local_row = await exec_one(
-                "SELECT id::text, email FROM public.platform_users WHERE LOWER(email) = %s AND deleted_at IS NULL LIMIT 1;",
-                (c_email,),
+            return {
+                "success": True,
+                "mfa_required": True,
+                "mfa_token": mfa_token,
+                "auth_provider": "central_shamiit",
+                "data": {"mfa_required": True, "mfa_token": mfa_token, "email": c_email},
+            }
+        if c_status == 200 and c_body.get("success"):
+            c_data = c_body.get("data") if isinstance(c_body.get("data"), dict) else {}
+            c_email = str(
+                (c_data.get("user") or {}).get("email")
+                or c_data.get("email")
+                or (pu_row or {}).get("email")
+                or ident_str
+            ).strip().lower()
+            user_id = await _ensure_local_platform_user_from_central(
+                email=c_email,
+                central_data=c_data,
             )
-            if not local_row:
+            if not user_id:
+                local_row = await exec_one(
+                    "SELECT id::text, email FROM public.platform_users WHERE LOWER(email) = %s AND deleted_at IS NULL LIMIT 1;",
+                    (c_email,),
+                )
+                user_id = str(local_row["id"]) if local_row else None
+            if not user_id:
                 raise HTTPException(status_code=403, detail="This account is not authorized for Partner/Platform Administration")
-            user_id = str(local_row["id"])
             identity = await call_sp("fn_platform_resolve_identity", "%s::UUID", (user_id,))
             if not isinstance(identity, dict) or not identity.get("is_platform_user"):
                 raise HTTPException(status_code=403, detail="This account is not authorized for Platform Owner Administration")

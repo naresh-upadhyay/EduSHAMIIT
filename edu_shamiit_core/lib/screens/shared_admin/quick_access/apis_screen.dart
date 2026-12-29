@@ -1,17 +1,25 @@
 import 'dart:math';
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:edu_shamiit_core/edu_shamiit_core.dart';
 import 'package:fl_chart/fl_chart.dart';
 import 'package:go_router/go_router.dart';
 
-class ApisScreen extends StatefulWidget {
+class ApisScreen extends ConsumerStatefulWidget {
   const ApisScreen({super.key});
 
   @override
-  State<ApisScreen> createState() => _ApisScreenState();
+  ConsumerState<ApisScreen> createState() => _ApisScreenState();
 }
 
-class _ApisScreenState extends State<ApisScreen> {
+class _ApisScreenState extends ConsumerState<ApisScreen> {
+  bool _canCreateApi(UnifiedRbacAccessor rbac) => rbac.isPlatformMode
+      ? rbac.canCreate('platform.apis.screen.main')
+      : rbac.canCreate('sms_gateway.screen.main');
+
+  bool _canUpdateApi(UnifiedRbacAccessor rbac) => rbac.isPlatformMode
+      ? rbac.canUpdate('platform.apis.screen.main')
+      : rbac.canUpdate('sms_gateway.screen.main');
   bool _isLoading = true;
   Map<String, dynamic> _metrics = {};
   List<dynamic> _trafficOverview = [];
@@ -208,6 +216,8 @@ class _ApisScreenState extends State<ApisScreen> {
           const SizedBox(width: 8),
           Builder(
             builder: (context) {
+              final rbac = UnifiedRbacAccessor.watch(ref);
+              if (!_canCreateApi(rbac)) return const SizedBox.shrink();
               final isMobileAppBar = MediaQuery.of(context).size.width < 600;
               return isMobileAppBar
                   ? IconButton(
@@ -1126,14 +1136,16 @@ class _ApisScreenState extends State<ApisScreen> {
             constraints: const BoxConstraints(),
             padding: EdgeInsets.zero,
           ),
-          const SizedBox(width: 8),
-          IconButton(
-            icon: const Icon(Icons.edit_outlined,
-                color: Color(0xFF64748B), size: 16),
-            onPressed: () => _showEditApiDialog(api),
-            constraints: const BoxConstraints(),
-            padding: EdgeInsets.zero,
-          ),
+          if (_canUpdateApi(UnifiedRbacAccessor.read(ref))) ...[
+            const SizedBox(width: 8),
+            IconButton(
+              icon: const Icon(Icons.edit_outlined,
+                  color: Color(0xFF64748B), size: 16),
+              onPressed: () => _showEditApiDialog(api),
+              constraints: const BoxConstraints(),
+              padding: EdgeInsets.zero,
+            ),
+          ],
         ],
       ),
     ];

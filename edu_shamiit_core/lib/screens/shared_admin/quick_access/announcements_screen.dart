@@ -34,6 +34,18 @@ class _AdminFormControllers {
 }
 
 class _AnnouncementsScreenState extends ConsumerState<AnnouncementsScreen> {
+  bool _canCreateNotice(UnifiedRbacAccessor rbac) => rbac.isPlatformMode
+      ? rbac.canCreate('platform.announcements.screen.main')
+      : rbac.canCreate('notices.screen.main');
+
+  bool _canUpdateNotice(UnifiedRbacAccessor rbac) => rbac.isPlatformMode
+      ? rbac.canUpdate('platform.announcements.screen.main')
+      : rbac.canUpdate('notices.screen.main');
+
+  bool _canDeleteNotice(UnifiedRbacAccessor rbac) => rbac.isPlatformMode
+      ? rbac.canDelete('platform.announcements.screen.main')
+      : rbac.canDelete('notices.screen.main');
+
   final _leftScrollController = ScrollController();
   final _rightScrollController = ScrollController();
   final _formControllers = _AdminFormControllers();
@@ -518,7 +530,8 @@ class _AnnouncementsScreenState extends ConsumerState<AnnouncementsScreen> {
         ),
       ],
     );
-    final createBtn = _isCreatingOrEditing
+    final rbac = UnifiedRbacAccessor.watch(ref);
+    final createBtn = (_isCreatingOrEditing || !_canCreateNotice(rbac))
         ? const SizedBox.shrink()
         : ElevatedButton.icon(
             onPressed: _openCreateForm,
@@ -891,24 +904,26 @@ class _AnnouncementsScreenState extends ConsumerState<AnnouncementsScreen> {
                                         const EdgeInsets.symmetric(vertical: 8),
                                     child: Row(
                                       children: [
-                                        IconButton(
-                                          icon: Icon(Icons.edit_rounded,
-                                              size: 14,
-                                              color: Theme.of(context)
-                                                  .colorScheme
-                                                  .primary),
-                                          onPressed: () => _openEditForm(ann),
-                                          tooltip: "Edit",
-                                        ),
-                                        IconButton(
-                                          icon: const Icon(
-                                              Icons.delete_outline_rounded,
-                                              size: 14,
-                                              color: Color(0xFFEF4444)),
-                                          onPressed: () =>
-                                              _showConfirmDelete(ann['id']),
-                                          tooltip: "Delete",
-                                        ),
+                                        if (_canUpdateNotice(UnifiedRbacAccessor.read(ref)))
+                                          IconButton(
+                                            icon: Icon(Icons.edit_rounded,
+                                                size: 14,
+                                                color: Theme.of(context)
+                                                    .colorScheme
+                                                    .primary),
+                                            onPressed: () => _openEditForm(ann),
+                                            tooltip: "Edit",
+                                          ),
+                                        if (_canDeleteNotice(UnifiedRbacAccessor.read(ref)))
+                                          IconButton(
+                                            icon: const Icon(
+                                                Icons.delete_outline_rounded,
+                                                size: 14,
+                                                color: Color(0xFFEF4444)),
+                                            onPressed: () =>
+                                                _showConfirmDelete(ann['id']),
+                                            tooltip: "Delete",
+                                          ),
                                       ],
                                     ),
                                   ),
@@ -1425,7 +1440,9 @@ class _AnnouncementsScreenState extends ConsumerState<AnnouncementsScreen> {
                   itemBuilder: (context, idx) {
                     final ann = recent[idx];
                     return InkWell(
-                      onTap: () => _openEditForm(ann),
+                      onTap: _canUpdateNotice(UnifiedRbacAccessor.read(ref))
+                          ? () => _openEditForm(ann)
+                          : null,
                       child: Row(
                         children: [
                           Container(

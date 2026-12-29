@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:intl/intl.dart';
 import 'package:edu_shamiit_core/edu_shamiit_core.dart';
@@ -12,16 +13,16 @@ import 'dart:convert';
 import 'dart:math' as math;
 import 'package:flutter/foundation.dart' show kIsWeb;
 
-class DriverManagementTab extends StatefulWidget {
+class DriverManagementTab extends ConsumerStatefulWidget {
   final String? instituteId;
   final int initialTab;
   const DriverManagementTab({super.key, this.instituteId, this.initialTab = 0});
 
   @override
-  State<DriverManagementTab> createState() => DriverManagementTabState();
+  ConsumerState<DriverManagementTab> createState() => DriverManagementTabState();
 }
 
-class DriverManagementTabState extends State<DriverManagementTab>
+class DriverManagementTabState extends ConsumerState<DriverManagementTab>
     with TickerProviderStateMixin {
   // ═══════════════════ State ═══════════════════
   late TabController _tabController;
@@ -743,50 +744,81 @@ Generated on: ${DateFormatter.formatDateTime(DateTime.now().toUtc(), withSeconds
     );
   }
 
+  static const List<String> _driverTabPermKeys = [
+    'bus_tracking.screen.drivers.tab.driver_list.view',
+    'bus_tracking.screen.drivers.tab.licenses.view',
+    'bus_tracking.screen.drivers.tab.performance.view',
+    'bus_tracking.screen.drivers.tab.training.view',
+    'bus_tracking.screen.drivers.tab.violations.view',
+  ];
+
   // Custom Floating TabBar Widget
   Widget _buildTabBar() {
-    return Container(
-      height: 48,
-      decoration: BoxDecoration(
-        color: _cardBg,
-        borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: _border),
-      ),
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(8),
-        child: TabBar(
-          controller: _tabController,
-          onTap: (index) {
-            if (_tabController.index != index) {
-              _tabController.animateTo(index);
-            }
-            if (kIsWeb) {
-              updateTabUrl('/admin/driver-management', index);
-              dispatchTabChanged();
-            }
-          },
-          isScrollable: true,
-          tabAlignment: TabAlignment.start,
-          padding: EdgeInsets.zero,
-          labelColor: _isDark
-              ? const Color(0xFF818CF8)
-              : const Color(0xFF4F46E5), // Indigo 400 / 600
-          unselectedLabelColor: _textSecondary,
-          indicatorColor:
-              _isDark ? const Color(0xFF818CF8) : const Color(0xFF4F46E5),
-          indicatorWeight: 2.5,
-          indicatorSize: TabBarIndicatorSize.tab,
-          labelStyle:
-              GoogleFonts.inter(fontSize: 13, fontWeight: FontWeight.w600),
-          unselectedLabelStyle:
-              GoogleFonts.inter(fontSize: 13, fontWeight: FontWeight.w500),
-          tabs: [
-            _buildTabItem(Icons.person_outline_rounded, 'Driver List'),
-            _buildTabItem(Icons.description_outlined, 'License & Documents'),
-            _buildTabItem(Icons.speed_rounded, 'Performance'),
-            _buildTabItem(Icons.school_outlined, 'Training'),
-            _buildTabItem(Icons.warning_amber_rounded, 'Violations'),
-          ],
+    final perm = ref.watch(permissionProvider);
+    final visible = [
+      for (int i = 0; i < _driverTabPermKeys.length; i++)
+        if (perm.isSystemRoot || perm.canViewTab(_driverTabPermKeys[i])) i,
+    ];
+    final safeVisible = visible.isEmpty ? [0] : visible;
+    if (!safeVisible.contains(_tabController.index)) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && !safeVisible.contains(_tabController.index)) {
+          _tabController.animateTo(safeVisible.first);
+        }
+      });
+    }
+    final allTabs = [
+      _buildTabItem(Icons.person_outline_rounded, 'Driver List'),
+      _buildTabItem(Icons.description_outlined, 'License & Documents'),
+      _buildTabItem(Icons.speed_rounded, 'Performance'),
+      _buildTabItem(Icons.school_outlined, 'Training'),
+      _buildTabItem(Icons.warning_amber_rounded, 'Violations'),
+    ];
+    final currentPos = safeVisible.indexOf(_tabController.index);
+    final activePos = currentPos >= 0 ? currentPos : 0;
+
+    return DefaultTabController(
+      key: ValueKey('driver_tabs_${safeVisible.join("_")}_$activePos'),
+      length: safeVisible.length,
+      initialIndex: activePos,
+      child: Container(
+        height: 48,
+        decoration: BoxDecoration(
+          color: _cardBg,
+          borderRadius: BorderRadius.circular(8),
+          border: Border.all(color: _border),
+        ),
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(8),
+          child: TabBar(
+            onTap: (pos) {
+              if (pos < 0 || pos >= safeVisible.length) return;
+              final index = safeVisible[pos];
+              if (_tabController.index != index) {
+                _tabController.animateTo(index);
+              }
+              if (kIsWeb) {
+                updateTabUrl('/admin/driver-management', index);
+                dispatchTabChanged();
+              }
+            },
+            isScrollable: true,
+            tabAlignment: TabAlignment.start,
+            padding: EdgeInsets.zero,
+            labelColor: _isDark
+                ? const Color(0xFF818CF8)
+                : const Color(0xFF4F46E5), // Indigo 400 / 600
+            unselectedLabelColor: _textSecondary,
+            indicatorColor:
+                _isDark ? const Color(0xFF818CF8) : const Color(0xFF4F46E5),
+            indicatorWeight: 2.5,
+            indicatorSize: TabBarIndicatorSize.tab,
+            labelStyle:
+                GoogleFonts.inter(fontSize: 13, fontWeight: FontWeight.w600),
+            unselectedLabelStyle:
+                GoogleFonts.inter(fontSize: 13, fontWeight: FontWeight.w500),
+            tabs: [for (final i in safeVisible) allTabs[i]],
+          ),
         ),
       ),
     );
@@ -1643,18 +1675,20 @@ Generated on: ${DateFormatter.formatDateTime(DateTime.now().toUtc(), withSeconds
                             },
                             tooltip: 'View Details',
                           ),
-                          IconButton(
-                            icon: const Icon(Icons.edit_outlined,
-                                size: 16, color: _accent),
-                            onPressed: () => showEditDriverDialog(dev),
-                            tooltip: 'Edit Driver',
-                          ),
-                          IconButton(
-                            icon: const Icon(Icons.delete_outline,
-                                size: 16, color: _red),
-                            onPressed: () => _deleteDriver(dev),
-                            tooltip: 'Delete Driver',
-                          ),
+                          if (ref.watch(permissionProvider).canUpdate('bus_tracking.screen.drivers'))
+                            IconButton(
+                              icon: const Icon(Icons.edit_outlined,
+                                  size: 16, color: _accent),
+                              onPressed: () => showEditDriverDialog(dev),
+                              tooltip: 'Edit Driver',
+                            ),
+                          if (ref.watch(permissionProvider).canDelete('bus_tracking.screen.drivers'))
+                            IconButton(
+                              icon: const Icon(Icons.delete_outline,
+                                  size: 16, color: _red),
+                              onPressed: () => _deleteDriver(dev),
+                              tooltip: 'Delete Driver',
+                            ),
                         ],
                       ),
                     ),

@@ -40,7 +40,14 @@ async def list_all_platform_lookups(
     include_inactive: bool = Query(False),
     sort_by: str = Query("sort_order"),
     sort_order: str = Query("ASC"),
-    actor: dict = Depends(get_platform_user),
+    actor: dict = Depends(
+        require_platform_permission(
+            "platform.lookups.screen.main.view",
+            "platform.lookups.screen.main.read",
+            "platform.lookups.manage",
+            "platform.configuration.read",
+        )
+    ),
 ):
     pid, is_root = actor_partner_scope(actor)
     data = await call_sp(
@@ -54,7 +61,14 @@ async def list_all_platform_lookups(
 @router.post("/keys")
 async def upsert_platform_lookup_key(
     body: LookupKeyUpsertRequest,
-    actor: dict = Depends(require_platform_permission("platform.configuration.manage")),
+    actor: dict = Depends(
+        require_platform_permission(
+            "platform.lookups.screen.main.create",
+            "platform.lookups.screen.main.update",
+            "platform.lookups.manage",
+            "platform.configuration.manage",
+        )
+    ),
 ):
     pid, is_root = actor_partner_scope(actor)
     res = await call_sp(
@@ -88,7 +102,14 @@ async def get_platform_lookup_by_code(
 async def upsert_platform_lookup_value(
     key_code: str,
     body: LookupValueUpsertRequest,
-    actor: dict = Depends(require_platform_permission("platform.configuration.manage")),
+    actor: dict = Depends(
+        require_platform_permission(
+            "platform.lookups.screen.main.create",
+            "platform.lookups.screen.main.update",
+            "platform.lookups.manage",
+            "platform.configuration.manage",
+        )
+    ),
 ):
     pid, is_root = actor_partner_scope(actor)
     res = await call_sp(
@@ -104,7 +125,13 @@ async def upsert_platform_lookup_value(
 @router.delete("/values/{value_id}")
 async def delete_platform_lookup_value(
     value_id: str,
-    actor: dict = Depends(require_platform_permission("platform.configuration.manage")),
+    actor: dict = Depends(
+        require_platform_permission(
+            "platform.lookups.screen.main.delete",
+            "platform.lookups.manage",
+            "platform.configuration.manage",
+        )
+    ),
 ):
     pid, is_root = actor_partner_scope(actor)
     res = await call_sp("fn_platform_delete_lookup_value", "%s::UUID, %s::UUID, %s::BOOLEAN", (value_id, pid, is_root))

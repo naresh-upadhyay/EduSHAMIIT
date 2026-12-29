@@ -2255,8 +2255,15 @@ async def edu_ddos_unban(
 
 @router.get("/approvals/pending")
 async def list_edu_platform_pending_approvals(
-    actor: dict = Depends(get_platform_user),
+    actor: dict = Depends(
+        require_platform_permission(
+            "platform.approvals.screen.main.view",
+            "platform.approvals.screen.main.read",
+            "platform.approvals.read",
+        )
+    ),
 ):
     """Unified Pending Approvals inbox for EduSHAMIIT Platform/Partner owners."""
-    data = await call_sp("fn_get_pending_approvals_inbox", "%s::UUID, %s::UUID, %s", (actor["id"], None, "platform")) or {}
+    pid, is_root = actor_partner_scope(actor)
+    data = await call_sp("fn_get_pending_approvals_inbox", "%s::UUID, %s::UUID, %s", (actor["id"], pid if not is_root else None, "platform")) or {}
     return {"success": True, "data": data}

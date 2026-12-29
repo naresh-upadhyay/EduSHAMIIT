@@ -651,11 +651,12 @@ class _ContactQueriesScreenState extends ConsumerState<ContactQueriesScreen> {
           spacing: 10,
           runSpacing: 8,
           children: [
-            OutlinedButton.icon(
-              onPressed: _openLogOfflineEnquiryDialog,
-              icon: const Icon(Icons.add_call, size: 16),
-              label: const Text('Log Enquiry'),
-            ),
+            if (ref.watch(permissionProvider).canCreate('contact_management.screen.main'))
+              OutlinedButton.icon(
+                onPressed: _openLogOfflineEnquiryDialog,
+                icon: const Icon(Icons.add_call, size: 16),
+                label: const Text('Log Enquiry'),
+              ),
             PopupMenuButton<String>(
               onSelected: (fmt) => ContactApiService.instance
                   .exportQueries(
@@ -673,27 +674,54 @@ class _ContactQueriesScreenState extends ConsumerState<ContactQueriesScreen> {
                 label: const Text('Export'),
               ),
             ),
-            ElevatedButton.icon(
-              onPressed: () => _switchSection(5),
-              icon: const Icon(Icons.settings_suggest_outlined, size: 17),
-              label: const Text('Configure Contact Page'),
-              style: ElevatedButton.styleFrom(
-                  backgroundColor: Theme.of(context).colorScheme.primary,
-                  foregroundColor: Colors.white,
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 16, vertical: 12)),
-            ),
+            if (ref.watch(permissionProvider).canUpdate('contact_management.screen.main') &&
+                ref.watch(permissionProvider).canViewTab('contact_management.screen.main.tab.help_center.view'))
+              ElevatedButton.icon(
+                onPressed: () => _switchSection(5),
+                icon: const Icon(Icons.settings_suggest_outlined, size: 17),
+                label: const Text('Configure Contact Page'),
+                style: ElevatedButton.styleFrom(
+                    backgroundColor: Theme.of(context).colorScheme.primary,
+                    foregroundColor: Colors.white,
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 16, vertical: 12)),
+              ),
           ],
         ),
       ],
     );
   }
 
+  static const List<String> _sectionPermKeys = [
+    'contact_management.screen.main.tab.inbox.view',
+    'contact_management.screen.main.tab.departments_subjects.view',
+    'contact_management.screen.main.tab.channels.view',
+    'contact_management.screen.main.tab.office_locations.view',
+    'contact_management.screen.main.tab.auto_replies.view',
+    'contact_management.screen.main.tab.help_center.view',
+    'contact_management.screen.main.tab.settings.view',
+    'contact_management.screen.main.tab.reports.view',
+    'contact_management.screen.main.tab.audit_log.view',
+  ];
+
   Widget _buildSectionTabsBar(bool isDark) {
+    final perm = ref.watch(permissionProvider);
+    final allowed = [
+      for (int i = 0; i < _sectionLabels.length; i++)
+        if (perm.isSystemRoot || perm.canViewTab(_sectionPermKeys[i])) i,
+    ];
+    final safeAllowed = allowed.isEmpty ? [0] : allowed;
+    if (!safeAllowed.contains(_activeSection)) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && !safeAllowed.contains(_activeSection)) {
+          _switchSection(safeAllowed.first);
+        }
+      });
+    }
     return SingleChildScrollView(
       scrollDirection: Axis.horizontal,
       child: Row(
-        children: List.generate(_sectionLabels.length, (i) {
+        children: safeAllowed.map((i) {
           final active = _activeSection == i;
           return Padding(
             padding: const EdgeInsets.only(right: 8),
@@ -753,7 +781,7 @@ class _ContactQueriesScreenState extends ConsumerState<ContactQueriesScreen> {
               ),
             ),
           );
-        }),
+        }).toList(),
       ),
     );
   }

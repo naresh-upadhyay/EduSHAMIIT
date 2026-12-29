@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:edu_shamiit_core/edu_shamiit_core.dart';
 import 'package:edu_shamiit_admin/widgets/hr_management_tab_header.dart';
 import 'package:edu_shamiit_admin/screens/modules/recruit/widgets/create_training_dialog.dart';
 import 'package:edu_shamiit_admin/screens/modules/recruit/widgets/assign_employees_dialog.dart';
@@ -11,6 +13,19 @@ import 'package:edu_shamiit_admin/screens/modules/recruit/widgets/skill_gaps_dia
 import 'package:edu_shamiit_admin/screens/modules/recruit/widgets/training_reports_dialog.dart';
 import 'package:edu_shamiit_admin/screens/modules/recruit/widgets/training_detail_drawer.dart';
 import 'package:edu_shamiit_admin/screens/modules/recruit/hr_training_screen.dart';
+
+class _RootPermNotifier extends PermissionNotifier {
+  _RootPermNotifier() : super() {
+    state = PermissionState.fromJson({'role_name': 'super_admin', 'is_system_root': true});
+  }
+  @override
+  Future<void> load({String? instituteId, bool force = false}) async {}
+}
+
+Widget _wrapRoot(Widget child) => ProviderScope(
+      overrides: [permissionProvider.overrideWith((_) => _RootPermNotifier())],
+      child: child,
+    );
 
 void main() {
   setUp(() {
@@ -236,8 +251,10 @@ void main() {
       addTearDown(() => tester.view.resetPhysicalSize());
 
       await tester.pumpWidget(
-        const MaterialApp(
-          home: HRTrainingScreen(),
+        _wrapRoot(
+          const MaterialApp(
+            home: HRTrainingScreen(),
+          ),
         ),
       );
       await tester.pump();

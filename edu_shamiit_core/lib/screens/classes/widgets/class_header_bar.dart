@@ -3,6 +3,7 @@ import 'package:edu_shamiit_core/widgets/bulk_data_transfer_dialog.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../providers/role_provider.dart';
+import '../../../providers/permission_provider.dart';
 import '../../../providers/auth_provider.dart';
 import '../providers/class_provider.dart';
 import '../services/academic_lookup_helper.dart';
@@ -187,7 +188,8 @@ class _ClassHeaderBarState extends ConsumerState<ClassHeaderBar> {
                 ),
               ),
 
-              if (ref.watch(isBulkAdminProvider)) ...[
+              if (ref.watch(isBulkAdminProvider) &&
+                  ref.watch(permissionProvider).canCreate('classes.screen.main')) ...[
                 const SizedBox(width: 8),
 
                 // Bulk Upload / Download / Templates (Admin / Super Admin only)
@@ -259,7 +261,8 @@ class _ClassHeaderBarState extends ConsumerState<ClassHeaderBar> {
                 ),
               ],
 
-              if (!isTeacher) ...[
+              if (!isTeacher &&
+                  ref.watch(permissionProvider).canCreate('classes.screen.main')) ...[
                 const SizedBox(width: 8),
 
                 // Dynamic Primary Action based on active tab

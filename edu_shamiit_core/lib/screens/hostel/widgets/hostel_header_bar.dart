@@ -3,6 +3,7 @@ import 'package:edu_shamiit_core/widgets/bulk_data_transfer_dialog.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
+import '../../../providers/permission_provider.dart';
 import '../../../providers/role_provider.dart';
 import '../../../utils/tab_url_sync.dart';
 import '../providers/hostel_provider.dart';
@@ -11,14 +12,14 @@ class HostelHeaderBar extends ConsumerWidget {
   const HostelHeaderBar({super.key});
 
   static const List<Map<String, dynamic>> _tabs = [
-    {'title': 'Overview', 'icon': Icons.grid_view_outlined},
-    {'title': 'Rooms & Allocation', 'icon': Icons.meeting_room_outlined},
-    {'title': 'Hostel Students', 'icon': Icons.school_outlined},
-    {'title': 'Staff Management', 'icon': Icons.badge_outlined},
-    {'title': 'Fees & Billing', 'icon': Icons.receipt_long_outlined},
-    {'title': 'Leave & Outing', 'icon': Icons.exit_to_app_rounded},
-    {'title': 'Complaints', 'icon': Icons.report_problem_outlined},
-    {'title': 'Reports', 'icon': Icons.assessment_outlined},
+    {'title': 'Overview', 'icon': Icons.grid_view_outlined, 'perm': 'hostel_mgmt.screen.main.tab.overview.view'},
+    {'title': 'Rooms & Allocation', 'icon': Icons.meeting_room_outlined, 'perm': 'hostel_mgmt.screen.main.tab.rooms.view'},
+    {'title': 'Hostel Students', 'icon': Icons.school_outlined, 'perm': 'hostel_mgmt.screen.main.tab.students.view'},
+    {'title': 'Staff Management', 'icon': Icons.badge_outlined, 'perm': 'hostel_mgmt.screen.main.tab.staff.view'},
+    {'title': 'Fees & Billing', 'icon': Icons.receipt_long_outlined, 'perm': 'hostel_mgmt.screen.main.tab.fees.view'},
+    {'title': 'Leave & Outing', 'icon': Icons.exit_to_app_rounded, 'perm': 'hostel_mgmt.screen.main.tab.leave_outing.view'},
+    {'title': 'Complaints', 'icon': Icons.report_problem_outlined, 'perm': 'hostel_mgmt.screen.main.tab.complaints.view'},
+    {'title': 'Reports', 'icon': Icons.assessment_outlined, 'perm': 'hostel_mgmt.screen.main.tab.reports.view'},
   ];
 
   @override
@@ -295,12 +296,27 @@ class HostelHeaderBar extends ConsumerWidget {
                   borderRadius: BorderRadius.circular(8),
                   child: SingleChildScrollView(
                     scrollDirection: Axis.horizontal,
-                    child: Row(
-                      children: List.generate(_tabs.length, (index) {
-                        final isSelected = state.activeTab == index;
-                        final t = _tabs[index];
-                        final title = t['title'] as String;
-                        final icon = t['icon'] as IconData;
+                    child: Builder(builder: (ctx) {
+                      final perm = ref.watch(permissionProvider);
+                      final visibleTabs = [
+                        for (int i = 0; i < _tabs.length; i++)
+                          if (!perm.isLoaded || perm.isSystemRoot || perm.canViewTab(_tabs[i]['perm'] as String))
+                            MapEntry(i, _tabs[i]),
+                      ];
+                      if (visibleTabs.isNotEmpty && !visibleTabs.any((e) => e.key == state.activeTab)) {
+                        final first = visibleTabs.first.key;
+                        WidgetsBinding.instance.addPostFrameCallback((_) {
+                          notifier.selectTab(first);
+                          updateTabUrl('/admin/hostel', first);
+                        });
+                      }
+                      return Row(
+                        children: visibleTabs.map((entry) {
+                          final index = entry.key;
+                          final t = entry.value;
+                          final isSelected = state.activeTab == index;
+                          final title = t['title'] as String;
+                          final icon = t['icon'] as IconData;
 
                         return InkWell(
                           onTap: () {
@@ -346,8 +362,9 @@ class HostelHeaderBar extends ConsumerWidget {
                             ),
                           ),
                         );
-                      }),
-                    ),
+                      }).toList(),
+                      );
+                    }),
                   ),
                 ),
               ),

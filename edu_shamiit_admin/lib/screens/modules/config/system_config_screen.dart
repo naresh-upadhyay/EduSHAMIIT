@@ -1595,25 +1595,26 @@ class _AdminSystemConfigScreenState
               ),
             ),
             // Save Changes button
-            ElevatedButton.icon(
-              onPressed: _isSaving ? null : _saveConfig,
-              icon: _isSaving
-                  ? const SizedBox(
-                      width: 14,
-                      height: 14,
-                      child: CircularProgressIndicator(
-                          strokeWidth: 2, color: Colors.white))
-                  : const Icon(Icons.check_rounded,
-                      size: 16, color: Colors.white),
-              label: Text(_isSaving ? "Saving..." : "Save Changes"),
-              style: ElevatedButton.styleFrom(
-                backgroundColor: theme.primaryColor,
-                shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(8)),
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+            if (ref.watch(permissionProvider).canUpdate('system_config.screen.main'))
+              ElevatedButton.icon(
+                onPressed: _isSaving ? null : _saveConfig,
+                icon: _isSaving
+                    ? const SizedBox(
+                        width: 14,
+                        height: 14,
+                        child: CircularProgressIndicator(
+                            strokeWidth: 2, color: Colors.white))
+                    : const Icon(Icons.check_rounded,
+                        size: 16, color: Colors.white),
+                label: Text(_isSaving ? "Saving..." : "Save Changes"),
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: theme.primaryColor,
+                  shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(8)),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+                ),
               ),
-            ),
           ],
         ),
       ],
@@ -1621,21 +1622,38 @@ class _AdminSystemConfigScreenState
   }
 
   Widget _buildTabsRow(bool isDark) {
+    final perm = ref.watch(permissionProvider);
     final List<Map<String, dynamic>> tabs = [
-      {"label": "General Settings", "icon": Icons.tune_rounded},
-      {"label": "Security", "icon": Icons.security_rounded},
-      {"label": "Email & SMS", "icon": Icons.mail_outline_rounded},
-      {"label": "Payments", "icon": Icons.payment_rounded},
+      {"idx": 0, "label": "General Settings", "icon": Icons.tune_rounded, "perm": "system_config.screen.main.tab.general.view"},
+      {"idx": 1, "label": "Security", "icon": Icons.security_rounded, "perm": "system_config.screen.main.tab.security.view"},
+      {"idx": 2, "label": "Email & SMS", "icon": Icons.mail_outline_rounded, "perm": "system_config.screen.main.tab.email_sms.view"},
+      {"idx": 3, "label": "Payments", "icon": Icons.payment_rounded, "perm": "system_config.screen.main.tab.payments.view"},
       {
+        "idx": 4,
         "label": "Integrations",
-        "icon": Icons.integration_instructions_outlined
+        "icon": Icons.integration_instructions_outlined,
+        "perm": "system_config.screen.main.tab.integrations.view"
       },
-      {"label": "Backup & Restore", "icon": Icons.backup_rounded},
-      {"label": "Advanced", "icon": Icons.settings_suggest_rounded},
-      {"label": "Login Page", "icon": Icons.login_rounded},
-      {"label": "Footer Settings", "icon": Icons.view_headline_rounded},
-      {"label": "Public Website", "icon": Icons.public_rounded},
+      {"idx": 5, "label": "Backup & Restore", "icon": Icons.backup_rounded, "perm": "system_config.screen.main.tab.backup_restore.view"},
+      {"idx": 6, "label": "Advanced", "icon": Icons.settings_suggest_rounded, "perm": "system_config.screen.main.tab.advanced.view"},
+      {"idx": 7, "label": "Login Page", "icon": Icons.login_rounded, "perm": "system_config.screen.main.tab.login_page.view"},
+      {"idx": 8, "label": "Footer Settings", "icon": Icons.view_headline_rounded, "perm": "system_config.screen.main.tab.footer.view"},
+      {"idx": 9, "label": "Public Website", "icon": Icons.public_rounded, "perm": "website_cms.screen.main.view"},
     ];
+    final visibleTabs = tabs.where((t) {
+      final p = t['perm'] as String;
+      return perm.isSystemRoot ||
+          (p.endsWith('.tab.') ? perm.canViewTab(p) : (p.contains('.tab.') ? perm.canViewTab(p) : perm.hasPermission(p)));
+    }).toList();
+    if (visibleTabs.isNotEmpty && !visibleTabs.any((t) => t['idx'] == _activeTab)) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) {
+          final firstIdx = visibleTabs.first['idx'] as int;
+          setState(() => _activeTab = firstIdx);
+          updateTabUrl('/admin/config', firstIdx);
+        }
+      });
+    }
 
     final cardBg = isDark ? const Color(0xFF1E293B) : Colors.white;
     final borderColor =
@@ -1662,9 +1680,8 @@ class _AdminSystemConfigScreenState
         padding: const EdgeInsets.symmetric(horizontal: 4),
         child: Row(
           mainAxisSize: MainAxisSize.min,
-          children: tabs.asMap().entries.map((entry) {
-            final idx = entry.key;
-            final item = entry.value;
+          children: visibleTabs.map((item) {
+            final idx = item["idx"] as int;
             final isActive = _activeTab == idx;
 
             return InkWell(

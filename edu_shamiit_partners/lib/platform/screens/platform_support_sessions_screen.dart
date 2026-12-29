@@ -373,11 +373,13 @@ class _PlatformSupportSessionsScreenState
             isLoading: _loading,
             onRefresh: _load,
             actions: [
-              PlatformPageHeader.primaryButton(
-                onPressed: () => _openStartDialog(),
-                icon: Icons.play_circle_outline_rounded,
-                label: 'New Support Session',
-              ),
+              if (ref.watch(platformAuthProvider).canCreate('platform.support.screen.main') ||
+                  ref.watch(platformAuthProvider).canUpdate('platform.support.screen.main'))
+                PlatformPageHeader.primaryButton(
+                  onPressed: () => _openStartDialog(),
+                  icon: Icons.play_circle_outline_rounded,
+                  label: 'New Support Session',
+                ),
             ],
           ),
           const SizedBox(height: 16),
@@ -386,7 +388,7 @@ class _PlatformSupportSessionsScreenState
               title: 'Support Sessions',
               items: _sessions,
               itemKey: (s) => '${s['id'] ?? s['session_code']}',
-              enableSelection: true,
+              enableSelection: ref.watch(platformAuthProvider).canUpdate('platform.support.screen.main'),
               selectionResetVersion: _gridResetVer,
               loading: _loading,
               onRefresh: _load,
@@ -464,17 +466,20 @@ class _PlatformSupportSessionsScreenState
                         ),
                       ),
                       if (s['status'] == 'active') ...[
-                        TextButton(
-                          onPressed: () => _launchIntoErp(s),
-                          child: const Text('Enter ERP'),
-                        ),
-                        IconButton(
-                          tooltip: 'Revoke Immediately',
-                          icon: const Icon(Icons.block, size: 18, color: Color(0xFFEF4444)),
-                          onPressed: () => _endOrRevoke('${s['id']}', true),
-                        ),
+                        if (ref.watch(platformAuthProvider).canUpdate('platform.support.screen.main')) ...[
+                          TextButton(
+                            onPressed: () => _launchIntoErp(s),
+                            child: const Text('Enter ERP'),
+                          ),
+                          IconButton(
+                            tooltip: 'Revoke Immediately',
+                            icon: const Icon(Icons.block, size: 18, color: Color(0xFFEF4444)),
+                            onPressed: () => _endOrRevoke('${s['id']}', true),
+                          ),
+                        ],
                       ],
-                      if (s['status'] == 'pending_approval') ...[
+                      if (s['status'] == 'pending_approval' &&
+                          ref.watch(platformAuthProvider).canUpdate('platform.support.screen.main')) ...[
                         IconButton(
                           tooltip: 'Approve',
                           icon: const Icon(Icons.check_circle, size: 18, color: Color(0xFF10B981)),

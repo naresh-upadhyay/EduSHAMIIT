@@ -6,6 +6,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../models/lookup_models.dart';
 import '../providers/lookup_provider.dart';
 import '../../../utils/date_formatter.dart';
+import 'package:edu_shamiit_core/providers/permission_provider.dart';
 import 'dialogs/create_edit_lookup_key_dialog.dart';
 import 'dialogs/delete_lookup_confirmation_dialog.dart';
 import 'dialogs/lookup_audit_log_drawer.dart';
@@ -320,10 +321,17 @@ class LookupDetailView extends ConsumerWidget {
                         ),
                       ],
                     );
+                    final rbac = UnifiedRbacAccessor.watch(ref);
+                    final canUpdateLookup = rbac.isPlatformMode
+                        ? rbac.canUpdate('platform.lookups.screen.main')
+                        : rbac.canUpdate('lookups.screen.main');
+                    final canDeleteLookup = rbac.isPlatformMode
+                        ? rbac.canDelete('platform.lookups.screen.main')
+                        : rbac.canDelete('lookups.screen.main');
                     final actionsRow = Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        if (lookupKey.isOwner) ...[
+                        if (lookupKey.isOwner && canUpdateLookup) ...[
                           OutlinedButton.icon(
                             onPressed: () {
                               showDialog(
@@ -426,7 +434,7 @@ class LookupDetailView extends ConsumerWidget {
                                 ],
                               ),
                             ),
-                            if (lookupKey.isOwner) ...[
+                            if (lookupKey.isOwner && canDeleteLookup) ...[
                               const PopupMenuDivider(),
                               const PopupMenuItem(
                                 value: 'delete',

@@ -397,15 +397,32 @@ void main() {
       expect(menuRect.right, lessThanOrEqualTo(fieldRect.right + 16));
 
       // 2. Multi-tab screen (PlatformSubscriptionsScreen) responds dynamically to initialTab changes
+      final rootOverride = platformAuthProvider.overrideWith(
+        (_) => _TestPlatformAuthNotifier(
+          const PlatformAuthState(
+            isAuthenticated: true,
+            isPlatformOwner: true,
+            isRootPlatformOwner: true,
+            user: {
+              'id': 'owner-1',
+              'full_name': 'Root Owner',
+              'is_platform_owner': true,
+              'is_root_platform_owner': true,
+            },
+          ),
+        ),
+      );
       await tester.pumpWidget(
-        const ProviderScope(
-          child: MaterialApp(home: Scaffold(body: PlatformSubscriptionsScreen(initialTab: 0))),
+        ProviderScope(
+          overrides: [rootOverride],
+          child: const MaterialApp(home: Scaffold(body: PlatformSubscriptionsScreen(initialTab: 0))),
         ),
       );
       await tester.pump();
       await tester.pumpWidget(
-        const ProviderScope(
-          child: MaterialApp(home: Scaffold(body: PlatformSubscriptionsScreen(initialTab: 2))),
+        ProviderScope(
+          overrides: [rootOverride],
+          child: const MaterialApp(home: Scaffold(body: PlatformSubscriptionsScreen(initialTab: 2))),
         ),
       );
       await tester.pumpAndSettle();
@@ -414,8 +431,9 @@ void main() {
 
       // 3. PlatformComplianceScreen & PlatformDataBackupsScreen switch tabs on initialTab updates
       await tester.pumpWidget(
-        const ProviderScope(
-          child: MaterialApp(home: Scaffold(body: PlatformComplianceScreen(initialTab: 2))),
+        ProviderScope(
+          overrides: [rootOverride],
+          child: const MaterialApp(home: Scaffold(body: PlatformComplianceScreen(initialTab: 2))),
         ),
       );
       await tester.pumpAndSettle();
@@ -426,8 +444,9 @@ void main() {
       expect(find.text('Sub-processors, RoPA & DPO'), findsOneWidget);
 
       await tester.pumpWidget(
-        const ProviderScope(
-          child: MaterialApp(home: Scaffold(body: PlatformComplianceScreen(initialTab: 4))),
+        ProviderScope(
+          overrides: [rootOverride],
+          child: const MaterialApp(home: Scaffold(body: PlatformComplianceScreen(initialTab: 4))),
         ),
       );
       await tester.pumpAndSettle();
@@ -435,8 +454,9 @@ void main() {
       expect(compTabs4.controller.index, 4);
 
       await tester.pumpWidget(
-        const ProviderScope(
-          child: MaterialApp(home: Scaffold(body: PlatformDataBackupsScreen(initialTab: 3))),
+        ProviderScope(
+          overrides: [rootOverride],
+          child: const MaterialApp(home: Scaffold(body: PlatformDataBackupsScreen(initialTab: 3))),
         ),
       );
       await tester.pumpAndSettle();

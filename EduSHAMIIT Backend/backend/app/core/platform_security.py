@@ -209,19 +209,168 @@ async def get_platform_user(request: Request) -> Dict[str, Any]:
     return identity
 
 
+PLATFORM_LEGACY_PERMISSION_ALIASES: Dict[str, List[str]] = {
+    # Canonical -> Legacy (so legacy role grants cover canonical checks, without widening granular endpoints)
+    "platform.dashboard.screen.main.view": ["platform.dashboard.read"],
+    "platform.dashboard.screen.main.read": ["platform.dashboard.read"],
+    "platform.approvals.screen.main.view": ["platform.approvals.read", "platform.modules.read"],
+    "platform.approvals.screen.main.read": ["platform.approvals.read", "platform.modules.read"],
+    "platform.approvals.screen.main.update": ["platform.approvals.manage", "platform.modules.manage"],
+    "platform.approvals.feature.decide": ["platform.approvals.manage", "platform.modules.manage"],
+    "platform.ai.screen.main.view": ["platform.ai.use"],
+    "platform.ai.screen.main.create": ["platform.ai.use"],
+    "platform.ai.screen.main.read": ["platform.ai.use"],
+    "platform.ai.screen.main.delete": ["platform.ai.use"],
+    "platform.work.screen.main.view": ["platform.work.read"],
+    "platform.work.screen.main.read": ["platform.work.read"],
+    "platform.work.screen.main.create": ["platform.work.manage"],
+    "platform.work.screen.main.update": ["platform.work.manage"],
+    "platform.work.screen.main.delete": ["platform.work.manage"],
+    "platform.calendar.screen.main.view": ["platform.calendar.read"],
+    "platform.calendar.screen.main.read": ["platform.calendar.read"],
+    "platform.calendar.screen.main.create": ["platform.calendar.manage"],
+    "platform.calendar.screen.main.update": ["platform.calendar.manage"],
+    "platform.calendar.screen.main.delete": ["platform.calendar.manage"],
+    "platform.messages.screen.main.view": ["platform.messages.read"],
+    "platform.messages.screen.main.create": ["platform.messages.read"],
+    "platform.institutes.screen.main.view": ["platform.institutes.read"],
+    "platform.institutes.screen.register.view": ["platform.institutes.create"],
+    "platform.institutes.screen.detail.view": ["platform.institutes.read"],
+    "platform.institutes.feature.invite_admin": ["platform.institutes.update"],
+    "platform.domains.screen.main.view": ["platform.domains.read"],
+    "platform.domains.screen.main.create": ["platform.domains.manage"],
+    "platform.domains.screen.main.update": ["platform.domains.manage"],
+    "platform.domains.screen.main.delete": ["platform.domains.manage"],
+    "platform.modules.screen.main.view": ["platform.modules.read"],
+    "platform.modules.screen.main.create": ["platform.modules.manage"],
+    "platform.modules.screen.main.update": ["platform.modules.manage"],
+    "platform.modules.screen.main.delete": ["platform.modules.manage"],
+    "platform.subscriptions.screen.main.view": ["platform.subscriptions.read"],
+    "platform.subscriptions.screen.main.create": ["platform.subscriptions.manage", "platform.billing.manage"],
+    "platform.subscriptions.screen.main.update": ["platform.subscriptions.manage", "platform.billing.manage"],
+    "platform.subscriptions.screen.main.delete": ["platform.subscriptions.manage", "platform.billing.manage"],
+    "platform.analytics.screen.main.view": ["platform.analytics.read"],
+    "platform.support.screen.main.view": ["platform.support.read"],
+    "platform.support.screen.main.update": ["platform.support.approve"],
+    "platform.tickets.screen.main.view": ["platform.tickets.read"],
+    "platform.tickets.screen.main.create": ["platform.tickets.manage"],
+    "platform.tickets.screen.main.update": ["platform.tickets.manage"],
+    "platform.tickets.screen.main.delete": ["platform.tickets.manage"],
+    "platform.announcements.screen.main.view": ["platform.notifications.read"],
+    "platform.announcements.screen.main.read": ["platform.notifications.read"],
+    "platform.announcements.screen.main.create": ["platform.notifications.manage"],
+    "platform.announcements.screen.main.update": ["platform.notifications.manage"],
+    "platform.announcements.screen.main.delete": ["platform.notifications.manage"],
+    "platform.notifications.screen.main.view": ["platform.notifications.read"],
+    "platform.notifications.screen.main.create": ["platform.notifications.manage"],
+    "platform.notifications.screen.main.update": ["platform.notifications.manage"],
+    "platform.notifications.screen.main.delete": ["platform.notifications.manage"],
+    "platform.users.screen.main.view": ["platform.users.read"],
+    "platform.users.screen.main.create": ["platform.users.manage"],
+    "platform.users.screen.main.update": ["platform.users.manage"],
+    "platform.users.screen.main.delete": ["platform.users.manage"],
+    "platform.users.feature.bulk": ["platform.users.manage"],
+    "platform.roles.screen.main.view": ["platform.roles.read"],
+    "platform.roles.screen.main.tab.roles_list.view": ["platform.roles.read"],
+    "platform.roles.screen.main.tab.hierarchy.view": ["platform.roles.read"],
+    "platform.roles.screen.main.tab.assign_permissions.view": ["platform.roles.read"],
+    "platform.roles.screen.main.tab.drafted_permissions.view": ["platform.roles.read"],
+    "platform.roles.screen.main.tab.user_overrides.view": ["platform.roles.read"],
+    "platform.roles.feature.simulate": ["platform.roles.read"],
+    "platform.roles.screen.main.create": ["platform.roles.manage"],
+    "platform.roles.screen.main.update": ["platform.roles.manage"],
+    "platform.roles.screen.main.delete": ["platform.roles.manage"],
+    "platform.roles.feature.publish": ["platform.roles.manage", "platform.roles.screen.main.update"],
+    "platform.roles.feature.clone": ["platform.roles.manage", "platform.roles.screen.main.create"],
+    "platform.roles.feature.rollback": ["platform.roles.manage", "platform.roles.feature.publish"],
+    "platform.roles.feature.manage_overrides": ["platform.roles.manage", "platform.roles.screen.main.update"],
+    "platform.compliance.screen.main.view": ["platform.compliance.read"],
+    "platform.compliance.screen.main.create": ["platform.compliance.manage"],
+    "platform.compliance.screen.main.update": ["platform.compliance.manage"],
+    "platform.compliance.screen.main.delete": ["platform.compliance.manage"],
+    "platform.audit.screen.main.view": ["platform.audit.read"],
+    "platform.vault.screen.main.view": ["platform.vault.read"],
+    "platform.vault.screen.main.create": ["platform.vault.manage"],
+    "platform.vault.screen.main.update": ["platform.vault.manage"],
+    "platform.vault.screen.main.delete": ["platform.vault.manage"],
+    "platform.infra.screen.main.view": ["platform.security.read"],
+    "platform.infra.feature.control_services": ["platform.security.manage"],
+    "platform.apis.screen.main.view": ["platform.configuration.read"],
+    "platform.apis.screen.main.create": ["platform.configuration.manage"],
+    "platform.apis.screen.main.update": ["platform.configuration.manage"],
+    "platform.data.screen.main.view": ["platform.data.read"],
+    "platform.data.screen.main.create": ["platform.data.manage"],
+    "platform.data.screen.main.update": ["platform.data.manage"],
+    "platform.data.screen.main.delete": ["platform.data.manage"],
+    "platform.lookups.screen.main.view": ["platform.lookups.manage", "platform.configuration.read"],
+    "platform.lookups.screen.main.read": ["platform.lookups.manage", "platform.configuration.read"],
+    "platform.lookups.screen.main.create": ["platform.lookups.manage"],
+    "platform.lookups.screen.main.update": ["platform.lookups.manage"],
+    "platform.lookups.screen.main.delete": ["platform.lookups.manage"],
+    "platform.configuration.screen.main.view": ["platform.configuration.read"],
+    "platform.configuration.screen.main.update": ["platform.configuration.manage"],
+    "platform.website.screen.main.view": ["platform.configuration.read"],
+    "platform.website.screen.main.create": ["platform.configuration.manage"],
+    "platform.website.screen.main.update": ["platform.configuration.manage"],
+    "platform.website.screen.main.delete": ["platform.configuration.manage"],
+    # Legacy Read -> Canonical View (so view-only roles with canonical keys can pass read checks)
+    "platform.dashboard.read": ["platform.dashboard.screen.main.view", "platform.dashboard.screen.main.read"],
+    "platform.ai.use": ["platform.ai.screen.main.view", "platform.ai.screen.main.create"],
+    "platform.work.read": ["platform.work.screen.main.view", "platform.work.screen.main.read"],
+    "platform.calendar.read": ["platform.calendar.screen.main.view", "platform.calendar.screen.main.read"],
+    "platform.messages.read": ["platform.messages.screen.main.view"],
+    "platform.institutes.read": ["platform.institutes.screen.main.view", "platform.institutes.screen.detail.view"],
+    "platform.domains.read": ["platform.domains.screen.main.view"],
+    "platform.modules.read": ["platform.modules.screen.main.view"],
+    "platform.subscriptions.read": ["platform.subscriptions.screen.main.view"],
+    "platform.analytics.read": ["platform.analytics.screen.main.view"],
+    "platform.support.read": ["platform.support.screen.main.view"],
+    "platform.tickets.read": ["platform.tickets.screen.main.view"],
+    "platform.notifications.read": ["platform.notifications.screen.main.view", "platform.announcements.screen.main.view"],
+    "platform.users.read": ["platform.users.screen.main.view"],
+    "platform.roles.read": ["platform.roles.screen.main.view"],
+    "platform.compliance.read": ["platform.compliance.screen.main.view"],
+    "platform.audit.read": ["platform.audit.screen.main.view"],
+    "platform.vault.read": ["platform.vault.screen.main.view"],
+    "platform.security.read": ["platform.infra.screen.main.view"],
+    "platform.data.read": ["platform.data.screen.main.view"],
+    "platform.configuration.read": ["platform.configuration.screen.main.view"],
+}
+
+
+def _match_platform_key(key: str, perms: set, denied: set) -> bool:
+    if key in denied:
+        return False
+    if key in perms:
+        return True
+    for alias in PLATFORM_LEGACY_PERMISSION_ALIASES.get(key, ()):
+        if alias in denied:
+            return False
+        if alias in perms:
+            return True
+    return False
+
+
 def has_platform_permission(platform_user: Dict[str, Any], *keys: str) -> bool:
     if not isinstance(platform_user, dict):
         return False
     if platform_user.get("is_root_platform_owner") is True:
         return True
     perms = set(platform_user.get("permissions") or [])
+    denied = set(platform_user.get("denied_keys") or platform_user.get("denied_permissions") or [])
+    if "*" in perms:
+        if not keys:
+            return True
+        if any(k not in denied for k in keys):
+            return True
+        return False
     if platform_user.get("is_platform_owner") is True and platform_user.get("partner_id"):
-        # Partner owners have full access within their own partner-scoped permissions,
-        # NEVER global root infrastructure/vault/platform-wide config controls.
-        return any(k in perms for k in keys) or not keys
+        if not keys:
+            return True
+        return any(_match_platform_key(k, perms, denied) for k in keys)
     if platform_user.get("is_platform_owner") is True:
         return True
-    return any(k in perms for k in keys)
+    return any(_match_platform_key(k, perms, denied) for k in keys)
 
 
 def is_root_platform_owner(platform_user: Dict[str, Any]) -> bool:

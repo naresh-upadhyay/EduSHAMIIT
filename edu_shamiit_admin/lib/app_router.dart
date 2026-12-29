@@ -62,11 +62,46 @@ bool _isStudentPortalUser(Ref ref) {
 String _resolveHomeRoute(Ref ref) {
   if (_isStudentPortalUser(ref)) return '/student/dashboard';
   final perm = ref.read(permissionProvider);
-  if (perm.isLoaded &&
-      !perm.isSystemRoot &&
-      perm.canAccessRoute('/driver/dashboard') &&
-      !perm.canAccessRoute('/admin/dashboard')) {
-    return '/driver/dashboard';
+  if (perm.isLoaded && !perm.isSystemRoot) {
+    if (perm.canAccessRoute('/driver/dashboard') &&
+        !perm.canAccessRoute('/admin/dashboard')) {
+      return '/driver/dashboard';
+    }
+    final first = perm.firstPermittedRoute(const [
+      '/admin/dashboard',
+      '/admin/work',
+      '/admin/approvals',
+      '/admin/calendar',
+      '/admin/messaging',
+      '/admin/alerts-notifications',
+      '/admin/users',
+      '/admin/roles',
+      '/admin/classes',
+      '/admin/attendance',
+      '/admin/live-classes',
+      '/admin/library',
+      '/admin/hostel',
+      '/admin/visitors',
+      '/admin/inventory',
+      '/admin/campus',
+      '/admin/lms',
+      '/admin/exams',
+      '/admin/results-assessment',
+      '/admin/leaderboard-xp',
+      '/admin/student-fees',
+      '/admin/staff-salary',
+      '/admin/finance',
+      '/admin/hr/overview',
+      '/admin/announcements',
+      '/admin/live-chat',
+      '/admin/contact-queries',
+      '/admin/audit-log',
+      '/admin/config',
+      '/admin/website',
+      '/admin/lookups',
+      '/admin/my-profile',
+    ]);
+    if (first != null && first.isNotEmpty) return first;
   }
   final role = ref.read(authProvider).userData?['role']?.toString().toLowerCase();
   if (role == 'driver') return '/driver/dashboard';
@@ -218,11 +253,13 @@ final routerProvider = Provider<GoRouter>((ref) {
                     path == '/unauthorized')) {
               return null;
             }
+            if (path == '/dashboard') {
+              return preferredHome;
+            }
             if (path != '/unauthorized' &&
                 !path.startsWith('/meet/') &&
                 path != '/live-room' &&
                 !path.startsWith('/careers') &&
-                path != '/dashboard' &&
                 !perm.canAccessRoute(path)) {
               if (path != preferredHome && perm.canAccessRoute(preferredHome)) {
                 return preferredHome;

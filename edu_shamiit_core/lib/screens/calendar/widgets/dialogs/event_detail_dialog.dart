@@ -55,12 +55,38 @@ class _EventDetailDialogState extends ConsumerState<EventDetailDialog> {
     _fetchFreshTripStatus();
   }
 
-  void _resolveMyRSVP() {
-    final user = ref.read(authProvider).userData;
-    final currentUserId = user?['id']?.toString().trim().toLowerCase();
+  Map<String, dynamic>? _resolveCurrentUser({bool watch = false}) {
+    final authUser = watch ? ref.watch(authProvider).userData : ref.read(authProvider).userData;
+    return authUser ?? ApiService.platformUser;
+  }
+
+  bool _matchesParticipantUser(
+    ScheduleParticipantModel p,
+    String? currentUserId,
+    String? currentUserEmail,
+  ) {
+    final pUid = p.userId?.toString().trim().toLowerCase();
+    final pMasterUid = p.masterUserId?.toString().trim().toLowerCase();
+    final pEmail = p.email?.toString().trim().toLowerCase();
     if (currentUserId != null && currentUserId.isNotEmpty) {
+      if (pUid == currentUserId || (pMasterUid != null && pMasterUid == currentUserId)) {
+        return true;
+      }
+    }
+    if (currentUserEmail != null && currentUserEmail.isNotEmpty && pEmail == currentUserEmail) {
+      return true;
+    }
+    return false;
+  }
+
+  void _resolveMyRSVP() {
+    final user = _resolveCurrentUser();
+    final currentUserId = user?['id']?.toString().trim().toLowerCase();
+    final currentUserEmail = user?['email']?.toString().trim().toLowerCase();
+    if ((currentUserId != null && currentUserId.isNotEmpty) ||
+        (currentUserEmail != null && currentUserEmail.isNotEmpty)) {
       for (final p in _participants) {
-        if (p.userId?.toString().trim().toLowerCase() == currentUserId) {
+        if (_matchesParticipantUser(p, currentUserId, currentUserEmail)) {
           _myRSVPStatus = (p.rsvpStatus.isNotEmpty) ? p.rsvpStatus.toLowerCase() : 'pending';
           break;
         }
@@ -72,17 +98,39 @@ class _EventDetailDialogState extends ConsumerState<EventDetailDialog> {
     try {
       final res = await ApiService().get('/schedules/${widget.schedule.id}', useCache: false);
       if (res['success'] == true && res['data'] != null) {
-        final data = res['data'];
+        final data = Map<String, dynamic>.from(res['data'] as Map);
         final rawParts = data['participants'] as List<dynamic>? ?? [];
-        final freshParts = rawParts.map((p) => ScheduleParticipantModel.fromJson(Map<String, dynamic>.from(p))).toList();
-        
+        final freshParts = rawParts
+            .whereType<Map>()
+            .map((p) => ScheduleParticipantModel.fromJson(Map<String, dynamic>.from(p)))
+            .toList();
+
+        if (data['rsvps'] is List) {
+          final existingUids = freshParts
+              .map((p) => p.userId?.toString().trim().toLowerCase())
+              .whereType<String>()
+              .where((id) => id.isNotEmpty)
+              .toSet();
+          for (final raw in (data['rsvps'] as List).whereType<Map>()) {
+            final rMap = Map<String, dynamic>.from(raw);
+            final rUid = rMap['user_id']?.toString().trim().toLowerCase();
+            if (rUid != null && rUid.isNotEmpty && !existingUids.contains(rUid)) {
+              existingUids.add(rUid);
+              freshParts.add(ScheduleParticipantModel.fromJson(rMap));
+            }
+          }
+        }
+
         final rawComms = data['comments'] as List<dynamic>? ?? [];
-        final freshComms = rawComms.map((c) => ScheduleCommentModel.fromJson(Map<String, dynamic>.from(c))).toList();
+        final freshComms = rawComms
+            .whereType<Map>()
+            .map((c) => ScheduleCommentModel.fromJson(Map<String, dynamic>.from(c)))
+            .toList();
 
         final uniqueParts = <ScheduleParticipantModel>[];
         final seenUserIds = <String>{};
         for (final p in freshParts) {
-          final uid = p.userId;
+          final uid = p.userId?.trim().toLowerCase();
           if (uid != null && uid.isNotEmpty) {
             if (!seenUserIds.contains(uid)) {
               seenUserIds.add(uid);
@@ -93,6 +141,7 @@ class _EventDetailDialogState extends ConsumerState<EventDetailDialog> {
           }
         }
 
+        final serverMyRsvp = data['my_rsvp_status']?.toString().trim().toLowerCase();
         final tripStatus = (data['trip_status'] ?? data['live_trip_status'])?.toString();
         final tripId = data['trip_id']?.toString();
 
@@ -108,11 +157,67 @@ class _EventDetailDialogState extends ConsumerState<EventDetailDialog> {
             if (tripId != null && tripId.isNotEmpty) {
               _freshTripId = tripId;
             }
+            if (serverMyRsvp != null && serverMyRsvp.isNotEmpty) {
+              _myRSVPStatus = serverMyRsvp;
+            }
             _resolveMyRSVP();
           });
         }
       }
     } catch (_) {}
+  }
+
+  void _applyLocalRSVPAndSubmit(String status, String? declineReason) {
+    final u = _resolveCurrentUser();
+    final currentUserId = u?['id']?.toString().trim().toLowerCase();
+    final currentUserEmail = u?['email']?.toString().trim().toLowerCase();
+    setState(() {
+      _myRSVPStatus = status;
+      if ((currentUserId != null && currentUserId.isNotEmpty) ||
+          (currentUserEmail != null && currentUserEmail.isNotEmpty)) {
+        final idx = _participants.indexWhere((p) => _matchesParticipantUser(p, currentUserId, currentUserEmail));
+        if (idx != -1) {
+          final cur = _participants[idx];
+          _participants[idx] = ScheduleParticipantModel(
+            id: cur.id,
+            userId: cur.userId,
+            masterUserId: cur.masterUserId,
+            fullName: cur.fullName,
+            role: cur.role,
+            targetRole: cur.targetRole,
+            targetClass: cur.targetClass,
+            targetSection: cur.targetSection,
+            classId: cur.classId,
+            sectionId: cur.sectionId,
+            targetSubjectId: cur.targetSubjectId,
+            targetSubject: cur.targetSubject,
+            email: cur.email,
+            avatarUrl: cur.avatarUrl,
+            participantType: cur.participantType,
+            participationRole: cur.participationRole,
+            permission: cur.permission,
+            rsvpStatus: status,
+            declineReason: declineReason,
+          );
+        } else {
+          _participants.add(ScheduleParticipantModel(
+            id: 'temp_${DateTime.now().millisecondsSinceEpoch}',
+            userId: currentUserId,
+            fullName: u?['full_name']?.toString() ?? 'You',
+            role: u?['role']?.toString() ?? 'Staff',
+            email: u?['email']?.toString(),
+            rsvpStatus: status,
+            declineReason: declineReason,
+          ));
+        }
+      }
+    });
+    widget.onRSVP(status, declineReason);
+    Future.delayed(const Duration(milliseconds: 450), () {
+      if (mounted) {
+        _fetchFreshScheduleDetails();
+      }
+    });
   }
 
   Future<void> _fetchFreshTripStatus() async {
@@ -146,7 +251,7 @@ class _EventDetailDialogState extends ConsumerState<EventDetailDialog> {
     final text = _commentController.text.trim();
     if (text.isNotEmpty) {
       _commentController.clear();
-      final user = ref.read(authProvider).userData;
+      final user = _resolveCurrentUser();
       final userName = user?['full_name']?.toString() ?? 'You';
 
       setState(() {
@@ -675,42 +780,7 @@ class _EventDetailDialogState extends ConsumerState<EventDetailDialog> {
                           status: 'accepted',
                           activeColor: const Color(0xFF10B981),
                           isMobile: isMobile,
-                          onPressed: () {
-                            final currentUserId = ref.read(authProvider).userData?['id']?.toString().trim().toLowerCase();
-                            setState(() {
-                              _myRSVPStatus = 'accepted';
-                              if (currentUserId != null && currentUserId.isNotEmpty) {
-                                final idx = _participants.indexWhere((p) => p.userId?.toString().trim().toLowerCase() == currentUserId);
-                                if (idx != -1) {
-                                  _participants[idx] = ScheduleParticipantModel(
-                                    id: _participants[idx].id,
-                                    userId: _participants[idx].userId,
-                                    fullName: _participants[idx].fullName,
-                                    role: _participants[idx].role,
-                                    targetRole: _participants[idx].targetRole,
-                                    targetClass: _participants[idx].targetClass,
-                                    email: _participants[idx].email,
-                                    avatarUrl: _participants[idx].avatarUrl,
-                                    participantType: _participants[idx].participantType,
-                                    participationRole: _participants[idx].participationRole,
-                                    permission: _participants[idx].permission,
-                                    rsvpStatus: 'accepted',
-                                    declineReason: null,
-                                  );
-                                } else {
-                                  final u = ref.read(authProvider).userData;
-                                  _participants.add(ScheduleParticipantModel(
-                                    id: 'temp_${DateTime.now().millisecondsSinceEpoch}',
-                                    userId: currentUserId,
-                                    fullName: u?['full_name']?.toString() ?? 'You',
-                                    role: u?['role']?.toString() ?? 'Staff',
-                                    rsvpStatus: 'accepted',
-                                  ));
-                                }
-                              }
-                            });
-                            widget.onRSVP('accepted', null);
-                          },
+                          onPressed: () => _applyLocalRSVPAndSubmit('accepted', null),
                         ),
                         _buildRSVPButton(
                           label: 'Decline',
@@ -718,43 +788,7 @@ class _EventDetailDialogState extends ConsumerState<EventDetailDialog> {
                           status: 'declined',
                           activeColor: const Color(0xFFEF4444),
                           isMobile: isMobile,
-                          onPressed: () {
-                            final currentUserId = ref.read(authProvider).userData?['id']?.toString().trim().toLowerCase();
-                            setState(() {
-                              _myRSVPStatus = 'declined';
-                              if (currentUserId != null && currentUserId.isNotEmpty) {
-                                final idx = _participants.indexWhere((p) => p.userId?.toString().trim().toLowerCase() == currentUserId);
-                                if (idx != -1) {
-                                  _participants[idx] = ScheduleParticipantModel(
-                                    id: _participants[idx].id,
-                                    userId: _participants[idx].userId,
-                                    fullName: _participants[idx].fullName,
-                                    role: _participants[idx].role,
-                                    targetRole: _participants[idx].targetRole,
-                                    targetClass: _participants[idx].targetClass,
-                                    email: _participants[idx].email,
-                                    avatarUrl: _participants[idx].avatarUrl,
-                                    participantType: _participants[idx].participantType,
-                                    participationRole: _participants[idx].participationRole,
-                                    permission: _participants[idx].permission,
-                                    rsvpStatus: 'declined',
-                                    declineReason: 'Unavailable at this time',
-                                  );
-                                } else {
-                                  final u = ref.read(authProvider).userData;
-                                  _participants.add(ScheduleParticipantModel(
-                                    id: 'temp_${DateTime.now().millisecondsSinceEpoch}',
-                                    userId: currentUserId,
-                                    fullName: u?['full_name']?.toString() ?? 'You',
-                                    role: u?['role']?.toString() ?? 'Staff',
-                                    rsvpStatus: 'declined',
-                                    declineReason: 'Unavailable at this time',
-                                  ));
-                                }
-                              }
-                            });
-                            widget.onRSVP('declined', 'Unavailable at this time');
-                          },
+                          onPressed: () => _applyLocalRSVPAndSubmit('declined', 'Unavailable at this time'),
                         ),
                         _buildRSVPButton(
                           label: 'Tentative',
@@ -762,42 +796,7 @@ class _EventDetailDialogState extends ConsumerState<EventDetailDialog> {
                           status: 'tentative',
                           activeColor: const Color(0xFFF59E0B),
                           isMobile: isMobile,
-                          onPressed: () {
-                            final currentUserId = ref.read(authProvider).userData?['id']?.toString().trim().toLowerCase();
-                            setState(() {
-                              _myRSVPStatus = 'tentative';
-                              if (currentUserId != null && currentUserId.isNotEmpty) {
-                                final idx = _participants.indexWhere((p) => p.userId?.toString().trim().toLowerCase() == currentUserId);
-                                if (idx != -1) {
-                                  _participants[idx] = ScheduleParticipantModel(
-                                    id: _participants[idx].id,
-                                    userId: _participants[idx].userId,
-                                    fullName: _participants[idx].fullName,
-                                    role: _participants[idx].role,
-                                    targetRole: _participants[idx].targetRole,
-                                    targetClass: _participants[idx].targetClass,
-                                    email: _participants[idx].email,
-                                    avatarUrl: _participants[idx].avatarUrl,
-                                    participantType: _participants[idx].participantType,
-                                    participationRole: _participants[idx].participationRole,
-                                    permission: _participants[idx].permission,
-                                    rsvpStatus: 'tentative',
-                                    declineReason: null,
-                                  );
-                                } else {
-                                  final u = ref.read(authProvider).userData;
-                                  _participants.add(ScheduleParticipantModel(
-                                    id: 'temp_${DateTime.now().millisecondsSinceEpoch}',
-                                    userId: currentUserId,
-                                    fullName: u?['full_name']?.toString() ?? 'You',
-                                    role: u?['role']?.toString() ?? 'Staff',
-                                    rsvpStatus: 'tentative',
-                                  ));
-                                }
-                              }
-                            });
-                            widget.onRSVP('tentative', null);
-                          },
+                          onPressed: () => _applyLocalRSVPAndSubmit('tentative', null),
                         ),
                       ],
                     ),
@@ -1344,18 +1343,20 @@ class _EventDetailDialogState extends ConsumerState<EventDetailDialog> {
 
   Widget _buildAttendanceRoleBanner(BuildContext context, ScheduleModel s) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final currentUser = ref.watch(authProvider).userData;
+    final currentUser = _resolveCurrentUser(watch: true);
     final currentUserId = currentUser?['id']?.toString().trim().toLowerCase();
+    final currentUserEmail = currentUser?['email']?.toString().trim().toLowerCase();
     final isMobile = MediaQuery.sizeOf(context).width < 600;
     final double ts = (MediaQuery.sizeOf(context).width / 700).clamp(0.78, 1.0);
 
     ScheduleParticipantModel? myParticipant;
-    if (currentUserId != null && currentUserId.isNotEmpty) {
+    if ((currentUserId != null && currentUserId.isNotEmpty) ||
+        (currentUserEmail != null && currentUserEmail.isNotEmpty)) {
       try {
         myParticipant = _participants.firstWhere(
-          (p) => p.userId?.toString().trim().toLowerCase() == currentUserId,
+          (p) => _matchesParticipantUser(p, currentUserId, currentUserEmail),
           orElse: () => s.participants.firstWhere(
-            (p) => p.userId?.toString().trim().toLowerCase() == currentUserId,
+            (p) => _matchesParticipantUser(p, currentUserId, currentUserEmail),
           ),
         );
       } catch (_) {}

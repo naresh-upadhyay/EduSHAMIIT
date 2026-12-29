@@ -2,6 +2,7 @@ import 'package:edu_shamiit_core/widgets/dropdowns/dropdowns.dart';
 import 'package:edu_shamiit_core/widgets/bulk_data_transfer_dialog.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../../../providers/permission_provider.dart';
 import '../../../../providers/role_provider.dart';
 import '../../providers/student_fee_provider.dart';
 import '../shared/notification_channel_selector.dart';
@@ -13,12 +14,52 @@ import 'dialogs/edit_student_fee_structure_dialog.dart';
 class StudentFeeFilterBar extends ConsumerWidget {
   const StudentFeeFilterBar({super.key});
 
+  static const List<String> _subTabPermissionKeys = [
+    'fee_management.screen.student_fees.tab.all_fees.view',
+    'fee_management.screen.student_fees.tab.paid.view',
+    'fee_management.screen.student_fees.tab.partial.view',
+    'fee_management.screen.student_fees.tab.pending.view',
+    'fee_management.screen.student_fees.tab.overdue.view',
+    'fee_management.screen.student_fees.tab.advance_credit.view',
+    'fee_management.screen.student_fees.tab.fee_structure.view',
+    'fee_management.screen.student_fees.tab.invoices.view',
+    'fee_management.screen.student_fees.tab.payments.view',
+  ];
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final state = ref.watch(studentFeeProvider);
     final notifier = ref.read(studentFeeProvider.notifier);
+    final perm = ref.watch(permissionProvider);
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final kpis = state.kpis;
+    final canCreate = perm.canCreate('fee_management.screen.student_fees');
+    final canUpdate = perm.canUpdate('fee_management.screen.student_fees');
+    final visibleTabIndices = <int>[
+      for (int i = 0; i < _subTabPermissionKeys.length; i++)
+        if (perm.canViewTab(_subTabPermissionKeys[i])) i,
+    ];
+    if (visibleTabIndices.isNotEmpty &&
+        !visibleTabIndices.contains(state.subTab)) {
+      final fallback = visibleTabIndices.first;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (fallback == 0) {
+          notifier.setSubTab(0, statusFilter: 'All Status');
+        } else if (fallback == 1) {
+          notifier.setSubTab(1, statusFilter: 'Paid');
+        } else if (fallback == 2) {
+          notifier.setSubTab(2, statusFilter: 'Partial');
+        } else if (fallback == 3) {
+          notifier.setSubTab(3, statusFilter: 'Pending');
+        } else if (fallback == 4) {
+          notifier.setSubTab(4, statusFilter: 'Overdue');
+        } else if (fallback == 5) {
+          notifier.setSubTab(5, statusFilter: 'Overpaid');
+        } else {
+          notifier.setSubTab(fallback);
+        }
+      });
+    }
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -28,119 +69,136 @@ class StudentFeeFilterBar extends ConsumerWidget {
           scrollDirection: Axis.horizontal,
           child: Row(
             children: [
-              _buildSubTab(
-                context,
-                title: 'All Fees',
-                count: '${kpis.totalStudents}',
-                isSelected: state.subTab == 0,
-                onTap: () {
-                  notifier.setSubTab(0, statusFilter: 'All Status');
-                },
-                isDark: isDark,
-              ),
-              const SizedBox(width: 8),
-              _buildSubTab(
-                context,
-                title: 'Paid',
-                count: '${kpis.paidStudentsCount}',
-                isSelected: state.subTab == 1,
-                badgeColor: const Color(0xFF16A34A),
-                onTap: () {
-                  notifier.setSubTab(1, statusFilter: 'Paid');
-                },
-                isDark: isDark,
-              ),
-              const SizedBox(width: 8),
-              _buildSubTab(
-                context,
-                title: 'Partial',
-                count: '${kpis.partialStudentsCount}',
-                isSelected: state.subTab == 2,
-                badgeColor: const Color(0xFFD97706),
-                onTap: () {
-                  notifier.setSubTab(2, statusFilter: 'Partial');
-                },
-                isDark: isDark,
-              ),
-              const SizedBox(width: 8),
-              _buildSubTab(
-                context,
-                title: 'Pending',
-                count: '${kpis.pendingStudentsCount}',
-                isSelected: state.subTab == 3,
-                badgeColor: const Color(0xFF64748B),
-                onTap: () {
-                  notifier.setSubTab(3, statusFilter: 'Pending');
-                },
-                isDark: isDark,
-              ),
-              const SizedBox(width: 8),
-              _buildSubTab(
-                context,
-                title: 'Overdue',
-                count: '${kpis.overdueStudentsCount}',
-                isSelected: state.subTab == 4,
-                badgeColor: const Color(0xFFDC2626),
-                onTap: () {
-                  notifier.setSubTab(4, statusFilter: 'Overdue');
-                },
-                isDark: isDark,
-              ),
-              const SizedBox(width: 8),
-              _buildSubTab(
-                context,
-                title: 'Advance / Credit',
-                count: '${kpis.overpaidStudentsCount}',
-                isSelected: state.subTab == 5,
-                badgeColor: Theme.of(context).colorScheme.primary,
-                onTap: () {
-                  notifier.setSubTab(5, statusFilter: 'Overpaid');
-                },
-                isDark: isDark,
-              ),
-              const SizedBox(width: 8),
-              _buildSubTab(
-                context,
-                title: 'Fee Structure',
-                count:
-                    '${kpis.feeStructuresCount > 0 ? kpis.feeStructuresCount : state.feeStructures.length}',
-                isSelected: state.subTab == 6,
-                badgeColor: const Color(0xFF8B5CF6),
-                onTap: () {
-                  notifier.setSubTab(6);
-                },
-                isDark: isDark,
-              ),
-              const SizedBox(width: 8),
-              _buildSubTab(
-                context,
-                title: 'Invoices',
-                count:
-                    '${kpis.invoicesCount > 0 ? kpis.invoicesCount : state.invoicesList.length}',
-                isSelected: state.subTab == 7,
-                badgeColor: Theme.of(context).colorScheme.primary,
-                onTap: () {
-                  notifier.setSubTab(7);
-                },
-                isDark: isDark,
-              ),
-              const SizedBox(width: 8),
-              _buildSubTab(
-                context,
-                title: state.pendingVerificationCount > 0
-                    ? 'Payments • ${state.pendingVerificationCount} Verify'
-                    : 'Payments',
-                count:
-                    '${kpis.paymentsCount > 0 ? kpis.paymentsCount : state.paymentsList.length}',
-                isSelected: state.subTab == 8,
-                badgeColor: state.pendingVerificationCount > 0
-                    ? const Color(0xFFD97706)
-                    : const Color(0xFF059669),
-                onTap: () {
-                  notifier.setSubTab(8);
-                },
-                isDark: isDark,
-              ),
+              if (visibleTabIndices.contains(0)) ...[
+                _buildSubTab(
+                  context,
+                  title: 'All Fees',
+                  count: '${kpis.totalStudents}',
+                  isSelected: state.subTab == 0,
+                  onTap: () {
+                    notifier.setSubTab(0, statusFilter: 'All Status');
+                  },
+                  isDark: isDark,
+                ),
+                const SizedBox(width: 8),
+              ],
+              if (visibleTabIndices.contains(1)) ...[
+                _buildSubTab(
+                  context,
+                  title: 'Paid',
+                  count: '${kpis.paidStudentsCount}',
+                  isSelected: state.subTab == 1,
+                  badgeColor: const Color(0xFF16A34A),
+                  onTap: () {
+                    notifier.setSubTab(1, statusFilter: 'Paid');
+                  },
+                  isDark: isDark,
+                ),
+                const SizedBox(width: 8),
+              ],
+              if (visibleTabIndices.contains(2)) ...[
+                _buildSubTab(
+                  context,
+                  title: 'Partial',
+                  count: '${kpis.partialStudentsCount}',
+                  isSelected: state.subTab == 2,
+                  badgeColor: const Color(0xFFD97706),
+                  onTap: () {
+                    notifier.setSubTab(2, statusFilter: 'Partial');
+                  },
+                  isDark: isDark,
+                ),
+                const SizedBox(width: 8),
+              ],
+              if (visibleTabIndices.contains(3)) ...[
+                _buildSubTab(
+                  context,
+                  title: 'Pending',
+                  count: '${kpis.pendingStudentsCount}',
+                  isSelected: state.subTab == 3,
+                  badgeColor: const Color(0xFF64748B),
+                  onTap: () {
+                    notifier.setSubTab(3, statusFilter: 'Pending');
+                  },
+                  isDark: isDark,
+                ),
+                const SizedBox(width: 8),
+              ],
+              if (visibleTabIndices.contains(4)) ...[
+                _buildSubTab(
+                  context,
+                  title: 'Overdue',
+                  count: '${kpis.overdueStudentsCount}',
+                  isSelected: state.subTab == 4,
+                  badgeColor: const Color(0xFFDC2626),
+                  onTap: () {
+                    notifier.setSubTab(4, statusFilter: 'Overdue');
+                  },
+                  isDark: isDark,
+                ),
+                const SizedBox(width: 8),
+              ],
+              if (visibleTabIndices.contains(5)) ...[
+                _buildSubTab(
+                  context,
+                  title: 'Advance / Credit',
+                  count: '${kpis.overpaidStudentsCount}',
+                  isSelected: state.subTab == 5,
+                  badgeColor: Theme.of(context).colorScheme.primary,
+                  onTap: () {
+                    notifier.setSubTab(5, statusFilter: 'Overpaid');
+                  },
+                  isDark: isDark,
+                ),
+                const SizedBox(width: 8),
+              ],
+              if (visibleTabIndices.contains(6)) ...[
+                _buildSubTab(
+                  context,
+                  title: 'Fee Structure',
+                  count:
+                      '${kpis.feeStructuresCount > 0 ? kpis.feeStructuresCount : state.feeStructures.length}',
+                  isSelected: state.subTab == 6,
+                  badgeColor: const Color(0xFF8B5CF6),
+                  onTap: () {
+                    notifier.setSubTab(6);
+                  },
+                  isDark: isDark,
+                ),
+                const SizedBox(width: 8),
+              ],
+              if (visibleTabIndices.contains(7)) ...[
+                _buildSubTab(
+                  context,
+                  title: 'Invoices',
+                  count:
+                      '${kpis.invoicesCount > 0 ? kpis.invoicesCount : state.invoicesList.length}',
+                  isSelected: state.subTab == 7,
+                  badgeColor: Theme.of(context).colorScheme.primary,
+                  onTap: () {
+                    notifier.setSubTab(7);
+                  },
+                  isDark: isDark,
+                ),
+                const SizedBox(width: 8),
+              ],
+              if (visibleTabIndices.contains(8))
+                _buildSubTab(
+                  context,
+                  title: state.pendingVerificationCount > 0
+                      ? 'Payments • ${state.pendingVerificationCount} Verify'
+                      : 'Payments',
+                  count:
+                      '${kpis.paymentsCount > 0 ? kpis.paymentsCount : state.paymentsList.length}',
+                  isSelected: state.subTab == 8,
+                  badgeColor: state.pendingVerificationCount > 0
+                      ? const Color(0xFFD97706)
+                      : const Color(0xFF059669),
+                  onTap: () {
+                    notifier.setSubTab(8);
+                  },
+                  isDark: isDark,
+                ),
             ],
           ),
         ),
@@ -175,64 +233,67 @@ class StudentFeeFilterBar extends ConsumerWidget {
                       color: Theme.of(context).colorScheme.primary),
                 ),
                 const Spacer(),
-                OutlinedButton.icon(
-                  style: OutlinedButton.styleFrom(
-                    foregroundColor: Theme.of(context).colorScheme.primary,
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                    visualDensity: VisualDensity.compact,
-                  ),
-                  icon:
-                      const Icon(Icons.notifications_active_outlined, size: 16),
-                  label: const Text('Send Reminders',
-                      style: TextStyle(fontSize: 12)),
-                  onPressed: () async {
-                    final picked = await showNotificationChannelPickerDialog(
-                      context,
-                      title: 'Queue Bulk Fee Reminders',
-                      subtitle:
-                          'Dispatch fee reminders to selected students & parents through Announcements > Message Queue.',
-                    );
-                    if (picked == null) return;
-                    final ok = await notifier.executeBulkAction(
-                      'send_reminder',
-                      notifyChannels: picked.channels,
-                      customMessage: picked.customMessage,
-                    );
-                    if (context.mounted && ok) {
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        SnackBar(
-                            content: Text(
-                                'Payment reminders queued via ${picked.channels.join(", ")}!'),
-                            backgroundColor: const Color(0xFF16A34A)),
+                if (canUpdate) ...[
+                  OutlinedButton.icon(
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: Theme.of(context).colorScheme.primary,
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 12, vertical: 6),
+                      visualDensity: VisualDensity.compact,
+                    ),
+                    icon: const Icon(Icons.notifications_active_outlined,
+                        size: 16),
+                    label: const Text('Send Reminders',
+                        style: TextStyle(fontSize: 12)),
+                    onPressed: () async {
+                      final picked = await showNotificationChannelPickerDialog(
+                        context,
+                        title: 'Queue Bulk Fee Reminders',
+                        subtitle:
+                            'Dispatch fee reminders to selected students & parents through Announcements > Message Queue.',
                       );
-                    }
-                  },
-                ),
-                const SizedBox(width: 8),
-                ElevatedButton.icon(
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: const Color(0xFF16A34A),
-                    foregroundColor: Colors.white,
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                    visualDensity: VisualDensity.compact,
-                  ),
-                  icon: const Icon(Icons.done_all_rounded, size: 16),
-                  label:
-                      const Text('Mark Paid', style: TextStyle(fontSize: 12)),
-                  onPressed: () async {
-                    final ok = await notifier.executeBulkAction('mark_paid');
-                    if (ok && context.mounted) {
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(
-                            content: Text('Selected invoices marked as Paid!'),
-                            backgroundColor: Color(0xFF16A34A)),
+                      if (picked == null) return;
+                      final ok = await notifier.executeBulkAction(
+                        'send_reminder',
+                        notifyChannels: picked.channels,
+                        customMessage: picked.customMessage,
                       );
-                    }
-                  },
-                ),
-                const SizedBox(width: 8),
+                      if (context.mounted && ok) {
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          SnackBar(
+                              content: Text(
+                                  'Payment reminders queued via ${picked.channels.join(", ")}!'),
+                              backgroundColor: const Color(0xFF16A34A)),
+                        );
+                      }
+                    },
+                  ),
+                  const SizedBox(width: 8),
+                  ElevatedButton.icon(
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: const Color(0xFF16A34A),
+                      foregroundColor: Colors.white,
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 12, vertical: 6),
+                      visualDensity: VisualDensity.compact,
+                    ),
+                    icon: const Icon(Icons.done_all_rounded, size: 16),
+                    label:
+                        const Text('Mark Paid', style: TextStyle(fontSize: 12)),
+                    onPressed: () async {
+                      final ok = await notifier.executeBulkAction('mark_paid');
+                      if (ok && context.mounted) {
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          const SnackBar(
+                              content:
+                                  Text('Selected invoices marked as Paid!'),
+                              backgroundColor: Color(0xFF16A34A)),
+                        );
+                      }
+                    },
+                  ),
+                  const SizedBox(width: 8),
+                ],
                 TextButton(
                   onPressed: () => notifier.toggleSelectAll(false),
                   child: const Text('Clear Selection',
@@ -265,19 +326,25 @@ class StudentFeeFilterBar extends ConsumerWidget {
                     ],
                   ),
                   const SizedBox(height: 8),
-                  Row(
-                    children: [
-                      Expanded(
-                          child: _buildBulkAndScheduleButton(
-                              context, ref, isDark)),
-                      const SizedBox(width: 8),
-                      Expanded(
-                          child:
-                              _buildActionButton(context, ref, state, isDark)),
-                      const SizedBox(width: 6),
-                      _buildMoreMenu(context, ref, isDark),
-                    ],
-                  ),
+                  if (canCreate)
+                    Row(
+                      children: [
+                        Expanded(
+                            child: _buildBulkAndScheduleButton(
+                                context, ref, isDark)),
+                        const SizedBox(width: 8),
+                        Expanded(
+                            child: _buildActionButton(
+                                context, ref, state, isDark)),
+                        const SizedBox(width: 6),
+                        _buildMoreMenu(context, ref, isDark),
+                      ],
+                    )
+                  else
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.end,
+                      children: [_buildMoreMenu(context, ref, isDark)],
+                    ),
                 ],
               );
             }
@@ -292,10 +359,12 @@ class StudentFeeFilterBar extends ConsumerWidget {
                 _buildClassDropdown(state, notifier, isDark),
                 const SizedBox(width: 10),
                 _buildStatusDropdown(state, notifier, isDark),
-                const SizedBox(width: 10),
-                _buildBulkAndScheduleButton(context, ref, isDark),
-                const SizedBox(width: 8),
-                _buildActionButton(context, ref, state, isDark),
+                if (canCreate) ...[
+                  const SizedBox(width: 10),
+                  _buildBulkAndScheduleButton(context, ref, isDark),
+                  const SizedBox(width: 8),
+                  _buildActionButton(context, ref, state, isDark),
+                ],
                 const SizedBox(width: 6),
                 _buildMoreMenu(context, ref, isDark),
               ],
@@ -566,6 +635,8 @@ class StudentFeeFilterBar extends ConsumerWidget {
   }
 
   Widget _buildMoreMenu(BuildContext context, WidgetRef ref, bool isDark) {
+    final canCreate =
+        ref.watch(permissionProvider).canCreate('fee_management.screen.student_fees');
     return PopupMenuButton<String>(
       icon: Icon(
         Icons.more_vert_rounded,
@@ -575,43 +646,45 @@ class StudentFeeFilterBar extends ConsumerWidget {
       color: isDark ? const Color(0xFF1E293B) : Colors.white,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
       itemBuilder: (ctx) => [
-        PopupMenuItem(
-          value: 'bulk_invoice',
-          child: Row(
-            children: [
-              Icon(Icons.dynamic_feed_rounded,
-                  size: 18, color: Theme.of(context).colorScheme.primary),
-              const SizedBox(width: 8),
-              const Text('Bulk Generate Invoices',
-                  style: TextStyle(fontSize: 13)),
-            ],
-          ),
-        ),
-        PopupMenuItem(
-          value: 'scheduled_rules',
-          child: Row(
-            children: [
-              Icon(Icons.schedule_send_rounded,
-                  size: 18, color: Theme.of(context).colorScheme.primary),
-              const SizedBox(width: 8),
-              const Text('Invoice Automation & Rules',
-                  style: TextStyle(fontSize: 13)),
-            ],
-          ),
-        ),
-        if (ref.watch(isBulkAdminProvider))
+        if (canCreate) ...[
           PopupMenuItem(
-            value: 'bulk_upload_export',
+            value: 'bulk_invoice',
             child: Row(
               children: [
-                Icon(Icons.cloud_upload_outlined,
+                Icon(Icons.dynamic_feed_rounded,
                     size: 18, color: Theme.of(context).colorScheme.primary),
                 const SizedBox(width: 8),
-                const Text('Bulk Upload / Templates (.xlsx/.csv)',
+                const Text('Bulk Generate Invoices',
                     style: TextStyle(fontSize: 13)),
               ],
             ),
           ),
+          PopupMenuItem(
+            value: 'scheduled_rules',
+            child: Row(
+              children: [
+                Icon(Icons.schedule_send_rounded,
+                    size: 18, color: Theme.of(context).colorScheme.primary),
+                const SizedBox(width: 8),
+                const Text('Invoice Automation & Rules',
+                    style: TextStyle(fontSize: 13)),
+              ],
+            ),
+          ),
+          if (ref.watch(isBulkAdminProvider))
+            PopupMenuItem(
+              value: 'bulk_upload_export',
+              child: Row(
+                children: [
+                  Icon(Icons.cloud_upload_outlined,
+                      size: 18, color: Theme.of(context).colorScheme.primary),
+                  const SizedBox(width: 8),
+                  const Text('Bulk Upload / Templates (.xlsx/.csv)',
+                      style: TextStyle(fontSize: 13)),
+                ],
+              ),
+            ),
+        ],
         const PopupMenuItem(
           value: 'export_csv',
           child: Row(

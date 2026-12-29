@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:edu_shamiit_core/edu_shamiit_core.dart';
+import '../platform_providers.dart';
 
 
 
@@ -49,6 +50,19 @@ class _PlatformAnalyticsScreenState
     );
     _chartMetric = widget.mode == 'usage' ? 'students' : 'mrr_run_rate';
     _load();
+  }
+
+  List<int> _visibleTabIndices(PlatformAuthState pAuth) {
+    final canRev = pAuth.canViewTab('platform.analytics.screen.main.tab.revenue.view') ||
+        pAuth.canViewScreen('platform.analytics.screen.main.view');
+    final canUsage = pAuth.canViewTab('platform.analytics.screen.main.tab.usage.view') ||
+        pAuth.canViewScreen('platform.analytics.screen.main.view');
+    final out = <int>[];
+    if (canRev) out.add(0);
+    if (canUsage) out.add(1);
+    if (canRev) out.add(2);
+    if (canUsage) out.add(3);
+    return out;
   }
 
   @override
@@ -197,22 +211,56 @@ class _PlatformAnalyticsScreenState
             ],
           ),
           const SizedBox(height: 12),
-          PlatformTabBar(
-            controller: _tabCtrl,
-            onTap: (_) => setState(() {}),
-            tabs: [
-              const PlatformTabItem('Overview & Revenue',
+          Builder(builder: (ctx) {
+            final pAuth = ref.watch(platformAuthProvider);
+            final visible = _visibleTabIndices(pAuth);
+            if (visible.isEmpty) {
+              return const Padding(
+                padding: EdgeInsets.all(24),
+                child: Center(child: Text('No analytics tabs enabled for your role.')),
+              );
+            }
+            if (!visible.contains(_tabCtrl.index)) {
+              WidgetsBinding.instance.addPostFrameCallback((_) {
+                if (mounted && !visible.contains(_tabCtrl.index)) {
+                  _tabCtrl.animateTo(visible.first);
+                }
+              });
+            }
+            final allTabs = <int, PlatformTabItem>{
+              0: const PlatformTabItem('Overview & Revenue',
                   icon: Icons.currency_rupee_rounded),
-              const PlatformTabItem('Usage & Adoption',
+              1: const PlatformTabItem('Usage & Adoption',
                   icon: Icons.data_usage_rounded),
-              const PlatformTabItem('Cohorts & Retention',
+              2: const PlatformTabItem('Cohorts & Retention',
                   icon: Icons.grid_view_rounded),
-              PlatformTabItem(
+              3: PlatformTabItem(
                 'Institutes & Billing Risk (${topInstitutes.length})',
                 icon: Icons.apartment_rounded,
               ),
-            ],
-          ),
+            };
+            final currentVisiblePos = visible.indexOf(_tabCtrl.index);
+            final activePos = currentVisiblePos >= 0 ? currentVisiblePos : 0;
+            return DefaultTabController(
+              key: ValueKey('analytics_${visible.join("_")}_$activePos'),
+              length: visible.length,
+              initialIndex: activePos,
+              child: Builder(
+                builder: (tabCtx) => PlatformTabBar(
+                  controller: DefaultTabController.of(tabCtx),
+                  onTap: (pos) {
+                    if (pos < 0 || pos >= visible.length) return;
+                    final orig = visible[pos];
+                    _tabCtrl.animateTo(orig);
+                    syncAdminTabUrl('/platform/analytics', orig);
+                    context.go('/platform/analytics?tab=$orig');
+                    setState(() {});
+                  },
+                  tabs: [for (final orig in visible) allTabs[orig]!],
+                ),
+              ),
+            );
+          }),
           const SizedBox(height: 16),
           if (_loading)
             const Center(

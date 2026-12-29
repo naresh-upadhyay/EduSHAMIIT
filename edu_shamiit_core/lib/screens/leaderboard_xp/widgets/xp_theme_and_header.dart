@@ -4,8 +4,10 @@ import 'dart:typed_data';
 import 'package:file_picker/file_picker.dart';
 import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../constants/app_fonts.dart';
 import '../../../constants/student_colors.dart';
+import '../../../providers/permission_provider.dart';
 import '../../../widgets/dropdowns/dropdowns.dart';
 import '../../../widgets/pagination/app_pagination_bar.dart';
 import '../models/leaderboard_xp_models.dart';
@@ -130,7 +132,18 @@ String formatXpNumber(num? value) {
       );
 }
 
-class XpHeaderAndTabs extends StatelessWidget {
+const List<String> kXpTabPermissionKeys = [
+  'leaderboard_xp.screen.main.tab.overview.view',
+  'leaderboard_xp.screen.main.tab.leaderboard.view',
+  'leaderboard_xp.screen.main.tab.competitions.view',
+  'leaderboard_xp.screen.main.tab.goals.view',
+  'leaderboard_xp.screen.main.tab.achievements.view',
+  'leaderboard_xp.screen.main.tab.rewards.view',
+  'leaderboard_xp.screen.main.tab.analytics.view',
+  'leaderboard_xp.screen.main.tab.settings.view',
+];
+
+class XpHeaderAndTabs extends ConsumerWidget {
   final int activeTab;
   final String recipientSubTab;
   final XpFilterOptions options;
@@ -172,8 +185,19 @@ class XpHeaderAndTabs extends StatelessWidget {
   ];
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final c = XpThemeColors.of(context);
+    final perm = ref.watch(permissionProvider);
+    final visibleTabIndices = perm.isLoaded
+        ? <int>[
+            for (int i = 0; i < _tabs.length; i++)
+              if (perm.canViewTab(kXpTabPermissionKeys[i])) i,
+          ]
+        : [for (int i = 0; i < _tabs.length; i++) i];
+    final effectiveTab = visibleTabIndices.isNotEmpty &&
+            !visibleTabIndices.contains(activeTab)
+        ? visibleTabIndices.first
+        : activeTab;
     final academicYears = options.lookup('ACADEMIC_YEAR');
     final financialYears = academicYears.isNotEmpty
         ? academicYears
@@ -351,9 +375,9 @@ class XpHeaderAndTabs extends StatelessWidget {
           SingleChildScrollView(
             scrollDirection: Axis.horizontal,
             child: Row(
-              children: List.generate(_tabs.length, (i) {
+              children: visibleTabIndices.map((i) {
                 final (icon, label) = _tabs[i];
-                final active = activeTab == i;
+                final active = effectiveTab == i;
                 return Padding(
                   padding: const EdgeInsets.only(right: 6),
                   child: InkWell(
@@ -389,7 +413,7 @@ class XpHeaderAndTabs extends StatelessWidget {
                     ),
                   ),
                 );
-              }),
+              }).toList(),
             ),
           ),
 

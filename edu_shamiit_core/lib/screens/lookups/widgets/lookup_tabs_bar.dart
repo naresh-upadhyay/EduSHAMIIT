@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:edu_shamiit_core/providers/permission_provider.dart';
 import '../providers/lookup_provider.dart';
 
 class LookupTabsBar extends ConsumerWidget {
@@ -11,13 +12,22 @@ class LookupTabsBar extends ConsumerWidget {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final selectedTab = state.selectedTab;
 
-    final tabs = [
-      {'id': 'all', 'label': 'All Lookup Keys'},
-      {'id': 'active', 'label': 'Active'},
-      {'id': 'inactive', 'label': 'Inactive'},
-      {'id': 'system', 'label': 'System Keys'},
-      {'id': 'custom', 'label': 'Custom Keys'},
+    final rbac = UnifiedRbacAccessor.watch(ref);
+    final allTabs = [
+      {'id': 'all', 'label': 'All Lookup Keys', 'perm': 'lookups.screen.main.tab.all.view'},
+      {'id': 'active', 'label': 'Active', 'perm': 'lookups.screen.main.tab.active.view'},
+      {'id': 'inactive', 'label': 'Inactive', 'perm': 'lookups.screen.main.tab.inactive.view'},
+      {'id': 'system', 'label': 'System Keys', 'perm': 'lookups.screen.main.tab.system.view'},
+      {'id': 'custom', 'label': 'Custom Keys', 'perm': 'lookups.screen.main.tab.custom.view'},
     ];
+    final tabs = rbac.isPlatformMode
+        ? allTabs
+        : allTabs.where((t) => rbac.canViewTab(t['perm']!)).toList();
+    if (tabs.isNotEmpty && !tabs.any((t) => t['id'] == selectedTab)) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        ref.read(lookupProvider.notifier).setTab(tabs.first['id']!);
+      });
+    }
 
     return Container(
       height: 44,

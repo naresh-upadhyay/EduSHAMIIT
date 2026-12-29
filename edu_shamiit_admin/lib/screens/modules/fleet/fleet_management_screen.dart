@@ -702,7 +702,7 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
         spacing: 10,
         runSpacing: 10,
         children: [
-          if (isBulkAdmin)
+          if (isBulkAdmin && ref.watch(permissionProvider).canCreate('bus_tracking.screen.vehicles'))
             OutlinedButton.icon(
               onPressed: () {
                 showDialog(
@@ -744,36 +744,39 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
                     const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
               ),
             ),
-          ElevatedButton.icon(
-            onPressed: () => _showAddVehicleDialog(),
-            icon: const Icon(Icons.add, size: 16),
-            label: const Text('Add Vehicle'),
-            style: ElevatedButton.styleFrom(
-              backgroundColor: _accent,
-              foregroundColor: Colors.white,
-              elevation: 0,
-              shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(8)),
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+          if (ref.watch(permissionProvider).canCreate('bus_tracking.screen.vehicles'))
+            ElevatedButton.icon(
+              onPressed: () => _showAddVehicleDialog(),
+              icon: const Icon(Icons.add, size: 16),
+              label: const Text('Add Vehicle'),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: _accent,
+                foregroundColor: Colors.white,
+                elevation: 0,
+                shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(8)),
+                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+              ),
             ),
-          ),
         ],
       );
     } else if (_tabController.index == 2) {
       title = 'Vehicle Categories';
       desc = 'Create, update and manage vehicle categories for your fleet.';
-      actions = ElevatedButton.icon(
-        onPressed: () => _showAddCategoryDialog(),
-        icon: const Icon(Icons.add, size: 16),
-        label: const Text('Add Category'),
-        style: ElevatedButton.styleFrom(
-          backgroundColor: _accent,
-          foregroundColor: Colors.white,
-          elevation: 0,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-        ),
-      );
+      actions = ref.watch(permissionProvider).canCreate('bus_tracking.screen.vehicles')
+          ? ElevatedButton.icon(
+              onPressed: () => _showAddCategoryDialog(),
+              icon: const Icon(Icons.add, size: 16),
+              label: const Text('Add Category'),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: _accent,
+                foregroundColor: Colors.white,
+                elevation: 0,
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+              ),
+            )
+          : const SizedBox.shrink();
     } else if (_tabController.index == 3) {
       title = 'Vehicle Documents';
       desc = 'Manage all documents related to vehicles and track expiry dates.';
@@ -782,19 +785,20 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
         runSpacing: 8,
         crossAxisAlignment: WrapCrossAlignment.center,
         children: [
-          ElevatedButton.icon(
-            onPressed: () => _showAddDocumentDialog(),
-            icon: const Icon(Icons.add, size: 16),
-            label: const Text('Add Document'),
-            style: ElevatedButton.styleFrom(
-              backgroundColor: _accent,
-              foregroundColor: Colors.white,
-              elevation: 0,
-              shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(8)),
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+          if (ref.watch(permissionProvider).canCreate('bus_tracking.screen.vehicles'))
+            ElevatedButton.icon(
+              onPressed: () => _showAddDocumentDialog(),
+              icon: const Icon(Icons.add, size: 16),
+              label: const Text('Add Document'),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: _accent,
+                foregroundColor: Colors.white,
+                elevation: 0,
+                shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(8)),
+                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+              ),
             ),
-          ),
           ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 210),
             child: Container(
@@ -916,56 +920,89 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
     );
   }
 
+  static const List<String> _fleetTabPermKeys = [
+    'bus_tracking.screen.vehicles.tab.overview.view',
+    'bus_tracking.screen.vehicles.tab.vehicles.view',
+    'bus_tracking.screen.vehicles.tab.categories.view',
+    'bus_tracking.screen.vehicles.tab.documents.view',
+  ];
+
   // ─────── TAB BAR ───────
   Widget _buildTabBar() {
-    return Container(
-      height: 48,
-      margin: const EdgeInsets.only(bottom: 24),
-      decoration: BoxDecoration(
-        color: _cardBg,
-        borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: _border),
-      ),
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(8),
-        child: TabBar(
-          controller: _tabController,
-          onTap: (index) {
-            if (_tabController.index != index) {
-              _tabController.animateTo(index);
-            }
-            _visitedTabs.add(index);
-            if (!_loadedTabs.contains(index)) {
-              _loadTabIfNeeded(index);
-            }
-            if (kIsWeb) {
-              Future.microtask(() {
-                try {
-                  updateTabUrl('/admin/fleet', index);
-                  dispatchTabChanged();
-                } catch (_) {}
-              });
-            }
-            setState(() {});
-          },
-          isScrollable: true,
-          tabAlignment: TabAlignment.start,
-          padding: EdgeInsets.zero,
-          labelColor: const Color(0xFF4F46E5), // Indigo 600
-          unselectedLabelColor: _textSecondary, // Slate 600
-          indicatorColor: const Color(0xFF4F46E5),
-          indicatorWeight: 2.5,
-          indicatorSize: TabBarIndicatorSize.tab,
-          labelStyle:
-              GoogleFonts.inter(fontSize: 13, fontWeight: FontWeight.w600),
-          unselectedLabelStyle:
-              GoogleFonts.inter(fontSize: 13, fontWeight: FontWeight.w500),
-          tabs: [
-            _buildTabItem(Icons.grid_view_outlined, 'Overview'),
-            _buildTabItem(Icons.directions_bus_outlined, 'Vehicles'),
-            _buildTabItem(Icons.directions_bus_outlined, 'Vehicle Categories'),
-            _buildTabItem(Icons.description_outlined, 'Vehicle Documents'),
-          ],
+    final perm = ref.watch(permissionProvider);
+    final visible = [
+      for (int i = 0; i < _fleetTabPermKeys.length; i++)
+        if (perm.isSystemRoot || perm.canViewTab(_fleetTabPermKeys[i])) i,
+    ];
+    final safeVisible = visible.isEmpty ? [0] : visible;
+    if (!safeVisible.contains(_tabController.index)) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && !safeVisible.contains(_tabController.index)) {
+          final first = safeVisible.first;
+          _tabController.animateTo(first);
+          _visitedTabs.add(first);
+          _loadTabIfNeeded(first);
+        }
+      });
+    }
+    final allTabs = [
+      _buildTabItem(Icons.grid_view_outlined, 'Overview'),
+      _buildTabItem(Icons.directions_bus_outlined, 'Vehicles'),
+      _buildTabItem(Icons.directions_bus_outlined, 'Vehicle Categories'),
+      _buildTabItem(Icons.description_outlined, 'Vehicle Documents'),
+    ];
+    final currentPos = safeVisible.indexOf(_tabController.index);
+    final activePos = currentPos >= 0 ? currentPos : 0;
+
+    return DefaultTabController(
+      key: ValueKey('fleet_tabs_${safeVisible.join("_")}_$activePos'),
+      length: safeVisible.length,
+      initialIndex: activePos,
+      child: Container(
+        height: 48,
+        margin: const EdgeInsets.only(bottom: 24),
+        decoration: BoxDecoration(
+          color: _cardBg,
+          borderRadius: BorderRadius.circular(8),
+          border: Border.all(color: _border),
+        ),
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(8),
+          child: TabBar(
+            onTap: (pos) {
+              if (pos < 0 || pos >= safeVisible.length) return;
+              final index = safeVisible[pos];
+              if (_tabController.index != index) {
+                _tabController.animateTo(index);
+              }
+              _visitedTabs.add(index);
+              if (!_loadedTabs.contains(index)) {
+                _loadTabIfNeeded(index);
+              }
+              if (kIsWeb) {
+                Future.microtask(() {
+                  try {
+                    updateTabUrl('/admin/fleet', index);
+                    dispatchTabChanged();
+                  } catch (_) {}
+                });
+              }
+              setState(() {});
+            },
+            isScrollable: true,
+            tabAlignment: TabAlignment.start,
+            padding: EdgeInsets.zero,
+            labelColor: const Color(0xFF4F46E5), // Indigo 600
+            unselectedLabelColor: _textSecondary, // Slate 600
+            indicatorColor: const Color(0xFF4F46E5),
+            indicatorWeight: 2.5,
+            indicatorSize: TabBarIndicatorSize.tab,
+            labelStyle:
+                GoogleFonts.inter(fontSize: 13, fontWeight: FontWeight.w600),
+            unselectedLabelStyle:
+                GoogleFonts.inter(fontSize: 13, fontWeight: FontWeight.w500),
+            tabs: [for (final i in safeVisible) allTabs[i]],
+          ),
         ),
       ),
     );

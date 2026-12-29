@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../providers/auth_provider.dart';
+import '../../../providers/permission_provider.dart';
 import '../../../providers/role_provider.dart';
 import '../providers/inventory_provider.dart';
 
@@ -288,8 +289,10 @@ class InventoryHeaderBar extends ConsumerWidget {
                 ),
               ),
 
-              // Bulk Upload / Templates (Admin / Super Admin only)
-              if (onBulkTransfer != null && ref.watch(isBulkAdminProvider)) ...[
+              // Bulk Upload / Templates (Admin / Super Admin only + Create Perm)
+              if (onBulkTransfer != null &&
+                  ref.watch(isBulkAdminProvider) &&
+                  ref.watch(permissionProvider).canCreate('inventory.screen.main')) ...[
                 OutlinedButton.icon(
                   onPressed: onBulkTransfer,
                   icon: Icon(Icons.cloud_upload_outlined,
@@ -312,7 +315,8 @@ class InventoryHeaderBar extends ConsumerWidget {
                 ),
                 const SizedBox(width: 10),
               ],
-              _buildActionButton(context, state.activeTab),
+              if (ref.watch(permissionProvider).canCreate('inventory.screen.main'))
+                _buildActionButton(context, state.activeTab),
             ],
           ),
         ),

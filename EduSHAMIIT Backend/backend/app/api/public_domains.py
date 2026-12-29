@@ -433,10 +433,25 @@ async def sync_federated_partner_tenant(
             branding = COALESCE(public.federated_partners.branding, '{}'::jsonb) || COALESCE(EXCLUDED.branding, '{}'::jsonb),
             deleted_at = NULL,
             updated_at = NOW();
-        UPDATE public.platform_users
-        SET status = CASE WHEN %s IN ('suspended', 'terminated', 'archived') THEN 'suspended' ELSE 'active' END,
+        UPDATE public.platform_users pu
+        SET status = CASE
+                WHEN %s IN ('suspended', 'terminated', 'archived')
+                 AND NOT EXISTS (
+                     SELECT 1
+                     FROM public.federated_partner_users fpu
+                     JOIN public.federated_partners fp ON fp.id = fpu.partner_id
+                     WHERE fpu.platform_user_id = pu.id
+                       AND fpu.partner_id <> %s::uuid
+                       AND fp.deleted_at IS NULL
+                       AND LOWER(COALESCE(fp.status, 'active')) NOT IN ('suspended', 'terminated', 'archived')
+                 )
+                THEN 'suspended'
+                WHEN %s NOT IN ('suspended', 'terminated', 'archived')
+                THEN 'active'
+                ELSE pu.status
+            END,
             updated_at = NOW()
-        WHERE partner_id = %s::uuid AND COALESCE(is_platform_owner, FALSE) = FALSE;
+        WHERE pu.partner_id = %s::uuid AND COALESCE(pu.is_platform_owner, FALSE) = FALSE;
         """,
         (
             partner_id,
@@ -459,6 +474,8 @@ async def sync_federated_partner_tenant(
             custom_dom or "",
             custom_dom or None,
             custom_dom or "",
+            status_val,
+            partner_id,
             status_val,
             partner_id,
         ),
@@ -509,25 +526,29 @@ async def sync_federated_partner_tenant(
         )
         owner_role_id = role_rows[0]["id"] if role_rows else None
 
-        # 1. Check if new_email already belongs to an existing platform_user or auth.users account
+        # 1. Check if new_email already belongs to an existing platform_user or auth.users account.
+        #    Centralized identities (including global root owners and multi-org partner users)
+        #    may legitimately own/belong to multiple partner organizations. Per-domain isolation
+        #    is enforced at session/request time via host -> partner_id + federated_partner_users.
         existing_pu_rows = await exec_sql(
             """
-            SELECT pu.id::text AS id, pu.email, pu.partner_id::text AS partner_id, pu.is_platform_owner
+            SELECT pu.id::text AS id, pu.email, pu.partner_id::text AS partner_id,
+                   pu.is_platform_owner, pu.all_institutes_scope, pu.mfa_enforced
             FROM public.platform_users pu
-            WHERE pu.id <> %s::uuid AND pu.deleted_at IS NULL AND LOWER(pu.email) = LOWER(%s)
+            WHERE pu.deleted_at IS NULL AND LOWER(pu.email) = LOWER(%s)
+            ORDER BY COALESCE(pu.is_platform_owner, FALSE) DESC, pu.created_at ASC
             LIMIT 1;
             """,
-            (ROOT_SYS_ADMIN_ID, new_email),
+            (new_email,),
         )
-        if existing_pu_rows:
-            epu = existing_pu_rows[0]
-            if epu.get("is_platform_owner") and not epu.get("partner_id"):
-                raise HTTPException(status_code=409, detail="Email belongs to a global root platform owner and cannot be assigned to a partner")
-            if epu.get("partner_id") and str(epu["partner_id"]) != str(partner_id):
-                raise HTTPException(status_code=409, detail="Email is already bound to another partner organization")
+        epu = existing_pu_rows[0] if existing_pu_rows else {}
+        is_existing_root = bool(epu.get("is_platform_owner") and not epu.get("partner_id"))
+        is_multi_org_existing = bool(
+            epu.get("partner_id") and str(epu["partner_id"]) != str(partner_id)
+        )
         existing_au_rows = await exec_sql(
-            "SELECT id::text AS id FROM auth.users WHERE LOWER(email) = LOWER(%s) AND id <> %s::uuid AND deleted_at IS NULL LIMIT 1;",
-            (new_email, ROOT_SYS_ADMIN_ID),
+            "SELECT id::text AS id FROM auth.users WHERE LOWER(email) = LOWER(%s) AND deleted_at IS NULL LIMIT 1;",
+            (new_email,),
         )
 
         target_existing_uid = (
@@ -538,24 +559,28 @@ async def sync_federated_partner_tenant(
 
         if target_existing_uid:
             synced_user_id = target_existing_uid
-            update_attrs: Dict[str, Any] = {
-                "email": new_email,
-                "email_confirm": True,
-                "user_metadata": {"full_name": owner_name, "partner_id": partner_id, "email_verified": True},
-            }
-            if owner_password:
-                update_attrs["password"] = owner_password
-            try:
-                await sb.auth().admin_update_user(synced_user_id, update_attrs)
-            except Exception:
-                fallback_attrs = {k: v for k, v in update_attrs.items() if k != "email"}
-                if fallback_attrs:
-                    try:
-                        await sb.auth().admin_update_user(synced_user_id, fallback_attrs)
-                    except Exception:
-                        pass
-
-            credentials_action = "linked_and_password_updated" if owner_password else "linked_existing_owner"
+            # Never overwrite GoTrue metadata or password of a global root owner or
+            # an existing multi-org user from another partner's sync webhook.
+            if not is_existing_root and not is_multi_org_existing:
+                update_attrs: Dict[str, Any] = {
+                    "email": new_email,
+                    "email_confirm": True,
+                    "user_metadata": {"full_name": owner_name, "partner_id": partner_id, "email_verified": True},
+                }
+                if owner_password:
+                    update_attrs["password"] = owner_password
+                try:
+                    await sb.auth().admin_update_user(synced_user_id, update_attrs)
+                except Exception:
+                    fallback_attrs = {k: v for k, v in update_attrs.items() if k != "email"}
+                    if fallback_attrs:
+                        try:
+                            await sb.auth().admin_update_user(synced_user_id, fallback_attrs)
+                        except Exception:
+                            pass
+                credentials_action = "linked_and_password_updated" if owner_password else "linked_existing_owner"
+            else:
+                credentials_action = "linked_root_owner" if is_existing_root else "linked_multi_org_owner"
 
             await exec_sql(
                 """
@@ -564,19 +589,36 @@ async def sync_federated_partner_tenant(
                     is_platform_owner, all_institutes_scope, partner_id, mfa_enabled, mfa_enforced
                 ) VALUES (
                     %s::uuid, %s, %s, 'Partner Operations', 'Partner Owner',
-                    CASE WHEN %s IN ('suspended', 'terminated') THEN 'suspended' ELSE 'active' END,
+                    CASE WHEN %s IN ('suspended', 'terminated', 'archived') THEN 'suspended' ELSE 'active' END,
                     FALSE, FALSE, %s::uuid, FALSE, FALSE
                 )
                 ON CONFLICT (id) DO UPDATE SET
                     email = EXCLUDED.email,
-                    full_name = COALESCE(NULLIF(EXCLUDED.full_name, ''), public.platform_users.full_name),
-                    status = EXCLUDED.status,
-                    partner_id = COALESCE(public.platform_users.partner_id, EXCLUDED.partner_id),
-                    all_institutes_scope = FALSE,
-                    mfa_enforced = FALSE,
+                    full_name = COALESCE(NULLIF(public.platform_users.full_name, ''), NULLIF(EXCLUDED.full_name, '')),
+                    status = CASE
+                        WHEN COALESCE(public.platform_users.is_platform_owner, FALSE) = TRUE THEN public.platform_users.status
+                        WHEN EXCLUDED.status = 'active' THEN 'active'
+                        WHEN EXISTS (
+                            SELECT 1
+                            FROM public.federated_partner_users fpu
+                            JOIN public.federated_partners fp ON fp.id = fpu.partner_id
+                            WHERE fpu.platform_user_id = public.platform_users.id
+                              AND fpu.partner_id <> %s::uuid
+                              AND fp.deleted_at IS NULL
+                              AND LOWER(COALESCE(fp.status, 'active')) NOT IN ('suspended', 'terminated', 'archived')
+                        ) THEN 'active'
+                        ELSE EXCLUDED.status
+                    END,
+                    partner_id = CASE
+                        WHEN COALESCE(public.platform_users.is_platform_owner, FALSE) = TRUE AND public.platform_users.partner_id IS NULL THEN NULL
+                        ELSE COALESCE(public.platform_users.partner_id, EXCLUDED.partner_id)
+                    END,
+                    is_platform_owner = COALESCE(public.platform_users.is_platform_owner, FALSE),
+                    all_institutes_scope = COALESCE(public.platform_users.all_institutes_scope, FALSE),
+                    mfa_enforced = COALESCE(public.platform_users.mfa_enforced, FALSE),
                     updated_at = NOW();
                 """,
-                (synced_user_id, new_email, owner_name, status_val, partner_id),
+                (synced_user_id, new_email, owner_name, status_val, partner_id, partner_id),
                 fetch=False,
             )
             if old_email and old_email != new_email:
@@ -587,6 +629,7 @@ async def sync_federated_partner_tenant(
                     UPDATE public.platform_users pu
                     SET status = 'suspended', updated_at = NOW()
                     WHERE pu.id <> %s::uuid
+                      AND COALESCE(pu.is_platform_owner, FALSE) = FALSE
                       AND LOWER(pu.email) = LOWER(%s)
                       AND LOWER(COALESCE(pu.department, '')) = 'partner operations'
                       AND NOT EXISTS (SELECT 1 FROM public.federated_partner_users fpu WHERE fpu.platform_user_id = pu.id);
@@ -732,6 +775,7 @@ async def sync_federated_partner_tenant(
                         UPDATE public.platform_users pu
                         SET status = 'suspended', updated_at = NOW()
                         WHERE pu.id <> %s::uuid
+                          AND COALESCE(pu.is_platform_owner, FALSE) = FALSE
                           AND LOWER(pu.email) = LOWER(%s)
                           AND LOWER(COALESCE(pu.department, '')) = 'partner operations'
                           AND NOT EXISTS (SELECT 1 FROM public.federated_partner_users fpu WHERE fpu.platform_user_id = pu.id);

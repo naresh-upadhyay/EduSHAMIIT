@@ -13,10 +13,12 @@ import 'platform_providers.dart';
 class _PlatformSubNavItem {
   final String label;
   final String route;
+  final String? permission;
 
   const _PlatformSubNavItem({
     required this.label,
     required this.route,
+    this.permission,
   });
 }
 
@@ -74,7 +76,7 @@ class _PlatformShellScreenState extends ConsumerState<PlatformShellScreen> {
       route: '/platform/dashboard',
       icon: Icons.space_dashboard_rounded,
       section: 'COMMAND CENTER',
-      permission: 'platform.dashboard.read',
+      permission: 'platform.dashboard.screen.main.view',
       keywords: 'overview kpi home summary metrics',
     ),
     _PlatformNavItem(
@@ -82,6 +84,7 @@ class _PlatformShellScreenState extends ConsumerState<PlatformShellScreen> {
       route: '/platform/approvals',
       icon: Icons.approval_rounded,
       section: 'COMMAND CENTER',
+      permission: 'platform.approvals.screen.main.view',
       keywords: 'approvals pending review modules support sessions dpdp leave vouchers notices',
     ),
     _PlatformNavItem(
@@ -89,6 +92,7 @@ class _PlatformShellScreenState extends ConsumerState<PlatformShellScreen> {
       route: '/platform/ai-chat',
       icon: Icons.smart_toy_rounded,
       section: 'COMMAND CENTER',
+      permission: 'platform.ai.screen.main.view',
       keywords: 'assistant copilot insights ai prompt',
     ),
     _PlatformNavItem(
@@ -96,13 +100,14 @@ class _PlatformShellScreenState extends ConsumerState<PlatformShellScreen> {
       route: '/platform/work/board',
       icon: Icons.view_kanban_rounded,
       section: 'COMMAND CENTER',
+      permission: 'platform.work.screen.main.view',
       keywords: 'tasks jira sprint board kanban issues xp',
       children: [
-        _PlatformSubNavItem(label: 'Board', route: '/platform/work/board'),
-        _PlatformSubNavItem(label: 'List', route: '/platform/work/list'),
-        _PlatformSubNavItem(label: 'Backlog', route: '/platform/work/backlog'),
-        _PlatformSubNavItem(label: 'Sprints', route: '/platform/work/sprints'),
-        _PlatformSubNavItem(label: 'Team', route: '/platform/work/team'),
+        _PlatformSubNavItem(label: 'Board', route: '/platform/work/board', permission: 'platform.work.screen.main.tab.board.view'),
+        _PlatformSubNavItem(label: 'List', route: '/platform/work/list', permission: 'platform.work.screen.main.tab.list.view'),
+        _PlatformSubNavItem(label: 'Backlog', route: '/platform/work/backlog', permission: 'platform.work.screen.main.tab.backlog.view'),
+        _PlatformSubNavItem(label: 'Sprints', route: '/platform/work/sprints', permission: 'platform.work.screen.main.tab.sprints.view'),
+        _PlatformSubNavItem(label: 'Team', route: '/platform/work/team', permission: 'platform.work.screen.main.tab.team.view'),
       ],
     ),
     _PlatformNavItem(
@@ -110,6 +115,7 @@ class _PlatformShellScreenState extends ConsumerState<PlatformShellScreen> {
       route: '/platform/calendar',
       icon: Icons.calendar_month_rounded,
       section: 'COMMAND CENTER',
+      permission: 'platform.calendar.screen.main.view',
       keywords: 'events schedule reminders dates',
     ),
     _PlatformNavItem(
@@ -117,6 +123,7 @@ class _PlatformShellScreenState extends ConsumerState<PlatformShellScreen> {
       route: '/platform/messages',
       icon: Icons.chat_bubble_outline_rounded,
       section: 'COMMAND CENTER',
+      permission: 'platform.messages.screen.main.view',
       keywords: 'chat direct messaging inbox',
     ),
 
@@ -126,7 +133,7 @@ class _PlatformShellScreenState extends ConsumerState<PlatformShellScreen> {
       route: '/platform/institutes',
       icon: Icons.apartment_rounded,
       section: 'TENANTS & MODULES',
-      permission: 'platform.institutes.read',
+      permission: 'platform.institutes.screen.main.view',
       keywords: 'institutions tenants institutes 360 directory',
     ),
     _PlatformNavItem(
@@ -134,7 +141,7 @@ class _PlatformShellScreenState extends ConsumerState<PlatformShellScreen> {
       route: '/platform/institutes/register',
       icon: Icons.add_business_rounded,
       section: 'TENANTS & MODULES',
-      permission: 'platform.institutes.create',
+      permission: 'platform.institutes.screen.register.view',
       keywords: 'onboard provision new institute invite',
     ),
     _PlatformNavItem(
@@ -142,7 +149,7 @@ class _PlatformShellScreenState extends ConsumerState<PlatformShellScreen> {
       route: '/platform/domains',
       icon: Icons.language_rounded,
       section: 'TENANTS & MODULES',
-      permission: 'platform.domains.read',
+      permission: 'platform.domains.screen.main.view',
       keywords: 'domain dns cname https ssl white label website',
     ),
     _PlatformNavItem(
@@ -150,13 +157,13 @@ class _PlatformShellScreenState extends ConsumerState<PlatformShellScreen> {
       route: '/platform/modules?tab=0',
       icon: Icons.extension_rounded,
       section: 'TENANTS & MODULES',
-      permission: 'platform.modules.read',
+      permission: 'platform.modules.screen.main.view',
       keywords: 'features plugins entitlements categories requests',
       children: [
-        _PlatformSubNavItem(label: 'All Modules', route: '/platform/modules?tab=0'),
-        _PlatformSubNavItem(label: 'Module Categories', route: '/platform/modules?tab=1'),
-        _PlatformSubNavItem(label: 'Assign Modules', route: '/platform/modules?tab=2'),
-        _PlatformSubNavItem(label: 'Module Requests', route: '/platform/modules?tab=3'),
+        _PlatformSubNavItem(label: 'All Modules', route: '/platform/modules?tab=0', permission: 'platform.modules.screen.main.tab.all_modules.view'),
+        _PlatformSubNavItem(label: 'Module Categories', route: '/platform/modules?tab=1', permission: 'platform.modules.screen.main.tab.module_categories.view'),
+        _PlatformSubNavItem(label: 'Assign Modules', route: '/platform/modules?tab=2', permission: 'platform.modules.screen.main.tab.assign_modules.view'),
+        _PlatformSubNavItem(label: 'Module Requests', route: '/platform/modules?tab=3', permission: 'platform.modules.screen.main.tab.module_requests.view'),
       ],
     ),
 
@@ -166,12 +173,12 @@ class _PlatformShellScreenState extends ConsumerState<PlatformShellScreen> {
       route: '/platform/subscriptions',
       icon: Icons.workspace_premium_rounded,
       section: 'REVENUE & BILLING',
-      permission: 'platform.subscriptions.read',
+      permission: 'platform.subscriptions.screen.main.view',
       keywords: 'plans pricing mrr arr invoices payments razorpay gst',
       children: [
-        _PlatformSubNavItem(label: 'Subscription Plans', route: '/platform/subscriptions/plans'),
-        _PlatformSubNavItem(label: 'Institute Subscriptions', route: '/platform/subscriptions'),
-        _PlatformSubNavItem(label: 'Billing & Invoices', route: '/platform/billing'),
+        _PlatformSubNavItem(label: 'Subscription Plans', route: '/platform/subscriptions/plans', permission: 'platform.subscriptions.screen.main.tab.plans.view'),
+        _PlatformSubNavItem(label: 'Institute Subscriptions', route: '/platform/subscriptions', permission: 'platform.subscriptions.screen.main.tab.institute_subscriptions.view'),
+        _PlatformSubNavItem(label: 'Billing & Invoices', route: '/platform/billing', permission: 'platform.subscriptions.screen.main.tab.billing_invoices.view'),
       ],
     ),
     _PlatformNavItem(
@@ -179,7 +186,7 @@ class _PlatformShellScreenState extends ConsumerState<PlatformShellScreen> {
       route: '/platform/analytics',
       icon: Icons.trending_up_rounded,
       section: 'REVENUE & BILLING',
-      permission: 'platform.analytics.read',
+      permission: 'platform.analytics.screen.main.view',
       keywords: 'revenue telemetry growth churn usage metrics',
     ),
 
@@ -189,7 +196,7 @@ class _PlatformShellScreenState extends ConsumerState<PlatformShellScreen> {
       route: '/platform/support-sessions',
       icon: Icons.admin_panel_settings_rounded,
       section: 'SUPPORT & COMMS',
-      permission: 'platform.support.read',
+      permission: 'platform.support.screen.main.view',
       keywords: 'impersonation remote troubleshooting session',
     ),
     _PlatformNavItem(
@@ -197,7 +204,7 @@ class _PlatformShellScreenState extends ConsumerState<PlatformShellScreen> {
       route: '/platform/tickets',
       icon: Icons.support_agent_rounded,
       section: 'SUPPORT & COMMS',
-      permission: 'platform.tickets.read',
+      permission: 'platform.tickets.screen.main.view',
       keywords: 'tickets sla issues support desk',
     ),
     _PlatformNavItem(
@@ -205,7 +212,7 @@ class _PlatformShellScreenState extends ConsumerState<PlatformShellScreen> {
       route: '/platform/announcements',
       icon: Icons.campaign_rounded,
       section: 'SUPPORT & COMMS',
-      permission: 'platform.notifications.read',
+      permission: 'platform.announcements.screen.main.view',
       keywords: 'broadcast circulars updates notices',
     ),
     _PlatformNavItem(
@@ -213,7 +220,7 @@ class _PlatformShellScreenState extends ConsumerState<PlatformShellScreen> {
       route: '/platform/notifications',
       icon: Icons.notifications_active_rounded,
       section: 'SUPPORT & COMMS',
-      permission: 'platform.notifications.read',
+      permission: 'platform.notifications.screen.main.view',
       keywords: 'alerts system notifications push warnings',
     ),
 
@@ -223,7 +230,7 @@ class _PlatformShellScreenState extends ConsumerState<PlatformShellScreen> {
       route: '/platform/users',
       icon: Icons.badge_rounded,
       section: 'GOVERNANCE & SECURITY',
-      permission: 'platform.users.read',
+      permission: 'platform.users.screen.main.view',
       keywords: 'staff admins team accounts users',
     ),
     _PlatformNavItem(
@@ -231,14 +238,14 @@ class _PlatformShellScreenState extends ConsumerState<PlatformShellScreen> {
       route: '/platform/roles?tab=0',
       icon: Icons.verified_user_rounded,
       section: 'GOVERNANCE & SECURITY',
-      permission: 'platform.roles.read',
+      permission: 'platform.roles.screen.main.view',
       keywords: 'rbac access control hierarchy matrix overrides',
       children: [
-        _PlatformSubNavItem(label: 'Roles', route: '/platform/roles?tab=0'),
-        _PlatformSubNavItem(label: 'Role Hierarchy', route: '/platform/roles?tab=1'),
-        _PlatformSubNavItem(label: 'Assign Permissions', route: '/platform/roles?tab=2'),
-        _PlatformSubNavItem(label: 'Drafted Permissions', route: '/platform/roles?tab=3'),
-        _PlatformSubNavItem(label: 'User Overrides', route: '/platform/roles?tab=4'),
+        _PlatformSubNavItem(label: 'Roles', route: '/platform/roles?tab=0', permission: 'platform.roles.screen.main.tab.roles_list.view'),
+        _PlatformSubNavItem(label: 'Role Hierarchy', route: '/platform/roles?tab=1', permission: 'platform.roles.screen.main.tab.hierarchy.view'),
+        _PlatformSubNavItem(label: 'Assign Permissions', route: '/platform/roles?tab=2', permission: 'platform.roles.screen.main.tab.assign_permissions.view'),
+        _PlatformSubNavItem(label: 'Drafted Permissions', route: '/platform/roles?tab=3', permission: 'platform.roles.screen.main.tab.drafted_permissions.view'),
+        _PlatformSubNavItem(label: 'User Overrides', route: '/platform/roles?tab=4', permission: 'platform.roles.screen.main.tab.user_overrides.view'),
       ],
     ),
     _PlatformNavItem(
@@ -246,14 +253,14 @@ class _PlatformShellScreenState extends ConsumerState<PlatformShellScreen> {
       route: '/platform/compliance/documents',
       icon: Icons.gavel_rounded,
       section: 'GOVERNANCE & SECURITY',
-      permission: 'platform.compliance.read',
+      permission: 'platform.compliance.screen.main.view',
       keywords: 'dpdp gdpr legal agreements retention breaches ropa',
       children: [
-        _PlatformSubNavItem(label: 'Legal Documents', route: '/platform/compliance/documents'),
-        _PlatformSubNavItem(label: 'Institute Acceptances', route: '/platform/compliance/agreements'),
-        _PlatformSubNavItem(label: 'DPDP & Data Rights', route: '/platform/compliance/data-requests'),
-        _PlatformSubNavItem(label: 'Retention & Breaches', route: '/platform/compliance/retention'),
-        _PlatformSubNavItem(label: 'Sub-processors & RoPA', route: '/platform/compliance/governance'),
+        _PlatformSubNavItem(label: 'Legal Documents', route: '/platform/compliance/documents', permission: 'platform.compliance.screen.main.tab.documents.view'),
+        _PlatformSubNavItem(label: 'Institute Acceptances', route: '/platform/compliance/agreements', permission: 'platform.compliance.screen.main.tab.agreements.view'),
+        _PlatformSubNavItem(label: 'DPDP & Data Rights', route: '/platform/compliance/data-requests', permission: 'platform.compliance.screen.main.tab.data_requests.view'),
+        _PlatformSubNavItem(label: 'Retention & Breaches', route: '/platform/compliance/retention', permission: 'platform.compliance.screen.main.tab.retention.view'),
+        _PlatformSubNavItem(label: 'Sub-processors & RoPA', route: '/platform/compliance/governance', permission: 'platform.compliance.screen.main.tab.governance.view'),
       ],
     ),
     _PlatformNavItem(
@@ -261,7 +268,7 @@ class _PlatformShellScreenState extends ConsumerState<PlatformShellScreen> {
       route: '/platform/audit-logs',
       icon: Icons.policy_rounded,
       section: 'GOVERNANCE & SECURITY',
-      permission: 'platform.audit.read',
+      permission: 'platform.audit.screen.main.view',
       keywords: 'security trail activity forensic logs',
     ),
     _PlatformNavItem(
@@ -269,7 +276,7 @@ class _PlatformShellScreenState extends ConsumerState<PlatformShellScreen> {
       route: '/platform/vault',
       icon: Icons.vpn_key_rounded,
       section: 'GOVERNANCE & SECURITY',
-      permission: 'platform.security.read',
+      permission: 'platform.vault.screen.main.view',
       keywords: 'keys credentials secrets encryption',
     ),
 
@@ -279,7 +286,7 @@ class _PlatformShellScreenState extends ConsumerState<PlatformShellScreen> {
       route: '/platform/infra',
       icon: Icons.dns_rounded,
       section: 'INFRASTRUCTURE & CONFIG',
-      permission: 'platform.security.read',
+      permission: 'platform.infra.screen.main.view',
       keywords: 'docker containers cpu ram server health logs',
     ),
     _PlatformNavItem(
@@ -287,7 +294,7 @@ class _PlatformShellScreenState extends ConsumerState<PlatformShellScreen> {
       route: '/platform/apis',
       icon: Icons.hub_rounded,
       section: 'INFRASTRUCTURE & CONFIG',
-      permission: 'platform.configuration.read',
+      permission: 'platform.apis.screen.main.view',
       keywords: 'endpoints webhooks rate limit telemetry',
     ),
     _PlatformNavItem(
@@ -295,13 +302,13 @@ class _PlatformShellScreenState extends ConsumerState<PlatformShellScreen> {
       route: '/platform/data-management',
       icon: Icons.storage_rounded,
       section: 'INFRASTRUCTURE & CONFIG',
-      permission: 'platform.data.read',
+      permission: 'platform.data.screen.main.view',
       keywords: 'backup restore storage deletion rls isolation',
       children: [
-        _PlatformSubNavItem(label: 'Institute Storage', route: '/platform/data-management'),
-        _PlatformSubNavItem(label: 'Backup Monitoring', route: '/platform/backups'),
-        _PlatformSubNavItem(label: 'Deletion Workflows', route: '/platform/data-management/deletions'),
-        _PlatformSubNavItem(label: 'Isolation Monitor', route: '/platform/data-management/integrity'),
+        _PlatformSubNavItem(label: 'Institute Storage', route: '/platform/data-management', permission: 'platform.data.screen.main.tab.storage.view'),
+        _PlatformSubNavItem(label: 'Backup Monitoring', route: '/platform/backups', permission: 'platform.data.screen.main.tab.backups.view'),
+        _PlatformSubNavItem(label: 'Deletion Workflows', route: '/platform/data-management/deletions', permission: 'platform.data.screen.main.tab.deletions.view'),
+        _PlatformSubNavItem(label: 'Isolation Monitor', route: '/platform/data-management/integrity', permission: 'platform.data.screen.main.tab.integrity.view'),
       ],
     ),
     _PlatformNavItem(
@@ -309,7 +316,7 @@ class _PlatformShellScreenState extends ConsumerState<PlatformShellScreen> {
       route: '/platform/lookups',
       icon: Icons.tune_rounded,
       section: 'INFRASTRUCTURE & CONFIG',
-      permission: 'platform.configuration.read',
+      permission: 'platform.lookups.screen.main.view',
       keywords: 'enums master values dropdowns config',
     ),
     _PlatformNavItem(
@@ -317,7 +324,7 @@ class _PlatformShellScreenState extends ConsumerState<PlatformShellScreen> {
       route: '/platform/config',
       icon: Icons.settings_suggest_rounded,
       section: 'INFRASTRUCTURE & CONFIG',
-      permission: 'platform.configuration.read',
+      permission: 'platform.configuration.screen.main.view',
       keywords: 'settings timezone security email integrations dr',
     ),
     _PlatformNavItem(
@@ -325,7 +332,7 @@ class _PlatformShellScreenState extends ConsumerState<PlatformShellScreen> {
       route: '/platform/website',
       icon: Icons.public_rounded,
       section: 'INFRASTRUCTURE & CONFIG',
-      permission: 'platform.configuration.read',
+      permission: 'platform.website.screen.main.view',
       keywords: 'public website landing page faq terms privacy contact branding customize cms',
     ),
 
@@ -593,7 +600,10 @@ class _PlatformShellScreenState extends ConsumerState<PlatformShellScreen> {
           historyPrefsKey: 'partner_global_search_recent_v1',
           pinnedPrefsKey: 'partner_global_search_pinned_v1',
           canAccessPermission: (perm) =>
-              perm == null || pAuth.hasPermission(perm),
+              perm == null ||
+              (perm.startsWith('/platform')
+                  ? pAuth.canAccessRoute(perm)
+                  : pAuth.hasPermission(perm)),
           liveSearch: queryPartnerLiveSearch,
           searchHint:
               'Search screens, tabs, institutes, domains, users, or type > for commands...',
@@ -738,7 +748,9 @@ class _PlatformShellScreenState extends ConsumerState<PlatformShellScreen> {
         ),
         const PopupMenuDivider(height: 6),
         for (final sub in item.children)
-          PopupMenuItem<String>(
+          if (sub.permission == null ||
+              ref.watch(platformAuthProvider).hasPermission(sub.permission!))
+            PopupMenuItem<String>(
             value: 'go:${sub.route}',
             height: 36,
             child: Builder(
@@ -857,18 +869,40 @@ class _PlatformShellScreenState extends ConsumerState<PlatformShellScreen> {
       }
     }
 
-    final visibleItems = _items.where((it) {
-      if (it.permission != null && !pAuth.hasPermission(it.permission!)) return false;
+    final visibleItems = <_PlatformNavItem>[];
+    for (final it in _items) {
+      if (it.permission != null && !pAuth.hasPermission(it.permission!)) {
+        continue;
+      }
+      final visibleChildren = it.children
+          .where((c) => c.permission == null || pAuth.hasPermission(c.permission!))
+          .toList();
+      if (it.children.isNotEmpty && visibleChildren.isEmpty) {
+        continue;
+      }
       if (_search.isNotEmpty) {
         final q = _search.toLowerCase();
         final parentHit = it.label.toLowerCase().contains(q) ||
             it.section.toLowerCase().contains(q) ||
             it.keywords.toLowerCase().contains(q);
-        final childHit = it.children.any((c) => c.label.toLowerCase().contains(q));
-        if (!parentHit && !childHit) return false;
+        final childHit =
+            visibleChildren.any((c) => c.label.toLowerCase().contains(q));
+        if (!parentHit && !childHit) continue;
       }
-      return true;
-    }).toList();
+      visibleItems.add(_PlatformNavItem(
+        label: it.label,
+        route: visibleChildren.isNotEmpty &&
+                visibleChildren.every((c) => c.route != it.route) &&
+                it.children.any((c) => c.route == it.route)
+            ? visibleChildren.first.route
+            : it.route,
+        icon: it.icon,
+        section: it.section,
+        permission: it.permission,
+        keywords: it.keywords,
+        children: visibleChildren,
+      ));
+    }
 
     final visibleGroupLabels = visibleItems
         .where((i) => i.children.isNotEmpty)

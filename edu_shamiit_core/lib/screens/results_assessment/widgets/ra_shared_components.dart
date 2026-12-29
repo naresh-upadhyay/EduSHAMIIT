@@ -1,8 +1,10 @@
 import 'dart:math' as math;
 import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../constants/app_fonts.dart';
 import '../../../constants/student_colors.dart';
+import '../../../providers/permission_provider.dart';
 import '../../../utils/download_helper.dart';
 import '../../../widgets/dropdowns/dropdowns.dart';
 import '../models/ra_models.dart';
@@ -204,7 +206,19 @@ const kRaTabs = [
       'Design institutional report cards, transcripts & certificates in full screen'),
 ];
 
-class RaHeaderAndTabs extends StatelessWidget {
+const List<String> kRaTabPermissionKeys = [
+  'results_assessment.screen.main.tab.evaluation.view',
+  'results_assessment.screen.main.tab.gradebook.view',
+  'results_assessment.screen.main.tab.moderation.view',
+  'results_assessment.screen.main.tab.results_reports.view',
+  'results_assessment.screen.main.tab.publish.view',
+  'results_assessment.screen.main.tab.revaluation.view',
+  'results_assessment.screen.main.tab.analysis.view',
+  'results_assessment.screen.main.tab.settings.view',
+  'results_assessment.screen.main.tab.studio.view',
+];
+
+class RaHeaderAndTabs extends ConsumerWidget {
   final int activeTab;
   final ValueChanged<int> onTabSelect;
   final String assessmentSource;
@@ -219,9 +233,22 @@ class RaHeaderAndTabs extends StatelessWidget {
   });
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final t = RaThemeColors.of(context);
-    final meta = kRaTabs[activeTab.clamp(0, kRaTabs.length - 1)];
+    final perm = ref.watch(permissionProvider);
+    final visibleTabIndices = perm.isLoaded
+        ? <int>[
+            for (int i = 0; i < kRaTabs.length; i++)
+              if (i >= kRaTabPermissionKeys.length ||
+                  perm.canViewTab(kRaTabPermissionKeys[i]))
+                i,
+          ]
+        : [for (int i = 0; i < kRaTabs.length; i++) i];
+    final effectiveTab = visibleTabIndices.isNotEmpty &&
+            !visibleTabIndices.contains(activeTab)
+        ? visibleTabIndices.first
+        : activeTab.clamp(0, kRaTabs.length - 1);
+    final meta = kRaTabs[effectiveTab];
     final isWide = MediaQuery.of(context).size.width >= 960;
 
     return Container(
@@ -423,9 +450,9 @@ class RaHeaderAndTabs extends StatelessWidget {
           SingleChildScrollView(
             scrollDirection: Axis.horizontal,
             child: Row(
-              children: List.generate(kRaTabs.length, (i) {
+              children: visibleTabIndices.map((i) {
                 final tab = kRaTabs[i];
-                final active = i == activeTab;
+                final active = i == effectiveTab;
                 return Padding(
                   padding: const EdgeInsets.only(right: 8),
                   child: Material(
@@ -475,7 +502,7 @@ class RaHeaderAndTabs extends StatelessWidget {
                     ),
                   ),
                 );
-              }),
+              }).toList(),
             ),
           ),
         ],

@@ -1,9 +1,10 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:edu_shamiit_core/edu_shamiit_core.dart';
 
 /// Drafted vs Live Comparison View backed by `/admin/institutes/roles/{id}/matrix`
-class RbacDraftComparisonView extends StatefulWidget {
+class RbacDraftComparisonView extends ConsumerStatefulWidget {
   final Map<String, dynamic> role;
   final VoidCallback onSavedOrPublished;
   final VoidCallback onEditMatrix;
@@ -18,10 +19,12 @@ class RbacDraftComparisonView extends StatefulWidget {
   });
 
   @override
-  State<RbacDraftComparisonView> createState() => _RbacDraftComparisonViewState();
+  ConsumerState<RbacDraftComparisonView> createState() =>
+      _RbacDraftComparisonViewState();
 }
 
-class _RbacDraftComparisonViewState extends State<RbacDraftComparisonView> {
+class _RbacDraftComparisonViewState
+    extends ConsumerState<RbacDraftComparisonView> {
   bool _isLoading = true;
   bool _isBusy = false;
   List<Map<String, dynamic>> _changes = [];
@@ -311,35 +314,52 @@ class _RbacDraftComparisonViewState extends State<RbacDraftComparisonView> {
                       ),
           ),
           if (_changes.isNotEmpty)
-            Container(
-              padding: const EdgeInsets.all(14),
-              decoration: BoxDecoration(
-                  border: Border(top: BorderSide(color: _borderColor))),
-              child: Wrap(
-                spacing: 10,
-                runSpacing: 8,
-                alignment: WrapAlignment.end,
-                children: [
-                  OutlinedButton(
-                    onPressed: _isBusy ? null : _discardDraft,
-                    style: OutlinedButton.styleFrom(
-                      foregroundColor: const Color(0xFFEF4444),
-                      side: const BorderSide(color: Color(0xFFEF4444)),
-                    ),
-                    child: const Text('Discard Draft'),
-                  ),
-                  ElevatedButton(
-                    onPressed: _isBusy ? null : _publishDraft,
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: const Color(0xFF10B981),
-                      foregroundColor: Colors.white,
-                    ),
-                    child: const Text('Publish Draft Changes',
-                        style: TextStyle(fontWeight: FontWeight.bold)),
-                  ),
-                ],
-              ),
-            ),
+            Builder(builder: (_) {
+              final rbac = UnifiedRbacAccessor.watch(ref);
+              final canEdit = rbac.hasAny(const [
+                'roles_permissions.screen.main.update',
+                'platform.roles.screen.main.update',
+                'platform.roles.manage',
+              ]);
+              final canPub = rbac.hasAny(const [
+                'roles_permissions.feature.publish',
+                'roles_permissions.screen.main.update',
+                'platform.roles.feature.publish',
+                'platform.roles.manage',
+              ]);
+              if (!canEdit && !canPub) return const SizedBox.shrink();
+              return Container(
+                padding: const EdgeInsets.all(14),
+                decoration: BoxDecoration(
+                    border: Border(top: BorderSide(color: _borderColor))),
+                child: Wrap(
+                  spacing: 10,
+                  runSpacing: 8,
+                  alignment: WrapAlignment.end,
+                  children: [
+                    if (canEdit)
+                      OutlinedButton(
+                        onPressed: _isBusy ? null : _discardDraft,
+                        style: OutlinedButton.styleFrom(
+                          foregroundColor: const Color(0xFFEF4444),
+                          side: const BorderSide(color: Color(0xFFEF4444)),
+                        ),
+                        child: const Text('Discard Draft'),
+                      ),
+                    if (canPub)
+                      ElevatedButton(
+                        onPressed: _isBusy ? null : _publishDraft,
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: const Color(0xFF10B981),
+                          foregroundColor: Colors.white,
+                        ),
+                        child: const Text('Publish Draft Changes',
+                            style: TextStyle(fontWeight: FontWeight.bold)),
+                      ),
+                  ],
+                ),
+              );
+            }),
         ],
       ),
       ),
@@ -362,15 +382,16 @@ class _RbacDraftComparisonViewState extends State<RbacDraftComparisonView> {
 }
 
 /// Per-User Exceptions & Overrides Tab (User Overrides)
-class RbacUserOverridesTab extends StatefulWidget {
+class RbacUserOverridesTab extends ConsumerStatefulWidget {
   final String? selectedInstituteId;
   const RbacUserOverridesTab({super.key, this.selectedInstituteId});
 
   @override
-  State<RbacUserOverridesTab> createState() => _RbacUserOverridesTabState();
+  ConsumerState<RbacUserOverridesTab> createState() =>
+      _RbacUserOverridesTabState();
 }
 
-class _RbacUserOverridesTabState extends State<RbacUserOverridesTab> {
+class _RbacUserOverridesTabState extends ConsumerState<RbacUserOverridesTab> {
   bool _isLoading = true;
   bool _isSubmitting = false;
   List<Map<String, dynamic>> _overrides = [];
@@ -380,8 +401,15 @@ class _RbacUserOverridesTabState extends State<RbacUserOverridesTab> {
   String? _selectedUserId;
   String? _selectedPermKey;
   String _effect = 'allow';
-  String _scope = 'INSTITUTE';
+  late String _scope;
   final TextEditingController _reasonCtrl = TextEditingController();
+
+  @override
+  void initState() {
+    super.initState();
+    _scope = ApiService.isPlatformMode ? 'PARTNER' : 'INSTITUTE';
+    _loadAll();
+  }
 
   bool get _isDark => Theme.of(context).brightness == Brightness.dark;
   Color get _cardBg => _isDark ? const Color(0xFF0E1326) : Colors.white;
@@ -392,12 +420,6 @@ class _RbacUserOverridesTabState extends State<RbacUserOverridesTab> {
   Color get _textPrimary => _isDark ? Colors.white : const Color(0xFF0F172A);
   Color get _textSecondary =>
       _isDark ? const Color(0xFF94A3B8) : const Color(0xFF475569);
-
-  @override
-  void initState() {
-    super.initState();
-    _loadAll();
-  }
 
   @override
   void dispose() {
@@ -569,7 +591,16 @@ class _RbacUserOverridesTabState extends State<RbacUserOverridesTab> {
                           ],
                         ),
                         const SizedBox(height: 14),
-                        LayoutBuilder(
+                        PermissionGate(
+                          anyOf: const [
+                            'roles_permissions.feature.manage_overrides',
+                            'roles_permissions.screen.main.update',
+                          ],
+                          platformAnyOf: const [
+                            'platform.roles.feature.manage_overrides',
+                            'platform.roles.manage',
+                          ],
+                          child: LayoutBuilder(
                           builder: (context, constraints) {
                             final isWide = constraints.maxWidth >= 900;
                             if (isWide) {
@@ -614,7 +645,7 @@ class _RbacUserOverridesTabState extends State<RbacUserOverridesTab> {
                                     width: 120,
                                     child: AppSearchableDropdown<String>(
                                       value: _effect,
-                                      items: SystemLookupService.instance.cachedCodes('PERMISSION_EFFECT', platformMode: false, fallback: const ['allow', 'deny']),
+                                      items: SystemLookupService.instance.cachedCodes('PERMISSION_EFFECT', platformMode: ApiService.isPlatformMode, fallback: const ['allow', 'deny']),
                                       itemLabel: (e) => e.toUpperCase(),
                                       onChanged: (v) => setState(
                                           () => _effect = v ?? 'allow'),
@@ -625,7 +656,9 @@ class _RbacUserOverridesTabState extends State<RbacUserOverridesTab> {
                                     width: 150,
                                     child: AppSearchableDropdown<String>(
                                       value: _scope,
-                                      items: SystemLookupService.instance.cachedCodes('DATA_ACCESS_SCOPE', platformMode: false, fallback: const ['ALL_INSTITUTES', 'INSTITUTE', 'DEPARTMENT', 'ASSIGNED', 'SELF']),
+                                      items: ApiService.isPlatformMode
+                                          ? const ['PLATFORM', 'PARTNER', 'OWN']
+                                          : SystemLookupService.instance.cachedCodes('DATA_ACCESS_SCOPE', platformMode: false, fallback: const ['ALL_INSTITUTES', 'INSTITUTE', 'DEPARTMENT', 'ASSIGNED', 'SELF']),
                                       itemLabel: (s) => s.replaceAll('_', ' '),
                                       onChanged: (v) => setState(
                                           () => _scope = v ?? 'INSTITUTE'),
@@ -726,7 +759,7 @@ class _RbacUserOverridesTabState extends State<RbacUserOverridesTab> {
                                   width: 120,
                                   child: AppSearchableDropdown<String>(
                                     value: _effect,
-                                    items: SystemLookupService.instance.cachedCodes('PERMISSION_EFFECT', platformMode: false, fallback: const ['allow', 'deny']),
+                                    items: SystemLookupService.instance.cachedCodes('PERMISSION_EFFECT', platformMode: ApiService.isPlatformMode, fallback: const ['allow', 'deny']),
                                     itemLabel: (e) => e.toUpperCase(),
                                     onChanged: (v) =>
                                         setState(() => _effect = v ?? 'allow'),
@@ -736,7 +769,9 @@ class _RbacUserOverridesTabState extends State<RbacUserOverridesTab> {
                                   width: 150,
                                   child: AppSearchableDropdown<String>(
                                     value: _scope,
-                                    items: SystemLookupService.instance.cachedCodes('DATA_ACCESS_SCOPE', platformMode: false, fallback: const ['ALL_INSTITUTES', 'INSTITUTE', 'DEPARTMENT', 'ASSIGNED', 'SELF']),
+                                    items: ApiService.isPlatformMode
+                                        ? const ['PLATFORM', 'PARTNER', 'OWN']
+                                        : SystemLookupService.instance.cachedCodes('DATA_ACCESS_SCOPE', platformMode: false, fallback: const ['ALL_INSTITUTES', 'INSTITUTE', 'DEPARTMENT', 'ASSIGNED', 'SELF']),
                                     itemLabel: (s) => s.replaceAll('_', ' '),
                                     onChanged: (v) => setState(
                                         () => _scope = v ?? 'INSTITUTE'),
@@ -785,6 +820,7 @@ class _RbacUserOverridesTabState extends State<RbacUserOverridesTab> {
                               ],
                             );
                           },
+                        ),
                         ),
                       ],
                     ),
@@ -883,12 +919,22 @@ class _RbacUserOverridesTabState extends State<RbacUserOverridesTab> {
                                             fontWeight: FontWeight.bold)),
                                   ),
                                   const SizedBox(width: 8),
-                                  IconButton(
-                                    tooltip: 'Remove override',
-                                    icon: const Icon(Icons.delete_outline,
-                                        size: 18, color: Color(0xFFEF4444)),
-                                    onPressed: () =>
-                                        _deleteOverride(o['id'].toString()),
+                                  PermissionGate(
+                                    anyOf: const [
+                                      'roles_permissions.feature.manage_overrides',
+                                      'roles_permissions.screen.main.delete',
+                                    ],
+                                    platformAnyOf: const [
+                                      'platform.roles.feature.manage_overrides',
+                                      'platform.roles.manage',
+                                    ],
+                                    child: IconButton(
+                                      tooltip: 'Remove override',
+                                      icon: const Icon(Icons.delete_outline,
+                                          size: 18, color: Color(0xFFEF4444)),
+                                      onPressed: () =>
+                                          _deleteOverride(o['id'].toString()),
+                                    ),
                                   ),
                                 ],
                               ),
@@ -1334,29 +1380,40 @@ Future<void> showRoleVersionsDialog({
                                     style: TextStyle(
                                         color: textSecondary, fontSize: 11),
                                   ),
-                                  trailing: OutlinedButton(
-                                    onPressed: () async {
-                                      final res = await ApiService().post(
-                                        '/admin/institutes/roles/${role['id']}/rollback/${v['id']}',
-                                        {},
-                                      );
-                                      if (res['success'] == true &&
-                                          ctx.mounted) {
-                                        Navigator.pop(ctx);
-                                        ScaffoldMessenger.of(context)
-                                            .showSnackBar(
-                                          SnackBar(
-                                            content: Text(
-                                                'Rolled back to version v${v['version_num']}'),
-                                            backgroundColor:
-                                                const Color(0xFF10B981),
-                                          ),
+                                  trailing: PermissionGate(
+                                    anyOf: const [
+                                      'roles_permissions.feature.rollback',
+                                      'roles_permissions.feature.publish',
+                                    ],
+                                    platformAnyOf: const [
+                                      'platform.roles.feature.rollback',
+                                      'platform.roles.feature.publish',
+                                      'platform.roles.manage',
+                                    ],
+                                    child: OutlinedButton(
+                                      onPressed: () async {
+                                        final res = await ApiService().post(
+                                          '/admin/institutes/roles/${role['id']}/rollback/${v['id']}',
+                                          {},
                                         );
-                                        onRolledBack();
-                                      }
-                                    },
-                                    child: const Text('Rollback',
-                                        style: TextStyle(fontSize: 11)),
+                                        if (res['success'] == true &&
+                                            ctx.mounted) {
+                                          Navigator.pop(ctx);
+                                          ScaffoldMessenger.of(context)
+                                              .showSnackBar(
+                                            SnackBar(
+                                              content: Text(
+                                                  'Rolled back to version v${v['version_num']}'),
+                                              backgroundColor:
+                                                  const Color(0xFF10B981),
+                                            ),
+                                          );
+                                          onRolledBack();
+                                        }
+                                      },
+                                      child: const Text('Rollback',
+                                          style: TextStyle(fontSize: 11)),
+                                    ),
                                   ),
                                 );
                               },

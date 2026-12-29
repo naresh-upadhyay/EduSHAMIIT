@@ -2,23 +2,41 @@ import 'dart:async';
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:fl_chart/fl_chart.dart';
 import 'package:edu_shamiit_core/edu_shamiit_core.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'docker_container_config_dialog.dart';
 
 
-class AdminInfraMonitorScreen extends StatefulWidget {
+class AdminInfraMonitorScreen extends ConsumerStatefulWidget {
   final int initialTab;
   const AdminInfraMonitorScreen({super.key, this.initialTab = 0});
 
   @override
-  State<AdminInfraMonitorScreen> createState() =>
+  ConsumerState<AdminInfraMonitorScreen> createState() =>
       _AdminInfraMonitorScreenState();
 }
 
-class _AdminInfraMonitorScreenState extends State<AdminInfraMonitorScreen>
+class _AdminInfraMonitorScreenState extends ConsumerState<AdminInfraMonitorScreen>
     with SingleTickerProviderStateMixin {
+  bool _canControlInfra(UnifiedRbacAccessor rbac) => rbac.isPlatformMode
+      ? rbac.canUseFeature('platform.infra.feature.control_services')
+      : rbac.canUpdate('infra_monitor.screen.main');
+
+  bool _canViewInfraTab(UnifiedRbacAccessor rbac, int idx) {
+    if (rbac.isPlatformMode) {
+      return rbac.canViewScreen('platform.infra.screen.main.view');
+    }
+    const adminKeys = [
+      'infra_monitor.screen.main.view',
+      'infra_monitor.screen.main.tab.services.view',
+      'infra_monitor.screen.main.tab.metrics.view',
+      'infra_monitor.screen.main.tab.console.view',
+    ];
+    if (idx < 0 || idx >= adminKeys.length) return false;
+    return idx == 0 ? rbac.hasPermission(adminKeys[0]) : rbac.canViewTab(adminKeys[idx]);
+  }
   final ScrollController _scrollController = ScrollController();
   final ScrollController _terminalScrollController = ScrollController();
   final TextEditingController _terminalInputController = TextEditingController();
@@ -915,22 +933,53 @@ class _AdminInfraMonitorScreenState extends State<AdminInfraMonitorScreen>
               else ...[
                 _buildKpiGrid(isDark, theme, cs),
                 const SizedBox(height: 16),
-                PlatformTabBar(
-                  controller: _tabController,
-                  onTap: (i) => setState(() => _activeTab = i),
-                  tabs: [
-                    const PlatformTabItem('Overview & Topology', icon: Icons.hub_outlined),
-                    PlatformTabItem(
+                Builder(builder: (ctx) {
+                  final rbac = UnifiedRbacAccessor.watch(ref);
+                  final visible = [
+                    for (int i = 0; i < 4; i++)
+                      if (_canViewInfraTab(rbac, i)) i,
+                  ];
+                  final safeVisible = visible.isEmpty ? [0] : visible;
+                  if (!safeVisible.contains(_activeTab)) {
+                    WidgetsBinding.instance.addPostFrameCallback((_) {
+                      if (mounted) setState(() => _activeTab = safeVisible.first);
+                    });
+                  }
+                  final allTabs = <int, PlatformTabItem>{
+                    0: const PlatformTabItem('Overview & Topology', icon: Icons.hub_outlined),
+                    1: PlatformTabItem(
                       'Docker & Services (${_containers.isNotEmpty ? _containers.length : _services.length})',
                       icon: Icons.layers_outlined,
                     ),
-                    const PlatformTabItem('DB, Redis & API RED', icon: Icons.speed_rounded),
-                    PlatformTabItem(
+                    2: const PlatformTabItem('DB, Redis & API RED', icon: Icons.speed_rounded),
+                    3: PlatformTabItem(
                       'Institutions (${_institutions.length}) & Console',
                       icon: Icons.terminal_rounded,
                     ),
-                  ],
-                ),
+                  };
+                  final pos = safeVisible.indexOf(_activeTab);
+                  return DefaultTabController(
+                    key: ValueKey('infra_${safeVisible.join("_")}_$pos'),
+                    length: safeVisible.length,
+                    initialIndex: pos >= 0 ? pos : 0,
+                    child: Builder(
+                      builder: (tabCtx) => PlatformTabBar(
+                        controller: DefaultTabController.of(tabCtx),
+                        onTap: (vPos) {
+                          if (vPos >= 0 && vPos < safeVisible.length) {
+                            final orig = safeVisible[vPos];
+                            setState(() => _activeTab = orig);
+                            syncAdminTabUrl(
+                              rbac.isPlatformMode ? '/platform/infra' : '/admin/infra',
+                              orig,
+                            );
+                          }
+                        },
+                        tabs: [for (final orig in safeVisible) allTabs[orig]!],
+                      ),
+                    ),
+                  );
+                }),
                 const SizedBox(height: 16),
                 if (_activeTab == 0) _buildOverviewTab(isDark, theme, cs),
                 if (_activeTab == 1) _buildDockerServicesTab(isDark, theme, cs),
@@ -1510,31 +1559,33 @@ class _AdminInfraMonitorScreenState extends State<AdminInfraMonitorScreen>
               spacing: 8,
               runSpacing: 8,
               children: [
-                ElevatedButton.icon(
-                  onPressed: isBusy ? null : () => _controlContainer(name, 'restart'),
-                  icon: isBusy
-                      ? const SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2))
-                      : const Icon(Icons.restart_alt_rounded, size: 16),
-                  label: const Text('Restart'),
-                ),
-                if (isStopped)
-                  OutlinedButton.icon(
-                    onPressed: isBusy ? null : () => _controlContainer(name, 'start'),
-                    icon: const Icon(Icons.play_arrow_rounded, size: 16, color: Color(0xFF10B981)),
-                    label: const Text('Start'),
-                  )
-                else
-                  OutlinedButton.icon(
-                    onPressed: isBusy ? null : () => _controlContainer(name, 'stop'),
-                    icon: const Icon(Icons.stop_circle_outlined, size: 16, color: Color(0xFFEF4444)),
-                    label: const Text('Stop'),
+                if (_canControlInfra(UnifiedRbacAccessor.read(ref))) ...[
+                  ElevatedButton.icon(
+                    onPressed: isBusy ? null : () => _controlContainer(name, 'restart'),
+                    icon: isBusy
+                        ? const SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2))
+                        : const Icon(Icons.restart_alt_rounded, size: 16),
+                    label: const Text('Restart'),
                   ),
-                if (!_isPartnerScope)
-                  OutlinedButton.icon(
-                    onPressed: () => _openContainerConfig(node),
-                    icon: const Icon(Icons.tune_rounded, size: 16),
-                    label: const Text('Resources'),
-                  ),
+                  if (isStopped)
+                    OutlinedButton.icon(
+                      onPressed: isBusy ? null : () => _controlContainer(name, 'start'),
+                      icon: const Icon(Icons.play_arrow_rounded, size: 16, color: Color(0xFF10B981)),
+                      label: const Text('Start'),
+                    )
+                  else
+                    OutlinedButton.icon(
+                      onPressed: isBusy ? null : () => _controlContainer(name, 'stop'),
+                      icon: const Icon(Icons.stop_circle_outlined, size: 16, color: Color(0xFFEF4444)),
+                      label: const Text('Stop'),
+                    ),
+                  if (!_isPartnerScope)
+                    OutlinedButton.icon(
+                      onPressed: () => _openContainerConfig(node),
+                      icon: const Icon(Icons.tune_rounded, size: 16),
+                      label: const Text('Resources'),
+                    ),
+                ],
                 OutlinedButton.icon(
                   onPressed: () => _showLogsModal(name),
                   icon: const Icon(Icons.article_outlined, size: 16),
@@ -1923,7 +1974,7 @@ class _AdminInfraMonitorScreenState extends State<AdminInfraMonitorScreen>
                                     spacing: 8,
                                     runSpacing: 6,
                                     children: [
-                                      if (!_isPartnerScope)
+                                      if (!_isPartnerScope && _canControlInfra(UnifiedRbacAccessor.read(ref)))
                                         OutlinedButton.icon(
                                           onPressed: () => _openContainerConfig(ct),
                                           icon: const Icon(Icons.tune_rounded, size: 14),
@@ -1934,17 +1985,19 @@ class _AdminInfraMonitorScreenState extends State<AdminInfraMonitorScreen>
                                         icon: const Icon(Icons.article_outlined, size: 14),
                                         label: const Text('Logs'),
                                       ),
-                                      OutlinedButton.icon(
-                                        onPressed: isBusy ? null : () => _controlContainer(name, 'restart'),
-                                        icon: const Icon(Icons.restart_alt_rounded, size: 14),
-                                        label: const Text('Restart'),
-                                      ),
-                                      if (stopped)
+                                      if (_canControlInfra(UnifiedRbacAccessor.read(ref))) ...[
                                         OutlinedButton.icon(
-                                          onPressed: isBusy ? null : () => _controlContainer(name, 'start'),
-                                          icon: const Icon(Icons.play_arrow_rounded, size: 14),
-                                          label: const Text('Start'),
+                                          onPressed: isBusy ? null : () => _controlContainer(name, 'restart'),
+                                          icon: const Icon(Icons.restart_alt_rounded, size: 14),
+                                          label: const Text('Restart'),
                                         ),
+                                        if (stopped)
+                                          OutlinedButton.icon(
+                                            onPressed: isBusy ? null : () => _controlContainer(name, 'start'),
+                                            icon: const Icon(Icons.play_arrow_rounded, size: 14),
+                                            label: const Text('Start'),
+                                          ),
+                                      ],
                                     ],
                                   ),
                                 ],
@@ -2072,7 +2125,7 @@ class _AdminInfraMonitorScreenState extends State<AdminInfraMonitorScreen>
                                   Row(
                                     mainAxisSize: MainAxisSize.min,
                                     children: [
-                                      if (!_isPartnerScope)
+                                      if (!_isPartnerScope && _canControlInfra(UnifiedRbacAccessor.read(ref)))
                                         IconButton(
                                           tooltip: 'Configure CPU / RAM / Limits',
                                           icon: const Icon(Icons.tune_rounded, size: 17),
@@ -2083,25 +2136,27 @@ class _AdminInfraMonitorScreenState extends State<AdminInfraMonitorScreen>
                                         icon: const Icon(Icons.article_outlined, size: 17),
                                         onPressed: () => _showLogsModal(name),
                                       ),
-                                      IconButton(
-                                        tooltip: 'Restart Container',
-                                        icon: isBusy
-                                            ? const SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2))
-                                            : const Icon(Icons.restart_alt_rounded, size: 17),
-                                        onPressed: isBusy ? null : () => _controlContainer(name, 'restart'),
-                                      ),
-                                      if (stopped)
+                                      if (_canControlInfra(UnifiedRbacAccessor.read(ref))) ...[
                                         IconButton(
-                                          tooltip: 'Start Container',
-                                          icon: const Icon(Icons.play_arrow_rounded, size: 18, color: Color(0xFF10B981)),
-                                          onPressed: isBusy ? null : () => _controlContainer(name, 'start'),
-                                        )
-                                      else
-                                        IconButton(
-                                          tooltip: 'Stop Container',
-                                          icon: const Icon(Icons.stop_circle_outlined, size: 17, color: Color(0xFFEF4444)),
-                                          onPressed: isBusy ? null : () => _controlContainer(name, 'stop'),
+                                          tooltip: 'Restart Container',
+                                          icon: isBusy
+                                              ? const SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2))
+                                              : const Icon(Icons.restart_alt_rounded, size: 17),
+                                          onPressed: isBusy ? null : () => _controlContainer(name, 'restart'),
                                         ),
+                                        if (stopped)
+                                          IconButton(
+                                            tooltip: 'Start Container',
+                                            icon: const Icon(Icons.play_arrow_rounded, size: 18, color: Color(0xFF10B981)),
+                                            onPressed: isBusy ? null : () => _controlContainer(name, 'start'),
+                                          )
+                                        else
+                                          IconButton(
+                                            tooltip: 'Stop Container',
+                                            icon: const Icon(Icons.stop_circle_outlined, size: 17, color: Color(0xFFEF4444)),
+                                            onPressed: isBusy ? null : () => _controlContainer(name, 'stop'),
+                                          ),
+                                      ],
                                     ],
                                   ),
                                 ),

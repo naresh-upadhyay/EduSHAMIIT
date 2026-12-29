@@ -4,6 +4,7 @@ import 'dart:async';
 import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:edu_shamiit_core/edu_shamiit_core.dart';
 import 'package:intl/intl.dart';
 import 'package:edu_shamiit_core/services/api_service.dart';
 import 'package:edu_shamiit_core/utils/date_formatter.dart';
@@ -670,25 +671,28 @@ class _RecruitmentScreenState extends State<RecruitmentScreen> {
                             fontSize: 13)),
                   ),
                 ),
-                SizedBox(
-                  height: 38,
-                  child: ElevatedButton.icon(
-                    onPressed: _openCreateJobDialog,
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: Theme.of(context).colorScheme.primary,
-                      foregroundColor: Colors.white,
-                      elevation: 0,
-                      padding: const EdgeInsets.symmetric(horizontal: 16),
-                      shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(8)),
+                PermissionGate(
+                  permissionKey: 'hr_suite.screen.recruitment.create',
+                  child: SizedBox(
+                    height: 38,
+                    child: ElevatedButton.icon(
+                      onPressed: _openCreateJobDialog,
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: Theme.of(context).colorScheme.primary,
+                        foregroundColor: Colors.white,
+                        elevation: 0,
+                        padding: const EdgeInsets.symmetric(horizontal: 16),
+                        shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(8)),
+                      ),
+                      icon: const Icon(Icons.add, size: 16, color: Colors.white),
+                      label: const Text('Create Job Opening',
+                          style: TextStyle(
+                              color: Colors.white,
+                              fontWeight: FontWeight.w600,
+                              fontFamily: 'Inter',
+                              fontSize: 13)),
                     ),
-                    icon: const Icon(Icons.add, size: 16, color: Colors.white),
-                    label: const Text('Create Job Opening',
-                        style: TextStyle(
-                            color: Colors.white,
-                            fontWeight: FontWeight.w600,
-                            fontFamily: 'Inter',
-                            fontSize: 13)),
                   ),
                 ),
                 SizedBox(

@@ -200,7 +200,7 @@ async def list_platform_work(
     sort_by: str = Query("updated_at"),
     sort_dir: Optional[str] = Query(None),
     sort_order: str = Query("DESC"),
-    actor: dict = Depends(get_platform_user),
+    actor: dict = Depends(require_platform_permission("platform.work.screen.main.view", "platform.work.screen.main.read", "platform.work.read")),
 ):
     pid, is_root = actor_partner_scope(actor)
     sd = "ASC" if (sort_dir or sort_order or "DESC").upper() == "ASC" else "DESC"
@@ -216,7 +216,7 @@ async def list_platform_work(
 async def create_platform_work_item(
     body: WorkItemUpsertRequest,
     request: Request,
-    actor: dict = Depends(get_platform_user),
+    actor: dict = Depends(require_platform_permission("platform.work.screen.main.create", "platform.work.manage")),
 ):
     pid, is_root = actor_partner_scope(actor)
     res = await call_sp(
@@ -249,7 +249,7 @@ async def update_platform_work_item(
     item_id: str,
     body: WorkItemUpsertRequest,
     request: Request,
-    actor: dict = Depends(get_platform_user),
+    actor: dict = Depends(require_platform_permission("platform.work.screen.main.update", "platform.work.manage")),
 ):
     pid, is_root = actor_partner_scope(actor)
     res = await call_sp(
@@ -281,7 +281,7 @@ async def update_platform_work_item(
 async def delete_platform_work_item(
     item_id: str,
     request: Request,
-    actor: dict = Depends(get_platform_user),
+    actor: dict = Depends(require_platform_permission("platform.work.screen.main.delete", "platform.work.manage")),
 ):
     pid, is_root = actor_partner_scope(actor)
     res = await call_sp("fn_platform_delete_work_item", "%s::UUID, %s::UUID, %s::BOOLEAN", (item_id, pid, is_root))
@@ -445,7 +445,7 @@ async def list_platform_calendar_events(
     sort_by: str = Query("start_at"),
     sort_dir: Optional[str] = Query(None),
     sort_order: str = Query("ASC"),
-    actor: dict = Depends(get_platform_user),
+    actor: dict = Depends(require_platform_permission("platform.calendar.screen.main.view", "platform.calendar.screen.main.read", "platform.calendar.read")),
 ):
     pid, is_root = actor_partner_scope(actor)
     sd = "DESC" if (sort_dir or sort_order or "ASC").upper() == "DESC" else "ASC"
@@ -461,7 +461,7 @@ async def list_platform_calendar_events(
 async def create_platform_calendar_event(
     body: CalendarEventUpsertRequest,
     request: Request,
-    actor: dict = Depends(get_platform_user),
+    actor: dict = Depends(require_platform_permission("platform.calendar.screen.main.create", "platform.calendar.manage")),
 ):
     pid, is_root = actor_partner_scope(actor)
     res = await call_sp(
@@ -494,7 +494,7 @@ async def create_platform_calendar_event(
 @router.get("/calendar/{event_id}")
 async def get_platform_calendar_event(
     event_id: str,
-    actor: dict = Depends(get_platform_user),
+    actor: dict = Depends(require_platform_permission("platform.calendar.screen.main.view", "platform.calendar.screen.main.read", "platform.calendar.read")),
 ):
     from app.platform.compat import compat_cal_get_schedule
     return await compat_cal_get_schedule(event_id, actor=actor)
@@ -505,7 +505,7 @@ async def update_platform_calendar_event(
     event_id: str,
     body: CalendarEventUpsertRequest,
     request: Request,
-    actor: dict = Depends(get_platform_user),
+    actor: dict = Depends(require_platform_permission("platform.calendar.screen.main.update", "platform.calendar.manage")),
 ):
     pid, is_root = actor_partner_scope(actor)
     res = await call_sp(
@@ -539,7 +539,7 @@ async def update_platform_calendar_event(
 async def delete_platform_calendar_event(
     event_id: str,
     request: Request,
-    actor: dict = Depends(get_platform_user),
+    actor: dict = Depends(require_platform_permission("platform.calendar.screen.main.delete", "platform.calendar.manage")),
 ):
     pid, is_root = actor_partner_scope(actor)
     res = await call_sp("fn_platform_delete_calendar_event", "%s::UUID, %s::UUID, %s::BOOLEAN", (event_id, pid, is_root))
@@ -563,7 +563,7 @@ async def list_platform_announcements(
     sort_by: str = Query("created_at"),
     sort_dir: Optional[str] = Query(None),
     sort_order: str = Query("DESC"),
-    actor: dict = Depends(require_platform_permission("platform.notifications.read")),
+    actor: dict = Depends(require_platform_permission("platform.announcements.screen.main.view", "platform.announcements.screen.main.read", "platform.notifications.read")),
 ):
     pid, is_root = actor_partner_scope(actor)
     sd = "ASC" if (sort_dir or sort_order or "DESC").upper() == "ASC" else "DESC"
@@ -579,7 +579,7 @@ async def list_platform_announcements(
 async def create_platform_announcement(
     body: AnnouncementUpsertRequest,
     request: Request,
-    actor: dict = Depends(require_platform_permission("platform.notifications.manage")),
+    actor: dict = Depends(require_platform_permission("platform.announcements.screen.main.create", "platform.notifications.manage")),
 ):
     pid, _is_root = actor_partner_scope(actor)
     res = await call_sp(
@@ -632,7 +632,7 @@ async def update_platform_announcement(
     ann_id: str,
     body: AnnouncementUpsertRequest,
     request: Request,
-    actor: dict = Depends(require_platform_permission("platform.notifications.manage")),
+    actor: dict = Depends(require_platform_permission("platform.announcements.screen.main.update", "platform.notifications.manage")),
 ):
     pid, _is_root = actor_partner_scope(actor)
     res = await call_sp(
@@ -663,7 +663,7 @@ async def update_platform_announcement(
 async def delete_platform_announcement(
     ann_id: str,
     request: Request,
-    actor: dict = Depends(require_platform_permission("platform.notifications.manage")),
+    actor: dict = Depends(require_platform_permission("platform.announcements.screen.main.delete", "platform.notifications.manage")),
 ):
     pid, is_root = actor_partner_scope(actor)
     if not is_root:
@@ -682,7 +682,7 @@ async def delete_platform_announcement(
 # PLATFORM DIRECT MESSAGING
 # ============================================================================
 @router.get("/messages/threads")
-async def list_platform_message_threads(actor: dict = Depends(get_platform_user)):
+async def list_platform_message_threads(actor: dict = Depends(require_platform_permission("platform.messages.screen.main.view", "platform.messages.read"))):
     threads = await call_sp("fn_platform_list_message_threads", "%s::UUID", (actor["id"],))
     return {"success": True, "data": threads if isinstance(threads, list) else []}
 
@@ -690,7 +690,7 @@ async def list_platform_message_threads(actor: dict = Depends(get_platform_user)
 @router.post("/messages/threads")
 async def create_platform_message_thread(
     body: MessageThreadCreateRequest,
-    actor: dict = Depends(get_platform_user),
+    actor: dict = Depends(require_platform_permission("platform.messages.screen.main.create", "platform.messages.read")),
 ):
     res = await call_sp(
         "fn_platform_create_message_thread",
@@ -701,7 +701,7 @@ async def create_platform_message_thread(
 
 
 @router.get("/messages/threads/{thread_id}")
-async def get_platform_thread_messages(thread_id: str, actor: dict = Depends(get_platform_user)):
+async def get_platform_thread_messages(thread_id: str, actor: dict = Depends(require_platform_permission("platform.messages.screen.main.view", "platform.messages.read"))):
     res = await call_sp("fn_platform_get_thread_messages", "%s::UUID, %s::UUID", (thread_id, actor["id"]))
     if not isinstance(res, dict) or not res.get("success"):
         raise HTTPException(status_code=403, detail=(res or {}).get("error", "Access denied"))
@@ -712,7 +712,7 @@ async def get_platform_thread_messages(thread_id: str, actor: dict = Depends(get
 async def send_platform_thread_message(
     thread_id: str,
     body: MessageSendRequest,
-    actor: dict = Depends(get_platform_user),
+    actor: dict = Depends(require_platform_permission("platform.messages.screen.main.create", "platform.messages.read")),
 ):
     if not body.content.strip():
         raise HTTPException(status_code=400, detail="Message content cannot be empty")
@@ -726,13 +726,13 @@ async def send_platform_thread_message(
 # PLATFORM AI INTELLIGENCE CHAT
 # ============================================================================
 @router.get("/ai-chat/conversations")
-async def list_platform_ai_conversations(actor: dict = Depends(get_platform_user)):
+async def list_platform_ai_conversations(actor: dict = Depends(require_platform_permission("platform.ai.screen.main.view", "platform.ai.screen.main.read", "platform.ai.use"))):
     items = await call_sp("fn_platform_list_ai_conversations", "%s::UUID", (actor["id"],))
     return {"success": True, "data": items if isinstance(items, list) else []}
 
 
 @router.get("/ai-chat/conversations/{conversation_id}")
-async def get_platform_ai_messages(conversation_id: str, actor: dict = Depends(get_platform_user)):
+async def get_platform_ai_messages(conversation_id: str, actor: dict = Depends(require_platform_permission("platform.ai.screen.main.view", "platform.ai.screen.main.read", "platform.ai.use"))):
     res = await call_sp("fn_platform_get_ai_messages", "%s::UUID, %s::UUID", (conversation_id, actor["id"]))
     if not isinstance(res, dict) or not res.get("success"):
         raise HTTPException(status_code=404, detail=(res or {}).get("error", "Conversation not found"))
@@ -740,7 +740,7 @@ async def get_platform_ai_messages(conversation_id: str, actor: dict = Depends(g
 
 
 @router.delete("/ai-chat/conversations/{conversation_id}")
-async def delete_platform_ai_conversation(conversation_id: str, actor: dict = Depends(get_platform_user)):
+async def delete_platform_ai_conversation(conversation_id: str, actor: dict = Depends(require_platform_permission("platform.ai.screen.main.delete", "platform.ai.use"))):
     res = await call_sp("fn_platform_delete_ai_conversation", "%s::UUID, %s::UUID", (conversation_id, actor["id"]))
     if not isinstance(res, dict) or not res.get("success"):
         raise HTTPException(status_code=404, detail=(res or {}).get("error", "Conversation not found"))
@@ -748,7 +748,7 @@ async def delete_platform_ai_conversation(conversation_id: str, actor: dict = De
 
 
 @router.post("/ai-chat/send")
-async def send_platform_ai_message(body: AiChatSendRequest, actor: dict = Depends(get_platform_user)):
+async def send_platform_ai_message(body: AiChatSendRequest, actor: dict = Depends(require_platform_permission("platform.ai.screen.main.create", "platform.ai.use"))):
     prompt = body.message.strip()
     if not prompt:
         raise HTTPException(status_code=400, detail="Message cannot be empty")

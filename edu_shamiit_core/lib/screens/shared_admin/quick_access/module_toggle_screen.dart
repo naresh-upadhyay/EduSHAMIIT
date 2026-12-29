@@ -1,19 +1,20 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:google_fonts/google_fonts.dart';
 import 'package:edu_shamiit_core/edu_shamiit_core.dart';
 
-class ModuleToggleScreen extends StatefulWidget {
+class ModuleToggleScreen extends ConsumerStatefulWidget {
   final int initialTab;
   const ModuleToggleScreen({super.key, this.initialTab = 0});
 
   @override
-  State<ModuleToggleScreen> createState() => _ModuleToggleScreenState();
+  ConsumerState<ModuleToggleScreen> createState() => _ModuleToggleScreenState();
 }
 
-class _ModuleToggleScreenState extends State<ModuleToggleScreen> {
+class _ModuleToggleScreenState extends ConsumerState<ModuleToggleScreen> {
   static const List<String> _tabNames = [
     'All Modules',
     'Module Categories',
@@ -21,6 +22,37 @@ class _ModuleToggleScreenState extends State<ModuleToggleScreen> {
     'Module Requests',
   ];
   late String _activeTab;
+
+  bool _canViewModuleTab(UnifiedRbacAccessor rbac, int idx) {
+    if (rbac.isPlatformMode) {
+      const keys = [
+        'platform.modules.screen.main.tab.all_modules.view',
+        'platform.modules.screen.main.tab.module_categories.view',
+        'platform.modules.screen.main.tab.assign_modules.view',
+        'platform.modules.screen.main.tab.module_requests.view',
+      ];
+      return idx >= 0 && idx < keys.length && rbac.canViewTab(keys[idx]);
+    }
+    const adminKeys = [
+      'modules_mgmt.screen.main.tab.all_modules.view',
+      'modules_mgmt.screen.main.tab.categories.view',
+      'modules_mgmt.screen.main.tab.assign_modules.view',
+      'modules_mgmt.screen.main.tab.requests.view',
+    ];
+    return idx >= 0 && idx < adminKeys.length && rbac.canViewTab(adminKeys[idx]);
+  }
+
+  bool _canCreateModules(UnifiedRbacAccessor rbac) => rbac.isPlatformMode
+      ? rbac.canCreate('platform.modules.screen.main')
+      : rbac.canCreate('modules_mgmt.screen.main');
+
+  bool _canUpdateModules(UnifiedRbacAccessor rbac) => rbac.isPlatformMode
+      ? rbac.canUpdate('platform.modules.screen.main')
+      : rbac.canUpdate('modules_mgmt.screen.main');
+
+  bool _canDeleteModules(UnifiedRbacAccessor rbac) => rbac.isPlatformMode
+      ? rbac.canDelete('platform.modules.screen.main')
+      : rbac.canDelete('modules_mgmt.screen.main');
 
   void _switchTab(int index) {
     if (index >= 0 && index < _tabNames.length) {
@@ -1483,31 +1515,36 @@ class _ModuleToggleScreenState extends State<ModuleToggleScreen> {
             ),
           ],
         );
-        final actionBtn = ElevatedButton.icon(
-          onPressed: () {
-            if (_activeTab == 'Module Categories') {
-              _showCategoryFormDialog();
-            } else {
-              _showEditModuleDialog();
-            }
-          },
-          icon: const Icon(Icons.add, size: 16, color: Colors.white),
-          label: Text(
-            _activeTab == 'Module Categories'
-                ? 'Create New Category'
-                : 'Create New Module',
-            style:
-                GoogleFonts.dmSans(fontWeight: FontWeight.bold, fontSize: 12),
-          ),
-          style: ElevatedButton.styleFrom(
-            backgroundColor: Theme.of(context).colorScheme.primary,
-            foregroundColor: Colors.white,
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-            shape:
-                RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-            elevation: 0,
-          ),
-        );
+        final rbac = UnifiedRbacAccessor.watch(ref);
+        final canCreate = _canCreateModules(rbac);
+        final actionBtn = canCreate
+            ? ElevatedButton.icon(
+                onPressed: () {
+                  if (_activeTab == 'Module Categories') {
+                    _showCategoryFormDialog();
+                  } else {
+                    _showEditModuleDialog();
+                  }
+                },
+                icon: const Icon(Icons.add, size: 16, color: Colors.white),
+                label: Text(
+                  _activeTab == 'Module Categories'
+                      ? 'Create New Category'
+                      : 'Create New Module',
+                  style: GoogleFonts.dmSans(
+                      fontWeight: FontWeight.bold, fontSize: 12),
+                ),
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: Theme.of(context).colorScheme.primary,
+                  foregroundColor: Colors.white,
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+                  shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(8)),
+                  elevation: 0,
+                ),
+              )
+            : const SizedBox.shrink();
         if (isCompact) {
           return Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -1532,12 +1569,23 @@ class _ModuleToggleScreenState extends State<ModuleToggleScreen> {
 
   Widget _buildNavigationTabs(
       bool isDark, Color textPrimary, Color textSecondary, Color borderColor) {
+    final rbac = UnifiedRbacAccessor.watch(ref);
     final tabs = [
       {'name': 'All Modules', 'icon': Icons.dashboard_outlined},
       {'name': 'Module Categories', 'icon': Icons.category_outlined},
       {'name': 'Assign Modules', 'icon': Icons.domain_verification_outlined},
       {'name': 'Module Requests', 'icon': Icons.assignment_turned_in_outlined},
     ];
+    final allowedIndices = [
+      for (int i = 0; i < tabs.length; i++)
+        if (_canViewModuleTab(rbac, i)) i,
+    ];
+    final currentIdx = _tabNames.indexOf(_activeTab);
+    if (allowedIndices.isNotEmpty && !allowedIndices.contains(currentIdx)) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _switchTab(allowedIndices.first);
+      });
+    }
 
     return Container(
       height: 48,
@@ -1551,7 +1599,7 @@ class _ModuleToggleScreenState extends State<ModuleToggleScreen> {
         child: SingleChildScrollView(
           scrollDirection: Axis.horizontal,
           child: Row(
-            children: tabs.asMap().entries.map((entry) {
+            children: tabs.asMap().entries.where((e) => allowedIndices.contains(e.key)).map((entry) {
               final index = entry.key;
               final tab = entry.value;
               final tabName = tab['name'] as String;
@@ -2046,8 +2094,10 @@ class _ModuleToggleScreenState extends State<ModuleToggleScreen> {
                                     value: isEnabled,
                                     width: 44,
                                     height: 24,
-                                    onChanged: (val) =>
-                                        _saveModule(id, {'is_enabled': val}),
+                                    onChanged: _canUpdateModules(UnifiedRbacAccessor.read(ref))
+                                        ? (val) =>
+                                            _saveModule(id, {'is_enabled': val})
+                                        : null,
                                   ),
                                 ],
                               ),
@@ -2085,29 +2135,33 @@ class _ModuleToggleScreenState extends State<ModuleToggleScreen> {
                                       color: accentColor,
                                       onPressed: () => _selectModule(module),
                                     ),
-                                    const SizedBox(width: 6),
-                                    IconButton(
-                                      padding: EdgeInsets.zero,
-                                      visualDensity: VisualDensity.compact,
-                                      constraints: const BoxConstraints(
-                                          minWidth: 28, minHeight: 28),
-                                      icon: const Icon(Icons.edit_outlined,
-                                          size: 16),
-                                      color: const Color(0xFF10B981),
-                                      onPressed: () =>
-                                          _showEditModuleDialog(module),
-                                    ),
-                                    const SizedBox(width: 6),
-                                    IconButton(
-                                      padding: EdgeInsets.zero,
-                                      visualDensity: VisualDensity.compact,
-                                      constraints: const BoxConstraints(
-                                          minWidth: 28, minHeight: 28),
-                                      icon: const Icon(Icons.delete_outline,
-                                          size: 16),
-                                      color: const Color(0xFFEF4444),
-                                      onPressed: () => _deleteModule(id),
-                                    ),
+                                    if (_canUpdateModules(UnifiedRbacAccessor.read(ref))) ...[
+                                      const SizedBox(width: 6),
+                                      IconButton(
+                                        padding: EdgeInsets.zero,
+                                        visualDensity: VisualDensity.compact,
+                                        constraints: const BoxConstraints(
+                                            minWidth: 28, minHeight: 28),
+                                        icon: const Icon(Icons.edit_outlined,
+                                            size: 16),
+                                        color: const Color(0xFF10B981),
+                                        onPressed: () =>
+                                            _showEditModuleDialog(module),
+                                      ),
+                                    ],
+                                    if (_canDeleteModules(UnifiedRbacAccessor.read(ref))) ...[
+                                      const SizedBox(width: 6),
+                                      IconButton(
+                                        padding: EdgeInsets.zero,
+                                        visualDensity: VisualDensity.compact,
+                                        constraints: const BoxConstraints(
+                                            minWidth: 28, minHeight: 28),
+                                        icon: const Icon(Icons.delete_outline,
+                                            size: 16),
+                                        color: const Color(0xFFEF4444),
+                                        onPressed: () => _deleteModule(id),
+                                      ),
+                                    ],
                                   ],
                                 ),
                               ),
@@ -3033,29 +3087,33 @@ class _ModuleToggleScreenState extends State<ModuleToggleScreen> {
                                         });
                                       },
                                     ),
-                                    const SizedBox(width: 6),
-                                    IconButton(
-                                      padding: EdgeInsets.zero,
-                                      visualDensity: VisualDensity.compact,
-                                      constraints: const BoxConstraints(
-                                          minWidth: 28, minHeight: 28),
-                                      icon: const Icon(Icons.edit_outlined,
-                                          size: 16),
-                                      color: const Color(0xFF10B981),
-                                      onPressed: () =>
-                                          _showCategoryFormDialog(category: cat),
-                                    ),
-                                    const SizedBox(width: 6),
-                                    IconButton(
-                                      padding: EdgeInsets.zero,
-                                      visualDensity: VisualDensity.compact,
-                                      constraints: const BoxConstraints(
-                                          minWidth: 28, minHeight: 28),
-                                      icon: const Icon(Icons.delete_outline,
-                                          size: 16),
-                                      color: const Color(0xFFEF4444),
-                                      onPressed: () => _deleteCategory(cat),
-                                    ),
+                                    if (_canUpdateModules(UnifiedRbacAccessor.read(ref))) ...[
+                                      const SizedBox(width: 6),
+                                      IconButton(
+                                        padding: EdgeInsets.zero,
+                                        visualDensity: VisualDensity.compact,
+                                        constraints: const BoxConstraints(
+                                            minWidth: 28, minHeight: 28),
+                                        icon: const Icon(Icons.edit_outlined,
+                                            size: 16),
+                                        color: const Color(0xFF10B981),
+                                        onPressed: () =>
+                                            _showCategoryFormDialog(category: cat),
+                                      ),
+                                    ],
+                                    if (_canDeleteModules(UnifiedRbacAccessor.read(ref))) ...[
+                                      const SizedBox(width: 6),
+                                      IconButton(
+                                        padding: EdgeInsets.zero,
+                                        visualDensity: VisualDensity.compact,
+                                        constraints: const BoxConstraints(
+                                            minWidth: 28, minHeight: 28),
+                                        icon: const Icon(Icons.delete_outline,
+                                            size: 16),
+                                        color: const Color(0xFFEF4444),
+                                        onPressed: () => _deleteCategory(cat),
+                                      ),
+                                    ],
                                   ],
                                 ),
                               ),

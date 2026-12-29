@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../../services/api_service.dart';
 import '../../providers/auth_provider.dart';
+import '../../providers/permission_provider.dart';
 import '../../providers/role_provider.dart';
 import '../../utils/js_helper.dart';
 import 'package:edu_shamiit_core/utils/tab_url_sync.dart';
@@ -460,9 +461,47 @@ class _WorkManagementScreenState extends ConsumerState<WorkManagementScreen> {
     final authRole = ref.watch(authProvider).role;
     final isRestricted =
         authRole == UserRole.student || authRole == UserRole.parent;
-    final effectiveTabIndex = isRestricted
-        ? _activeTabIndex.clamp(0, 1)
-        : _activeTabIndex.clamp(0, 4);
+    final rbac = UnifiedRbacAccessor.watch(ref);
+    final canCreateWork = !isRestricted &&
+        (rbac.isPlatformMode
+            ? rbac.canCreate('platform.work.screen.main')
+            : rbac.canCreate('work_management.screen.main'));
+    const workTabKeys = [
+      'board',
+      'list',
+      'backlog',
+      'sprints',
+      'team',
+    ];
+    final List<int> allowedWorkIndices;
+    if (isRestricted) {
+      allowedWorkIndices = [0, 1];
+    } else if (rbac.isSystemRoot) {
+      allowedWorkIndices = [0, 1, 2, 3, 4];
+    } else {
+      allowedWorkIndices = [
+        for (int i = 0; i < workTabKeys.length; i++)
+          if (rbac.canViewTab(rbac.isPlatformMode
+              ? 'platform.work.screen.main.tab.${workTabKeys[i]}.view'
+              : 'work_management.screen.main.tab.${workTabKeys[i]}.view'))
+            i,
+      ];
+    }
+    final safeAllowed = allowedWorkIndices.isEmpty ? [0] : allowedWorkIndices;
+    if (!safeAllowed.contains(_activeTabIndex)) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && !safeAllowed.contains(_activeTabIndex)) {
+          final next = safeAllowed.first;
+          setState(() {
+            _activeTabIndex = next;
+            _loadedTabs.add(next);
+          });
+        }
+      });
+    }
+    final effectiveTabIndex = safeAllowed.contains(_activeTabIndex)
+        ? _activeTabIndex
+        : safeAllowed.first;
 
     return Scaffold(
       backgroundColor:
@@ -473,7 +512,7 @@ class _WorkManagementScreenState extends ConsumerState<WorkManagementScreen> {
             children: [
               // 1. Universal Top Header
               WorkHeaderBar(
-                canCreate: !isRestricted,
+                canCreate: canCreateWork,
                 titleOverride: isRestricted ? 'My Work Assignments' : null,
                 subtitleOverride: isRestricted
                     ? 'View and track homework, assignments, and tasks assigned to you.'
@@ -512,6 +551,7 @@ class _WorkManagementScreenState extends ConsumerState<WorkManagementScreen> {
                 tabs: isRestricted
                     ? const ['Board', 'List']
                     : WorkTabsBar.tabTitles,
+                allowedIndices: isRestricted ? null : safeAllowed,
                 onTabSelected: (idx) {
                   final clampedIdx =
                       isRestricted ? idx.clamp(0, 1) : idx.clamp(0, 4);

@@ -2,6 +2,7 @@ import 'package:edu_shamiit_core/widgets/dropdowns/dropdowns.dart';
 import 'package:edu_shamiit_core/widgets/bulk_data_transfer_dialog.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../../../providers/permission_provider.dart';
 import '../../../../providers/role_provider.dart';
 import '../../providers/staff_salary_provider.dart';
 import '../shared/notification_channel_selector.dart';
@@ -14,12 +15,46 @@ import 'dialogs/automated_payroll_dialog.dart';
 class StaffSalaryFilterBar extends ConsumerWidget {
   const StaffSalaryFilterBar({super.key});
 
+  static const List<String> _subTabPermissionKeys = [
+    'staff_payroll.screen.staff_salary.tab.all_staff.view',
+    'staff_payroll.screen.staff_salary.tab.paid.view',
+    'staff_payroll.screen.staff_salary.tab.pending.view',
+    'staff_payroll.screen.staff_salary.tab.on_hold.view',
+    'staff_payroll.screen.staff_salary.tab.salary_structures.view',
+    'staff_payroll.screen.staff_salary.tab.monthly_payslips.view',
+    'staff_payroll.screen.staff_salary.tab.salary_advances.view',
+  ];
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final state = ref.watch(staffSalaryProvider);
     final notifier = ref.read(staffSalaryProvider.notifier);
+    final perm = ref.watch(permissionProvider);
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final kpis = state.kpis;
+    final canCreate = perm.canCreate('staff_payroll.screen.staff_salary');
+    final canUpdate = perm.canUpdate('staff_payroll.screen.staff_salary');
+    final visibleTabIndices = <int>[
+      for (int i = 0; i < _subTabPermissionKeys.length; i++)
+        if (perm.canViewTab(_subTabPermissionKeys[i])) i,
+    ];
+    if (visibleTabIndices.isNotEmpty &&
+        !visibleTabIndices.contains(state.subTab)) {
+      final fallback = visibleTabIndices.first;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (fallback == 0) {
+          notifier.setSubTab(0, statusFilter: 'All Status');
+        } else if (fallback == 1) {
+          notifier.setSubTab(1, statusFilter: 'Paid');
+        } else if (fallback == 2) {
+          notifier.setSubTab(2, statusFilter: 'Pending');
+        } else if (fallback == 3) {
+          notifier.setSubTab(3, statusFilter: 'On Hold');
+        } else {
+          notifier.setSubTab(fallback);
+        }
+      });
+    }
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -29,91 +64,104 @@ class StaffSalaryFilterBar extends ConsumerWidget {
           scrollDirection: Axis.horizontal,
           child: Row(
             children: [
-              _buildSubTab(
-                context,
-                title: 'All Staff',
-                count: '${kpis.totalStaff}',
-                isSelected: state.subTab == 0,
-                onTap: () {
-                  notifier.setSubTab(0, statusFilter: 'All Status');
-                },
-                isDark: isDark,
-              ),
-              const SizedBox(width: 8),
-              _buildSubTab(
-                context,
-                title: 'Paid',
-                count: '${kpis.paidStaffCount}',
-                isSelected: state.subTab == 1,
-                badgeColor: const Color(0xFF16A34A),
-                onTap: () {
-                  notifier.setSubTab(1, statusFilter: 'Paid');
-                },
-                isDark: isDark,
-              ),
-              const SizedBox(width: 8),
-              _buildSubTab(
-                context,
-                title: 'Pending',
-                count: '${kpis.pendingStaffCount}',
-                isSelected: state.subTab == 2,
-                badgeColor: const Color(0xFFD97706),
-                onTap: () {
-                  notifier.setSubTab(2, statusFilter: 'Pending');
-                },
-                isDark: isDark,
-              ),
-              const SizedBox(width: 8),
-              _buildSubTab(
-                context,
-                title: 'On Hold',
-                count: '${kpis.onHoldStaffCount}',
-                isSelected: state.subTab == 3,
-                badgeColor: const Color(0xFFDC2626),
-                onTap: () {
-                  notifier.setSubTab(3, statusFilter: 'On Hold');
-                },
-                isDark: isDark,
-              ),
-              const SizedBox(width: 8),
-              _buildSubTab(
-                context,
-                title: 'Salary Structures',
-                count:
-                    '${state.structuresTotal > 0 ? state.structuresTotal : (state.salaryStructures.isNotEmpty ? state.salaryStructures.length : kpis.totalStaff)}',
-                isSelected: state.subTab == 4,
-                badgeColor: const Color(0xFF8B5CF6),
-                onTap: () {
-                  notifier.setSubTab(4);
-                },
-                isDark: isDark,
-              ),
-              const SizedBox(width: 8),
-              _buildSubTab(
-                context,
-                title: 'Monthly Payslips',
-                count:
-                    '${state.payslipsTotal > 0 ? state.payslipsTotal : (state.payslipsList.isNotEmpty ? state.payslipsList.length : kpis.paidStaffCount)}',
-                isSelected: state.subTab == 5,
-                badgeColor: Theme.of(context).colorScheme.primary,
-                onTap: () {
-                  notifier.setSubTab(5);
-                },
-                isDark: isDark,
-              ),
-              const SizedBox(width: 8),
-              _buildSubTab(
-                context,
-                title: 'Salary Advances',
-                count:
-                    '${state.advancesTotal > 0 ? state.advancesTotal : state.advancesList.length}',
-                isSelected: state.subTab == 6,
-                badgeColor: const Color(0xFF059669),
-                onTap: () {
-                  notifier.setSubTab(6);
-                },
-                isDark: isDark,
-              ),
+              if (visibleTabIndices.contains(0)) ...[
+                _buildSubTab(
+                  context,
+                  title: 'All Staff',
+                  count: '${kpis.totalStaff}',
+                  isSelected: state.subTab == 0,
+                  onTap: () {
+                    notifier.setSubTab(0, statusFilter: 'All Status');
+                  },
+                  isDark: isDark,
+                ),
+                const SizedBox(width: 8),
+              ],
+              if (visibleTabIndices.contains(1)) ...[
+                _buildSubTab(
+                  context,
+                  title: 'Paid',
+                  count: '${kpis.paidStaffCount}',
+                  isSelected: state.subTab == 1,
+                  badgeColor: const Color(0xFF16A34A),
+                  onTap: () {
+                    notifier.setSubTab(1, statusFilter: 'Paid');
+                  },
+                  isDark: isDark,
+                ),
+                const SizedBox(width: 8),
+              ],
+              if (visibleTabIndices.contains(2)) ...[
+                _buildSubTab(
+                  context,
+                  title: 'Pending',
+                  count: '${kpis.pendingStaffCount}',
+                  isSelected: state.subTab == 2,
+                  badgeColor: const Color(0xFFD97706),
+                  onTap: () {
+                    notifier.setSubTab(2, statusFilter: 'Pending');
+                  },
+                  isDark: isDark,
+                ),
+                const SizedBox(width: 8),
+              ],
+              if (visibleTabIndices.contains(3)) ...[
+                _buildSubTab(
+                  context,
+                  title: 'On Hold',
+                  count: '${kpis.onHoldStaffCount}',
+                  isSelected: state.subTab == 3,
+                  badgeColor: const Color(0xFFDC2626),
+                  onTap: () {
+                    notifier.setSubTab(3, statusFilter: 'On Hold');
+                  },
+                  isDark: isDark,
+                ),
+                const SizedBox(width: 8),
+              ],
+              if (visibleTabIndices.contains(4)) ...[
+                _buildSubTab(
+                  context,
+                  title: 'Salary Structures',
+                  count:
+                      '${state.structuresTotal > 0 ? state.structuresTotal : (state.salaryStructures.isNotEmpty ? state.salaryStructures.length : kpis.totalStaff)}',
+                  isSelected: state.subTab == 4,
+                  badgeColor: const Color(0xFF8B5CF6),
+                  onTap: () {
+                    notifier.setSubTab(4);
+                  },
+                  isDark: isDark,
+                ),
+                const SizedBox(width: 8),
+              ],
+              if (visibleTabIndices.contains(5)) ...[
+                _buildSubTab(
+                  context,
+                  title: 'Monthly Payslips',
+                  count:
+                      '${state.payslipsTotal > 0 ? state.payslipsTotal : (state.payslipsList.isNotEmpty ? state.payslipsList.length : kpis.paidStaffCount)}',
+                  isSelected: state.subTab == 5,
+                  badgeColor: Theme.of(context).colorScheme.primary,
+                  onTap: () {
+                    notifier.setSubTab(5);
+                  },
+                  isDark: isDark,
+                ),
+                const SizedBox(width: 8),
+              ],
+              if (visibleTabIndices.contains(6))
+                _buildSubTab(
+                  context,
+                  title: 'Salary Advances',
+                  count:
+                      '${state.advancesTotal > 0 ? state.advancesTotal : state.advancesList.length}',
+                  isSelected: state.subTab == 6,
+                  badgeColor: const Color(0xFF059669),
+                  onTap: () {
+                    notifier.setSubTab(6);
+                  },
+                  isDark: isDark,
+                ),
             ],
           ),
         ),
@@ -143,6 +191,7 @@ class StaffSalaryFilterBar extends ConsumerWidget {
                       color: Color(0xFF16A34A)),
                 ),
                 const Spacer(),
+                if (canUpdate) ...[
                 ElevatedButton.icon(
                   style: ElevatedButton.styleFrom(
                     backgroundColor: const Color(0xFF16A34A),
@@ -237,6 +286,7 @@ class StaffSalaryFilterBar extends ConsumerWidget {
                     }
                   },
                 ),
+                ],
                 const SizedBox(width: 8),
                 TextButton(
                   onPressed: () => notifier.toggleSelectAll(false),
@@ -276,10 +326,12 @@ class StaffSalaryFilterBar extends ConsumerWidget {
                         Expanded(
                             child:
                                 _buildStatusDropdown(state, notifier, isDark)),
-                        const SizedBox(width: 8),
-                        Expanded(
-                            child: _buildActionButton(
-                                context, ref, state, isDark)),
+                        if (canCreate) ...[
+                          const SizedBox(width: 8),
+                          Expanded(
+                              child: _buildActionButton(
+                                  context, ref, state, isDark)),
+                        ],
                         const SizedBox(width: 6),
                         _buildMoreMenu(context, ref, isDark),
                       ],
@@ -293,9 +345,10 @@ class StaffSalaryFilterBar extends ConsumerWidget {
                                   state, notifier, isDark)),
                           const SizedBox(width: 8),
                         ],
-                        Expanded(
-                            child: _buildActionButton(
-                                context, ref, state, isDark)),
+                        if (canCreate)
+                          Expanded(
+                              child: _buildActionButton(
+                                  context, ref, state, isDark)),
                         const SizedBox(width: 6),
                         _buildMoreMenu(context, ref, isDark),
                       ],
@@ -321,8 +374,10 @@ class StaffSalaryFilterBar extends ConsumerWidget {
                   const SizedBox(width: 10),
                   _buildStatusDropdown(state, notifier, isDark),
                 ],
-                const SizedBox(width: 10),
-                _buildActionButton(context, ref, state, isDark),
+                if (canCreate) ...[
+                  const SizedBox(width: 10),
+                  _buildActionButton(context, ref, state, isDark),
+                ],
                 const SizedBox(width: 6),
                 _buildMoreMenu(context, ref, isDark),
               ],
@@ -660,6 +715,9 @@ class StaffSalaryFilterBar extends ConsumerWidget {
   }
 
   Widget _buildMoreMenu(BuildContext context, WidgetRef ref, bool isDark) {
+    final perm = ref.watch(permissionProvider);
+    final canMutate = perm.canCreate('staff_payroll.screen.staff_salary') ||
+        perm.canUpdate('staff_payroll.screen.staff_salary');
     return PopupMenuButton<String>(
       icon: Icon(
         Icons.more_vert_rounded,
@@ -669,29 +727,31 @@ class StaffSalaryFilterBar extends ConsumerWidget {
       color: isDark ? const Color(0xFF1E293B) : Colors.white,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
       itemBuilder: (ctx) => [
-        const PopupMenuItem(
-          value: 'bulk_payroll',
-          child: Row(
-            children: [
-              Icon(Icons.hub_rounded, size: 18, color: Color(0xFF16A34A)),
-              SizedBox(width: 8),
-              Text('Bulk Disburse Month', style: TextStyle(fontSize: 13)),
-            ],
-          ),
-        ),
-        if (ref.watch(isBulkAdminProvider))
-          PopupMenuItem(
-            value: 'bulk_upload_export',
+        if (canMutate) ...[
+          const PopupMenuItem(
+            value: 'bulk_payroll',
             child: Row(
               children: [
-                Icon(Icons.cloud_upload_outlined,
-                    size: 18, color: Theme.of(context).colorScheme.primary),
-                const SizedBox(width: 8),
-                const Text('Bulk Upload / Templates (.xlsx/.csv)',
-                    style: TextStyle(fontSize: 13)),
+                Icon(Icons.hub_rounded, size: 18, color: Color(0xFF16A34A)),
+                SizedBox(width: 8),
+                Text('Bulk Disburse Month', style: TextStyle(fontSize: 13)),
               ],
             ),
           ),
+          if (ref.watch(isBulkAdminProvider))
+            PopupMenuItem(
+              value: 'bulk_upload_export',
+              child: Row(
+                children: [
+                  Icon(Icons.cloud_upload_outlined,
+                      size: 18, color: Theme.of(context).colorScheme.primary),
+                  const SizedBox(width: 8),
+                  const Text('Bulk Upload / Templates (.xlsx/.csv)',
+                      style: TextStyle(fontSize: 13)),
+                ],
+              ),
+            ),
+        ],
         PopupMenuItem(
           value: 'export_csv',
           child: Row(

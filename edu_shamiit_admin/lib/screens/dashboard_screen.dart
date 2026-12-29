@@ -289,8 +289,15 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
           historyPrefsKey: 'admin_global_search_recent_v1',
           pinnedPrefsKey: 'admin_global_search_pinned_v1',
           canAccessPermission: (routePerm) {
-            if (routePerm == null || !perm.isLoaded) return true;
-            return perm.canAccessRoute(routePerm);
+            if (routePerm == null || !perm.isLoaded || perm.isSystemRoot) {
+              return true;
+            }
+            if (routePerm.startsWith('/')) {
+              return perm.canAccessRoute(routePerm);
+            }
+            return perm.hasPermission(routePerm) ||
+                perm.canViewTab(routePerm) ||
+                perm.canViewScreen(routePerm);
           },
           liveSearch: canSearchLive ? queryAdminLiveSearch : null,
           searchHint:
@@ -794,7 +801,7 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
     '/admin/work': ['Board', 'List', 'Backlog', 'Sprints', 'Team'],
     '/admin/library': ['Books', 'Members', 'Issue / Return', 'Requests'],
     '/admin/hostel': ['Overview', 'Rooms & Allocation', 'Hostel Students', 'Staff Management', 'Fees & Billing', 'Leave & Outing', 'Complaints', 'Reports'],
-    '/admin/roles': ['Roles', 'Role Hierarchy', 'Assign Permissions', 'Drafted Permissions'],
+    '/admin/roles': ['Roles', 'Role Hierarchy', 'Assign Permissions', 'Drafted Permissions', 'User Overrides'],
     '/admin/attendance': ['Daily Attendance', 'Staff Attendance', 'Leave & Permissions', 'Students Leave', 'Corrections', 'Bulk Operations', 'Attendance Insights', 'Settings'],
     '/admin/live-classes': ['Join & Conduct', 'Recordings', 'White Board'],
     '/admin/exams': ['Scheduled Exams', 'Question Bank', 'Paper Builder'],
@@ -3266,7 +3273,7 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
         location.startsWith('/work') ||
         currentUrl.contains('/work');
     int activeTab =
-        int.tryParse(Uri.parse(currentUrl).queryParameters['tab'] ?? '0') ?? 0;
+        _resolveActiveTabIndex('/admin/work', location, currentUrl);
     if (location.startsWith('/admin/work/list') ||
         currentUrl.contains('/admin/work/list')) {
       activeTab = 1;
@@ -3339,7 +3346,7 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
         location.startsWith('/library') ||
         currentUrl.contains('/library');
     final activeTab =
-        int.tryParse(Uri.parse(currentUrl).queryParameters['tab'] ?? '0') ?? 0;
+        _resolveActiveTabIndex('/admin/library', location, currentUrl);
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -3393,20 +3400,8 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
         currentUrl.contains('/admin/hostel') ||
         location.startsWith('/hostel') ||
         currentUrl.contains('/hostel');
-    int activeTab = 0;
-    try {
-      final locUri = Uri.parse(location);
-      final locTab = locUri.queryParameters['tab'];
-      if (locTab != null) {
-        activeTab = int.tryParse(locTab) ?? 0;
-      } else if (kIsWeb) {
-        final webUri = Uri.parse(currentUrl);
-        final webTab = webUri.queryParameters['tab'];
-        if (webTab != null) {
-          activeTab = int.tryParse(webTab) ?? 0;
-        }
-      }
-    } catch (_) {}
+    int activeTab =
+        _resolveActiveTabIndex('/admin/hostel', location, currentUrl);
     if (location.endsWith('/rooms') || currentUrl.endsWith('/rooms')) {
       activeTab = 1;
     }
@@ -3467,10 +3462,11 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
   Widget _buildExpandableRolesTile(
       bool isDark, bool showLabels, String location, bool isDrawer) {
     final currentUrl = kIsWeb ? getAdminWindowHref(location) : location;
-    final isRolesRoute = location.startsWith('/admin/roles') ||
+    final routePath = Uri.tryParse(location)?.path ?? location.split('?').first;
+    final isRolesRoute = routePath.startsWith('/admin/roles') ||
         currentUrl.contains('/admin/roles');
     final activeTab =
-        int.tryParse(Uri.parse(currentUrl).queryParameters['tab'] ?? '0') ?? 0;
+        _resolveActiveTabIndex('/admin/roles', location, currentUrl);
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -3512,6 +3508,8 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
               isRolesRoute && activeTab == 2, isDark, isDrawer, 'roles'),
           _buildSubTile('Drafted Permissions', '/admin/roles', 3,
               isRolesRoute && activeTab == 3, isDark, isDrawer, 'roles'),
+          _buildSubTile('User Overrides', '/admin/roles', 4,
+              isRolesRoute && activeTab == 4, isDark, isDrawer, 'roles'),
         ],
       ],
     );
@@ -4168,11 +4166,8 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
       }
     }
     if (activeTab == -1) {
-      activeTab = int.tryParse(
-              Uri.tryParse(currentUrl)?.queryParameters['tab'] ??
-                  Uri.tryParse(location)?.queryParameters['tab'] ??
-                  '0') ??
-          0;
+      activeTab =
+          _resolveActiveTabIndex('/admin/campus', location, currentUrl);
     }
 
     return Column(
@@ -4228,11 +4223,8 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
         currentUrl.contains('/admin/inventory') ||
         location.startsWith('/inventory') ||
         currentUrl.contains('/inventory');
-    final activeTab = int.tryParse(
-            Uri.tryParse(currentUrl)?.queryParameters['tab'] ??
-                Uri.tryParse(location)?.queryParameters['tab'] ??
-                '0') ??
-        0;
+    final activeTab =
+        _resolveActiveTabIndex('/admin/inventory', location, currentUrl);
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -4311,7 +4303,7 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
         location.startsWith('/visitors') ||
         currentUrl.contains('/visitors');
     final activeTab =
-        int.tryParse(Uri.parse(currentUrl).queryParameters['tab'] ?? '0') ?? 0;
+        _resolveActiveTabIndex('/admin/visitors', location, currentUrl);
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -4366,7 +4358,7 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
         location.startsWith('/notices') ||
         currentUrl.contains('/notices');
     final activeTab =
-        int.tryParse(Uri.parse(currentUrl).queryParameters['tab'] ?? '0') ?? 0;
+        _resolveActiveTabIndex('/admin/announcements', location, currentUrl);
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -4492,7 +4484,7 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
     final isLiveChatRoute = location.startsWith('/admin/live-chat') ||
         currentUrl.contains('/admin/live-chat');
     final activeTab =
-        int.tryParse(Uri.parse(currentUrl).queryParameters['tab'] ?? '0') ?? 0;
+        _resolveActiveTabIndex('/admin/live-chat', location, currentUrl);
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -4561,7 +4553,7 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
     final isContactRoute = location.startsWith('/admin/contact-queries') ||
         currentUrl.contains('/admin/contact-queries');
     final activeTab =
-        int.tryParse(Uri.parse(currentUrl).queryParameters['tab'] ?? '0') ?? 0;
+        _resolveActiveTabIndex('/admin/contact-queries', location, currentUrl);
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -4889,6 +4881,10 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
   Widget _buildHrRouteSubTile(
       String label, String route, bool isSelected, bool isDark, bool isDrawer) {
     if (!_shouldShowSubTile('/admin/hr/overview', label)) {
+      return const SizedBox.shrink();
+    }
+    final perm = ref.watch(permissionProvider);
+    if (perm.isLoaded && !perm.canAccessRoute(route)) {
       return const SizedBox.shrink();
     }
     final primaryColor = Theme.of(context).primaryColor;

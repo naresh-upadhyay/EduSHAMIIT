@@ -1,19 +1,20 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:edu_shamiit_core/edu_shamiit_core.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 
-class PaymentConfigurationCenterWidget extends StatefulWidget {
+class PaymentConfigurationCenterWidget extends ConsumerStatefulWidget {
   final bool isDark;
   const PaymentConfigurationCenterWidget({super.key, required this.isDark});
 
   @override
-  State<PaymentConfigurationCenterWidget> createState() =>
+  ConsumerState<PaymentConfigurationCenterWidget> createState() =>
       _PaymentConfigurationCenterWidgetState();
 }
 
 class _PaymentConfigurationCenterWidgetState
-    extends State<PaymentConfigurationCenterWidget> {
+    extends ConsumerState<PaymentConfigurationCenterWidget> {
   int _activeSubTab = 0;
   bool _loading = true;
   String? _errorMessage;
@@ -184,19 +185,64 @@ class _PaymentConfigurationCenterWidgetState
   // =========================================================================
 
   final List<Map<String, dynamic>> _tabs = const [
-    {'label': 'General', 'icon': Icons.settings_suggest_rounded},
-    {'label': 'UPI Accounts', 'icon': Icons.qr_code_2_rounded},
-    {'label': 'Bank Accounts', 'icon': Icons.account_balance_rounded},
-    {'label': 'Direct Transfer', 'icon': Icons.swap_horiz_rounded},
-    {'label': 'Payment Bridge', 'icon': Icons.cell_tower_rounded},
-    {'label': 'QR & Behaviour', 'icon': Icons.timer_outlined},
-    {'label': 'Receipts & Alerts', 'icon': Icons.receipt_long_rounded},
-    {'label': 'Security & Roles', 'icon': Icons.shield_outlined},
+    {
+      'label': 'General',
+      'icon': Icons.settings_suggest_rounded,
+      'perm': 'system_config.screen.main.tab.pay_general.view',
+    },
+    {
+      'label': 'UPI Accounts',
+      'icon': Icons.qr_code_2_rounded,
+      'perm': 'system_config.screen.main.tab.pay_upi.view',
+    },
+    {
+      'label': 'Bank Accounts',
+      'icon': Icons.account_balance_rounded,
+      'perm': 'system_config.screen.main.tab.pay_bank.view',
+    },
+    {
+      'label': 'Direct Transfer',
+      'icon': Icons.swap_horiz_rounded,
+      'perm': 'system_config.screen.main.tab.pay_direct.view',
+    },
+    {
+      'label': 'Payment Bridge',
+      'icon': Icons.cell_tower_rounded,
+      'perm': 'system_config.screen.main.tab.pay_bridge.view',
+    },
+    {
+      'label': 'QR & Behaviour',
+      'icon': Icons.timer_outlined,
+      'perm': 'system_config.screen.main.tab.pay_qr.view',
+    },
+    {
+      'label': 'Receipts & Alerts',
+      'icon': Icons.receipt_long_rounded,
+      'perm': 'system_config.screen.main.tab.pay_receipts.view',
+    },
+    {
+      'label': 'Security & Roles',
+      'icon': Icons.shield_outlined,
+      'perm': 'system_config.screen.main.tab.pay_security.view',
+    },
   ];
 
   @override
   Widget build(BuildContext context) {
     final isDark = widget.isDark;
+    final perm = ref.watch(permissionProvider);
+    final visibleIndices = <int>[
+      for (int i = 0; i < _tabs.length; i++)
+        if (perm.canViewTab(_tabs[i]['perm'] as String)) i,
+    ];
+    if (visibleIndices.isNotEmpty && !visibleIndices.contains(_activeSubTab)) {
+      final fallback = visibleIndices.first;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && _activeSubTab != fallback) {
+          setState(() => _activeSubTab = fallback);
+        }
+      });
+    }
 
     if (_loading) {
       return Center(
@@ -261,7 +307,7 @@ class _PaymentConfigurationCenterWidgetState
           child: SingleChildScrollView(
             scrollDirection: Axis.horizontal,
             child: Row(
-              children: List.generate(_tabs.length, (idx) {
+              children: visibleIndices.map((idx) {
                 final isSelected = _activeSubTab == idx;
                 final t = _tabs[idx];
                 return Padding(
@@ -316,7 +362,7 @@ class _PaymentConfigurationCenterWidgetState
                     ),
                   ),
                 );
-              }),
+              }).toList(),
             ),
           ),
         ),

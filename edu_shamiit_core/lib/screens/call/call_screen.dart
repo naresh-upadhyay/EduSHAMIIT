@@ -54,6 +54,14 @@ class _CallScreenState extends State<CallScreen> with TickerProviderStateMixin {
     _callService.localRenderer = _localRenderer;
     _callService.remoteRenderer = _remoteRenderer;
 
+    if (_callService.localStream != null) {
+      _localRenderer.srcObject = _callService.localStream;
+    }
+    if (_callService.remoteStream != null) {
+      _remoteRenderer.srcObject = _callService.remoteStream;
+      _startDurationTimer();
+    }
+
     _callService.onLocalStream = (stream) {
       if (mounted) {
         setState(() => _localRenderer.srcObject = stream);

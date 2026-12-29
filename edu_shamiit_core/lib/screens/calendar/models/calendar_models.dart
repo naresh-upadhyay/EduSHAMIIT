@@ -320,9 +320,24 @@ class ScheduleModel {
     List<ScheduleParticipantModel> partList = [];
     if (json['participants'] is List) {
       partList = (json['participants'] as List)
-          .whereType<Map<String, dynamic>>()
-          .map((p) => ScheduleParticipantModel.fromJson(p))
+          .whereType<Map>()
+          .map((p) => ScheduleParticipantModel.fromJson(Map<String, dynamic>.from(p)))
           .toList();
+    }
+    if (json['rsvps'] is List) {
+      final existingUserIds = partList
+          .map((p) => p.userId?.trim().toLowerCase())
+          .whereType<String>()
+          .where((id) => id.isNotEmpty)
+          .toSet();
+      for (final raw in (json['rsvps'] as List).whereType<Map>()) {
+        final rMap = Map<String, dynamic>.from(raw);
+        final rUid = rMap['user_id']?.toString().trim().toLowerCase();
+        if (rUid != null && rUid.isNotEmpty && !existingUserIds.contains(rUid)) {
+          existingUserIds.add(rUid);
+          partList.add(ScheduleParticipantModel.fromJson(rMap));
+        }
+      }
     }
 
     List<ScheduleResourceBookingModel> resList = [];
@@ -579,6 +594,7 @@ class RecurrenceRuleModel {
 class ScheduleParticipantModel {
   final String id;
   final String? userId;
+  final String? masterUserId;
   final String? fullName;
   final String? role;
   final String? targetRole;
@@ -599,6 +615,7 @@ class ScheduleParticipantModel {
   ScheduleParticipantModel({
     required this.id,
     this.userId,
+    this.masterUserId,
     this.fullName,
     this.role,
     this.targetRole,
@@ -621,7 +638,8 @@ class ScheduleParticipantModel {
     return ScheduleParticipantModel(
       id: json['id']?.toString() ?? '',
       userId: json['user_id']?.toString(),
-      fullName: json['full_name']?.toString() ?? json['name']?.toString(),
+      masterUserId: json['master_user_id']?.toString(),
+      fullName: json['full_name']?.toString() ?? json['user_name']?.toString() ?? json['name']?.toString(),
       role: json['role']?.toString(),
       targetRole: json['target_role']?.toString(),
       targetClass: json['target_class']?.toString(),
@@ -635,7 +653,7 @@ class ScheduleParticipantModel {
       participantType: json['participant_type']?.toString() ?? 'individual',
       participationRole: json['participation_role']?.toString() ?? 'required',
       permission: json['permission']?.toString() ?? 'can_view',
-      rsvpStatus: json['rsvp_status']?.toString() ?? 'pending',
+      rsvpStatus: (json['rsvp_status'] ?? json['status'])?.toString() ?? 'pending',
       declineReason: json['decline_reason']?.toString(),
     );
   }

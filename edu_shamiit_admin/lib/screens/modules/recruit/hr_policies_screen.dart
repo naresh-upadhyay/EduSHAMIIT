@@ -4,7 +4,9 @@ import 'dart:async';
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
+import 'package:edu_shamiit_core/edu_shamiit_core.dart';
 import 'package:edu_shamiit_core/services/api_service.dart';
 import 'package:edu_shamiit_core/utils/date_formatter.dart';
 import 'package:edu_shamiit_core/theme/responsive_dialog_padding.dart';
@@ -24,7 +26,7 @@ import 'widgets/template_editor_dialog.dart';
 import 'widgets/reports_dialog.dart';
 
 import 'package:edu_shamiit_core/widgets/resizable_data_table.dart';
-class HRPoliciesScreen extends StatefulWidget {
+class HRPoliciesScreen extends ConsumerStatefulWidget {
   final String? initialPolicyId;
   final List<Map<String, dynamic>>? initialItemsForTesting;
   final Set<String>? initialSelectedIdsForTesting;
@@ -37,10 +39,10 @@ class HRPoliciesScreen extends StatefulWidget {
   });
 
   @override
-  State<HRPoliciesScreen> createState() => _HRPoliciesScreenState();
+  ConsumerState<HRPoliciesScreen> createState() => _HRPoliciesScreenState();
 }
 
-class _HRPoliciesScreenState extends State<HRPoliciesScreen> {
+class _HRPoliciesScreenState extends ConsumerState<HRPoliciesScreen> {
   final ApiService _api = ApiService();
   final GlobalKey<ScaffoldState> _scaffoldKey = GlobalKey<ScaffoldState>();
 
@@ -79,6 +81,21 @@ class _HRPoliciesScreenState extends State<HRPoliciesScreen> {
     'Expiring Soon',
     'My Acknowledgements',
   ];
+  static const List<String> _workspaceTabPermissionKeys = [
+    'hr_suite.screen.policies.tab.policies.view',
+    'hr_suite.screen.policies.tab.documents.view',
+    'hr_suite.screen.policies.tab.templates.view',
+    'hr_suite.screen.policies.tab.expiring_soon.view',
+    'hr_suite.screen.policies.tab.my_acknowledgements.view',
+  ];
+
+  List<int> _visibleWorkspaceTabIndices() {
+    final perm = ref.watch(permissionProvider);
+    return [
+      for (int i = 0; i < _workspaceTabPermissionKeys.length; i++)
+        if (perm.canViewTab(_workspaceTabPermissionKeys[i])) i,
+    ];
+  }
 
   // Document Type filters
   List<String> _documentTypeFilterOptions = [
@@ -889,74 +906,81 @@ class _HRPoliciesScreenState extends State<HRPoliciesScreen> {
             },
             isRefreshing: _isLoadingMetrics || _isLoadingTable,
             actions: [
-              OutlinedButton.icon(
-                onPressed: () {
-                  showDialog(
-                    context: context,
-                    builder: (_) => ManageCategoriesDialog(
-                      onCategoriesChanged: () {
-                        _fetchCategories();
-                        _fetchMetrics();
-                      },
+              PermissionGate(
+                permissionKey: 'hr_suite.screen.policies.update',
+                anyOf: const ['hr_suite.screen.policies.create'],
+                child: OutlinedButton.icon(
+                  onPressed: () {
+                    showDialog(
+                      context: context,
+                      builder: (_) => ManageCategoriesDialog(
+                        onCategoriesChanged: () {
+                          _fetchCategories();
+                          _fetchMetrics();
+                        },
+                      ),
+                    );
+                  },
+                  icon: Icon(Icons.grid_view_rounded,
+                      size: 16,
+                      color: isDark
+                          ? const Color(0xFF818CF8)
+                          : Theme.of(context).colorScheme.primary),
+                  label: Text(
+                    'Manage Categories',
+                    style: TextStyle(
+                      color: isDark
+                          ? const Color(0xFFE2E8F0)
+                          : const Color(0xFF334155),
+                      fontWeight: FontWeight.w500,
+                      fontFamily: 'Inter',
+                      fontSize: 13,
                     ),
-                  );
-                },
-                icon: Icon(Icons.grid_view_rounded,
-                    size: 16,
-                    color: isDark
-                        ? const Color(0xFF818CF8)
-                        : Theme.of(context).colorScheme.primary),
-                label: Text(
-                  'Manage Categories',
-                  style: TextStyle(
-                    color: isDark
-                        ? const Color(0xFFE2E8F0)
-                        : const Color(0xFF334155),
-                    fontWeight: FontWeight.w500,
-                    fontFamily: 'Inter',
-                    fontSize: 13,
+                  ),
+                  style: OutlinedButton.styleFrom(
+                    backgroundColor:
+                        isDark ? const Color(0xFF1E293B) : Colors.white,
+                    side: BorderSide(
+                        color: isDark
+                            ? const Color(0xFF334155)
+                            : const Color(0xFFCBD5E1)),
+                    padding: const EdgeInsets.symmetric(horizontal: 14),
+                    shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(8)),
                   ),
                 ),
-                style: OutlinedButton.styleFrom(
-                  backgroundColor:
-                      isDark ? const Color(0xFF1E293B) : Colors.white,
-                  side: BorderSide(
-                      color: isDark
-                          ? const Color(0xFF334155)
-                          : const Color(0xFFCBD5E1)),
-                  padding: const EdgeInsets.symmetric(horizontal: 14),
-                  shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(8)),
-                ),
               ),
-              ElevatedButton.icon(
-                onPressed: () {
-                  showDialog(
-                    context: context,
-                    builder: (_) => UploadDocumentDialog(
-                      onDocumentUploaded: () {
-                        _fetchTableData();
-                        _fetchMetrics();
-                      },
-                    ),
-                  );
-                },
-                icon: const Icon(Icons.add, size: 16, color: Colors.white),
-                label: const Text(
-                  'Upload Document',
-                  style: TextStyle(
-                      color: Colors.white,
-                      fontWeight: FontWeight.w600,
-                      fontFamily: 'Inter',
-                      fontSize: 13),
-                ),
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: Theme.of(context).colorScheme.primary,
-                  foregroundColor: Colors.white,
-                  elevation: 0,
-                  padding: const EdgeInsets.symmetric(horizontal: 16),
-                  shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(8)),
+              PermissionGate(
+                permissionKey: 'hr_suite.screen.policies.create',
+                child: ElevatedButton.icon(
+                  onPressed: () {
+                    showDialog(
+                      context: context,
+                      builder: (_) => UploadDocumentDialog(
+                        onDocumentUploaded: () {
+                          _fetchTableData();
+                          _fetchMetrics();
+                        },
+                      ),
+                    );
+                  },
+                  icon: const Icon(Icons.add, size: 16, color: Colors.white),
+                  label: const Text(
+                    'Upload Document',
+                    style: TextStyle(
+                        color: Colors.white,
+                        fontWeight: FontWeight.w600,
+                        fontFamily: 'Inter',
+                        fontSize: 13),
+                  ),
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: Theme.of(context).colorScheme.primary,
+                    foregroundColor: Colors.white,
+                    elevation: 0,
+                    padding: const EdgeInsets.symmetric(horizontal: 16),
+                    shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(8)),
+                  ),
                 ),
               ),
               PopupMenuButton<String>(
@@ -1014,53 +1038,61 @@ class _HRPoliciesScreenState extends State<HRPoliciesScreen> {
                     );
                   }
                 },
-                itemBuilder: (ctx) => [
-                  PopupMenuItem(
-                    value: 'create_policy',
-                    child: Row(
-                      children: [
-                        Icon(Icons.add_circle_outline,
-                            size: 18,
-                            color: Theme.of(context).colorScheme.primary),
-                        const SizedBox(width: 10),
-                        const Text('Create Policy'),
-                      ],
+                itemBuilder: (ctx) {
+                  final perm = ref.read(permissionProvider);
+                  final canCreate = perm.canCreate('hr_suite.screen.policies');
+                  final canUpdate = perm.canUpdate('hr_suite.screen.policies');
+                  return [
+                    if (canCreate)
+                      PopupMenuItem(
+                        value: 'create_policy',
+                        child: Row(
+                          children: [
+                            Icon(Icons.add_circle_outline,
+                                size: 18,
+                                color: Theme.of(context).colorScheme.primary),
+                            const SizedBox(width: 10),
+                            const Text('Create Policy'),
+                          ],
+                        ),
+                      ),
+                    if (canUpdate)
+                      const PopupMenuItem(
+                        value: 'request_signoff',
+                        child: Row(
+                          children: [
+                            Icon(Icons.how_to_reg_outlined,
+                                size: 18, color: Color(0xFF0284C7)),
+                            SizedBox(width: 10),
+                            Text('Request Sign-off'),
+                          ],
+                        ),
+                      ),
+                    if (canCreate || canUpdate)
+                      const PopupMenuItem(
+                        value: 'templates',
+                        child: Row(
+                          children: [
+                            Icon(Icons.description_outlined,
+                                size: 18, color: Color(0xFF10B981)),
+                            SizedBox(width: 10),
+                            Text('Letter Templates'),
+                          ],
+                        ),
+                      ),
+                    const PopupMenuItem(
+                      value: 'reports',
+                      child: Row(
+                        children: [
+                          Icon(Icons.analytics_outlined,
+                              size: 18, color: Color(0xFFF59E0B)),
+                          SizedBox(width: 10),
+                          Text('Compliance Reports'),
+                        ],
+                      ),
                     ),
-                  ),
-                  const PopupMenuItem(
-                    value: 'request_signoff',
-                    child: Row(
-                      children: [
-                        Icon(Icons.how_to_reg_outlined,
-                            size: 18, color: Color(0xFF0284C7)),
-                        SizedBox(width: 10),
-                        Text('Request Sign-off'),
-                      ],
-                    ),
-                  ),
-                  const PopupMenuItem(
-                    value: 'templates',
-                    child: Row(
-                      children: [
-                        Icon(Icons.description_outlined,
-                            size: 18, color: Color(0xFF10B981)),
-                        SizedBox(width: 10),
-                        Text('Letter Templates'),
-                      ],
-                    ),
-                  ),
-                  const PopupMenuItem(
-                    value: 'reports',
-                    child: Row(
-                      children: [
-                        Icon(Icons.analytics_outlined,
-                            size: 18, color: Color(0xFFF59E0B)),
-                        SizedBox(width: 10),
-                        Text('Compliance Reports'),
-                      ],
-                    ),
-                  ),
-                ],
+                  ];
+                },
               ),
             ],
           ),
@@ -1268,6 +1300,17 @@ class _HRPoliciesScreenState extends State<HRPoliciesScreen> {
       Icons.verified_user_outlined,
     ];
 
+    final visibleIndices = _visibleWorkspaceTabIndices();
+    if (visibleIndices.isNotEmpty &&
+        !visibleIndices.contains(_activeWorkspaceTab)) {
+      final fallback = visibleIndices.first;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && _activeWorkspaceTab != fallback) {
+          _switchWorkspaceTab(fallback);
+        }
+      });
+    }
+
     return SingleChildScrollView(
       scrollDirection: Axis.horizontal,
       child: Container(
@@ -1281,7 +1324,7 @@ class _HRPoliciesScreenState extends State<HRPoliciesScreen> {
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
-          children: List.generate(_workspaceTabs.length, (idx) {
+          children: visibleIndices.map((idx) {
             final isSelected = _activeWorkspaceTab == idx;
             final tabIcon =
                 idx < tabIcons.length ? tabIcons[idx] : Icons.folder_outlined;
@@ -1389,7 +1432,7 @@ class _HRPoliciesScreenState extends State<HRPoliciesScreen> {
                 ),
               ),
             );
-          }),
+          }).toList(),
         ),
       ),
     );
@@ -2032,34 +2075,40 @@ class _HRPoliciesScreenState extends State<HRPoliciesScreen> {
             ),
             const SizedBox(height: 16),
             if (_activeWorkspaceTab == 0)
-              ElevatedButton.icon(
-                onPressed: () {
-                  showDialog(
-                    context: context,
-                    builder: (_) =>
-                        CreatePolicyDialog(onPolicyCreated: _fetchTableData),
-                  );
-                },
-                icon: const Icon(Icons.add, size: 16, color: Colors.white),
-                label: const Text('Create Policy',
-                    style: TextStyle(color: Colors.white)),
-                style: ElevatedButton.styleFrom(
-                    backgroundColor: Theme.of(context).colorScheme.primary),
+              PermissionGate(
+                permissionKey: 'hr_suite.screen.policies.create',
+                child: ElevatedButton.icon(
+                  onPressed: () {
+                    showDialog(
+                      context: context,
+                      builder: (_) =>
+                          CreatePolicyDialog(onPolicyCreated: _fetchTableData),
+                    );
+                  },
+                  icon: const Icon(Icons.add, size: 16, color: Colors.white),
+                  label: const Text('Create Policy',
+                      style: TextStyle(color: Colors.white)),
+                  style: ElevatedButton.styleFrom(
+                      backgroundColor: Theme.of(context).colorScheme.primary),
+                ),
               )
             else if (_activeWorkspaceTab != 4)
-              ElevatedButton.icon(
-                onPressed: () {
-                  showDialog(
-                    context: context,
-                    builder: (_) => UploadDocumentDialog(
-                        onDocumentUploaded: _fetchTableData),
-                  );
-                },
-                icon: const Icon(Icons.upload, size: 16, color: Colors.white),
-                label: const Text('Upload Document',
-                    style: TextStyle(color: Colors.white)),
-                style: ElevatedButton.styleFrom(
-                    backgroundColor: Theme.of(context).colorScheme.primary),
+              PermissionGate(
+                permissionKey: 'hr_suite.screen.policies.create',
+                child: ElevatedButton.icon(
+                  onPressed: () {
+                    showDialog(
+                      context: context,
+                      builder: (_) => UploadDocumentDialog(
+                          onDocumentUploaded: _fetchTableData),
+                    );
+                  },
+                  icon: const Icon(Icons.upload, size: 16, color: Colors.white),
+                  label: const Text('Upload Document',
+                      style: TextStyle(color: Colors.white)),
+                  style: ElevatedButton.styleFrom(
+                      backgroundColor: Theme.of(context).colorScheme.primary),
+                ),
               ),
           ],
         ),
@@ -2098,30 +2147,34 @@ class _HRPoliciesScreenState extends State<HRPoliciesScreen> {
           ),
         );
 
+        final perm = ref.watch(permissionProvider);
+        final canUpdate = perm.canUpdate('hr_suite.screen.policies');
+        final canDelete = perm.canDelete('hr_suite.screen.policies');
         final actionButtons = Wrap(
           spacing: 8,
           runSpacing: 6,
           crossAxisAlignment: WrapCrossAlignment.center,
           children: [
             // Archive Selected
-            OutlinedButton.icon(
-              onPressed: () => _executeBulkAction('archive'),
-              icon: const Icon(Icons.archive_outlined,
-                  size: 15, color: Colors.amber),
-              label: const Text('Archive Selected',
-                  style: TextStyle(
-                      color: Colors.amber,
-                      fontSize: 12,
-                      fontWeight: FontWeight.w600)),
-              style: OutlinedButton.styleFrom(
-                side: BorderSide(color: Colors.amber.withValues(alpha: 0.5)),
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 10, vertical: 0),
-                visualDensity: VisualDensity.compact,
-                shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(6)),
+            if (canUpdate)
+              OutlinedButton.icon(
+                onPressed: () => _executeBulkAction('archive'),
+                icon: const Icon(Icons.archive_outlined,
+                    size: 15, color: Colors.amber),
+                label: const Text('Archive Selected',
+                    style: TextStyle(
+                        color: Colors.amber,
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600)),
+                style: OutlinedButton.styleFrom(
+                  side: BorderSide(color: Colors.amber.withValues(alpha: 0.5)),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 10, vertical: 0),
+                  visualDensity: VisualDensity.compact,
+                  shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(6)),
+                ),
               ),
-            ),
             // Download All (ZIP)
             ElevatedButton.icon(
               onPressed: () => _executeBulkAction('download'),
@@ -2142,52 +2195,54 @@ class _HRPoliciesScreenState extends State<HRPoliciesScreen> {
               ),
             ),
             // Change Category
-            OutlinedButton.icon(
-              onPressed: () => _executeBulkAction('change_category'),
-              icon: Icon(Icons.folder_open_rounded,
-                  size: 15,
-                  color: isDark
-                      ? const Color(0xFF94A3B8)
-                      : const Color(0xFF475569)),
-              label: Text('Change Category',
-                  style: TextStyle(
-                      color: isDark
-                          ? const Color(0xFFCBD5E1)
-                          : const Color(0xFF334155),
-                      fontSize: 12,
-                      fontWeight: FontWeight.w600)),
-              style: OutlinedButton.styleFrom(
-                side: BorderSide(
+            if (canUpdate)
+              OutlinedButton.icon(
+                onPressed: () => _executeBulkAction('change_category'),
+                icon: Icon(Icons.folder_open_rounded,
+                    size: 15,
                     color: isDark
-                        ? const Color(0xFF334155)
-                        : const Color(0xFFCBD5E1)),
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 10, vertical: 0),
-                visualDensity: VisualDensity.compact,
-                shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(6)),
+                        ? const Color(0xFF94A3B8)
+                        : const Color(0xFF475569)),
+                label: Text('Change Category',
+                    style: TextStyle(
+                        color: isDark
+                            ? const Color(0xFFCBD5E1)
+                            : const Color(0xFF334155),
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600)),
+                style: OutlinedButton.styleFrom(
+                  side: BorderSide(
+                      color: isDark
+                          ? const Color(0xFF334155)
+                          : const Color(0xFFCBD5E1)),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 10, vertical: 0),
+                  visualDensity: VisualDensity.compact,
+                  shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(6)),
+                ),
               ),
-            ),
             // Delete Selected
-            OutlinedButton.icon(
-              onPressed: () => _executeBulkAction('delete'),
-              icon: const Icon(Icons.delete_outline_rounded,
-                  size: 15, color: Color(0xFFEF4444)),
-              label: const Text('Delete',
-                  style: TextStyle(
-                      color: Color(0xFFEF4444),
-                      fontSize: 12,
-                      fontWeight: FontWeight.w600)),
-              style: OutlinedButton.styleFrom(
-                side: BorderSide(
-                    color: const Color(0xFFEF4444).withValues(alpha: 0.5)),
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 10, vertical: 0),
-                visualDensity: VisualDensity.compact,
-                shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(6)),
+            if (canDelete)
+              OutlinedButton.icon(
+                onPressed: () => _executeBulkAction('delete'),
+                icon: const Icon(Icons.delete_outline_rounded,
+                    size: 15, color: Color(0xFFEF4444)),
+                label: const Text('Delete',
+                    style: TextStyle(
+                        color: Color(0xFFEF4444),
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600)),
+                style: OutlinedButton.styleFrom(
+                  side: BorderSide(
+                      color: const Color(0xFFEF4444).withValues(alpha: 0.5)),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 10, vertical: 0),
+                  visualDensity: VisualDensity.compact,
+                  shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(6)),
+                ),
               ),
-            ),
             // Clear selection
             IconButton(
               onPressed: () => setState(() => _selectedItemIds.clear()),

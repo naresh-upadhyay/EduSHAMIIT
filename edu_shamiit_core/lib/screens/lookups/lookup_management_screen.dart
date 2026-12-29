@@ -1,4 +1,4 @@
-import 'package:edu_shamiit_core/widgets/dropdowns/dropdowns.dart';
+import 'package:edu_shamiit_core/edu_shamiit_core.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'providers/lookup_provider.dart';
@@ -295,21 +295,25 @@ class _LookupManagementScreenState extends ConsumerState<LookupManagementScreen>
               ),
               textAlign: TextAlign.center,
             ),
-            const SizedBox(height: 16),
-            ElevatedButton.icon(
-              onPressed: () {
-                showDialog(
-                  context: context,
-                  builder: (ctx) => const CreateEditLookupKeyDialog(),
-                );
-              },
-              icon: const Icon(Icons.add_rounded, size: 16),
-              label: const Text('Create Lookup Key'),
-              style: ElevatedButton.styleFrom(
-                backgroundColor: Theme.of(context).colorScheme.primary,
-                foregroundColor: Colors.white,
+            if ((UnifiedRbacAccessor.watch(ref).isPlatformMode
+                    ? UnifiedRbacAccessor.watch(ref).canCreate('platform.lookups.screen.main')
+                    : UnifiedRbacAccessor.watch(ref).canCreate('lookups.screen.main'))) ...[
+              const SizedBox(height: 16),
+              ElevatedButton.icon(
+                onPressed: () {
+                  showDialog(
+                    context: context,
+                    builder: (ctx) => const CreateEditLookupKeyDialog(),
+                  );
+                },
+                icon: const Icon(Icons.add_rounded, size: 16),
+                label: const Text('Create Lookup Key'),
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: Theme.of(context).colorScheme.primary,
+                  foregroundColor: Colors.white,
+                ),
               ),
-            ),
+            ],
           ],
         ),
       ),

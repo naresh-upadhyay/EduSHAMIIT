@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:edu_shamiit_core/providers/permission_provider.dart';
 import 'package:edu_shamiit_core/providers/role_provider.dart';
 import 'providers/book_provider.dart';
 import 'providers/member_provider.dart';
@@ -36,10 +37,10 @@ class _LibraryManagementScreenState extends ConsumerState<LibraryManagementScree
   StreamSubscription<TabSyncEvent>? _tabSyncSub;
 
   static const List<Map<String, dynamic>> _tabs = [
-    {'title': 'Books', 'tabIndex': 1, 'adminOnly': false},
-    {'title': 'Members', 'tabIndex': 2, 'adminOnly': true},
-    {'title': 'Issue / Return', 'tabIndex': 3, 'adminOnly': false},
-    {'title': 'Requests', 'tabIndex': 4, 'adminOnly': false},
+    {'title': 'Books', 'tabIndex': 1, 'adminOnly': false, 'perm': 'library_catalog.screen.main.tab.books.view'},
+    {'title': 'Members', 'tabIndex': 2, 'adminOnly': true, 'perm': 'library_catalog.screen.main.tab.members.view'},
+    {'title': 'Issue / Return', 'tabIndex': 3, 'adminOnly': false, 'perm': 'library_catalog.screen.main.tab.issue_return.view'},
+    {'title': 'Requests', 'tabIndex': 4, 'adminOnly': false, 'perm': 'library_catalog.screen.main.tab.requests.view'},
   ];
 
   String _resolveBasePath() {
@@ -306,10 +307,22 @@ class _LibraryManagementScreenState extends ConsumerState<LibraryManagementScree
     bool isDark,
     bool isDesktop,
   ) {
+    final perm = ref.watch(permissionProvider);
     final displayedTabs = _tabs.where((tab) {
       if (isNonAdminUser && tab['adminOnly'] == true) return false;
+      final permKey = tab['perm']?.toString();
+      if (permKey != null && perm.isLoaded && !perm.isSystemRoot && !isNonAdminUser) {
+        return perm.canViewTab(permKey);
+      }
       return true;
     }).toList();
+    if (displayedTabs.isNotEmpty &&
+        !displayedTabs.any((t) => t['tabIndex'] == bookState.activeTab)) {
+      final firstTab = displayedTabs.first['tabIndex'] as int;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _switchTab(notifier, firstTab);
+      });
+    }
 
     return Container(
       decoration: BoxDecoration(

@@ -101,7 +101,13 @@ async def _resolve_allowed_scope(
 async def get_platform_public_website_config(
     scope_type: Optional[str] = Query(None),
     scope_id: Optional[str] = Query(None),
-    actor: dict = Depends(require_platform_permission("platform.configuration.read")),
+    actor: dict = Depends(
+        require_platform_permission(
+            "platform.website.screen.main.view",
+            "platform.website.read",
+            "platform.configuration.read",
+        )
+    ),
 ):
     eff_scope, eff_id = await _resolve_allowed_scope(actor, scope_type, scope_id)
     data = await call_sp("fn_get_public_website_config", "%s, %s::UUID", (eff_scope, eff_id))
@@ -114,7 +120,13 @@ async def save_platform_public_website_config(
     request: Request,
     scope_type: Optional[str] = Query(None),
     scope_id: Optional[str] = Query(None),
-    actor: dict = Depends(require_platform_permission("platform.configuration.manage")),
+    actor: dict = Depends(
+        require_platform_permission(
+            "platform.website.screen.main.update",
+            "platform.website.manage",
+            "platform.configuration.manage",
+        )
+    ),
 ):
     req_scope = scope_type or payload.get("scope_type")
     req_sid = scope_id or payload.get("scope_id")
@@ -150,7 +162,13 @@ async def reset_platform_public_website_config(
     request: Request,
     scope_type: Optional[str] = Query(None),
     scope_id: Optional[str] = Query(None),
-    actor: dict = Depends(require_platform_permission("platform.configuration.manage")),
+    actor: dict = Depends(
+        require_platform_permission(
+            "platform.website.screen.main.update",
+            "platform.website.manage",
+            "platform.configuration.manage",
+        )
+    ),
 ):
     eff_scope, eff_id = await _resolve_allowed_scope(actor, scope_type, scope_id)
     if eff_scope == "global":
@@ -180,7 +198,14 @@ async def upload_platform_website_asset(
     asset_type: str = Query("logo"),
     scope_type: Optional[str] = Query(None),
     scope_id: Optional[str] = Query(None),
-    actor: dict = Depends(require_platform_permission("platform.configuration.manage")),
+    actor: dict = Depends(
+        require_platform_permission(
+            "platform.website.screen.main.update",
+            "platform.website.screen.main.create",
+            "platform.website.manage",
+            "platform.configuration.manage",
+        )
+    ),
 ):
     eff_scope, eff_id = await _resolve_allowed_scope(actor, scope_type, scope_id)
     fname = (file.filename or "asset.png").lower()

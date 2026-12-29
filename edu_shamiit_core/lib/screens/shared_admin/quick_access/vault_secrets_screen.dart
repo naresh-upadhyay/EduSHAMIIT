@@ -1,17 +1,29 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:intl/intl.dart';
 import 'package:edu_shamiit_core/edu_shamiit_core.dart';
 
-class VaultSecretsScreen extends StatefulWidget {
+class VaultSecretsScreen extends ConsumerStatefulWidget {
   const VaultSecretsScreen({super.key});
 
   @override
-  State<VaultSecretsScreen> createState() => _VaultSecretsScreenState();
+  ConsumerState<VaultSecretsScreen> createState() => _VaultSecretsScreenState();
 }
 
-class _VaultSecretsScreenState extends State<VaultSecretsScreen> {
+class _VaultSecretsScreenState extends ConsumerState<VaultSecretsScreen> {
+  bool _canCreateVault(UnifiedRbacAccessor rbac) => rbac.isPlatformMode
+      ? rbac.canCreate('platform.vault.screen.main')
+      : rbac.canCreate('vault_secrets.screen.main');
+
+  bool _canUpdateVault(UnifiedRbacAccessor rbac) => rbac.isPlatformMode
+      ? rbac.canUpdate('platform.vault.screen.main')
+      : rbac.canUpdate('vault_secrets.screen.main');
+
+  bool _canDeleteVault(UnifiedRbacAccessor rbac) => rbac.isPlatformMode
+      ? rbac.canDelete('platform.vault.screen.main')
+      : rbac.canDelete('vault_secrets.screen.main');
   List<dynamic> _secrets = [];
   List<dynamic> _aiProviders = [];
   bool _isLoading = true;
@@ -1511,22 +1523,23 @@ class _VaultSecretsScreenState extends State<VaultSecretsScreen> {
                 ),
               ),
               const SizedBox(width: 8),
-              ElevatedButton.icon(
-                onPressed: () => _showCreateOrEditDialog(),
-                icon: const Icon(Icons.add, size: 14, color: Colors.white),
-                label: Text('Create',
-                    style: GoogleFonts.dmSans(
-                        fontWeight: FontWeight.bold, fontSize: 12)),
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: accentColor,
-                  foregroundColor: Colors.white,
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-                  shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(8)),
-                  elevation: 0,
+              if (_canCreateVault(UnifiedRbacAccessor.watch(ref)))
+                ElevatedButton.icon(
+                  onPressed: () => _showCreateOrEditDialog(),
+                  icon: const Icon(Icons.add, size: 14, color: Colors.white),
+                  label: Text('Create',
+                      style: GoogleFonts.dmSans(
+                          fontWeight: FontWeight.bold, fontSize: 12)),
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: accentColor,
+                    foregroundColor: Colors.white,
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                    shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(8)),
+                    elevation: 0,
+                  ),
                 ),
-              ),
             ],
           ),
           const SizedBox(height: 8),
@@ -1567,21 +1580,22 @@ class _VaultSecretsScreenState extends State<VaultSecretsScreen> {
           ),
         ),
         const SizedBox(width: 16),
-        ElevatedButton.icon(
-          onPressed: () => _showCreateOrEditDialog(),
-          icon: const Icon(Icons.add, size: 16, color: Colors.white),
-          label: Text('Create Secret',
-              style: GoogleFonts.dmSans(fontWeight: FontWeight.bold)),
-          style: ElevatedButton.styleFrom(
-            backgroundColor: accentColor,
-            foregroundColor: Colors.white,
-            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(8),
+        if (_canCreateVault(UnifiedRbacAccessor.watch(ref)))
+          ElevatedButton.icon(
+            onPressed: () => _showCreateOrEditDialog(),
+            icon: const Icon(Icons.add, size: 16, color: Colors.white),
+            label: Text('Create Secret',
+                style: GoogleFonts.dmSans(fontWeight: FontWeight.bold)),
+            style: ElevatedButton.styleFrom(
+              backgroundColor: accentColor,
+              foregroundColor: Colors.white,
+              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(8),
+              ),
+              elevation: 0,
             ),
-            elevation: 0,
           ),
-        ),
       ],
     );
   }
@@ -2710,35 +2724,38 @@ class _VaultSecretsScreenState extends State<VaultSecretsScreen> {
             const SizedBox(height: 24),
 
             // Action Buttons
-            OutlinedButton.icon(
-              onPressed: () => _showCreateOrEditDialog(sec),
-              icon:
-                  Icon(Icons.rotate_left_rounded, size: 16, color: accentColor),
-              label: Text('Rotate Secret',
-                  style: GoogleFonts.dmSans(
-                      fontWeight: FontWeight.bold, color: accentColor)),
-              style: OutlinedButton.styleFrom(
-                padding: const EdgeInsets.symmetric(vertical: 16),
-                side: BorderSide(color: accentColor.withValues(alpha: 0.5)),
-                shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(8)),
+            if (_canUpdateVault(UnifiedRbacAccessor.watch(ref)))
+              OutlinedButton.icon(
+                onPressed: () => _showCreateOrEditDialog(sec),
+                icon:
+                    Icon(Icons.rotate_left_rounded, size: 16, color: accentColor),
+                label: Text('Rotate Secret',
+                    style: GoogleFonts.dmSans(
+                        fontWeight: FontWeight.bold, color: accentColor)),
+                style: OutlinedButton.styleFrom(
+                  padding: const EdgeInsets.symmetric(vertical: 16),
+                  side: BorderSide(color: accentColor.withValues(alpha: 0.5)),
+                  shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(8)),
+                ),
               ),
-            ),
-            const SizedBox(height: 12),
-            OutlinedButton.icon(
-              onPressed: () => _confirmDeleteDialog(id, name),
-              icon: const Icon(Icons.delete_outline,
-                  size: 16, color: Colors.redAccent),
-              label: Text('Delete Secret',
-                  style: GoogleFonts.dmSans(
-                      fontWeight: FontWeight.bold, color: Colors.redAccent)),
-              style: OutlinedButton.styleFrom(
-                padding: const EdgeInsets.symmetric(vertical: 16),
-                side: const BorderSide(color: Colors.redAccent),
-                shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(8)),
+            if (_canDeleteVault(UnifiedRbacAccessor.watch(ref))) ...[
+              const SizedBox(height: 12),
+              OutlinedButton.icon(
+                onPressed: () => _confirmDeleteDialog(id, name),
+                icon: const Icon(Icons.delete_outline,
+                    size: 16, color: Colors.redAccent),
+                label: Text('Delete Secret',
+                    style: GoogleFonts.dmSans(
+                        fontWeight: FontWeight.bold, color: Colors.redAccent)),
+                style: OutlinedButton.styleFrom(
+                  padding: const EdgeInsets.symmetric(vertical: 16),
+                  side: const BorderSide(color: Colors.redAccent),
+                  shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(8)),
+                ),
               ),
-            ),
+            ],
             const SizedBox(height: 24),
 
             // About Vault Secrets info card

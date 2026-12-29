@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:flutter_map_cancellable_tile_provider/flutter_map_cancellable_tile_provider.dart';
 import 'package:go_router/go_router.dart';
@@ -11,16 +12,16 @@ import 'package:qr_flutter/qr_flutter.dart';
 import 'package:edu_shamiit_core/edu_shamiit_core.dart';
 import 'package:edu_shamiit_core/utils/fullscreen_helper.dart';
 
-class VehicleLiveDashboardScreen extends StatefulWidget {
+class VehicleLiveDashboardScreen extends ConsumerStatefulWidget {
   const VehicleLiveDashboardScreen({super.key});
 
   @override
-  State<VehicleLiveDashboardScreen> createState() =>
+  ConsumerState<VehicleLiveDashboardScreen> createState() =>
       _VehicleLiveDashboardScreenState();
 }
 
 class _VehicleLiveDashboardScreenState
-    extends State<VehicleLiveDashboardScreen> {
+    extends ConsumerState<VehicleLiveDashboardScreen> {
   // ═══════════════════ State ═══════════════════
   Map<String, dynamic> _summary = {};
   List<dynamic> _vehicles = [];
@@ -1260,8 +1261,10 @@ class _VehicleLiveDashboardScreenState
     final sevColor =
         sev == 'critical' ? _red : (sev == 'warning' ? _orange : _blue);
     final routeObj = a['transport_routes'] ?? a['bus_routes'];
+    final canUpdate =
+        ref.watch(permissionProvider).canUpdate('bus_tracking.screen.live_dashboard');
     return InkWell(
-      onTap: () => _confirmResolveAlert(a),
+      onTap: canUpdate ? () => _confirmResolveAlert(a) : null,
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
         decoration: BoxDecoration(
@@ -1418,15 +1421,23 @@ class _VehicleLiveDashboardScreenState
 
   // ─────── QUICK ACTIONS ───────
   Widget _buildQuickActionsPanel() {
-    final actions = [
-      const _QA(Icons.directions_bus_rounded, 'Add Vehicle', _accent),
-      const _QA(Icons.person_add_alt_1_rounded, 'Add Driver', _accent),
-      const _QA(Icons.route_rounded, 'Add Route', _accent),
-      const _QA(Icons.location_on_rounded, 'Add Stop', _accent),
-      const _QA(Icons.notifications_rounded, 'Send Notification', _accent),
-      const _QA(Icons.add_road_rounded, 'Create Trip', _accent),
+    final perm = ref.watch(permissionProvider);
+    final actions = <_QA>[
+      if (perm.canCreate('bus_tracking.screen.vehicles'))
+        const _QA(Icons.directions_bus_rounded, 'Add Vehicle', _accent),
+      if (perm.canCreate('bus_tracking.screen.drivers'))
+        const _QA(Icons.person_add_alt_1_rounded, 'Add Driver', _accent),
+      if (perm.canCreate('bus_tracking.screen.routes')) ...[
+        const _QA(Icons.route_rounded, 'Add Route', _accent),
+        const _QA(Icons.location_on_rounded, 'Add Stop', _accent),
+      ],
+      if (perm.canCreate('bus_tracking.screen.live_dashboard') ||
+          perm.canUpdate('bus_tracking.screen.live_dashboard')) ...[
+        const _QA(Icons.notifications_rounded, 'Send Notification', _accent),
+        const _QA(Icons.add_road_rounded, 'Create Trip', _accent),
+        const _QA(Icons.emergency_rounded, 'Emergency Alert', _red),
+      ],
       const _QA(Icons.bar_chart_rounded, 'View Reports', _accent),
-      const _QA(Icons.emergency_rounded, 'Emergency Alert', _red),
     ];
     return _card(
       header: Text('Quick Actions',
@@ -2010,13 +2021,17 @@ class _VehicleLiveDashboardScreenState
                         subtitle: Text(a['message']?.toString() ?? '',
                             style: GoogleFonts.inter(
                                 fontSize: 11, color: _textSecondary)),
-                        trailing: TextButton(
-                          onPressed: () {
-                            Navigator.pop(ctx);
-                            _resolveAlert(a['id'].toString());
-                          },
-                          child: const Text('Resolve'),
-                        ),
+                        trailing: ref
+                                .read(permissionProvider)
+                                .canUpdate('bus_tracking.screen.live_dashboard')
+                            ? TextButton(
+                                onPressed: () {
+                                  Navigator.pop(ctx);
+                                  _resolveAlert(a['id'].toString());
+                                },
+                                child: const Text('Resolve'),
+                              )
+                            : null,
                       );
                     }).toList(),
                   ),

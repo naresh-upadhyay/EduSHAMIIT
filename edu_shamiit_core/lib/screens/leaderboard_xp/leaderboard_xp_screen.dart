@@ -193,6 +193,23 @@ class _LeaderboardXpScreenState extends ConsumerState<LeaderboardXpScreen> {
   Widget build(BuildContext context) {
     final state = ref.watch(leaderboardXpProvider);
     final notifier = ref.read(leaderboardXpProvider.notifier);
+    final perm = ref.watch(permissionProvider);
+    final visibleTabs = perm.isLoaded
+        ? <int>[
+            for (int i = 0; i < kXpTabPermissionKeys.length; i++)
+              if (perm.canViewTab(kXpTabPermissionKeys[i])) i,
+          ]
+        : [for (int i = 0; i < kXpTabPermissionKeys.length; i++) i];
+    final effectiveTab =
+        visibleTabs.isNotEmpty && !visibleTabs.contains(state.activeTab)
+            ? visibleTabs.first
+            : state.activeTab;
+    if (visibleTabs.isNotEmpty && !visibleTabs.contains(state.activeTab)) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        _onTabChanged(effectiveTab);
+      });
+    }
 
     final c = XpThemeColors.of(context);
     return Scaffold(
@@ -200,7 +217,7 @@ class _LeaderboardXpScreenState extends ConsumerState<LeaderboardXpScreen> {
       body: Column(
         children: [
           XpHeaderAndTabs(
-            activeTab: state.activeTab,
+            activeTab: effectiveTab,
             recipientSubTab: state.recipientSubTab,
             options: state.options,
             financialYear: state.financialYear,
@@ -266,15 +283,15 @@ class _LeaderboardXpScreenState extends ConsumerState<LeaderboardXpScreen> {
           Expanded(
             child: (state.isLoadingTab && !state.hasDataForActiveTab)
                 ? const Center(child: CircularProgressIndicator())
-                : _buildBody(state),
+                : _buildBody(effectiveTab),
           ),
         ],
       ),
     );
   }
 
-  Widget _buildBody(LeaderboardXpState state) {
-    switch (state.activeTab) {
+  Widget _buildBody(int activeTab) {
+    switch (activeTab) {
       case 0:
         return OverviewTab(canManage: _canManage, onChanged: _reloadCurrent);
       case 1:

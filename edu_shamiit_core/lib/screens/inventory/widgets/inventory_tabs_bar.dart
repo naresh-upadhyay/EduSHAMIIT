@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../../providers/permission_provider.dart';
 import '../providers/inventory_provider.dart';
 
 class InventoryTabsBar extends ConsumerWidget {
@@ -12,7 +13,8 @@ class InventoryTabsBar extends ConsumerWidget {
     final state = ref.watch(inventoryProvider);
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
-    final tabs = [
+    final perm = ref.watch(permissionProvider);
+    final allTabs = [
       const _TabItem(
         index: 0,
         label: 'Stock Overview',
@@ -34,6 +36,22 @@ class InventoryTabsBar extends ConsumerWidget {
         icon: Icons.shopping_bag_outlined,
       ),
     ];
+    const permKeys = [
+      'inventory.screen.main.tab.stock.view',
+      'inventory.screen.main.tab.transactions.view',
+      'inventory.screen.main.tab.purchase_orders.view',
+      'inventory.screen.main.tab.sales_orders.view',
+    ];
+    final tabs = [
+      for (final t in allTabs)
+        if (!perm.isLoaded || perm.isSystemRoot || perm.canViewTab(permKeys[t.index])) t,
+    ];
+    if (tabs.isNotEmpty && !tabs.any((t) => t.index == state.activeTab)) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        ref.read(inventoryProvider.notifier).setActiveTab(tabs.first.index);
+        onTabChanged?.call(tabs.first.index);
+      });
+    }
 
     return Container(
       decoration: BoxDecoration(

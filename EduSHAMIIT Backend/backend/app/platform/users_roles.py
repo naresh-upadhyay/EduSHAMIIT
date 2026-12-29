@@ -8,6 +8,7 @@ anti-escalation checks, and role change history.
 
 from __future__ import annotations
 
+import json
 import secrets
 from typing import List, Optional
 
@@ -91,7 +92,7 @@ async def list_platform_users(
 async def create_platform_user(
     body: PlatformUserCreateRequest,
     request: Request,
-    actor: dict = Depends(require_platform_permission("platform.users.manage")),
+    actor: dict = Depends(require_platform_permission("platform.users.screen.main.create", "platform.users.manage")),
 ):
     email = body.email.strip().lower()
     if not email or "@" not in email:
@@ -231,7 +232,7 @@ async def update_platform_user(
     user_id: str,
     body: PlatformUserUpdateRequest,
     request: Request,
-    actor: dict = Depends(require_platform_permission("platform.users.manage")),
+    actor: dict = Depends(require_platform_permission("platform.users.screen.main.update", "platform.users.manage")),
 ):
     await enforce_partner_owns_platform_user(actor, user_id)
     if not actor.get("is_root_platform_owner") or actor.get("partner_id"):
@@ -289,7 +290,7 @@ async def update_platform_user(
 async def delete_platform_user(
     user_id: str,
     request: Request,
-    actor: dict = Depends(require_platform_permission("platform.users.manage")),
+    actor: dict = Depends(require_platform_permission("platform.users.screen.main.delete", "platform.users.manage")),
 ):
     if str(user_id) == str(actor.get("id")):
         raise HTTPException(status_code=400, detail="Cannot delete your own platform account")
@@ -353,15 +354,23 @@ async def list_platform_roles(
 async def create_platform_role(
     body: PlatformRoleUpsertRequest,
     request: Request,
-    actor: dict = Depends(require_root_platform_owner),
+    actor: dict = Depends(require_platform_permission("platform.roles.screen.main.create", "platform.roles.manage")),
 ):
+    pid, is_root = actor_partner_scope(actor)
     res = await call_sp(
-        "fn_platform_upsert_role",
-        "%s::UUID, %s, %s, %s, %s::INT, %s::BOOLEAN, %s::UUID",
-        (None, body.code, body.display_name, body.description, body.hierarchy_level, body.is_active, actor["id"]),
+        "fn_platform_compat_roles_upsert",
+        "%s::UUID, %s::JSONB, %s::UUID, %s::UUID, %s::BOOLEAN",
+        (None, json.dumps({
+            "code": body.code,
+            "display_name": body.display_name,
+            "description": body.description,
+            "hierarchy_level": body.hierarchy_level,
+            "is_active": body.is_active,
+        }), actor["id"], pid, is_root),
     )
     if not isinstance(res, dict) or not res.get("success"):
-        raise HTTPException(status_code=400, detail=(res or {}).get("error", "Role creation failed"))
+        err_msg = (res or {}).get("error", "Role creation failed")
+        raise HTTPException(status_code=403 if "reserved global role" in str(err_msg).lower() else 400, detail=err_msg)
     await record_platform_audit(actor, "PLATFORM_ROLE_CREATED", "platform_roles", str(res.get("role_id")), request=request)
     return {"success": True, "data": res}
 
@@ -371,15 +380,23 @@ async def update_platform_role(
     role_id: str,
     body: PlatformRoleUpsertRequest,
     request: Request,
-    actor: dict = Depends(require_root_platform_owner),
+    actor: dict = Depends(require_platform_permission("platform.roles.screen.main.update", "platform.roles.manage")),
 ):
+    pid, is_root = actor_partner_scope(actor)
     res = await call_sp(
-        "fn_platform_upsert_role",
-        "%s::UUID, %s, %s, %s, %s::INT, %s::BOOLEAN, %s::UUID",
-        (role_id, body.code, body.display_name, body.description, body.hierarchy_level, body.is_active, actor["id"]),
+        "fn_platform_compat_roles_upsert",
+        "%s::UUID, %s::JSONB, %s::UUID, %s::UUID, %s::BOOLEAN",
+        (role_id, json.dumps({
+            "code": body.code,
+            "display_name": body.display_name,
+            "description": body.description,
+            "hierarchy_level": body.hierarchy_level,
+            "is_active": body.is_active,
+        }), actor["id"], pid, is_root),
     )
     if not isinstance(res, dict) or not res.get("success"):
-        raise HTTPException(status_code=400, detail=(res or {}).get("error", "Role update failed"))
+        err_msg = (res or {}).get("error", "Role update failed")
+        raise HTTPException(status_code=403 if "only edit custom roles" in str(err_msg).lower() else 400, detail=err_msg)
     await record_platform_audit(actor, "PLATFORM_ROLE_UPDATED", "platform_roles", role_id, request=request)
     return {"success": True, "data": res}
 
@@ -388,35 +405,18 @@ async def update_platform_role(
 async def delete_platform_role(
     role_id: str,
     request: Request,
-    actor: dict = Depends(require_root_platform_owner),
+    actor: dict = Depends(require_platform_permission("platform.roles.screen.main.delete", "platform.roles.manage")),
 ):
-    roles = await exec_sql(
-        "SELECT id::text, code, display_name, is_system_owner, is_system_role FROM public.platform_roles WHERE id = %s::UUID LIMIT 1;",
-        (role_id,),
+    pid, is_root = actor_partner_scope(actor)
+    res = await call_sp(
+        "fn_platform_compat_roles_delete",
+        "%s::UUID, %s::UUID, %s::UUID, %s::BOOLEAN",
+        (role_id, actor["id"], pid, is_root),
     )
-    if not roles:
-        raise HTTPException(status_code=404, detail="Platform role not found")
-    role = roles[0]
-    if role.get("is_system_owner") or role.get("is_system_role"):
-        raise HTTPException(status_code=403, detail="Cannot delete a protected system role")
-
-    assigned = await exec_sql(
-        "SELECT COUNT(*) AS cnt FROM public.platform_user_roles WHERE role_id = %s::UUID AND is_active = TRUE;",
-        (role_id,),
-    )
-    if int(((assigned[0] if assigned else {}) or {}).get("cnt") or 0) > 0:
-        raise HTTPException(status_code=409, detail="Reassign active staff members before deleting this role")
-
-    await record_platform_audit(
-        actor,
-        "PLATFORM_ROLE_DELETED",
-        "platform_roles",
-        role_id,
-        request=request,
-        metadata={"code": role.get("code"), "display_name": role.get("display_name")},
-    )
-    await exec_sql("DELETE FROM public.platform_user_roles WHERE role_id = %s::UUID;", (role_id,), fetch=False)
-    await exec_sql("DELETE FROM public.platform_roles WHERE id = %s::UUID;", (role_id,), fetch=False)
+    if not isinstance(res, dict) or not res.get("success"):
+        err_msg = (res or {}).get("error", "Cannot delete role")
+        raise HTTPException(status_code=403 if "access denied" in str(err_msg).lower() or "built-in" in str(err_msg).lower() else 400, detail=err_msg)
+    await record_platform_audit(actor, "PLATFORM_ROLE_DELETED", "platform_roles", role_id, request=request)
     return {"success": True, "message": "Platform role deleted", "data": {"id": role_id}}
 
 
@@ -425,8 +425,15 @@ async def save_platform_role_matrix(
     role_id: str,
     body: PlatformRoleMatrixSaveRequest,
     request: Request,
-    actor: dict = Depends(require_root_platform_owner),
+    actor: dict = Depends(require_platform_permission("platform.roles.screen.main.update", "platform.roles.feature.publish", "platform.roles.manage")),
 ):
+    pid, is_root = actor_partner_scope(actor)
+    cur = await call_sp("fn_platform_rbac_get_role_matrix", "%s::UUID", (role_id,))
+    r_meta = (cur or {}).get("role") or {}
+    if not r_meta:
+        raise HTTPException(status_code=404, detail="Platform role not found")
+    if not is_root and (not r_meta.get("partner_id") or str(r_meta.get("partner_id")).lower() != str(pid or "").lower()):
+        raise HTTPException(status_code=403, detail="Partner admins can only edit custom roles owned by their partner organization")
     res = await call_sp(
         "fn_platform_save_role_matrix",
         "%s::UUID, %s::TEXT[], %s::UUID, %s",

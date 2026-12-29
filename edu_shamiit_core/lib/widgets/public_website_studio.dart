@@ -1,15 +1,17 @@
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import 'package:edu_shamiit_core/providers/permission_provider.dart';
 import 'package:edu_shamiit_core/providers/public_website_config.dart';
 import 'package:edu_shamiit_core/services/api_service.dart';
 import 'package:edu_shamiit_core/widgets/dropdowns/dropdowns.dart';
 
 /// Rich, DB-backed studio for customizing Global, Partner, or Institute public websites.
 /// Works seamlessly inside both Partner/Platform (`platformMode: true`) and Admin (`platformMode: false`).
-class PublicWebsiteStudioWidget extends StatefulWidget {
+class PublicWebsiteStudioWidget extends ConsumerStatefulWidget {
   final bool platformMode;
   final String? initialScopeType;
   final String? initialScopeId;
@@ -28,12 +30,24 @@ class PublicWebsiteStudioWidget extends StatefulWidget {
   });
 
   @override
-  State<PublicWebsiteStudioWidget> createState() =>
+  ConsumerState<PublicWebsiteStudioWidget> createState() =>
       _PublicWebsiteStudioWidgetState();
 }
 
-class _PublicWebsiteStudioWidgetState extends State<PublicWebsiteStudioWidget>
+class _PublicWebsiteStudioWidgetState
+    extends ConsumerState<PublicWebsiteStudioWidget>
     with SingleTickerProviderStateMixin {
+  bool _canCreateSite(UnifiedRbacAccessor rbac) => rbac.isPlatformMode
+      ? rbac.canCreate('platform.website.screen.main')
+      : rbac.canCreate('website_cms.screen.main');
+
+  bool _canUpdateSite(UnifiedRbacAccessor rbac) => rbac.isPlatformMode
+      ? rbac.canUpdate('platform.website.screen.main')
+      : rbac.canUpdate('website_cms.screen.main');
+
+  bool _canDeleteSite(UnifiedRbacAccessor rbac) => rbac.isPlatformMode
+      ? rbac.canDelete('platform.website.screen.main')
+      : rbac.canDelete('website_cms.screen.main');
   final _api = ApiService();
   late final TabController _tabCtrl;
 
@@ -968,30 +982,32 @@ class _PublicWebsiteStudioWidgetState extends State<PublicWebsiteStudioWidget>
                     icon: const Icon(Icons.open_in_new, size: 16),
                     label: const Text('Preview Public Site'),
                   ),
-                  if (_scopeType != 'global')
+                  if (_scopeType != 'global' &&
+                      _canUpdateSite(UnifiedRbacAccessor.watch(ref)))
                     OutlinedButton.icon(
                       onPressed: _saving ? null : _resetToDefaults,
                       icon: const Icon(Icons.restore_rounded, size: 16),
                       label: const Text('Reset Default'),
                     ),
-                  ElevatedButton.icon(
-                    onPressed: (_saving || _uploading) ? null : _saveConfig,
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: accent,
-                      foregroundColor: Colors.white,
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 18, vertical: 12),
+                  if (_canUpdateSite(UnifiedRbacAccessor.watch(ref)))
+                    ElevatedButton.icon(
+                      onPressed: (_saving || _uploading) ? null : _saveConfig,
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: accent,
+                        foregroundColor: Colors.white,
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 18, vertical: 12),
+                      ),
+                      icon: _saving
+                          ? const SizedBox(
+                              width: 16,
+                              height: 16,
+                              child: CircularProgressIndicator(
+                                  strokeWidth: 2, color: Colors.white),
+                            )
+                          : const Icon(Icons.save_rounded, size: 18),
+                      label: Text(_saving ? 'Saving...' : 'Save & Publish'),
                     ),
-                    icon: _saving
-                        ? const SizedBox(
-                            width: 16,
-                            height: 16,
-                            child: CircularProgressIndicator(
-                                strokeWidth: 2, color: Colors.white),
-                          )
-                        : const Icon(Icons.save_rounded, size: 18),
-                    label: Text(_saving ? 'Saving...' : 'Save & Publish'),
-                  ),
                 ],
               ),
             ],
@@ -1133,18 +1149,20 @@ class _PublicWebsiteStudioWidgetState extends State<PublicWebsiteStudioWidget>
               ),
             ),
           ),
-          const SizedBox(width: 8),
-          ElevatedButton.icon(
-            onPressed: _uploading ? null : () => _uploadAsset(assetType, ctrl),
-            style: ElevatedButton.styleFrom(
-              backgroundColor: accent.withValues(alpha: 0.12),
-              foregroundColor: accent,
-              elevation: 0,
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
+          if (_canUpdateSite(UnifiedRbacAccessor.watch(ref))) ...[
+            const SizedBox(width: 8),
+            ElevatedButton.icon(
+              onPressed: _uploading ? null : () => _uploadAsset(assetType, ctrl),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: accent.withValues(alpha: 0.12),
+                foregroundColor: accent,
+                elevation: 0,
+                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
+              ),
+              icon: const Icon(Icons.upload_rounded, size: 18),
+              label: const Text('Upload'),
             ),
-            icon: const Icon(Icons.upload_rounded, size: 18),
-            label: const Text('Upload'),
-          ),
+          ],
         ],
       ),
     );
@@ -1815,11 +1833,13 @@ class _PublicWebsiteStudioWidgetState extends State<PublicWebsiteStudioWidget>
               Text('$title (${items.length})',
                   style: GoogleFonts.outfit(
                       fontSize: 13, fontWeight: FontWeight.bold)),
-              TextButton.icon(
-                onPressed: () => onAddOrEdit(null, null),
-                icon: Icon(Icons.add_circle_outline, size: 16, color: accent),
-                label: Text('Add Item', style: TextStyle(color: accent)),
-              ),
+              if (_canCreateSite(UnifiedRbacAccessor.read(ref)) ||
+                  _canUpdateSite(UnifiedRbacAccessor.read(ref)))
+                TextButton.icon(
+                  onPressed: () => onAddOrEdit(null, null),
+                  icon: Icon(Icons.add_circle_outline, size: 16, color: accent),
+                  label: Text('Add Item', style: TextStyle(color: accent)),
+                ),
             ],
           ),
           if (items.isEmpty)
@@ -1832,6 +1852,7 @@ class _PublicWebsiteStudioWidgetState extends State<PublicWebsiteStudioWidget>
             ...items.asMap().entries.map((entry) {
               final idx = entry.key;
               final m = entry.value;
+              final rbac = UnifiedRbacAccessor.read(ref);
               return ListTile(
                 dense: true,
                 contentPadding: EdgeInsets.zero,
@@ -1842,15 +1863,17 @@ class _PublicWebsiteStudioWidgetState extends State<PublicWebsiteStudioWidget>
                 trailing: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    IconButton(
-                      icon: const Icon(Icons.edit_outlined, size: 18),
-                      onPressed: () => onAddOrEdit(m, idx),
-                    ),
-                    IconButton(
-                      icon: const Icon(Icons.delete_outline,
-                          size: 18, color: Color(0xFFEF4444)),
-                      onPressed: () => onDelete(idx),
-                    ),
+                    if (_canUpdateSite(rbac))
+                      IconButton(
+                        icon: const Icon(Icons.edit_outlined, size: 18),
+                        onPressed: () => onAddOrEdit(m, idx),
+                      ),
+                    if (_canDeleteSite(rbac))
+                      IconButton(
+                        icon: const Icon(Icons.delete_outline,
+                            size: 18, color: Color(0xFFEF4444)),
+                        onPressed: () => onDelete(idx),
+                      ),
                   ],
                 ),
               );

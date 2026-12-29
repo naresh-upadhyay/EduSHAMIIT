@@ -545,8 +545,11 @@ class CalendarRightPanelWidget extends ConsumerWidget {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
     final primaryColor = theme.primaryColor;
-    final currentUser = ApiService.isPlatformMode ? ApiService.platformUser : ref.watch(authProvider).userData;
-    final currentUserId = currentUser?['id']?.toString();
+    final currentUser = ApiService.isPlatformMode
+        ? (ApiService.platformUser ?? ref.watch(authProvider).userData)
+        : ref.watch(authProvider).userData;
+    final currentUserId = currentUser?['id']?.toString().trim().toLowerCase();
+    final currentUserEmail = currentUser?['email']?.toString().trim().toLowerCase();
 
     final now = DateFormatter.wallNowInConfig();
     // Filter REAL assigned items from active visible dataset that are IN THE FUTURE from current time
@@ -556,11 +559,26 @@ class CalendarRightPanelWidget extends ConsumerWidget {
       final isFutureOrCurrent =
           s.endTime.isAfter(now) || s.startTime.isAfter(now);
       bool isAssigned = false;
-      if (currentUserId != null && currentUserId.isNotEmpty) {
-        final isParticipant =
-            s.participants.any((p) => p.userId == currentUserId);
-        final isOrganizer =
-            s.organizerId == currentUserId || s.createdBy == currentUserId;
+      if ((currentUserId != null && currentUserId.isNotEmpty) ||
+          (currentUserEmail != null && currentUserEmail.isNotEmpty)) {
+        final isParticipant = s.participants.any((p) {
+          final pUid = p.userId?.toString().trim().toLowerCase();
+          final pMasterUid = p.masterUserId?.toString().trim().toLowerCase();
+          final pEmail = p.email?.toString().trim().toLowerCase();
+          if (currentUserId != null && currentUserId.isNotEmpty) {
+            if (pUid == currentUserId || (pMasterUid != null && pMasterUid == currentUserId)) {
+              return true;
+            }
+          }
+          if (currentUserEmail != null && currentUserEmail.isNotEmpty && pEmail == currentUserEmail) {
+            return true;
+          }
+          return false;
+        });
+        final isOrganizer = (currentUserId != null &&
+            currentUserId.isNotEmpty &&
+            (s.organizerId?.toString().trim().toLowerCase() == currentUserId ||
+                s.createdBy?.toString().trim().toLowerCase() == currentUserId));
         isAssigned = isParticipant || isOrganizer;
       } else {
         isAssigned = s.participants.isNotEmpty;

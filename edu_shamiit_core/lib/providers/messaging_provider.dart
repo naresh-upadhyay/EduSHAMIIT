@@ -36,6 +36,7 @@ int _parseInt(dynamic value, {int defaultValue = 0}) {
 class MessageItem {
   final String id;
   final String senderId;
+  final bool? isMe;
   final String? senderName;
   final String? senderAvatar;
   final String? senderRole;
@@ -56,6 +57,7 @@ class MessageItem {
   MessageItem({
     required this.id,
     required this.senderId,
+    this.isMe,
     this.senderName,
     this.senderAvatar,
     this.senderRole,
@@ -75,22 +77,25 @@ class MessageItem {
   });
 
   factory MessageItem.fromJson(Map<String, dynamic> json) {
-    final profile = json['profiles'] as Map<String, dynamic>? ?? {};
+    final profile = json['profiles'] is Map
+        ? Map<String, dynamic>.from(json['profiles'] as Map)
+        : const <String, dynamic>{};
     return MessageItem(
-      id: json['id'] as String? ?? '',
-      senderId: json['sender_id'] as String? ?? '',
-      senderName: profile['full_name'] as String?,
-      senderAvatar: profile['avatar_url'] as String?,
-      senderRole: profile['role'] as String?,
-      senderPhone: profile['phone'] as String?,
-      senderEmail: profile['email'] as String?,
-      content: json['content'] as String? ?? '',
-      attachmentUrl: json['attachment_url'] as String?,
-      fileName: json['file_name'] as String?,
+      id: json['id']?.toString() ?? '',
+      senderId: json['sender_id']?.toString() ?? '',
+      isMe: json['is_me'] is bool ? json['is_me'] as bool : null,
+      senderName: (profile['full_name'] ?? json['sender_name'])?.toString(),
+      senderAvatar: (profile['avatar_url'] ?? json['sender_avatar'])?.toString(),
+      senderRole: (profile['role'] ?? json['sender_role'])?.toString(),
+      senderPhone: profile['phone']?.toString(),
+      senderEmail: (profile['email'] ?? json['sender_email'])?.toString(),
+      content: json['content']?.toString() ?? '',
+      attachmentUrl: json['attachment_url']?.toString(),
+      fileName: json['file_name']?.toString(),
       fileSize: (json['file_size'] as num?)?.toInt(),
-      messageType: json['message_type'] as String? ?? (json['attachment_url'] != null ? 'file' : 'text'),
-      replyToId: json['reply_to_id'] as String?,
-      reactions: (json['reactions'] as Map<String, dynamic>?) ?? const {},
+      messageType: json['message_type']?.toString() ?? (json['attachment_url'] != null ? 'file' : 'text'),
+      replyToId: json['reply_to_id']?.toString(),
+      reactions: json['reactions'] is Map ? Map<String, dynamic>.from(json['reactions'] as Map) : const {},
       isPinned: _parseBool(json['is_pinned']),
       createdAt: _parseDateTime(json['created_at']),
       isRead: _parseBool(json['is_read']),
@@ -101,6 +106,7 @@ class MessageItem {
 
 class ChatConversation {
   final String id;
+  final String? peerId;
   final String name;
   final String? avatarUrl;
   final String type; // 'direct' or 'group'
@@ -120,6 +126,7 @@ class ChatConversation {
 
   ChatConversation({
     required this.id,
+    this.peerId,
     required this.name,
     this.avatarUrl,
     required this.type,
@@ -180,8 +187,9 @@ class ChatConversation {
 
   factory ChatConversation.fromJson(Map<String, dynamic> json) {
     return ChatConversation(
-      id: json['id'] as String? ?? '',
-      name: json['name'] as String? ?? 'Unknown',
+      id: json['id']?.toString() ?? '',
+      peerId: json['peer_id']?.toString(),
+      name: json['name']?.toString() ?? 'Unknown',
       avatarUrl: json['avatar_url'] as String?,
       type: json['type'] as String? ?? 'direct',
       lastMessage: json['last_message'] as String? ?? '',
@@ -276,13 +284,20 @@ class MessagingNotifier extends StateNotifier<MessagingState> {
       final response =
           await _apiService.get('/messages', useCache: useCache);
       final data = response.containsKey('data') ? response['data'] : response;
-      final rawConvs = data['conversations'] as List? ?? [];
-      final conversationsList = rawConvs.map((c) {
-        final conv = ChatConversation.fromJson(c as Map<String, dynamic>);
-        return conv.copyWith(
-          isPinned: _pinnedConversationIds.contains(conv.id) || conv.isPinned,
-        );
-      }).toList();
+      final rawConvs = data is List
+          ? data
+          : (data is Map
+              ? (data['conversations'] as List? ?? data['items'] as List? ?? const [])
+              : const []);
+      final conversationsList = rawConvs
+          .whereType<Map>()
+          .map((c) {
+            final conv = ChatConversation.fromJson(Map<String, dynamic>.from(c));
+            return conv.copyWith(
+              isPinned: _pinnedConversationIds.contains(conv.id) || conv.isPinned,
+            );
+          })
+          .toList();
 
       conversationsList.sort((a, b) {
         if (a.isPinned != b.isPinned) {
@@ -361,9 +376,14 @@ class MessagingNotifier extends StateNotifier<MessagingState> {
       final response = await _apiService
           .get('/messages/chat?chat_id=$chatId', useCache: false);
       final data = response.containsKey('data') ? response['data'] : response;
-      final rawMsgs = data['messages'] as List? ?? [];
+      final rawMsgs = data is List
+          ? data
+          : (data is Map
+              ? (data['messages'] as List? ?? data['items'] as List? ?? const [])
+              : const []);
       final history = rawMsgs
-          .map((m) => MessageItem.fromJson(m as Map<String, dynamic>))
+          .whereType<Map>()
+          .map((m) => MessageItem.fromJson(Map<String, dynamic>.from(m)))
           .toList();
       state = state.copyWith(
         isLoading: false,
@@ -561,8 +581,8 @@ class MessagingNotifier extends StateNotifier<MessagingState> {
         'is_private': isPrivate,
       });
       final data = response.containsKey('data') ? response['data'] : response;
-      final group = data['group'] as Map<String, dynamic>?;
-      final groupId = group?['id'] as String?;
+      final group = data is Map ? (data['group'] as Map<String, dynamic>?) : null;
+      final groupId = (group?['id'] ?? (data is Map ? data['thread_id'] : null) ?? response['thread_id'])?.toString();
 
       if (groupId != null) {
         if (avatarBytes != null && avatarFilename != null) {
@@ -673,8 +693,12 @@ class MessagingNotifier extends StateNotifier<MessagingState> {
     try {
       final response = await _apiService.get('/groups/$groupId/members', useCache: false);
       final data = response.containsKey('data') ? response['data'] : response;
-      final members = data['members'] as List? ?? [];
-      return List<Map<String, dynamic>>.from(members);
+      final rawMembers = data is List
+          ? data
+          : (data is Map
+              ? (data['members'] as List? ?? data['items'] as List? ?? const [])
+              : const []);
+      return rawMembers.whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList();
     } catch (e) {
       return [];
     }
@@ -704,8 +728,10 @@ class MessagingNotifier extends StateNotifier<MessagingState> {
     try {
       final response = await _apiService.get('/users/blocked');
       final data = response.containsKey('data') ? response['data'] : response;
-      final blocked = data['blocked_ids'] as List? ?? [];
-      state = state.copyWith(blockedUserIds: List<String>.from(blocked));
+      final List<dynamic> blocked = data is List
+          ? data.map((e) => e is Map ? (e['user_id'] ?? e['id'] ?? '').toString() : e.toString()).where((s) => s.isNotEmpty).toList()
+          : (data is Map ? (data['blocked_ids'] as List? ?? const []) : const []);
+      state = state.copyWith(blockedUserIds: blocked.map((e) => e.toString()).toList());
     } catch (_) {}
   }
 

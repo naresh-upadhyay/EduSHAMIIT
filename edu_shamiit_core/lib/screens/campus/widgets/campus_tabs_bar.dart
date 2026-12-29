@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../../providers/permission_provider.dart';
 
-class CampusTabsBar extends StatelessWidget {
+class CampusTabsBar extends ConsumerWidget {
   final int activeIndex;
   final ValueChanged<int> onTabSelected;
   final bool isKpisVisible;
@@ -17,6 +19,17 @@ class CampusTabsBar extends StatelessWidget {
     'Reports',
   ];
 
+  static const List<String> tabPermKeys = [
+    'campus.screen.main.tab.buildings_rooms.view',
+    'campus.screen.main.tab.facilities.view',
+    'campus.screen.main.tab.space_booking.view',
+    'campus.screen.main.tab.maintenance.view',
+    'campus.screen.main.tab.safety_compliance.view',
+    'campus.screen.main.tab.device_management.view',
+    'campus.screen.main.tab.utilities.view',
+    'campus.screen.main.tab.reports.view',
+  ];
+
   const CampusTabsBar({
     super.key,
     required this.activeIndex,
@@ -26,10 +39,21 @@ class CampusTabsBar extends StatelessWidget {
   });
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
     final primaryColor = theme.colorScheme.primary;
+    final perm = ref.watch(permissionProvider);
+    final allowed = [
+      for (int i = 0; i < tabs.length; i++)
+        if (!perm.isLoaded || perm.isSystemRoot || perm.canViewTab(tabPermKeys[i])) i,
+    ];
+    final safeAllowed = allowed.isEmpty ? [0] : allowed;
+    if (!safeAllowed.contains(activeIndex)) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        onTabSelected(safeAllowed.first);
+      });
+    }
 
     return Container(
       decoration: BoxDecoration(
@@ -45,7 +69,7 @@ class CampusTabsBar extends StatelessWidget {
             child: SingleChildScrollView(
               scrollDirection: Axis.horizontal,
               child: Row(
-                children: List.generate(tabs.length, (index) {
+                children: safeAllowed.map((index) {
                   final isActive = index == activeIndex;
                   return InkWell(
                     onTap: () => onTabSelected(index),
@@ -72,7 +96,7 @@ class CampusTabsBar extends StatelessWidget {
                       ),
                     ),
                   );
-                }),
+                }).toList(),
               ),
             ),
           ),

@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../providers/permission_provider.dart';
 import '../../utils/tab_url_sync.dart';
 import 'providers/ra_provider.dart';
 import 'tabs/analysis_insights_tab.dart';
@@ -128,6 +129,23 @@ class _ResultsAssessmentScreenState extends ConsumerState<ResultsAssessmentScree
   Widget build(BuildContext context) {
     final st = ref.watch(resultsAssessmentProvider);
     final t = RaThemeColors.of(context);
+    final perm = ref.watch(permissionProvider);
+    final visibleTabs = perm.isLoaded
+        ? <int>[
+            for (int i = 0; i < kRaTabPermissionKeys.length; i++)
+              if (perm.canViewTab(kRaTabPermissionKeys[i])) i,
+          ]
+        : [for (int i = 0; i < kRaTabPermissionKeys.length; i++) i];
+    final effectiveTab = visibleTabs.isNotEmpty && !visibleTabs.contains(st.activeTab)
+        ? visibleTabs.first
+        : st.activeTab;
+    if (visibleTabs.isNotEmpty && !visibleTabs.contains(st.activeTab)) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        ref.read(resultsAssessmentProvider.notifier).setTab(effectiveTab);
+        updateTabUrl('/admin/results-assessment', effectiveTab);
+      });
+    }
 
     return Container(
       color: t.bg,
@@ -250,7 +268,7 @@ class _ResultsAssessmentScreenState extends ConsumerState<ResultsAssessmentScree
                   ),
                 ),
 
-              _buildActiveTabView(st.activeTab),
+              _buildActiveTabView(effectiveTab),
             ],
           ),
         ),

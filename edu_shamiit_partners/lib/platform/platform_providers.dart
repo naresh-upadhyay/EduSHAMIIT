@@ -36,18 +36,43 @@ class PlatformAuthState {
       (user?['partner_id'] ?? '').toString().trim().isNotEmpty &&
       !isRootPlatformOwner;
 
-  bool get _hasFullRootAccess =>
-      isRootPlatformOwner || (isPlatformOwner && !isPartnerScoped);
-
-  bool hasPermission(String key) {
-    if (_hasFullRootAccess) return true;
-    return permissions.contains(key);
+  PlatformRbacHelper get rbac {
+    if (user == null && !isPlatformOwner && !isRootPlatformOwner && permissions.isEmpty) {
+      return PlatformRbacHelper.fromUser(null);
+    }
+    return PlatformRbacHelper.fromUser({
+      ...?user,
+      if (isPlatformOwner && user?['is_platform_owner'] == null)
+        'is_platform_owner': true,
+      if (isRootPlatformOwner && user?['is_root_platform_owner'] == null)
+        'is_root_platform_owner': true,
+      if (permissions.isNotEmpty && user?['permissions'] == null)
+        'permissions': permissions.toList(),
+    });
   }
 
-  bool hasAnyPermission(List<String> keys) {
-    if (_hasFullRootAccess) return true;
-    return keys.any(permissions.contains);
-  }
+  bool hasPermission(String key) => rbac.hasPermission(key);
+
+  bool hasAnyPermission(List<String> keys) => rbac.hasAnyPermission(keys);
+
+  bool canViewScreen(String screenOrPerm) => rbac.canViewScreen(screenOrPerm);
+
+  bool canViewTab(String tabOrPerm) => rbac.canViewTab(tabOrPerm);
+
+  bool canCreate(String screenKey) => rbac.canCreate(screenKey);
+
+  bool canRead(String screenKey) => rbac.canRead(screenKey);
+
+  bool canUpdate(String screenKey) => rbac.canUpdate(screenKey);
+
+  bool canDelete(String screenKey) => rbac.canDelete(screenKey);
+
+  bool canUseFeature(String featureKey) => rbac.canUseFeature(featureKey);
+
+  bool canAccessRoute(String route) => rbac.canAccessRoute(route);
+
+  String firstPermittedRoute({List<String>? candidates}) =>
+      rbac.firstPermittedRoute(candidates: candidates);
 
   String get fullName => (user?['full_name'] ?? 'Platform Admin').toString();
   String get email => (user?['email'] ?? '').toString();
@@ -112,6 +137,10 @@ class PlatformAuthNotifier extends StateNotifier<PlatformAuthState> {
 
   Future<void> _applyUser(String token, String? sessionId, Map<String, dynamic> user) async {
     ApiService.platformUser = user;
+    if (_ref != null) {
+      _ref!.read(platformUserRbacProvider.notifier).state = user;
+      _ref!.read(platformRbacTickProvider.notifier).state++;
+    }
     try {
       final prefs = await SharedPreferences.getInstance();
       await prefs.setString('auth_token', token);
@@ -134,6 +163,10 @@ class PlatformAuthNotifier extends StateNotifier<PlatformAuthState> {
       isRootPlatformOwner: isRootOwner,
     );
     await _ref?.read(userAppearanceProvider.notifier).syncFromProfile(user);
+    final callUid = (user['id'] ?? user['user_id'] ?? user['userId'] ?? '').toString().trim();
+    if (callUid.isNotEmpty) {
+      CallService.instance.initialize(callUid, AppConfig.baseUrl);
+    }
     final authSt = _ref?.read(authProvider);
     if (authSt != null && (!authSt.isAuthenticated || authSt.token != token)) {
       _ref?.read(authProvider.notifier).initialize();
@@ -171,6 +204,9 @@ class PlatformAuthNotifier extends StateNotifier<PlatformAuthState> {
 
     final updatedUser = Map<String, dynamic>.from(currentUser)..addAll(patch);
     ApiService.platformUser = updatedUser;
+    if (_ref != null) {
+      _ref!.read(platformUserRbacProvider.notifier).state = updatedUser;
+    }
     state = PlatformAuthState(
       isAuthenticated: state.isAuthenticated,
       token: state.token,
@@ -386,6 +422,11 @@ class PlatformAuthNotifier extends StateNotifier<PlatformAuthState> {
       await prefs.remove('user_role');
       ApiService.isPlatformMode = false;
       ApiService.platformUser = null;
+      CallService.instance.dispose();
+      if (_ref != null) {
+        _ref!.read(platformUserRbacProvider.notifier).state = null;
+        _ref!.read(platformRbacTickProvider.notifier).state++;
+      }
       ApiService().clearCache();
       await _ref?.read(userAppearanceProvider.notifier).resetSessionPreferences();
       state = const PlatformAuthState();

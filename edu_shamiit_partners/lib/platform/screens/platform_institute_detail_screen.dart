@@ -353,14 +353,16 @@ class _PlatformInstituteDetailScreenState
               ],
             ),
           ),
-          PlatformPageHeader.secondaryButton(
-            context: context,
-            onPressed: _provisioningSsl ? null : () => _applyCustomDomainSsl(force: activeSsl),
-            icon: _provisioningSsl ? Icons.sync_rounded : Icons.https_rounded,
-            label: _provisioningSsl
-                ? "Applying Let's Encrypt SSL..."
-                : (activeSsl ? "Re-apply / Renew SSL" : "Apply Let's Encrypt SSL"),
-          ),
+          if (ref.watch(platformAuthProvider).canUpdate('platform.domains.screen.main') ||
+              ref.watch(platformAuthProvider).canUpdate('platform.institutes.screen.main'))
+            PlatformPageHeader.secondaryButton(
+              context: context,
+              onPressed: _provisioningSsl ? null : () => _applyCustomDomainSsl(force: activeSsl),
+              icon: _provisioningSsl ? Icons.sync_rounded : Icons.https_rounded,
+              label: _provisioningSsl
+                  ? "Applying Let's Encrypt SSL..."
+                  : (activeSsl ? "Re-apply / Renew SSL" : "Apply Let's Encrypt SSL"),
+            ),
           OutlinedButton.icon(
             onPressed: () => context.go('/platform/domains?institute_id=${widget.instituteId}'),
             icon: const Icon(Icons.dns_outlined, size: 15),
@@ -607,66 +609,93 @@ class _PlatformInstituteDetailScreenState
     }
   }
 
+  static const _tabPermKeys = [
+    'platform.institutes.screen.detail.tab.overview.view',
+    'platform.institutes.screen.detail.tab.overview.view',
+    'platform.institutes.screen.detail.tab.users.view',
+    'platform.institutes.screen.detail.tab.subscription.view',
+    'platform.institutes.screen.detail.tab.overview.view',
+    'platform.institutes.screen.detail.tab.modules.view',
+    'platform.institutes.screen.detail.tab.config.view',
+    'platform.institutes.screen.main.tab.audit.view',
+    'platform.institutes.screen.main.tab.audit.view',
+    'platform.institutes.screen.detail.tab.overview.view',
+    'platform.institutes.screen.detail.tab.overview.view',
+  ];
+
   @override
   Widget build(BuildContext context) {
     final lookups = ref.watch(platformLookupsProvider);
+    final pAuth = ref.watch(platformAuthProvider);
+    final institute = Map<String, dynamic>.from(_detail['institute'] as Map? ?? {});
+    final plan = _detail['plan'] is Map ? Map<String, dynamic>.from(_detail['plan'] as Map) : null;
+    final sub = _detail['subscription'] is Map ? Map<String, dynamic>.from(_detail['subscription'] as Map) : null;
+    final usage = Map<String, dynamic>.from(_detail['usage'] as Map? ?? {});
+    final features = (_detail['features'] as List<dynamic>? ?? []).whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList();
+    final tickets = (_detail['recent_tickets'] as List<dynamic>? ?? []).whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList();
+    final invoices = (_detail['invoices'] as List<dynamic>? ?? []).whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList();
+    final payments = (_detail['payments'] as List<dynamic>? ?? []).whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList();
+    final subEvents = (_detail['subscription_events'] as List<dynamic>? ?? []).whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList();
+    final invitations = (_detail['invitations'] as List<dynamic>? ?? []).whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList();
+    final auditLogs = (_detail['audit_logs'] as List<dynamic>? ?? []).whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList();
+    final accessHistory = (_detail['access_history'] as List<dynamic>? ?? []).whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList();
+    final agreements = (_detail['agreements'] as List<dynamic>? ?? []).whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList();
+    final dpdpSum = Map<String, dynamic>.from(_detail['dpdp_summary'] as Map? ?? {});
+    final dataMgmt = Map<String, dynamic>.from(_detail['data_management'] as Map? ?? {});
+    final onboarding = Map<String, dynamic>.from(_detail['onboarding'] as Map? ?? {});
+
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final primary = Theme.of(context).colorScheme.primary;
-
-    final institute = Map<String, dynamic>.from(_detail['institute'] as Map? ?? {});
-    final subBundle = Map<String, dynamic>.from(_detail['subscription_bundle'] as Map? ?? {});
-    final sub = Map<String, dynamic>.from(subBundle['subscription'] as Map? ?? {});
-    final plan = Map<String, dynamic>.from(subBundle['plan'] as Map? ?? {});
-    final usage = Map<String, dynamic>.from(_detail['usage'] as Map? ?? {});
-    final features = _mapList(_detail['features']);
-    final tickets = _mapList(_detail['tickets']);
-    final accessHistory = _mapList(_detail['access_history']);
-    final agreements = _mapList(_detail['agreements']);
-    final dataMgmt = Map<String, dynamic>.from(_detail['data_management'] as Map? ?? {});
-    final invoices = _mapList(_detail['invoices']);
-    final payments = _mapList(_detail['payments']);
-    final invitations = _mapList(_detail['invitations']);
-    final subEvents = _mapList(_detail['subscription_events']);
-    final auditLogs = _mapList(_detail['audit_logs']);
-    final dpdpSum = Map<String, dynamic>.from(_detail['dpdp_summary'] as Map? ?? {});
-    final onboarding = Map<String, dynamic>.from(_detail['onboarding_summary'] as Map? ?? {});
-
-    final isSuspended = '${institute['subscription_status']}'.toLowerCase() == 'suspended';
+    final status = '${institute['status'] ?? 'active'}';
+    final isSuspended = status == 'suspended';
     final instituteName = '${institute['name'] ?? 'Loading Institute...'}';
     final brandColor = _tenantBrandColor(institute, primary);
     final healthScore = (onboarding['health_score'] as num?)?.toInt() ?? 0;
 
     final isNarrowView = MediaQuery.sizeOf(context).width < 700;
+    final visibleIndices = [
+      for (int i = 0; i < _tabs.length; i++)
+        if (pAuth.canViewTab(_tabPermKeys[i]) || pAuth.canViewScreen('platform.institutes.screen.detail.view')) i,
+    ];
+    final safeVisible = visibleIndices.isEmpty ? [0] : visibleIndices;
+    final allViews = [
+      _buildOverviewTab(institute, plan ?? const {}, sub ?? const {}, usage, tickets, invitations, auditLogs, dpdpSum, onboarding, primary, isDark),
+      _buildProfileTab(lookups, institute, isDark, primary),
+      _buildUsersTab(instituteName),
+      _buildSubscriptionTab(institute, plan ?? const {}, sub ?? const {}, invoices, payments, subEvents, primary, isDark),
+      _buildUsageTab(usage, plan ?? const {}, primary, isDark),
+      _buildFeaturesTab(features, primary, isDark),
+      _buildConfigTab(institute, primary, isDark),
+      _buildSupportTab(tickets),
+      _buildAccessHistoryTab(accessHistory),
+      _buildAgreementsTab(institute, agreements, dpdpSum, primary),
+      _buildDataManagementTab(instituteName, dataMgmt),
+    ];
 
-    return PlatformTabbedScaffold(
-      padding: EdgeInsets.all(isNarrowView ? 12 : 20),
-      loading: _loading && _detail.isEmpty,
-      error: _detail.isEmpty ? _error : null,
-      onRetry: _load,
-      headerWidgets: [
-        _buildHeroHeader(context, institute, plan, sub, healthScore, isSuspended, brandColor, primary, isDark),
-        const SizedBox(height: 12),
-      ],
-      tabBar: PlatformTabBar(
-        controller: _tabCtrl,
-        tabs: _tabs.map((t) => PlatformTabItem(t)).toList(),
-      ),
-      body: TabBarView(
-        controller: _tabCtrl,
-        children: [
-          _buildOverviewTab(institute, plan, sub, usage, tickets, invitations, auditLogs, dpdpSum, onboarding, primary, isDark),
-          _buildProfileTab(lookups, institute, isDark, primary),
-          _buildUsersTab(instituteName),
-          _buildSubscriptionTab(institute, plan, sub, invoices, payments, subEvents, primary, isDark),
-          _buildUsageTab(usage, plan, primary, isDark),
-          _buildFeaturesTab(features, primary, isDark),
-          _buildConfigTab(institute, primary, isDark),
-          _buildSupportTab(tickets),
-          _buildAccessHistoryTab(accessHistory),
-          _buildAgreementsTab(institute, agreements, dpdpSum, primary),
-          _buildDataManagementTab(instituteName, dataMgmt),
-        ],
-      ),
+    return DefaultTabController(
+      key: ValueKey('inst_detail_${safeVisible.join("_")}'),
+      length: safeVisible.length,
+      child: Builder(builder: (tabCtx) {
+        final ctrl = DefaultTabController.of(tabCtx);
+        return PlatformTabbedScaffold(
+          padding: EdgeInsets.all(isNarrowView ? 12 : 20),
+          loading: _loading && _detail.isEmpty,
+          error: _detail.isEmpty ? _error : null,
+          onRetry: _load,
+          headerWidgets: [
+            _buildHeroHeader(context, institute, plan ?? const {}, sub ?? const {}, healthScore, isSuspended, brandColor, primary, isDark),
+            const SizedBox(height: 12),
+          ],
+          tabBar: PlatformTabBar(
+            controller: ctrl,
+            tabs: [for (final i in safeVisible) PlatformTabItem(_tabs[i])],
+          ),
+          body: TabBarView(
+            controller: ctrl,
+            children: [for (final i in safeVisible) allViews[i]],
+          ),
+        );
+      }),
     );
   }
 
@@ -776,51 +805,58 @@ class _PlatformInstituteDetailScreenState
                 onTapOverride: () => context.go('/platform/institutes'),
                 child: PlatformPageHeader.secondaryButton(context: ctx, onPressed: () => context.go('/platform/institutes'), icon: Icons.arrow_back_rounded, label: 'Directory'),
               ),
-              PlatformPageHeader.secondaryButton(
-                context: ctx,
-                onPressed: () async {
-                  if (await showInviteInstituteAdminDialog(context, instituteId: widget.instituteId, instituteName: instituteName)) await _load();
-                },
-                icon: Icons.person_add_outlined,
-                label: 'Invite Admin',
-              ),
-              ShamiitRouteLink(
-                route: '/platform/support-sessions?institute_id=${widget.instituteId}',
-                onTapOverride: () => context.go('/platform/support-sessions?institute_id=${widget.instituteId}'),
-                child: PlatformPageHeader.secondaryButton(
-                  context: ctx,
-                  onPressed: () => context.go('/platform/support-sessions?institute_id=${widget.instituteId}'),
-                  icon: Icons.admin_panel_settings_outlined,
-                  label: 'Support Session',
-                ),
-              ),
-              if (_detail['is_archived'] == true || status.toLowerCase() == 'archived')
-                PlatformPageHeader.primaryButton(
-                  onPressed: _restoreInstitute,
-                  icon: Icons.restore_from_trash_rounded,
-                  label: 'Restore Institute',
-                  color: const Color(0xFF10B981),
-                )
-              else ...[
+              if (ref.watch(platformAuthProvider).canUseFeature('platform.institutes.feature.invite_admin') ||
+                  ref.watch(platformAuthProvider).canUpdate('platform.institutes.screen.main'))
                 PlatformPageHeader.secondaryButton(
                   context: ctx,
-                  onPressed: () => _changeStatusDialog(status),
-                  icon: Icons.published_with_changes_rounded,
-                  label: 'Change Status',
+                  onPressed: () async {
+                    if (await showInviteInstituteAdminDialog(context, instituteId: widget.instituteId, instituteName: instituteName)) await _load();
+                  },
+                  icon: Icons.person_add_outlined,
+                  label: 'Invite Admin',
                 ),
-                if (isSuspended)
+              if (ref.watch(platformAuthProvider).canViewScreen('platform.support.screen.main.view'))
+                ShamiitRouteLink(
+                  route: '/platform/support-sessions?institute_id=${widget.instituteId}',
+                  onTapOverride: () => context.go('/platform/support-sessions?institute_id=${widget.instituteId}'),
+                  child: PlatformPageHeader.secondaryButton(
+                    context: ctx,
+                    onPressed: () => context.go('/platform/support-sessions?institute_id=${widget.instituteId}'),
+                    icon: Icons.admin_panel_settings_outlined,
+                    label: 'Support Session',
+                  ),
+                ),
+              if (_detail['is_archived'] == true || status.toLowerCase() == 'archived') ...[
+                if (ref.watch(platformAuthProvider).canUpdate('platform.institutes.screen.main'))
                   PlatformPageHeader.primaryButton(
-                    onPressed: () => _transitionStatus('reactivate'),
-                    icon: Icons.play_arrow_rounded,
-                    label: 'Reactivate',
+                    onPressed: _restoreInstitute,
+                    icon: Icons.restore_from_trash_rounded,
+                    label: 'Restore Institute',
                     color: const Color(0xFF10B981),
                   ),
-                PlatformPageHeader.primaryButton(
-                  onPressed: () => _archiveInstitute(instituteName),
-                  icon: Icons.archive_outlined,
-                  label: 'Archive Institute',
-                  color: const Color(0xFFEF4444),
-                ),
+              ] else ...[
+                if (ref.watch(platformAuthProvider).canUpdate('platform.institutes.screen.main')) ...[
+                  PlatformPageHeader.secondaryButton(
+                    context: ctx,
+                    onPressed: () => _changeStatusDialog(status),
+                    icon: Icons.published_with_changes_rounded,
+                    label: 'Change Status',
+                  ),
+                  if (isSuspended)
+                    PlatformPageHeader.primaryButton(
+                      onPressed: () => _transitionStatus('reactivate'),
+                      icon: Icons.play_arrow_rounded,
+                      label: 'Reactivate',
+                      color: const Color(0xFF10B981),
+                    ),
+                ],
+                if (ref.watch(platformAuthProvider).canDelete('platform.institutes.screen.main'))
+                  PlatformPageHeader.primaryButton(
+                    onPressed: () => _archiveInstitute(instituteName),
+                    icon: Icons.archive_outlined,
+                    label: 'Archive Institute',
+                    color: const Color(0xFFEF4444),
+                  ),
               ],
               IconButton(
                 tooltip: 'Refresh Tenant 360',
@@ -1008,7 +1044,9 @@ class _PlatformInstituteDetailScreenState
                               mainAxisSize: MainAxisSize.min,
                               children: [
                                 PlatformStatusBadge('${inv['status']}'),
-                                if ('${inv['status']}' == 'pending') ...[
+                                if ('${inv['status']}' == 'pending' &&
+                                    (ref.watch(platformAuthProvider).canUseFeature('platform.institutes.feature.invite_admin') ||
+                                        ref.watch(platformAuthProvider).canUpdate('platform.institutes.screen.main'))) ...[
                                   IconButton(
                                     tooltip: 'Resend Invite',
                                     icon: const Icon(Icons.refresh, size: 16),
@@ -1349,24 +1387,27 @@ class _PlatformInstituteDetailScreenState
                     ],
                   ),
                   subtitle: Text('Effective Limit: ${f['effective_limit'] ?? 'Unlimited'} ${f['override_reason'] != null ? '• Note: ${f['override_reason']}' : ''}', style: const TextStyle(fontSize: 12)),
-                  trailing: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      if (overridden)
-                        TextButton(
-                          onPressed: () => _revertFeatureOverride('${f['feature_key']}'),
-                          child: const Text('Revert'),
-                        ),
-                      IconButton(
-                        tooltip: 'Configure Limit & Reason',
-                        icon: const Icon(Icons.tune_rounded, size: 18),
-                        onPressed: () async {
-                          if (await showFeatureOverrideModal(context, instituteId: widget.instituteId, feature: f)) await _load();
-                        },
-                      ),
-                      AppGradientSwitch(value: eff, onChanged: (v) => _toggleFeatureOverride(f, v)),
-                    ],
-                  ),
+                  trailing: ref.watch(platformAuthProvider).canUpdate('platform.modules.screen.main') ||
+                          ref.watch(platformAuthProvider).canUpdate('platform.institutes.screen.main')
+                      ? Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            if (overridden)
+                              TextButton(
+                                onPressed: () => _revertFeatureOverride('${f['feature_key']}'),
+                                child: const Text('Revert'),
+                              ),
+                            IconButton(
+                              tooltip: 'Configure Limit & Reason',
+                              icon: const Icon(Icons.tune_rounded, size: 18),
+                              onPressed: () async {
+                                if (await showFeatureOverrideModal(context, instituteId: widget.instituteId, feature: f)) await _load();
+                              },
+                            ),
+                            AppGradientSwitch(value: eff, onChanged: (v) => _toggleFeatureOverride(f, v)),
+                          ],
+                        )
+                      : PlatformStatusBadge(eff ? 'enabled' : 'disabled'),
                 ),
               );
             }),

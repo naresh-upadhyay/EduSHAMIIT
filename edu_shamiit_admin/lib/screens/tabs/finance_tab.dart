@@ -635,22 +635,23 @@ class _FinanceTabState extends ConsumerState<FinanceTab>
                 RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
           ),
         ),
-        ElevatedButton.icon(
-          onPressed: () => _showVoucherDialog(null),
-          icon: const Icon(Icons.add_rounded, size: 17),
-          label: Text(
-            'Record Entry',
-            style: GoogleFonts.inter(fontSize: 12.5, fontWeight: FontWeight.w600),
+        if (ref.watch(permissionProvider).canCreate('fee_management.screen.finance_suite'))
+          ElevatedButton.icon(
+            onPressed: () => _showVoucherDialog(null),
+            icon: const Icon(Icons.add_rounded, size: 17),
+            label: Text(
+              'Record Entry',
+              style: GoogleFonts.inter(fontSize: 12.5, fontWeight: FontWeight.w600),
+            ),
+            style: ElevatedButton.styleFrom(
+              backgroundColor: primary,
+              foregroundColor: Colors.white,
+              minimumSize: const Size(0, 36),
+              padding: const EdgeInsets.symmetric(horizontal: 14),
+              shape:
+                  RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+            ),
           ),
-          style: ElevatedButton.styleFrom(
-            backgroundColor: primary,
-            foregroundColor: Colors.white,
-            minimumSize: const Size(0, 36),
-            padding: const EdgeInsets.symmetric(horizontal: 14),
-            shape:
-                RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-          ),
-        ),
         IconButton(
           tooltip: 'Refresh financial telemetry',
           onPressed: _loadAllData,
@@ -715,91 +716,135 @@ class _FinanceTabState extends ConsumerState<FinanceTab>
     );
   }
 
+  static const List<String> _financeTabPermKeys = [
+    'fee_management.screen.finance_suite.tab.overview.view',
+    'fee_management.screen.finance_suite.tab.pnl_statement.view',
+    'fee_management.screen.finance_suite.tab.general_ledger.view',
+    'fee_management.screen.finance_suite.tab.revenue_dues.view',
+    'fee_management.screen.finance_suite.tab.expenses_payroll.view',
+    'fee_management.screen.finance_suite.tab.budgets_forecast.view',
+  ];
+
+  bool _canViewFinanceTab(PermissionState perm, int idx) {
+    if (perm.isSystemRoot) return true;
+    if (idx < 0 || idx >= _financeTabPermKeys.length) return false;
+    return perm.canViewTab(_financeTabPermKeys[idx]);
+  }
+
   Widget _buildTabBar(BuildContext context, Color primary) {
-    return Container(
-      height: 46,
-      decoration: BoxDecoration(
-        color: _cardBg(context),
-        borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: _border(context)),
-      ),
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(10),
-        child: TabBar(
-          controller: _tabController,
-          isScrollable: true,
-          tabAlignment: TabAlignment.start,
-          labelColor: primary,
-          unselectedLabelColor: _textMuted(context),
-          indicatorColor: primary,
-          indicatorWeight: 2.5,
-          indicatorSize: TabBarIndicatorSize.tab,
-          labelStyle:
-              GoogleFonts.inter(fontSize: 13, fontWeight: FontWeight.w600),
-          unselectedLabelStyle:
-              GoogleFonts.inter(fontSize: 13, fontWeight: FontWeight.w500),
-          tabs: const [
-            Tab(
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Icon(Icons.dashboard_customize_outlined, size: 16),
-                  SizedBox(width: 6),
-                  Text('Overview'),
-                ],
-              ),
-            ),
-            Tab(
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Icon(Icons.account_balance_outlined, size: 16),
-                  SizedBox(width: 6),
-                  Text('P&L Statement'),
-                ],
-              ),
-            ),
-            Tab(
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Icon(Icons.receipt_long_outlined, size: 16),
-                  SizedBox(width: 6),
-                  Text('General Ledger'),
-                ],
-              ),
-            ),
-            Tab(
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Icon(Icons.trending_up_rounded, size: 16),
-                  SizedBox(width: 6),
-                  Text('Revenue & Dues'),
-                ],
-              ),
-            ),
-            Tab(
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Icon(Icons.payments_outlined, size: 16),
-                  SizedBox(width: 6),
-                  Text('Expenses & Payroll'),
-                ],
-              ),
-            ),
-            Tab(
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Icon(Icons.track_changes_outlined, size: 16),
-                  SizedBox(width: 6),
-                  Text('Budgets & Forecast'),
-                ],
-              ),
-            ),
+    final perm = ref.watch(permissionProvider);
+    final visibleIndices = [
+      for (int i = 0; i < _tabCount; i++)
+        if (_canViewFinanceTab(perm, i)) i,
+    ];
+    final safeVisible = visibleIndices.isEmpty ? [0] : visibleIndices;
+    if (!safeVisible.contains(_tabController.index)) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && !safeVisible.contains(_tabController.index)) {
+          _tabController.animateTo(safeVisible.first);
+        }
+      });
+    }
+    const allTabs = [
+      Tab(
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(Icons.dashboard_customize_outlined, size: 16),
+            SizedBox(width: 6),
+            Text('Overview'),
           ],
+        ),
+      ),
+      Tab(
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(Icons.account_balance_outlined, size: 16),
+            SizedBox(width: 6),
+            Text('P&L Statement'),
+          ],
+        ),
+      ),
+      Tab(
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(Icons.receipt_long_outlined, size: 16),
+            SizedBox(width: 6),
+            Text('General Ledger'),
+          ],
+        ),
+      ),
+      Tab(
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(Icons.trending_up_rounded, size: 16),
+            SizedBox(width: 6),
+            Text('Revenue & Dues'),
+          ],
+        ),
+      ),
+      Tab(
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(Icons.payments_outlined, size: 16),
+            SizedBox(width: 6),
+            Text('Expenses & Payroll'),
+          ],
+        ),
+      ),
+      Tab(
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(Icons.track_changes_outlined, size: 16),
+            SizedBox(width: 6),
+            Text('Budgets & Forecast'),
+          ],
+        ),
+      ),
+    ];
+    final currentPos = safeVisible.indexOf(_tabController.index);
+    final activePos = currentPos >= 0 ? currentPos : 0;
+
+    return DefaultTabController(
+      key: ValueKey('finance_tabs_${safeVisible.join("_")}_$activePos'),
+      length: safeVisible.length,
+      initialIndex: activePos,
+      child: Container(
+        height: 46,
+        decoration: BoxDecoration(
+          color: _cardBg(context),
+          borderRadius: BorderRadius.circular(10),
+          border: Border.all(color: _border(context)),
+        ),
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(10),
+          child: TabBar(
+            isScrollable: true,
+            tabAlignment: TabAlignment.start,
+            labelColor: primary,
+            unselectedLabelColor: _textMuted(context),
+            indicatorColor: primary,
+            indicatorWeight: 2.5,
+            indicatorSize: TabBarIndicatorSize.tab,
+            labelStyle:
+                GoogleFonts.inter(fontSize: 13, fontWeight: FontWeight.w600),
+            unselectedLabelStyle:
+                GoogleFonts.inter(fontSize: 13, fontWeight: FontWeight.w500),
+            onTap: (pos) {
+              if (pos >= 0 && pos < safeVisible.length) {
+                final orig = safeVisible[pos];
+                if (_tabController.index != orig) {
+                  _tabController.animateTo(orig);
+                }
+              }
+            },
+            tabs: [for (final orig in safeVisible) allTabs[orig]],
+          ),
         ),
       ),
     );
@@ -2551,7 +2596,8 @@ class _FinanceTabState extends ConsumerState<FinanceTab>
                                         onPressed: () =>
                                             _showLedgerDetailDialog(r),
                                       ),
-                                      if (editable)
+                                      if (editable &&
+                                          ref.watch(permissionProvider).canDelete('fee_management.screen.finance_suite'))
                                         IconButton(
                                           tooltip: 'Delete voucher',
                                           style: IconButton.styleFrom(
@@ -3227,15 +3273,16 @@ class _FinanceTabState extends ConsumerState<FinanceTab>
                         ),
                       ],
                     ),
-                    ElevatedButton.icon(
-                      onPressed: () => _showVoucherDialog(null),
-                      icon: const Icon(Icons.add_rounded, size: 17),
-                      label: const Text('Add Voucher'),
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: primary,
-                        foregroundColor: Colors.white,
+                    if (ref.watch(permissionProvider).canCreate('fee_management.screen.finance_suite'))
+                      ElevatedButton.icon(
+                        onPressed: () => _showVoucherDialog(null),
+                        icon: const Icon(Icons.add_rounded, size: 17),
+                        label: const Text('Add Voucher'),
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: primary,
+                          foregroundColor: Colors.white,
+                        ),
                       ),
-                    ),
                   ],
                 ),
                 const SizedBox(height: 14),
@@ -3254,12 +3301,14 @@ class _FinanceTabState extends ConsumerState<FinanceTab>
                           'No manual institutional vouchers recorded for this period.',
                           style: GoogleFonts.inter(color: _textMuted(context)),
                         ),
-                        const SizedBox(height: 8),
-                        OutlinedButton.icon(
-                          onPressed: () => _showVoucherDialog(null),
-                          icon: const Icon(Icons.add_rounded, size: 16),
-                          label: const Text('Record First Expense / Receipt'),
-                        ),
+                        if (ref.watch(permissionProvider).canCreate('fee_management.screen.finance_suite')) ...[
+                          const SizedBox(height: 8),
+                          OutlinedButton.icon(
+                            onPressed: () => _showVoucherDialog(null),
+                            icon: const Icon(Icons.add_rounded, size: 16),
+                            label: const Text('Record First Expense / Receipt'),
+                          ),
+                        ],
                       ],
                     ),
                   )
@@ -3335,35 +3384,37 @@ class _FinanceTabState extends ConsumerState<FinanceTab>
                                   child: Row(
                                     mainAxisSize: MainAxisSize.min,
                                     children: [
-                                      IconButton(
-                                        tooltip: 'Edit voucher',
-                                        style: IconButton.styleFrom(
-                                          tapTargetSize:
-                                              MaterialTapTargetSize.shrinkWrap,
-                                          minimumSize: const Size(30, 30),
-                                          maximumSize: const Size(30, 30),
-                                          padding: EdgeInsets.zero,
+                                      if (ref.watch(permissionProvider).canUpdate('fee_management.screen.finance_suite'))
+                                        IconButton(
+                                          tooltip: 'Edit voucher',
+                                          style: IconButton.styleFrom(
+                                            tapTargetSize:
+                                                MaterialTapTargetSize.shrinkWrap,
+                                            minimumSize: const Size(30, 30),
+                                            maximumSize: const Size(30, 30),
+                                            padding: EdgeInsets.zero,
+                                          ),
+                                          icon: const Icon(Icons.edit_outlined,
+                                              size: 16),
+                                          onPressed: () => _showVoucherDialog(e),
                                         ),
-                                        icon: const Icon(Icons.edit_outlined,
-                                            size: 16),
-                                        onPressed: () => _showVoucherDialog(e),
-                                      ),
-                                      IconButton(
-                                        tooltip: 'Delete voucher',
-                                        style: IconButton.styleFrom(
-                                          tapTargetSize:
-                                              MaterialTapTargetSize.shrinkWrap,
-                                          minimumSize: const Size(30, 30),
-                                          maximumSize: const Size(30, 30),
-                                          padding: EdgeInsets.zero,
+                                      if (ref.watch(permissionProvider).canDelete('fee_management.screen.finance_suite'))
+                                        IconButton(
+                                          tooltip: 'Delete voucher',
+                                          style: IconButton.styleFrom(
+                                            tapTargetSize:
+                                                MaterialTapTargetSize.shrinkWrap,
+                                            minimumSize: const Size(30, 30),
+                                            maximumSize: const Size(30, 30),
+                                            padding: EdgeInsets.zero,
+                                          ),
+                                          icon: const Icon(
+                                              Icons.delete_outline_rounded,
+                                              size: 16,
+                                              color: _red),
+                                          onPressed: () =>
+                                              _deleteVoucher(e['id'].toString()),
                                         ),
-                                        icon: const Icon(
-                                            Icons.delete_outline_rounded,
-                                            size: 16,
-                                            color: _red),
-                                        onPressed: () =>
-                                            _deleteVoucher(e['id'].toString()),
-                                      ),
                                     ],
                                   ),
                                 ),
@@ -3524,15 +3575,17 @@ class _FinanceTabState extends ConsumerState<FinanceTab>
                         ),
                       ],
                     ),
-                    ElevatedButton.icon(
-                      onPressed: () => _showBudgetDialog(null),
-                      icon: const Icon(Icons.add_rounded, size: 17),
-                      label: const Text('Set Budget'),
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: primary,
-                        foregroundColor: Colors.white,
+                    if (ref.watch(permissionProvider).canCreate('fee_management.screen.finance_suite') ||
+                        ref.watch(permissionProvider).canUpdate('fee_management.screen.finance_suite'))
+                      ElevatedButton.icon(
+                        onPressed: () => _showBudgetDialog(null),
+                        icon: const Icon(Icons.add_rounded, size: 17),
+                        label: const Text('Set Budget'),
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: primary,
+                          foregroundColor: Colors.white,
+                        ),
                       ),
-                    ),
                   ],
                 ),
                 const SizedBox(height: 16),
@@ -3592,12 +3645,14 @@ class _FinanceTabState extends ConsumerState<FinanceTab>
                                 ],
                               ),
                             ),
-                            IconButton(
-                              tooltip: 'Configure budget',
-                              icon: const Icon(Icons.edit_outlined, size: 17),
-                              onPressed: () => _showBudgetDialog(b),
-                            ),
-                            if (b['id'] != null)
+                            if (ref.watch(permissionProvider).canUpdate('fee_management.screen.finance_suite'))
+                              IconButton(
+                                tooltip: 'Configure budget',
+                                icon: const Icon(Icons.edit_outlined, size: 17),
+                                onPressed: () => _showBudgetDialog(b),
+                              ),
+                            if (b['id'] != null &&
+                                ref.watch(permissionProvider).canDelete('fee_management.screen.finance_suite'))
                               IconButton(
                                 tooltip: 'Delete budget',
                                 icon: const Icon(Icons.delete_outline_rounded,

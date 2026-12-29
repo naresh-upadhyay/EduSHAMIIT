@@ -13,6 +13,7 @@ List<GlobalSearchEntry> buildAdminSearchCatalog() {
       kind: 'Screen',
       category: 'Screens & Tabs',
       icon: Icons.dashboard_rounded,
+      permission: 'dashboard.screen.main.view',
       keywords: 'overview kpi metrics stats home summary',
     ),
     GlobalSearchEntry(
@@ -23,6 +24,7 @@ List<GlobalSearchEntry> buildAdminSearchCatalog() {
       kind: 'Tab',
       category: 'Screens & Tabs',
       icon: Icons.layers_rounded,
+      permission: 'work_management.screen.main.tab.board.view',
       keywords: 'tasks jira sprint board kanban work',
     ),
     GlobalSearchEntry(
@@ -33,6 +35,7 @@ List<GlobalSearchEntry> buildAdminSearchCatalog() {
       kind: 'Tab',
       category: 'Screens & Tabs',
       icon: Icons.format_list_bulleted_rounded,
+      permission: 'work_management.screen.main.tab.list.view',
       keywords: 'tasks backlog sprints list',
     ),
     GlobalSearchEntry(
@@ -43,6 +46,7 @@ List<GlobalSearchEntry> buildAdminSearchCatalog() {
       kind: 'Screen',
       category: 'Screens & Tabs',
       icon: Icons.calendar_month_rounded,
+      permission: 'calendar.screen.main.view',
       keywords: 'events holidays timetable schedules',
     ),
     GlobalSearchEntry(
@@ -53,6 +57,7 @@ List<GlobalSearchEntry> buildAdminSearchCatalog() {
       kind: 'Screen',
       category: 'Screens & Tabs',
       icon: Icons.chat_bubble_outline_rounded,
+      permission: 'chat_messaging.screen.main.view',
       keywords: 'chat direct inbox messaging',
     ),
     GlobalSearchEntry(
@@ -63,6 +68,7 @@ List<GlobalSearchEntry> buildAdminSearchCatalog() {
       kind: 'Screen',
       category: 'Screens & Tabs',
       icon: Icons.smart_toy_outlined,
+      permission: 'ai_chat.screen.main.view',
       keywords: 'ai copilot assistant help analytics',
     ),
     GlobalSearchEntry(
@@ -73,6 +79,7 @@ List<GlobalSearchEntry> buildAdminSearchCatalog() {
       kind: 'Screen',
       category: 'Screens & Tabs',
       icon: Icons.folder_shared_outlined,
+      permission: 'documents.screen.main.view',
       keywords: 'files vault uploads certificates',
     ),
     GlobalSearchEntry(
@@ -83,6 +90,7 @@ List<GlobalSearchEntry> buildAdminSearchCatalog() {
       kind: 'Screen',
       category: 'Screens & Tabs',
       icon: Icons.notifications_active_outlined,
+      permission: 'alerts_notifications.screen.main.view',
       keywords: 'alerts bell warnings notifications',
     ),
     GlobalSearchEntry(
@@ -93,6 +101,7 @@ List<GlobalSearchEntry> buildAdminSearchCatalog() {
       kind: 'Screen',
       category: 'Screens & Tabs',
       icon: Icons.approval_rounded,
+      permission: 'approvals.screen.main.view',
       keywords: 'approvals pending inbox leave notices vouchers policies review',
     ),
     GlobalSearchEntry(
@@ -103,6 +112,7 @@ List<GlobalSearchEntry> buildAdminSearchCatalog() {
       kind: 'Screen',
       category: 'Screens & Tabs',
       icon: Icons.shield_outlined,
+      permission: 'emergency_sos.screen.main.view',
       keywords: 'sos emergency crisis safety',
     ),
     GlobalSearchEntry(
@@ -113,6 +123,7 @@ List<GlobalSearchEntry> buildAdminSearchCatalog() {
       kind: 'Setting',
       category: 'Settings',
       icon: Icons.person_outline_rounded,
+      permission: 'my_profile.screen.main.view',
       keywords: 'profile theme dark light color zoom 75% 100% scrollbar 2fa password',
     ),
 
@@ -125,6 +136,7 @@ List<GlobalSearchEntry> buildAdminSearchCatalog() {
       kind: 'Screen',
       category: 'Screens & Tabs',
       icon: Icons.meeting_room_outlined,
+      permission: 'classes.screen.main.view',
       keywords: 'classes sections subjects timetable classrooms',
     ),
     GlobalSearchEntry(
@@ -135,6 +147,7 @@ List<GlobalSearchEntry> buildAdminSearchCatalog() {
       kind: 'Screen',
       category: 'Screens & Tabs',
       icon: Icons.checklist_rounded,
+      permission: 'attendance.screen.main.view',
       keywords: 'daily attendance leave corrections staff attendance',
     ),
     GlobalSearchEntry(
@@ -145,6 +158,7 @@ List<GlobalSearchEntry> buildAdminSearchCatalog() {
       kind: 'Screen',
       category: 'Screens & Tabs',
       icon: Icons.video_camera_front_rounded,
+      permission: 'live_classes.screen.main.view',
       keywords: 'live video stream recordings whiteboard',
     ),
     GlobalSearchEntry(
@@ -155,6 +169,7 @@ List<GlobalSearchEntry> buildAdminSearchCatalog() {
       kind: 'Screen',
       category: 'Screens & Tabs',
       icon: Icons.local_library_outlined,
+      permission: 'library_catalog.screen.main.view',
       keywords: 'books catalog issue return members fines',
     ),
     GlobalSearchEntry(
@@ -165,6 +180,7 @@ List<GlobalSearchEntry> buildAdminSearchCatalog() {
       kind: 'Screen',
       category: 'Screens & Tabs',
       icon: Icons.apartment_rounded,
+      permission: 'hostel_mgmt.screen.main.view',
       keywords: 'dormitory rooms beds mess warden',
     ),
     GlobalSearchEntry(
@@ -175,6 +191,7 @@ List<GlobalSearchEntry> buildAdminSearchCatalog() {
       kind: 'Screen',
       category: 'Screens & Tabs',
       icon: Icons.groups_rounded,
+      permission: 'visitors.screen.main.view',
       keywords: 'gate pass security check-in visitors',
     ),
     GlobalSearchEntry(
@@ -185,6 +202,7 @@ List<GlobalSearchEntry> buildAdminSearchCatalog() {
       kind: 'Screen',
       category: 'Screens & Tabs',
       icon: Icons.inventory_2_rounded,
+      permission: 'inventory.screen.main.view',
       keywords: 'stock assets purchase vendors lab equipment',
     ),
     GlobalSearchEntry(
@@ -195,6 +213,7 @@ List<GlobalSearchEntry> buildAdminSearchCatalog() {
       kind: 'Screen',
       category: 'Screens & Tabs',
       icon: Icons.domain_rounded,
+      permission: 'campus.screen.main.view',
       keywords: 'buildings floors rooms spaces maintenance iot devices safety',
     ),
     GlobalSearchEntry(
@@ -205,6 +224,7 @@ List<GlobalSearchEntry> buildAdminSearchCatalog() {
       kind: 'Screen',
       category: 'Screens & Tabs',
       icon: Icons.auto_stories_rounded,
+      permission: 'lms.screen.home.view',
       keywords: 'courses modules content library question bank paper builder',
     ),
     GlobalSearchEntry(
@@ -215,6 +235,7 @@ List<GlobalSearchEntry> buildAdminSearchCatalog() {
       kind: 'Screen',
       category: 'Screens & Tabs',
       icon: Icons.quiz_outlined,
+      permission: 'exam_system.screen.list.view',
       keywords: 'online exams proctoring schedule review grading',
     ),
     GlobalSearchEntry(
@@ -225,6 +246,7 @@ List<GlobalSearchEntry> buildAdminSearchCatalog() {
       kind: 'Screen',
       category: 'Screens & Tabs',
       icon: Icons.fact_check_rounded,
+      permission: 'results_assessment.screen.main.view',
       keywords: 'grades report cards gpa marks evaluation',
     ),
     GlobalSearchEntry(
@@ -235,6 +257,7 @@ List<GlobalSearchEntry> buildAdminSearchCatalog() {
       kind: 'Screen',
       category: 'Screens & Tabs',
       icon: Icons.emoji_events_rounded,
+      permission: 'leaderboard_xp.screen.main.view',
       keywords: 'gamification badges xp rewards goals',
     ),
 
@@ -247,6 +270,7 @@ List<GlobalSearchEntry> buildAdminSearchCatalog() {
       kind: 'Screen',
       category: 'Screens & Tabs',
       icon: Icons.insights_rounded,
+      permission: 'bus_tracking.screen.live_dashboard.view',
       keywords: 'gps tracking buses live telemetry map',
     ),
     GlobalSearchEntry(
@@ -257,6 +281,7 @@ List<GlobalSearchEntry> buildAdminSearchCatalog() {
       kind: 'Screen',
       category: 'Screens & Tabs',
       icon: Icons.directions_bus_rounded,
+      permission: 'bus_tracking.screen.vehicles.view',
       keywords: 'vehicles fuel maintenance buses',
     ),
     GlobalSearchEntry(
@@ -267,6 +292,7 @@ List<GlobalSearchEntry> buildAdminSearchCatalog() {
       kind: 'Screen',
       category: 'Screens & Tabs',
       icon: Icons.person_outline_rounded,
+      permission: 'bus_tracking.screen.drivers.view',
       keywords: 'drivers licenses shifts schedules',
     ),
     GlobalSearchEntry(
@@ -277,6 +303,7 @@ List<GlobalSearchEntry> buildAdminSearchCatalog() {
       kind: 'Screen',
       category: 'Screens & Tabs',
       icon: Icons.map_outlined,
+      permission: 'bus_tracking.screen.routes.view',
       keywords: 'stops geofencing bus routes trips',
     ),
 
@@ -289,6 +316,7 @@ List<GlobalSearchEntry> buildAdminSearchCatalog() {
       kind: 'Screen',
       category: 'Screens & Tabs',
       icon: Icons.manage_accounts_rounded,
+      permission: 'users.screen.main.view',
       keywords: 'students teachers parents staff bulk import users',
     ),
     GlobalSearchEntry(
@@ -299,6 +327,7 @@ List<GlobalSearchEntry> buildAdminSearchCatalog() {
       kind: 'Screen',
       category: 'Screens & Tabs',
       icon: Icons.badge_outlined,
+      permission: 'hr_suite.screen.overview.view',
       keywords: 'hr workforce employees directories',
     ),
     GlobalSearchEntry(
@@ -309,6 +338,7 @@ List<GlobalSearchEntry> buildAdminSearchCatalog() {
       kind: 'Sub-tab',
       category: 'Screens & Tabs',
       icon: Icons.how_to_reg_rounded,
+      permission: 'hr_suite.screen.onboarding.view',
       keywords: 'onboarding recruitment candidates stages',
     ),
     GlobalSearchEntry(
@@ -319,6 +349,7 @@ List<GlobalSearchEntry> buildAdminSearchCatalog() {
       kind: 'Sub-tab',
       category: 'Screens & Tabs',
       icon: Icons.school_rounded,
+      permission: 'hr_suite.screen.training.view',
       keywords: 'training certifications staff',
     ),
     GlobalSearchEntry(
@@ -329,17 +360,63 @@ List<GlobalSearchEntry> buildAdminSearchCatalog() {
       kind: 'Sub-tab',
       category: 'Screens & Tabs',
       icon: Icons.policy_outlined,
+      permission: 'hr_suite.screen.policies.view',
       keywords: 'policies handbook agreements',
     ),
     GlobalSearchEntry(
       id: 'adm_roles',
       title: 'Roles & Permissions',
-      breadcrumb: 'HR & Roles → Roles & Permissions',
-      route: '/admin/roles',
-      kind: 'Screen',
+      breadcrumb: 'HR & Roles → Roles & Permissions → Roles',
+      route: '/admin/roles?tab=0',
+      kind: 'Tab',
       category: 'Screens & Tabs',
       icon: Icons.admin_panel_settings_outlined,
+      permission: 'roles_permissions.screen.main.tab.roles_list.view',
       keywords: 'rbac permissions matrix roles hierarchy',
+    ),
+    GlobalSearchEntry(
+      id: 'adm_roles_hierarchy',
+      title: 'Roles & Permissions — Role Hierarchy',
+      breadcrumb: 'HR & Roles → Roles & Permissions → Role Hierarchy',
+      route: '/admin/roles?tab=1',
+      kind: 'Tab',
+      category: 'Screens & Tabs',
+      icon: Icons.account_tree_outlined,
+      permission: 'roles_permissions.screen.main.tab.hierarchy.view',
+      keywords: 'hierarchy tree inheritance roles',
+    ),
+    GlobalSearchEntry(
+      id: 'adm_roles_matrix',
+      title: 'Roles & Permissions — Assign Permissions',
+      breadcrumb: 'HR & Roles → Roles & Permissions → Assign Permissions',
+      route: '/admin/roles?tab=2',
+      kind: 'Tab',
+      category: 'Screens & Tabs',
+      icon: Icons.grid_view_rounded,
+      permission: 'roles_permissions.screen.main.tab.assign_permissions.view',
+      keywords: 'assign permissions 5-dimension matrix rbac',
+    ),
+    GlobalSearchEntry(
+      id: 'adm_roles_drafts',
+      title: 'Roles & Permissions — Drafted Permissions',
+      breadcrumb: 'HR & Roles → Roles & Permissions → Drafted Permissions',
+      route: '/admin/roles?tab=3',
+      kind: 'Tab',
+      category: 'Screens & Tabs',
+      icon: Icons.difference_outlined,
+      permission: 'roles_permissions.screen.main.tab.drafted_permissions.view',
+      keywords: 'drafts publish diff rbac',
+    ),
+    GlobalSearchEntry(
+      id: 'adm_roles_overrides',
+      title: 'Roles & Permissions — User Overrides',
+      breadcrumb: 'HR & Roles → Roles & Permissions → User Overrides',
+      route: '/admin/roles?tab=4',
+      kind: 'Tab',
+      category: 'Screens & Tabs',
+      icon: Icons.person_add_alt_1_outlined,
+      permission: 'roles_permissions.screen.main.tab.user_overrides.view',
+      keywords: 'user overrides allow deny exception rbac',
     ),
 
     // 5. FINANCE & OPERATIONS
@@ -351,6 +428,7 @@ List<GlobalSearchEntry> buildAdminSearchCatalog() {
       kind: 'Screen',
       category: 'Screens & Tabs',
       icon: Icons.receipt_long_rounded,
+      permission: 'fee_management.screen.student_fees.view',
       keywords: 'fees invoices receipts concessions billing upi',
     ),
     GlobalSearchEntry(
@@ -361,6 +439,7 @@ List<GlobalSearchEntry> buildAdminSearchCatalog() {
       kind: 'Screen',
       category: 'Screens & Tabs',
       icon: Icons.payments_outlined,
+      permission: 'staff_payroll.screen.staff_salary.view',
       keywords: 'payroll payslips advances increments salary',
     ),
     GlobalSearchEntry(
@@ -371,6 +450,7 @@ List<GlobalSearchEntry> buildAdminSearchCatalog() {
       kind: 'Screen',
       category: 'Screens & Tabs',
       icon: Icons.account_balance_wallet_outlined,
+      permission: 'fee_management.screen.finance_suite.view',
       keywords: 'ledger accounting expenses revenue payouts',
     ),
     GlobalSearchEntry(
@@ -381,6 +461,7 @@ List<GlobalSearchEntry> buildAdminSearchCatalog() {
       kind: 'Screen',
       category: 'Screens & Tabs',
       icon: Icons.campaign_outlined,
+      permission: 'notices.screen.main.view',
       keywords: 'notices circulars sms email whatsapp message queue',
     ),
     GlobalSearchEntry(
@@ -391,6 +472,7 @@ List<GlobalSearchEntry> buildAdminSearchCatalog() {
       kind: 'Screen',
       category: 'Screens & Tabs',
       icon: Icons.forum_outlined,
+      permission: 'live_chat.screen.main.view',
       keywords: 'support chat visitors concierge tickets',
     ),
     GlobalSearchEntry(
@@ -401,6 +483,7 @@ List<GlobalSearchEntry> buildAdminSearchCatalog() {
       kind: 'Screen',
       category: 'Screens & Tabs',
       icon: Icons.contact_mail_outlined,
+      permission: 'contact_management.screen.main.view',
       keywords: 'inquiries leads tickets contact queries sla',
     ),
 
@@ -413,6 +496,7 @@ List<GlobalSearchEntry> buildAdminSearchCatalog() {
       kind: 'Screen',
       category: 'Screens & Tabs',
       icon: Icons.lock_outline,
+      permission: 'audit_logs.screen.main.view',
       keywords: 'audit trail forensic activity logs',
     ),
     GlobalSearchEntry(
@@ -423,6 +507,7 @@ List<GlobalSearchEntry> buildAdminSearchCatalog() {
       kind: 'Setting',
       category: 'Settings',
       icon: Icons.settings_outlined,
+      permission: 'system_config.screen.main.view',
       keywords: 'branding theme smtp payment gateway integrations backup retention',
     ),
     GlobalSearchEntry(
@@ -433,6 +518,7 @@ List<GlobalSearchEntry> buildAdminSearchCatalog() {
       kind: 'Screen',
       category: 'Screens & Tabs',
       icon: Icons.web_outlined,
+      permission: 'website_cms.screen.main.tab.cms_dashboard.view',
       keywords: 'cms website public portal dashboard traffic enquiries',
     ),
     GlobalSearchEntry(
@@ -443,6 +529,7 @@ List<GlobalSearchEntry> buildAdminSearchCatalog() {
       kind: 'Screen',
       category: 'Screens & Tabs',
       icon: Icons.article_outlined,
+      permission: 'website_cms.screen.main.tab.pages.view',
       keywords: 'cms pages landing home about admissions seo',
     ),
     GlobalSearchEntry(
@@ -453,6 +540,7 @@ List<GlobalSearchEntry> buildAdminSearchCatalog() {
       kind: 'Screen',
       category: 'Screens & Tabs',
       icon: Icons.view_quilt_outlined,
+      permission: 'website_cms.screen.main.tab.page_builder.view',
       keywords: 'visual builder sections drag drop layout hero gallery',
     ),
     GlobalSearchEntry(
@@ -463,6 +551,7 @@ List<GlobalSearchEntry> buildAdminSearchCatalog() {
       kind: 'Screen',
       category: 'Screens & Tabs',
       icon: Icons.newspaper_rounded,
+      permission: 'website_cms.screen.main.tab.content_management.view',
       keywords: 'news events announcements testimonials policies faqs programmes',
     ),
     GlobalSearchEntry(
@@ -473,6 +562,7 @@ List<GlobalSearchEntry> buildAdminSearchCatalog() {
       kind: 'Screen',
       category: 'Screens & Tabs',
       icon: Icons.perm_media_outlined,
+      permission: 'website_cms.screen.main.tab.media_library.view',
       keywords: 'images videos documents folders uploads assets',
     ),
     GlobalSearchEntry(
@@ -483,6 +573,7 @@ List<GlobalSearchEntry> buildAdminSearchCatalog() {
       kind: 'Screen',
       category: 'Screens & Tabs',
       icon: Icons.menu_open_rounded,
+      permission: 'website_cms.screen.main.tab.navigation_menus.view',
       keywords: 'header footer menu links submenus navigation',
     ),
     GlobalSearchEntry(
@@ -493,6 +584,7 @@ List<GlobalSearchEntry> buildAdminSearchCatalog() {
       kind: 'Screen',
       category: 'Screens & Tabs',
       icon: Icons.palette_outlined,
+      permission: 'website_cms.screen.main.tab.theme_branding.view',
       keywords: 'logo colors fonts typography branding presets css',
     ),
     GlobalSearchEntry(
@@ -503,6 +595,7 @@ List<GlobalSearchEntry> buildAdminSearchCatalog() {
       kind: 'Screen',
       category: 'Screens & Tabs',
       icon: Icons.dynamic_form_outlined,
+      permission: 'website_cms.screen.main.tab.forms_enquiries.view',
       keywords: 'form builder fields conditional logic enquiries crm',
     ),
     GlobalSearchEntry(
@@ -513,6 +606,7 @@ List<GlobalSearchEntry> buildAdminSearchCatalog() {
       kind: 'Screen',
       category: 'Screens & Tabs',
       icon: Icons.analytics_outlined,
+      permission: 'website_cms.screen.main.tab.seo_analytics.view',
       keywords: 'seo audit redirects keywords sitemap ga4 search console',
     ),
     GlobalSearchEntry(
@@ -523,6 +617,7 @@ List<GlobalSearchEntry> buildAdminSearchCatalog() {
       kind: 'Setting',
       category: 'Settings',
       icon: Icons.tune_rounded,
+      permission: 'website_cms.screen.main.tab.settings.view',
       keywords: 'cms integrations webhooks workflow approvals permissions audit logs',
     ),
     GlobalSearchEntry(
@@ -533,6 +628,7 @@ List<GlobalSearchEntry> buildAdminSearchCatalog() {
       kind: 'Setting',
       category: 'Settings',
       icon: Icons.tune_rounded,
+      permission: 'lookups.screen.main.view',
       keywords: 'academic year classes dropdown values lookups config',
     ),
     GlobalSearchEntry(
@@ -543,6 +639,7 @@ List<GlobalSearchEntry> buildAdminSearchCatalog() {
       kind: 'Screen',
       category: 'Screens & Tabs',
       icon: Icons.lightbulb_outline,
+      permission: 'ai_insights.screen.main.view',
       keywords: 'predictions analytics dropout insights',
     ),
   ];

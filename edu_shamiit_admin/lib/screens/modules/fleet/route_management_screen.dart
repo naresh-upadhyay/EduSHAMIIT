@@ -2602,47 +2602,79 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen>
     );
   }
 
+  static const List<String> _routeTabPermKeys = [
+    'bus_tracking.screen.routes.tab.overview.view',
+    'bus_tracking.screen.routes.tab.live_tracking.view',
+    'bus_tracking.screen.routes.tab.routes.view',
+    'bus_tracking.screen.routes.tab.stops.view',
+    'bus_tracking.screen.routes.tab.passenger_assignment.view',
+    'bus_tracking.screen.routes.tab.reports.view',
+  ];
+
   Widget _buildTabBar() {
-    return Container(
-      height: 48,
-      decoration: BoxDecoration(
-        color: _cardBg,
-        borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: _border),
-      ),
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(8),
-        child: TabBar(
-          controller: _tabController,
-          onTap: (index) {
-            if (_tabController.index != index) {
-              _tabController.animateTo(index);
-            }
-            if (kIsWeb) {
-              updateTabUrl('/admin/route-management', index);
-              dispatchTabChanged();
-            }
-          },
-          isScrollable: true,
-          tabAlignment: TabAlignment.start,
-          padding: EdgeInsets.zero,
-          labelColor: Theme.of(context).colorScheme.primary,
-          unselectedLabelColor: _textSecondary,
-          indicatorColor: Theme.of(context).colorScheme.primary,
-          indicatorWeight: 2.5,
-          indicatorSize: TabBarIndicatorSize.tab,
-          labelStyle:
-              GoogleFonts.inter(fontSize: 13, fontWeight: FontWeight.w600),
-          unselectedLabelStyle:
-              GoogleFonts.inter(fontSize: 13, fontWeight: FontWeight.w500),
-          tabs: [
-            _buildTabItem(Icons.grid_view_outlined, 'Overview'),
-            _buildTabItem(Icons.my_location_rounded, 'Live Tracking'),
-            _buildTabItem(Icons.alt_route_rounded, 'Routes'),
-            _buildTabItem(Icons.place_rounded, 'Stops'),
-            _buildTabItem(Icons.badge_outlined, 'Passenger Assignment'),
-            _buildTabItem(Icons.assessment_outlined, 'Reports'),
-          ],
+    final perm = ref.watch(permissionProvider);
+    final visible = [
+      for (int i = 0; i < _routeTabPermKeys.length; i++)
+        if (perm.isSystemRoot || perm.canViewTab(_routeTabPermKeys[i])) i,
+    ];
+    final safeVisible = visible.isEmpty ? [0] : visible;
+    if (!safeVisible.contains(_tabController.index)) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && !safeVisible.contains(_tabController.index)) {
+          _tabController.animateTo(safeVisible.first);
+        }
+      });
+    }
+    final allTabs = [
+      _buildTabItem(Icons.grid_view_outlined, 'Overview'),
+      _buildTabItem(Icons.my_location_rounded, 'Live Tracking'),
+      _buildTabItem(Icons.alt_route_rounded, 'Routes'),
+      _buildTabItem(Icons.place_rounded, 'Stops'),
+      _buildTabItem(Icons.badge_outlined, 'Passenger Assignment'),
+      _buildTabItem(Icons.assessment_outlined, 'Reports'),
+    ];
+    final currentPos = safeVisible.indexOf(_tabController.index);
+    final activePos = currentPos >= 0 ? currentPos : 0;
+
+    return DefaultTabController(
+      key: ValueKey('route_tabs_${safeVisible.join("_")}_$activePos'),
+      length: safeVisible.length,
+      initialIndex: activePos,
+      child: Container(
+        height: 48,
+        decoration: BoxDecoration(
+          color: _cardBg,
+          borderRadius: BorderRadius.circular(8),
+          border: Border.all(color: _border),
+        ),
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(8),
+          child: TabBar(
+            onTap: (pos) {
+              if (pos < 0 || pos >= safeVisible.length) return;
+              final index = safeVisible[pos];
+              if (_tabController.index != index) {
+                _tabController.animateTo(index);
+              }
+              if (kIsWeb) {
+                updateTabUrl('/admin/route-management', index);
+                dispatchTabChanged();
+              }
+            },
+            isScrollable: true,
+            tabAlignment: TabAlignment.start,
+            padding: EdgeInsets.zero,
+            labelColor: Theme.of(context).colorScheme.primary,
+            unselectedLabelColor: _textSecondary,
+            indicatorColor: Theme.of(context).colorScheme.primary,
+            indicatorWeight: 2.5,
+            indicatorSize: TabBarIndicatorSize.tab,
+            labelStyle:
+                GoogleFonts.inter(fontSize: 13, fontWeight: FontWeight.w600),
+            unselectedLabelStyle:
+                GoogleFonts.inter(fontSize: 13, fontWeight: FontWeight.w500),
+            tabs: [for (final i in safeVisible) allTabs[i]],
+          ),
         ),
       ),
     );

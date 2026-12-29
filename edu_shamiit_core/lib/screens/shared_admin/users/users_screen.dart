@@ -18,6 +18,18 @@ class AdminUsersScreen extends ConsumerStatefulWidget {
 }
 
 class _AdminUsersScreenState extends ConsumerState<AdminUsersScreen> {
+  bool _canCreateUsers(UnifiedRbacAccessor rbac) => rbac.isPlatformMode
+      ? rbac.canCreate('platform.users.screen.main')
+      : rbac.canCreate('users.screen.main');
+
+  bool _canUpdateUsers(UnifiedRbacAccessor rbac) => rbac.isPlatformMode
+      ? rbac.canUpdate('platform.users.screen.main')
+      : rbac.canUpdate('users.screen.main');
+
+  bool _canDeleteUsers(UnifiedRbacAccessor rbac) => rbac.isPlatformMode
+      ? rbac.canDelete('platform.users.screen.main')
+      : rbac.canDelete('users.screen.main');
+
   List<Map<String, dynamic>> _users = [];
   List<Map<String, dynamic>> _institutes = [];
   List<AcademicLookupItem> _departmentLookups = [];
@@ -835,39 +847,41 @@ class _AdminUsersScreenState extends ConsumerState<AdminUsersScreen> {
               ),
             ),
           ),
-          OutlinedButton.icon(
-            onPressed: _showBulkImportDialog,
-            icon: const Icon(Icons.cloud_upload_outlined, size: 16),
-            label: Text(
-              'Bulk Upload',
-              style: GoogleFonts.dmSans(
-                  fontWeight: FontWeight.bold, fontSize: 12.5),
+          if (_canCreateUsers(UnifiedRbacAccessor.watch(ref)))
+            OutlinedButton.icon(
+              onPressed: _showBulkImportDialog,
+              icon: const Icon(Icons.cloud_upload_outlined, size: 16),
+              label: Text(
+                'Bulk Upload',
+                style: GoogleFonts.dmSans(
+                    fontWeight: FontWeight.bold, fontSize: 12.5),
+              ),
+              style: OutlinedButton.styleFrom(
+                foregroundColor: Theme.of(context).colorScheme.primary,
+                side: BorderSide(color: Theme.of(context).colorScheme.primary),
+                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(8)),
+              ),
             ),
-            style: OutlinedButton.styleFrom(
-              foregroundColor: Theme.of(context).colorScheme.primary,
-              side: BorderSide(color: Theme.of(context).colorScheme.primary),
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-              shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(8)),
-            ),
-          ),
         ],
-        ElevatedButton.icon(
-          onPressed: _showCreateUserDialog,
-          icon: const Icon(Icons.add, size: 16),
-          label: Text(
-            'Add New User',
-            style:
-                GoogleFonts.dmSans(fontWeight: FontWeight.bold, fontSize: 13),
+        if (_canCreateUsers(UnifiedRbacAccessor.watch(ref)))
+          ElevatedButton.icon(
+            onPressed: _showCreateUserDialog,
+            icon: const Icon(Icons.add, size: 16),
+            label: Text(
+              'Add New User',
+              style:
+                  GoogleFonts.dmSans(fontWeight: FontWeight.bold, fontSize: 13),
+            ),
+            style: ElevatedButton.styleFrom(
+              backgroundColor: accentColor,
+              foregroundColor: Colors.white,
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+              shape:
+                  RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+            ),
           ),
-          style: ElevatedButton.styleFrom(
-            backgroundColor: accentColor,
-            foregroundColor: Colors.white,
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-            shape:
-                RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-          ),
-        ),
       ],
     );
 
@@ -1317,15 +1331,16 @@ class _AdminUsersScreenState extends ConsumerState<AdminUsersScreen> {
               Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  IconButton(
-                    icon:
-                        const Icon(Icons.supervisor_account_outlined, size: 18),
-                    color: const Color(0xFF0EA5E9),
-                    tooltip: 'Assign Manager',
-                    onPressed: () => _showAssignManagerDialog([user]),
-                    constraints: const BoxConstraints(),
-                    padding: const EdgeInsets.all(6),
-                  ),
+                  if (_canUpdateUsers(UnifiedRbacAccessor.read(ref)))
+                    IconButton(
+                      icon:
+                          const Icon(Icons.supervisor_account_outlined, size: 18),
+                      color: const Color(0xFF0EA5E9),
+                      tooltip: 'Assign Manager',
+                      onPressed: () => _showAssignManagerDialog([user]),
+                      constraints: const BoxConstraints(),
+                      padding: const EdgeInsets.all(6),
+                    ),
                   IconButton(
                     icon: const Icon(Icons.remove_red_eye_outlined, size: 18),
                     color: accentColor,
@@ -1333,20 +1348,24 @@ class _AdminUsersScreenState extends ConsumerState<AdminUsersScreen> {
                     constraints: const BoxConstraints(),
                     padding: const EdgeInsets.all(6),
                   ),
-                  IconButton(
-                    icon: const Icon(Icons.edit_outlined, size: 18),
-                    color: textSecondary,
-                    onPressed: () => _showEditUserDialog(user),
-                    constraints: const BoxConstraints(),
-                    padding: const EdgeInsets.all(6),
-                  ),
-                  IconButton(
-                    icon: const Icon(Icons.delete_outline, size: 18),
-                    color: const Color(0xFFEF4444),
-                    onPressed: () => _showDeleteConfirmationDialog(user),
-                    constraints: const BoxConstraints(),
-                    padding: const EdgeInsets.all(6),
-                  ),
+                  if (_canUpdateUsers(UnifiedRbacAccessor.read(ref)))
+                    IconButton(
+                      icon: const Icon(Icons.edit_outlined, size: 18),
+                      color: textSecondary,
+                      onPressed: () => _showEditUserDialog(user),
+                      constraints: const BoxConstraints(),
+                      padding: const EdgeInsets.all(6),
+                    ),
+                  if (_canDeleteUsers(UnifiedRbacAccessor.read(ref)) &&
+                      user['is_platform_owner'] != true &&
+                      user['is_system_root'] != true)
+                    IconButton(
+                      icon: const Icon(Icons.delete_outline, size: 18),
+                      color: const Color(0xFFEF4444),
+                      onPressed: () => _showDeleteConfirmationDialog(user),
+                      constraints: const BoxConstraints(),
+                      padding: const EdgeInsets.all(6),
+                    ),
                 ],
               ),
             ],
@@ -1805,15 +1824,16 @@ class _AdminUsersScreenState extends ConsumerState<AdminUsersScreen> {
                                   width: 180,
                                   child: Row(
                                     children: [
-                                      IconButton(
-                                        icon: const Icon(
-                                            Icons.supervisor_account_outlined,
-                                            size: 16),
-                                        color: const Color(0xFF0EA5E9),
-                                        tooltip: 'Assign Reporting Manager',
-                                        onPressed: () =>
-                                            _showAssignManagerDialog([user]),
-                                      ),
+                                      if (_canUpdateUsers(UnifiedRbacAccessor.read(ref)))
+                                        IconButton(
+                                          icon: const Icon(
+                                              Icons.supervisor_account_outlined,
+                                              size: 16),
+                                          color: const Color(0xFF0EA5E9),
+                                          tooltip: 'Assign Reporting Manager',
+                                          onPressed: () =>
+                                              _showAssignManagerDialog([user]),
+                                        ),
                                       IconButton(
                                         icon: const Icon(
                                             Icons.remove_red_eye_outlined,
@@ -1823,15 +1843,17 @@ class _AdminUsersScreenState extends ConsumerState<AdminUsersScreen> {
                                         onPressed: () =>
                                             _showUserDetailDialog(user),
                                       ),
-                                      IconButton(
-                                        icon: const Icon(Icons.edit_outlined,
-                                            size: 16),
-                                        color: textSecondary,
-                                        tooltip: 'Edit User',
-                                        onPressed: () =>
-                                            _showEditUserDialog(user),
-                                      ),
-                                      if (user['is_platform_owner'] != true &&
+                                      if (_canUpdateUsers(UnifiedRbacAccessor.read(ref)))
+                                        IconButton(
+                                          icon: const Icon(Icons.edit_outlined,
+                                              size: 16),
+                                          color: textSecondary,
+                                          tooltip: 'Edit User',
+                                          onPressed: () =>
+                                              _showEditUserDialog(user),
+                                        ),
+                                      if (_canDeleteUsers(UnifiedRbacAccessor.read(ref)) &&
+                                          user['is_platform_owner'] != true &&
                                           user['is_system_root'] != true)
                                         IconButton(
                                           icon: const Icon(Icons.delete_outline,
@@ -2220,45 +2242,48 @@ class _AdminUsersScreenState extends ConsumerState<AdminUsersScreen> {
                   borderRadius: BorderRadius.circular(6)),
             ),
           ),
-          ElevatedButton.icon(
-            onPressed: () => _showBulkChangeRoleDialog(selectedItems),
-            icon: const Icon(Icons.admin_panel_settings_outlined, size: 14),
-            label: const Text('Change Role',
-                style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold)),
-            style: ElevatedButton.styleFrom(
-              backgroundColor: const Color(0xFF8B5CF6),
-              foregroundColor: Colors.white,
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-              shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(6)),
+          if (_canUpdateUsers(UnifiedRbacAccessor.read(ref))) ...[
+            ElevatedButton.icon(
+              onPressed: () => _showBulkChangeRoleDialog(selectedItems),
+              icon: const Icon(Icons.admin_panel_settings_outlined, size: 14),
+              label: const Text('Change Role',
+                  style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold)),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: const Color(0xFF8B5CF6),
+                foregroundColor: Colors.white,
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(6)),
+              ),
             ),
-          ),
-          ElevatedButton.icon(
-            onPressed: () => _showAssignManagerDialog(selectedItems),
-            icon: const Icon(Icons.supervisor_account_rounded, size: 14),
-            label: const Text('Assign Manager',
-                style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold)),
-            style: ElevatedButton.styleFrom(
-              backgroundColor: const Color(0xFF0EA5E9),
-              foregroundColor: Colors.white,
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-              shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(6)),
+            ElevatedButton.icon(
+              onPressed: () => _showAssignManagerDialog(selectedItems),
+              icon: const Icon(Icons.supervisor_account_rounded, size: 14),
+              label: const Text('Assign Manager',
+                  style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold)),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: const Color(0xFF0EA5E9),
+                foregroundColor: Colors.white,
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(6)),
+              ),
             ),
-          ),
-          ElevatedButton.icon(
-            onPressed: () => _showBulkDeleteConfirmationDialog(selectedItems),
-            icon: const Icon(Icons.delete_outline, size: 14),
-            label: const Text('Delete Selected',
-                style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold)),
-            style: ElevatedButton.styleFrom(
-              backgroundColor: const Color(0xFFEF4444),
-              foregroundColor: Colors.white,
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-              shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(6)),
+          ],
+          if (_canDeleteUsers(UnifiedRbacAccessor.read(ref)))
+            ElevatedButton.icon(
+              onPressed: () => _showBulkDeleteConfirmationDialog(selectedItems),
+              icon: const Icon(Icons.delete_outline, size: 14),
+              label: const Text('Delete Selected',
+                  style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold)),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: const Color(0xFFEF4444),
+                foregroundColor: Colors.white,
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(6)),
+              ),
             ),
-          ),
         ],
       ),
     );

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
+import '../../../providers/permission_provider.dart';
 import '../../../utils/tab_url_sync.dart';
 import '../providers/visitors_provider.dart';
 import 'dialogs/visitor_schedule_dialog.dart';
@@ -14,15 +15,28 @@ class VisitorsHeaderBar extends ConsumerWidget {
   const VisitorsHeaderBar({super.key, this.isEmbedded = false});
 
   static const List<Map<String, dynamic>> _tabs = [
-    {'name': 'All Visitors', 'icon': Icons.groups_rounded},
-    {'name': 'Scheduled Visitors', 'icon': Icons.event_available_rounded},
-    {'name': 'Blacklisted Visitors', 'icon': Icons.block_rounded},
+    {'name': 'All Visitors', 'icon': Icons.groups_rounded, 'perm': 'visitors.screen.main.tab.all.view'},
+    {'name': 'Scheduled Visitors', 'icon': Icons.event_available_rounded, 'perm': 'visitors.screen.main.tab.scheduled.view'},
+    {'name': 'Blacklisted Visitors', 'icon': Icons.block_rounded, 'perm': 'visitors.screen.main.tab.blacklisted.view'},
   ];
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final state = ref.watch(visitorsProvider);
     final notifier = ref.read(visitorsProvider.notifier);
+    final perm = ref.watch(permissionProvider);
+    final allowedIndices = [
+      for (int i = 0; i < _tabs.length; i++)
+        if (!perm.isLoaded || perm.isSystemRoot || perm.canViewTab(_tabs[i]['perm'] as String)) i,
+    ];
+    final safeAllowed = allowedIndices.isEmpty ? [0] : allowedIndices;
+    if (!safeAllowed.contains(state.activeTab)) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        notifier.setActiveTab(safeAllowed.first);
+        updateTabUrl('/admin/visitors', safeAllowed.first);
+      });
+    }
+    final canCreateVisitors = !perm.isLoaded || perm.canCreate('visitors.screen.main');
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
     return LayoutBuilder(
@@ -222,7 +236,7 @@ class VisitorsHeaderBar extends ConsumerWidget {
                     ),
                     padding: const EdgeInsets.symmetric(horizontal: 4),
                     child: Row(
-                      children: List.generate(_tabs.length, (index) {
+                      children: safeAllowed.map((index) {
                         final isSelected = state.activeTab == index;
                         final item = _tabs[index];
                         return InkWell(
@@ -268,7 +282,7 @@ class VisitorsHeaderBar extends ConsumerWidget {
                             ),
                           ),
                         );
-                      }),
+                      }).toList(),
                     ),
                   ),
                 ),
@@ -327,7 +341,7 @@ class VisitorsHeaderBar extends ConsumerWidget {
                     ],
                   ),
                   const SizedBox(height: 8),
-                ] else if (state.activeTab == 1 || state.activeTab == 2) ...[
+                ] else if (canCreateVisitors && (state.activeTab == 1 || state.activeTab == 2)) ...[
                   const SizedBox(height: 10),
                   SizedBox(
                     width: double.infinity,
@@ -385,7 +399,7 @@ class VisitorsHeaderBar extends ConsumerWidget {
                       padding: const EdgeInsets.symmetric(horizontal: 4),
                       child: Row(
                         mainAxisSize: MainAxisSize.min,
-                        children: List.generate(_tabs.length, (index) {
+                        children: safeAllowed.map((index) {
                           final isSelected = state.activeTab == index;
                           final item = _tabs[index];
                           return InkWell(
@@ -431,7 +445,7 @@ class VisitorsHeaderBar extends ConsumerWidget {
                               ),
                             ),
                           );
-                        }),
+                        }).toList(),
                       ),
                     ),
                     if (state.activeTab == 0)
@@ -498,7 +512,7 @@ class VisitorsHeaderBar extends ConsumerWidget {
                           ],
                         ),
                       ),
-                    if (state.activeTab == 1 || state.activeTab == 2)
+                    if (canCreateVisitors && (state.activeTab == 1 || state.activeTab == 2))
                       Padding(
                         padding: const EdgeInsets.only(bottom: 6),
                         child: ElevatedButton.icon(

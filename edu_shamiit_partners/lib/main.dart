@@ -59,6 +59,13 @@ void main() async {
   }
 
   final container = ProviderContainer();
+  CallNotificationOverlay.globalNavigatorKey = partnersRootNavigatorKey;
+  AuthNotifier.onLogin = (userId, baseUrl) {
+    CallService.instance.initialize(userId, baseUrl);
+  };
+  AuthNotifier.onLogout = () {
+    CallService.instance.dispose();
+  };
   await container.read(userAppearanceProvider.notifier).initialize();
   await container.read(systemConfigProvider.notifier).loadConfig(
         instituteId: TenantDomainService.instance.instituteId,
@@ -136,7 +143,10 @@ class EduShamiitPartnersApp extends ConsumerWidget {
             hideHorizontalScrollbar: userAppearance.hideHorizontalScrollbar,
             child: DesktopViewportScale(
               scale: userAppearance.desktopZoomScale,
-              child: child ?? const SizedBox.shrink(),
+              child: CallNotificationOverlay(
+                navigatorKey: partnersRootNavigatorKey,
+                child: child ?? const SizedBox.shrink(),
+              ),
             ),
           ),
         );

@@ -23,13 +23,30 @@ from app.core.platform_security import (
     enforce_partner_owns_platform_user,
     enforce_platform_institute_scope,
     get_platform_user,
+    has_platform_permission,
     record_platform_audit,
     require_platform_permission,
     require_root_platform_owner,
 )
 
 
-async def _ensure_work_item_owner(actor: Dict[str, Any], item_id: str) -> None:
+def _require_work_perm(actor: Dict[str, Any], *perms: str) -> None:
+    if not has_platform_permission(actor, *perms):
+        raise HTTPException(
+            status_code=403,
+            detail=f"Missing required platform permission: {', '.join(perms)}",
+        )
+
+
+async def _ensure_work_item_owner(
+    actor: Dict[str, Any],
+    item_id: str,
+    *required_perms: str,
+) -> None:
+    _require_work_perm(
+        actor,
+        *(required_perms or ("platform.work.screen.main.update", "platform.work.manage")),
+    )
     pid, is_root = actor_partner_scope(actor)
     if is_root:
         return
@@ -43,7 +60,15 @@ async def _ensure_work_item_owner(actor: Dict[str, Any], item_id: str) -> None:
         raise HTTPException(status_code=404, detail="Work item not found")
 
 
-async def _ensure_sprint_owner(actor: Dict[str, Any], sprint_id: str) -> None:
+async def _ensure_sprint_owner(
+    actor: Dict[str, Any],
+    sprint_id: str,
+    *required_perms: str,
+) -> None:
+    _require_work_perm(
+        actor,
+        *(required_perms or ("platform.work.screen.main.update", "platform.work.manage")),
+    )
     pid, is_root = actor_partner_scope(actor)
     if is_root:
         return
@@ -57,7 +82,15 @@ async def _ensure_sprint_owner(actor: Dict[str, Any], sprint_id: str) -> None:
         raise HTTPException(status_code=404, detail="Sprint not found")
 
 
-async def _ensure_team_owner(actor: Dict[str, Any], team_id: str) -> None:
+async def _ensure_team_owner(
+    actor: Dict[str, Any],
+    team_id: str,
+    *required_perms: str,
+) -> None:
+    _require_work_perm(
+        actor,
+        *(required_perms or ("platform.work.screen.main.update", "platform.work.manage")),
+    )
     pid, is_root = actor_partner_scope(actor)
     if is_root:
         return
@@ -453,128 +486,8 @@ async def compat_lookup_import(
 
 
 # ============================================================================
-# 3b. MESSAGING GROUPS COMPAT (Group Details, Update, Delete, Members, Join/Leave)
+# 3b. MESSAGING GROUPS JOIN (Other group CRUD & members live in compat.py SPs)
 # ============================================================================
-async def _ensure_group_access(actor: Dict[str, Any], gid: str) -> None:
-    _, is_root = actor_partner_scope(actor)
-    if is_root:
-        return
-    mem = await exec_one(
-        "SELECT 1 FROM public.platform_message_participants WHERE thread_id = %s::uuid AND platform_user_id = %s::uuid LIMIT 1;",
-        (gid, actor["id"]),
-    )
-    if not mem:
-        raise HTTPException(status_code=403, detail="Access denied: You are not a member of this group")
-
-
-@router.get("/groups/{group_id}/members")
-async def compat_group_members(group_id: str, actor: dict = Depends(get_platform_user)):
-    gid = _require_uuid(group_id, "group_id")
-    await _ensure_group_access(actor, gid)
-    rows = await exec_sql(
-        """
-        SELECT pmp.platform_user_id::text AS id, pmp.platform_user_id::text AS user_id,
-               'member'::text AS role,
-               COALESCE(pu.full_name, 'Platform User') AS full_name,
-               COALESCE(pu.email, '') AS email, pu.avatar_url
-        FROM public.platform_message_participants pmp
-        LEFT JOIN public.platform_users pu ON pu.id = pmp.platform_user_id
-        WHERE pmp.thread_id = %s::uuid
-        ORDER BY pu.full_name ASC NULLS LAST;
-        """,
-        (gid,),
-    ) or []
-    return {"success": True, "data": rows, "members": rows}
-
-
-@router.put("/groups/{group_id}")
-async def compat_group_update(group_id: str, payload: dict, actor: dict = Depends(get_platform_user)):
-    gid = _require_uuid(group_id, "group_id")
-    await _ensure_group_access(actor, gid)
-    row = await exec_one(
-        """
-        UPDATE public.platform_message_threads
-        SET title = COALESCE(NULLIF(TRIM(%s), ''), title),
-            description = COALESCE(%s, description)
-        WHERE id = %s::uuid
-        RETURNING id::text AS id, title, description;
-        """,
-        (payload.get("name") or payload.get("title"), payload.get("description"), gid),
-    )
-    if not row:
-        raise HTTPException(status_code=404, detail="Group not found")
-    return {"success": True, "data": row}
-
-
-@router.delete("/groups/{group_id}")
-async def compat_group_delete(group_id: str, actor: dict = Depends(get_platform_user)):
-    gid = _require_uuid(group_id, "group_id")
-    await _ensure_group_access(actor, gid)
-    row = await exec_one(
-        "DELETE FROM public.platform_message_threads WHERE id = %s::uuid RETURNING id::text AS id;",
-        (gid,),
-    )
-    if not row:
-        raise HTTPException(status_code=404, detail="Group not found")
-    return {"success": True, "message": "Group deleted"}
-
-
-@router.post("/groups/{group_id}/members")
-async def compat_group_add_members(group_id: str, payload: dict, actor: dict = Depends(get_platform_user)):
-    gid = _require_uuid(group_id, "group_id")
-    await _ensure_group_access(actor, gid)
-    raw_ids = payload.get("member_ids") or payload.get("user_ids") or ([payload.get("user_id")] if payload.get("user_id") else [])
-    added = 0
-    for uid in (_safe_uuid(x) for x in raw_ids):
-        if not uid:
-            continue
-        await enforce_partner_owns_platform_user(actor, uid)
-        await exec_sql(
-            """
-            INSERT INTO public.platform_message_participants (thread_id, platform_user_id)
-            SELECT %s::uuid, %s::uuid
-            WHERE NOT EXISTS (
-                SELECT 1 FROM public.platform_message_participants
-                WHERE thread_id = %s::uuid AND platform_user_id = %s::uuid
-            );
-            """,
-            (gid, uid, gid, uid),
-            fetch=False,
-        )
-        added += 1
-    return {"success": True, "added": added}
-
-
-@router.delete("/groups/{group_id}/members/{user_id}")
-async def compat_group_remove_member(group_id: str, user_id: str, actor: dict = Depends(get_platform_user)):
-    gid = _require_uuid(group_id, "group_id")
-    await _ensure_group_access(actor, gid)
-    uid = _require_uuid(user_id, "user_id")
-    await exec_sql(
-        "DELETE FROM public.platform_message_participants WHERE thread_id = %s::uuid AND platform_user_id = %s::uuid;",
-        (gid, uid),
-        fetch=False,
-    )
-    return {"success": True}
-
-
-@router.post("/groups/{group_id}/members/{user_id}/role")
-async def compat_group_member_role(group_id: str, user_id: str, payload: dict, actor: dict = Depends(get_platform_user)):
-    gid = _require_uuid(group_id, "group_id")
-    await _ensure_group_access(actor, gid)
-    uid = _require_uuid(user_id, "user_id")
-    role = str(payload.get("role") or "member").strip().lower()
-    if role not in ("admin", "moderator", "member"):
-        role = "member"
-    row = await exec_one(
-        "SELECT id::text AS id FROM public.platform_message_participants WHERE thread_id = %s::uuid AND platform_user_id = %s::uuid;",
-        (gid, uid),
-    )
-    if not row:
-        raise HTTPException(status_code=404, detail="Group member not found")
-    return {"success": True, "role": role}
-
-
 @router.post("/groups/{group_id}/join")
 async def compat_group_join(group_id: str, actor: dict = Depends(get_platform_user)):
     gid = _require_uuid(group_id, "group_id")
@@ -593,25 +506,14 @@ async def compat_group_join(group_id: str, actor: dict = Depends(get_platform_us
             raise HTTPException(status_code=403, detail="Access denied: Cannot join a group outside your organization")
     await exec_sql(
         """
-        INSERT INTO public.platform_message_participants (thread_id, platform_user_id)
-        SELECT %s::uuid, %s::uuid
+        INSERT INTO public.platform_message_participants (thread_id, platform_user_id, last_read_at)
+        SELECT %s::uuid, %s::uuid, '1970-01-01'::timestamptz
         WHERE NOT EXISTS (
             SELECT 1 FROM public.platform_message_participants
             WHERE thread_id = %s::uuid AND platform_user_id = %s::uuid
         );
         """,
         (gid, actor["id"], gid, actor["id"]),
-        fetch=False,
-    )
-    return {"success": True}
-
-
-@router.post("/groups/{group_id}/leave")
-async def compat_group_leave(group_id: str, actor: dict = Depends(get_platform_user)):
-    gid = _require_uuid(group_id, "group_id")
-    await exec_sql(
-        "DELETE FROM public.platform_message_participants WHERE thread_id = %s::uuid AND platform_user_id = %s::uuid;",
-        (gid, actor["id"]),
         fetch=False,
     )
     return {"success": True}
@@ -647,7 +549,7 @@ async def compat_work_preview_assignees(payload: dict, actor: dict = Depends(get
 
 
 @router.post("/v1-work/items/{item_id}/copy")
-async def compat_work_copy_item(item_id: str, payload: dict, actor: dict = Depends(get_platform_user)):
+async def compat_work_copy_item(item_id: str, payload: dict, actor: dict = Depends(require_platform_permission("platform.work.screen.main.create", "platform.work.manage"))):
     iid = _require_uuid(item_id, "item_id")
     pid, is_root = actor_partner_scope(actor)
     src = await exec_one(
@@ -759,7 +661,7 @@ async def compat_work_active_sprint(
     team: Optional[str] = Query(None),
     page: int = Query(1, ge=1),
     page_size: int = Query(20, ge=1, le=200),
-    actor: dict = Depends(get_platform_user),
+    actor: dict = Depends(require_platform_permission("platform.work.screen.main.tab.sprints.view", "platform.work.screen.main.view", "platform.work.read")),
 ):
     pid, is_root = actor_partner_scope(actor)
     sprints = await call_sp("fn_platform_compat_work_sprints", "%s::UUID, %s::UUID, %s::BOOLEAN", (None, pid, is_root)) or []
@@ -780,7 +682,7 @@ async def compat_work_active_sprint(
 
 
 @router.get("/v1-work/sprints/{sprint_id}")
-async def compat_work_get_sprint(sprint_id: str, actor: dict = Depends(get_platform_user)):
+async def compat_work_get_sprint(sprint_id: str, actor: dict = Depends(require_platform_permission("platform.work.screen.main.tab.sprints.view", "platform.work.screen.main.view", "platform.work.read"))):
     sid = _require_uuid(sprint_id, "sprint_id")
     pid, is_root = actor_partner_scope(actor)
     sprints = await call_sp("fn_platform_compat_work_sprints", "%s::UUID, %s::UUID, %s::BOOLEAN", (None, pid, is_root)) or []
@@ -1155,7 +1057,7 @@ async def compat_work_retro_export(sprint_id: str, actor: dict = Depends(get_pla
 
 
 @router.get("/v1-work/teams/export")
-async def compat_work_teams_export(actor: dict = Depends(get_platform_user)):
+async def compat_work_teams_export(actor: dict = Depends(require_platform_permission("platform.work.screen.main.tab.team.view", "platform.work.screen.main.view", "platform.work.read"))):
     pid, is_root = actor_partner_scope(actor)
     rows = await exec_sql(
         "SELECT name, description, COALESCE(team_type, 'squad') AS team_type FROM public.platform_work_teams WHERE COALESCE(is_active, TRUE) = TRUE AND (%s = TRUE OR (%s IS NOT NULL AND partner_id = %s::uuid)) ORDER BY name ASC;",
@@ -1165,7 +1067,7 @@ async def compat_work_teams_export(actor: dict = Depends(get_platform_user)):
 
 
 @router.get("/v1-work/teams/{team_id}")
-async def compat_work_get_team(team_id: str, actor: dict = Depends(get_platform_user)):
+async def compat_work_get_team(team_id: str, actor: dict = Depends(require_platform_permission("platform.work.screen.main.tab.team.view", "platform.work.screen.main.view", "platform.work.read"))):
     tid = _require_uuid(team_id, "team_id")
     pid, is_root = actor_partner_scope(actor)
     teams = await call_sp("fn_platform_compat_work_teams", "%s::UUID, %s::BOOLEAN", (pid, is_root)) or []
@@ -1174,7 +1076,7 @@ async def compat_work_get_team(team_id: str, actor: dict = Depends(get_platform_
 
 
 @router.post("/v1-work/teams")
-async def compat_work_create_team(payload: dict, actor: dict = Depends(get_platform_user)):
+async def compat_work_create_team(payload: dict, actor: dict = Depends(require_platform_permission("platform.work.screen.main.create", "platform.work.manage"))):
     tid = str(uuid.uuid4())
     pid, is_root = actor_partner_scope(actor)
     lead_id = _safe_uuid(payload.get("lead_id"))
@@ -1188,7 +1090,7 @@ async def compat_work_create_team(payload: dict, actor: dict = Depends(get_platf
 
 
 @router.patch("/v1-work/teams/{team_id}")
-async def compat_work_update_team(team_id: str, payload: dict, actor: dict = Depends(get_platform_user)):
+async def compat_work_update_team(team_id: str, payload: dict, actor: dict = Depends(require_platform_permission("platform.work.screen.main.update", "platform.work.manage"))):
     tid = _require_uuid(team_id, "team_id")
     pid, is_root = actor_partner_scope(actor)
     row = await exec_one(
@@ -1201,7 +1103,7 @@ async def compat_work_update_team(team_id: str, payload: dict, actor: dict = Dep
 
 
 @router.post("/v1-work/teams/{team_id}/duplicate")
-async def compat_work_duplicate_team(team_id: str, actor: dict = Depends(get_platform_user)):
+async def compat_work_duplicate_team(team_id: str, actor: dict = Depends(require_platform_permission("platform.work.screen.main.create", "platform.work.manage"))):
     tid = _require_uuid(team_id, "team_id")
     pid, is_root = actor_partner_scope(actor)
     src = await exec_one(
@@ -1216,7 +1118,7 @@ async def compat_work_duplicate_team(team_id: str, actor: dict = Depends(get_pla
 
 
 @router.delete("/v1-work/teams/{team_id}")
-async def compat_work_delete_team(team_id: str, actor: dict = Depends(get_platform_user)):
+async def compat_work_delete_team(team_id: str, actor: dict = Depends(require_platform_permission("platform.work.screen.main.delete", "platform.work.manage"))):
     tid = _require_uuid(team_id, "team_id")
     await _ensure_team_owner(actor, tid)
     await exec_sql("DELETE FROM public.platform_work_team_members WHERE team_id = %s::uuid;", (tid,), fetch=False)

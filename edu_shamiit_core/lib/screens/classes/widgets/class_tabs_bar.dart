@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../../providers/permission_provider.dart';
 import '../../../utils/tab_url_sync.dart';
 import '../providers/class_provider.dart';
 
@@ -13,23 +14,41 @@ class ClassTabsBar extends ConsumerWidget {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
 
-    final tabs = [
+    final perm = ref.watch(permissionProvider);
+    final allTabs = [
       {
+        'idx': 0,
         'label': 'Classes',
         'count': state.stats.totalClasses,
-        'icon': Icons.class_outlined
+        'icon': Icons.class_outlined,
+        'perm': 'classes.screen.main.tab.classes.view',
       },
       {
+        'idx': 1,
         'label': 'Sections',
         'count': state.stats.totalSections,
-        'icon': Icons.grid_view_rounded
+        'icon': Icons.grid_view_rounded,
+        'perm': 'classes.screen.main.tab.sections.view',
       },
       {
+        'idx': 2,
         'label': 'Subjects',
         'count': state.stats.totalSubjects,
-        'icon': Icons.menu_book_rounded
+        'icon': Icons.menu_book_rounded,
+        'perm': 'classes.screen.main.tab.subjects.view',
       },
     ];
+    final tabs = allTabs.where((t) {
+      if (!perm.isLoaded || perm.isSystemRoot) return true;
+      return perm.canViewTab(t['perm'] as String);
+    }).toList();
+    if (tabs.isNotEmpty && !tabs.any((t) => t['idx'] == state.activeTab)) {
+      final firstIdx = tabs.first['idx'] as int;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        notifier.setActiveTab(firstIdx);
+        updateTabUrl('/admin/classes', firstIdx);
+      });
+    }
 
     return LayoutBuilder(
       builder: (context, constraints) {
@@ -70,9 +89,9 @@ class ClassTabsBar extends ConsumerWidget {
               ),
               child: Row(
                 mainAxisSize: MainAxisSize.min,
-                children: List.generate(tabs.length, (index) {
+                children: tabs.map((t) {
+                  final index = t['idx'] as int;
                   final isSelected = state.activeTab == index;
-                  final t = tabs[index];
 
                   return InkWell(
                     onTap: () {
@@ -165,7 +184,7 @@ class ClassTabsBar extends ConsumerWidget {
                       ),
                     ),
                   );
-                }),
+                }).toList(),
               ),
             ),
           ),

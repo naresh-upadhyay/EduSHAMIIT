@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../providers/permission_provider.dart';
 import '../../utils/tab_url_sync.dart';
 import 'providers/live_class_management_provider.dart';
 import 'tabs/join_and_conduct_tab.dart';
@@ -61,10 +62,36 @@ class _LiveClassManagementScreenState extends ConsumerState<LiveClassManagementS
     super.dispose();
   }
 
+  static const List<String> _tabPermKeys = [
+    'live_classes.screen.main.tab.join_conduct.view',
+    'live_classes.screen.main.tab.recordings.view',
+    'live_classes.screen.main.tab.whiteboard.view',
+  ];
+
   @override
   Widget build(BuildContext context) {
     final state = ref.watch(liveClassManagementProvider);
-    final currentTab = state.selectedTabIndex.clamp(0, 2);
+    final perm = ref.watch(permissionProvider);
+    final isStudentRoute = Uri.base.path.startsWith('/student');
+    final visibleTabs = (!isStudentRoute && perm.isLoaded)
+        ? <int>[
+            for (int i = 0; i < _tabPermKeys.length; i++)
+              if (perm.canViewTab(_tabPermKeys[i])) i,
+          ]
+        : const [0, 1, 2];
+    final rawTab = state.selectedTabIndex.clamp(0, 2);
+    final currentTab = visibleTabs.isNotEmpty && !visibleTabs.contains(rawTab)
+        ? visibleTabs.first
+        : rawTab;
+    if (visibleTabs.isNotEmpty && !visibleTabs.contains(rawTab)) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        ref.read(liveClassManagementProvider.notifier).setTab(currentTab);
+        final basePath =
+            isStudentRoute ? '/student/live-classes' : '/admin/live-classes';
+        updateTabUrl(basePath, currentTab);
+      });
+    }
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
     return Scaffold(
@@ -144,11 +171,19 @@ class _LiveClassManagementScreenState extends ConsumerState<LiveClassManagementS
                           MediaQuery.sizeOf(context).width < 600 ? 14.0 : 24.0;
                       return Row(
                         children: [
-                          _buildPrimaryTab('Join & Conduct', 0, currentTab, isDark),
-                          SizedBox(width: tabGap),
-                          _buildPrimaryTab('Recordings', 1, currentTab, isDark),
-                          SizedBox(width: tabGap),
-                          _buildPrimaryTab('White Board', 2, currentTab, isDark),
+                          if (visibleTabs.contains(0)) ...[
+                            _buildPrimaryTab(
+                                'Join & Conduct', 0, currentTab, isDark),
+                            SizedBox(width: tabGap),
+                          ],
+                          if (visibleTabs.contains(1)) ...[
+                            _buildPrimaryTab(
+                                'Recordings', 1, currentTab, isDark),
+                            SizedBox(width: tabGap),
+                          ],
+                          if (visibleTabs.contains(2))
+                            _buildPrimaryTab(
+                                'White Board', 2, currentTab, isDark),
                         ],
                       );
                     },

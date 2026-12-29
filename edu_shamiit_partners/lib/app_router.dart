@@ -84,7 +84,7 @@ final partnersRouterProvider = Provider<GoRouter>((ref) {
       if (authOnlyPaths.contains(path)) {
         if ((path == '/login' || path == '/platform/login') &&
             platformAuth.isAuthenticated) {
-          return '/platform/dashboard';
+          return platformAuth.firstPermittedRoute();
         }
         return null;
       }
@@ -92,7 +92,7 @@ final partnersRouterProvider = Provider<GoRouter>((ref) {
       if (isPublicPortalPath) {
         if (platformAuth.isAuthenticated &&
             (path == '/' || path.isEmpty || path == '/get-started')) {
-          return '/platform/dashboard';
+          return platformAuth.firstPermittedRoute();
         }
         // Authenticated users can preview /contact, /faq, /help-center, /user-guides, /privacy-policy, /terms-conditions, /careers
         return null;
@@ -104,10 +104,33 @@ final partnersRouterProvider = Provider<GoRouter>((ref) {
 
       // Normalize clean top-level aliases onto /platform/* shell routes
       if (!path.startsWith('/platform')) {
-        if (path == '/dashboard') return '/platform/dashboard';
-        if (path == '/domains') return '/platform/domains';
-        if (path == '/institutes') return '/platform/institutes';
-        return '/platform/dashboard';
+        if (path == '/dashboard') {
+          return platformAuth.canAccessRoute('/platform/dashboard')
+              ? '/platform/dashboard'
+              : platformAuth.firstPermittedRoute();
+        }
+        if (path == '/domains') {
+          return platformAuth.canAccessRoute('/platform/domains')
+              ? '/platform/domains'
+              : platformAuth.firstPermittedRoute();
+        }
+        if (path == '/institutes') {
+          return platformAuth.canAccessRoute('/platform/institutes')
+              ? '/platform/institutes'
+              : platformAuth.firstPermittedRoute();
+        }
+        return platformAuth.firstPermittedRoute();
+      }
+
+      final fullTarget = state.uri.toString();
+      if (!platformAuth.canAccessRoute(fullTarget)) {
+        final fallback = platformAuth.firstPermittedRoute();
+        if (fallback != path && fallback != fullTarget) {
+          return fallback;
+        }
+        if (path != '/platform/profile') {
+          return '/platform/profile';
+        }
       }
 
       return null;

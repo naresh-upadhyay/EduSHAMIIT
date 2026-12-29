@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import '../../constants/app_fonts.dart';
+import '../../providers/permission_provider.dart';
 import '../../utils/responsive.dart';
 import '../../utils/tab_url_sync.dart';
 import '../../utils/date_formatter.dart';
@@ -98,50 +99,92 @@ class _AttendanceManagementScreenState
     final isDark = theme.brightness == Brightness.dark;
     final isDesktop = Responsive.isDesktop(context);
 
+    final perm = ref.watch(permissionProvider);
+    bool canViewAttTab(int id) {
+      if (!perm.isLoaded || perm.isSystemRoot) return true;
+      const keys = {
+        0: 'attendance.screen.main.tab.daily.view',
+        1: 'attendance.screen.main.tab.staff.view',
+        2: 'attendance.screen.main.tab.leaves.view',
+        3: 'attendance.screen.main.tab.bulk.view',
+        4: 'attendance.screen.main.tab.insights.view',
+        5: 'attendance.screen.main.tab.settings.view',
+        6: 'attendance.screen.main.tab.students_leave.view',
+        7: 'attendance.screen.main.tab.daily.view',
+      };
+      final k = keys[id];
+      return k == null ? true : perm.canViewTab(k);
+    }
+
     final List<_AttendanceTabDef> availableTabs = [
-      _AttendanceTabDef(
-          id: 0,
-          label: 'Daily Attendance',
-          icon: Icons.calendar_today_rounded,
-          builder: () => const DailyAttendanceTab()),
-      if (state.isManager)
+      if (canViewAttTab(0))
+        _AttendanceTabDef(
+            id: 0,
+            label: 'Daily Attendance',
+            icon: Icons.calendar_today_rounded,
+            builder: () => const DailyAttendanceTab()),
+      if (state.isManager && canViewAttTab(1))
         _AttendanceTabDef(
             id: 1,
             label: 'Staff Attendance',
             icon: Icons.badge_outlined,
             builder: () => const StaffAttendanceTab()),
-      if (state.isManager)
+      if (state.isManager && canViewAttTab(2))
         _AttendanceTabDef(
             id: 2,
             label: 'Leave & Permissions',
             icon: Icons.beach_access_rounded,
             builder: () => LeavePermissionsTab(initialLeaveId: widget.initialLeaveId)),
-      _AttendanceTabDef(
-          id: 6,
-          label: 'Students Leave',
-          icon: Icons.school_outlined,
-          builder: () => const StudentLeaveManagementTab()),
-      _AttendanceTabDef(
-          id: 7,
-          label: 'Corrections',
-          icon: Icons.rule_rounded,
-          builder: () => const AttendanceCorrectionsTab()),
-      _AttendanceTabDef(
-          id: 3,
-          label: 'Bulk Operations',
-          icon: Icons.bolt_rounded,
-          builder: () => const BulkOperationsTab()),
-      _AttendanceTabDef(
-          id: 4,
-          label: 'Attendance Insights',
-          icon: Icons.bar_chart_rounded,
-          builder: () => const AttendanceInsightsTab()),
-      _AttendanceTabDef(
-          id: 5,
-          label: 'Settings',
-          icon: Icons.settings_outlined,
-          builder: () => const AttendanceSettingsTab()),
+      if (canViewAttTab(6))
+        _AttendanceTabDef(
+            id: 6,
+            label: 'Students Leave',
+            icon: Icons.school_outlined,
+            builder: () => const StudentLeaveManagementTab()),
+      if (canViewAttTab(7))
+        _AttendanceTabDef(
+            id: 7,
+            label: 'Corrections',
+            icon: Icons.rule_rounded,
+            builder: () => const AttendanceCorrectionsTab()),
+      if (canViewAttTab(3))
+        _AttendanceTabDef(
+            id: 3,
+            label: 'Bulk Operations',
+            icon: Icons.bolt_rounded,
+            builder: () => const BulkOperationsTab()),
+      if (canViewAttTab(4))
+        _AttendanceTabDef(
+            id: 4,
+            label: 'Attendance Insights',
+            icon: Icons.bar_chart_rounded,
+            builder: () => const AttendanceInsightsTab()),
+      if (canViewAttTab(5))
+        _AttendanceTabDef(
+            id: 5,
+            label: 'Settings',
+            icon: Icons.settings_outlined,
+            builder: () => const AttendanceSettingsTab()),
     ];
+    if (availableTabs.isEmpty) {
+      availableTabs.add(
+        _AttendanceTabDef(
+          id: 0,
+          label: 'Daily Attendance',
+          icon: Icons.calendar_today_rounded,
+          builder: () => const DailyAttendanceTab(),
+        ),
+      );
+    }
+    if (!availableTabs.any((t) => t.id == state.activeTab)) {
+      final firstId = availableTabs.first.id;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) {
+          notifier.setTab(firstId);
+          updateTabUrl('/admin/attendance', firstId);
+        }
+      });
+    }
 
     final activeTabDef = availableTabs.firstWhere(
       (t) => t.id == state.activeTab,

@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:edu_shamiit_core/utils/responsive.dart';
 import '../../../services/api_service.dart';
+import '../../../providers/permission_provider.dart';
 import '../../../utils/date_formatter.dart';
 import 'models/calendar_models.dart';
 import 'providers/calendar_provider.dart';
@@ -98,8 +99,31 @@ class _UniversalCalendarScreenState extends ConsumerState<UniversalCalendarScree
     }
   }
 
+  bool _canCreateCal() {
+    final rbac = UnifiedRbacAccessor.read(ref);
+    return rbac.isPlatformMode
+        ? rbac.canCreate('platform.calendar.screen.main')
+        : rbac.canCreate('calendar.screen.main');
+  }
+
+  bool _canUpdateCal() {
+    final rbac = UnifiedRbacAccessor.read(ref);
+    return rbac.isPlatformMode
+        ? rbac.canUpdate('platform.calendar.screen.main')
+        : rbac.canUpdate('calendar.screen.main');
+  }
+
+  bool _canDeleteCal() {
+    final rbac = UnifiedRbacAccessor.read(ref);
+    return rbac.isPlatformMode
+        ? rbac.canDelete('platform.calendar.screen.main')
+        : rbac.canDelete('calendar.screen.main');
+  }
+
   // Open Full Create Schedule Modal
   void _openCreateScheduleModal({String? scheduleType, DateTime? dateTime, int? hour, ScheduleModel? editSchedule}) {
+    if (editSchedule == null && !_canCreateCal()) return;
+    if (editSchedule != null && !_canUpdateCal()) return;
     final state = ref.read(calendarProvider);
     final notifier = ref.read(calendarProvider.notifier);
     final messenger = ScaffoldMessenger.of(context);
@@ -216,9 +240,12 @@ class _UniversalCalendarScreenState extends ConsumerState<UniversalCalendarScree
         return EventDetailDialog(
           schedule: schedule,
           onEdit: () {
-            _openCreateScheduleModal(editSchedule: schedule);
+            if (_canUpdateCal()) {
+              _openCreateScheduleModal(editSchedule: schedule);
+            }
           },
           onDuplicate: () async {
+            if (!_canCreateCal()) return;
             await notifier.duplicateSchedule(schedule.id);
             if (!mounted) return;
             messenger.showSnackBar(
@@ -226,7 +253,9 @@ class _UniversalCalendarScreenState extends ConsumerState<UniversalCalendarScree
             );
           },
           onDelete: () {
-            _handleDeleteSchedule(schedule);
+            if (_canDeleteCal()) {
+              _handleDeleteSchedule(schedule);
+            }
           },
           onCancel: (reason, scope, instanceDate) async {
             final ok = await notifier.cancelSchedule(
@@ -336,6 +365,7 @@ class _UniversalCalendarScreenState extends ConsumerState<UniversalCalendarScree
 
   // Handle Click on Empty Calendar Slot -> Quick Event Create Popover
   void _onSlotClick(DateTime dateTime, int hour) {
+    if (!_canCreateCal()) return;
     final notifier = ref.read(calendarProvider.notifier);
     final messenger = ScaffoldMessenger.of(context);
     final primaryColor = Theme.of(context).primaryColor;
@@ -384,6 +414,7 @@ class _UniversalCalendarScreenState extends ConsumerState<UniversalCalendarScree
 
   // Open Add Custom Calendar Dialog
   void _openAddCalendarDialog() {
+    if (!_canCreateCal()) return;
     final notifier = ref.read(calendarProvider.notifier);
     final messenger = ScaffoldMessenger.of(context);
 

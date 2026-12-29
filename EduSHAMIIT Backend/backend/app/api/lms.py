@@ -1404,9 +1404,20 @@ async def serve_lms_audio(slug: str):
 #    Builder Bridge, Content Library, Enrolments, Publishing, Analytics,
 #    Discussions Moderation, XP/Achievements & Studio Settings)
 # ---------------------------------------------------------------------------
-def _require_staff(user: Dict[str, Any]) -> None:
+def _require_staff(user: Dict[str, Any], *required_perms: str) -> None:
     if not _is_staff(user):
         raise HTTPException(status_code=403, detail="LMS Studio requires teacher, coordinator, reviewer or administrator privileges")
+    from app.services.rbac_service import has_permission
+    if user.get("is_system_root") or user.get("is_platform_owner"):
+        return
+    perms = required_perms or (
+        "lms.screen.studio.view",
+        "lms.screen.main.view",
+        "lms.access",
+        "academic_teacher_portal.screen.lms.view",
+    )
+    if user.get("permissions") is not None and not has_permission(user, *perms):
+        raise HTTPException(status_code=403, detail=f"Access denied. Missing LMS permission: {', '.join(perms)}")
 
 
 @router.get("/studio/dashboard")

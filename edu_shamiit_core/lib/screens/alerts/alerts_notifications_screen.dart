@@ -135,27 +135,30 @@ class _AlertsNotificationsScreenState
       (ref.read(authProvider).userData?['id'] ?? '').toString();
 
   bool get _canCreateAlerts {
-    final perm = ref.read(permissionProvider);
-    if (!widget.isAcademicPortal) return true;
-    return perm.isSystemRoot ||
-        perm.hasPermission('alerts_notifications.screen.main.create');
+    if (widget.isAcademicPortal) return false;
+    final rbac = UnifiedRbacAccessor.read(ref);
+    return rbac.isPlatformMode
+        ? rbac.canCreate('platform.notifications.screen.main')
+        : rbac.canCreate('alerts_notifications.screen.main');
   }
 
   bool _canEditAlert(Map<String, dynamic> alert) {
-    final perm = ref.read(permissionProvider);
-    if (!widget.isAcademicPortal) return true;
-    return perm.isSystemRoot ||
-        perm.hasPermission('alerts_notifications.screen.main.update');
+    if (widget.isAcademicPortal) return false;
+    final rbac = UnifiedRbacAccessor.read(ref);
+    return rbac.isPlatformMode
+        ? rbac.canUpdate('platform.notifications.screen.main')
+        : rbac.canUpdate('alerts_notifications.screen.main');
   }
 
   bool _canDeleteAlert(Map<String, dynamic> alert) {
-    final perm = ref.read(permissionProvider);
-    if (!widget.isAcademicPortal) return true;
-    if (perm.isSystemRoot ||
-        perm.hasPermission('alerts_notifications.screen.main.delete')) {
-      return true;
+    if (widget.isAcademicPortal) {
+      return alert['user_id']?.toString() == _currentUserId;
     }
-    return alert['user_id']?.toString() == _currentUserId;
+    final rbac = UnifiedRbacAccessor.read(ref);
+    final allowed = rbac.isPlatformMode
+        ? rbac.canDelete('platform.notifications.screen.main')
+        : rbac.canDelete('alerts_notifications.screen.main');
+    return allowed || alert['user_id']?.toString() == _currentUserId;
   }
 
   String _normalizeCategory(String? raw) {

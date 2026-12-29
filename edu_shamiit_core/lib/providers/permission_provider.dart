@@ -21,7 +21,151 @@ const Map<String, List<String>> _kLegacyPermissionAliases = {
   'message_queue.manage': ['notices.feature.send_mq', 'notices.feature.manage_mq_config'],
   'xp.view': ['leaderboard_xp.screen.main.view', 'leaderboard_xp.screen.main.read'],
   'xp.manage': ['leaderboard_xp.screen.main.update', 'leaderboard_xp.feature.award_xp'],
+  'approvals.view': ['approvals.screen.main.view', 'approvals.screen.main.read'],
+  'approvals.decide': ['approvals.feature.decide', 'approvals.screen.main.update'],
+  'website_cms.view': ['website_cms.screen.main.view', 'website_cms.screen.main.read'],
+  'website_cms.create': ['website_cms.screen.main.create'],
+  'website_cms.update': ['website_cms.screen.main.update'],
+  'website_cms.delete': ['website_cms.screen.main.delete'],
+  'roles_permissions.feature.create_role': ['roles_permissions.screen.main.create'],
 };
+
+const Map<String, List<String>> _kPlatformPermissionAliases = {
+  'platform.dashboard.screen.main.view': ['platform.dashboard.read'],
+  'platform.dashboard.screen.main.read': ['platform.dashboard.read'],
+  'platform.approvals.screen.main.view': ['platform.approvals.read'],
+  'platform.approvals.screen.main.read': ['platform.approvals.read'],
+  'platform.approvals.screen.main.update': ['platform.approvals.manage'],
+  'platform.approvals.feature.decide': ['platform.approvals.manage'],
+  'platform.ai.screen.main.view': ['platform.ai.use'],
+  'platform.ai.screen.main.create': ['platform.ai.use'],
+  'platform.ai.screen.main.read': ['platform.ai.use'],
+  'platform.ai.screen.main.delete': ['platform.ai.use'],
+  'platform.work.screen.main.view': ['platform.work.read'],
+  'platform.work.screen.main.read': ['platform.work.read'],
+  'platform.work.screen.main.create': ['platform.work.manage'],
+  'platform.work.screen.main.update': ['platform.work.manage'],
+  'platform.work.screen.main.delete': ['platform.work.manage'],
+  'platform.calendar.screen.main.view': ['platform.calendar.read'],
+  'platform.calendar.screen.main.read': ['platform.calendar.read'],
+  'platform.calendar.screen.main.create': ['platform.calendar.manage'],
+  'platform.calendar.screen.main.update': ['platform.calendar.manage'],
+  'platform.calendar.screen.main.delete': ['platform.calendar.manage'],
+  'platform.messages.screen.main.view': ['platform.messages.read'],
+  'platform.messages.screen.main.create': ['platform.messages.read'],
+  'platform.messages.screen.main.update': ['platform.messages.read'],
+  'platform.messages.screen.main.delete': ['platform.messages.read'],
+  'platform.institutes.screen.main.view': ['platform.institutes.read'],
+  'platform.institutes.screen.register.view': ['platform.institutes.create'],
+  'platform.institutes.screen.detail.view': ['platform.institutes.read'],
+  'platform.institutes.feature.invite_admin': ['platform.institutes.update'],
+  'platform.domains.screen.main.view': ['platform.domains.read'],
+  'platform.domains.screen.main.create': ['platform.domains.manage'],
+  'platform.domains.screen.main.update': ['platform.domains.manage'],
+  'platform.domains.screen.main.delete': ['platform.domains.manage'],
+  'platform.modules.screen.main.view': ['platform.modules.read'],
+  'platform.modules.screen.main.create': ['platform.modules.manage'],
+  'platform.modules.screen.main.update': ['platform.modules.manage'],
+  'platform.modules.screen.main.delete': ['platform.modules.manage'],
+  'platform.subscriptions.screen.main.view': ['platform.subscriptions.read'],
+  'platform.subscriptions.screen.main.create': ['platform.subscriptions.manage', 'platform.billing.manage'],
+  'platform.subscriptions.screen.main.update': ['platform.subscriptions.manage', 'platform.billing.manage'],
+  'platform.subscriptions.screen.main.delete': ['platform.subscriptions.manage', 'platform.billing.manage'],
+  'platform.analytics.screen.main.view': ['platform.analytics.read'],
+  'platform.support.screen.main.view': ['platform.support.read'],
+  'platform.support.screen.main.update': ['platform.support.approve'],
+  'platform.tickets.screen.main.view': ['platform.tickets.read'],
+  'platform.tickets.screen.main.create': ['platform.tickets.manage'],
+  'platform.tickets.screen.main.update': ['platform.tickets.manage'],
+  'platform.tickets.screen.main.delete': ['platform.tickets.manage'],
+  'platform.announcements.screen.main.view': ['platform.notifications.read'],
+  'platform.announcements.screen.main.read': ['platform.notifications.read'],
+  'platform.announcements.screen.main.create': ['platform.notifications.manage'],
+  'platform.announcements.screen.main.update': ['platform.notifications.manage'],
+  'platform.announcements.screen.main.delete': ['platform.notifications.manage'],
+  'platform.notifications.screen.main.view': ['platform.notifications.read'],
+  'platform.notifications.screen.main.create': ['platform.notifications.manage'],
+  'platform.notifications.screen.main.update': ['platform.notifications.manage'],
+  'platform.notifications.screen.main.delete': ['platform.notifications.manage'],
+  'platform.users.screen.main.view': ['platform.users.read'],
+  'platform.users.screen.main.create': ['platform.users.manage'],
+  'platform.users.screen.main.update': ['platform.users.manage'],
+  'platform.users.screen.main.delete': ['platform.users.manage'],
+  'platform.users.feature.bulk': ['platform.users.manage'],
+  'platform.roles.screen.main.view': ['platform.roles.read'],
+  'platform.roles.screen.main.tab.roles_list.view': ['platform.roles.read'],
+  'platform.roles.screen.main.tab.hierarchy.view': ['platform.roles.read'],
+  'platform.roles.screen.main.tab.assign_permissions.view': ['platform.roles.read'],
+  'platform.roles.screen.main.tab.drafted_permissions.view': ['platform.roles.read'],
+  'platform.roles.screen.main.tab.user_overrides.view': ['platform.roles.read'],
+  'platform.roles.feature.simulate': ['platform.roles.read'],
+  'platform.roles.screen.main.create': ['platform.roles.manage'],
+  'platform.roles.screen.main.update': ['platform.roles.manage'],
+  'platform.roles.screen.main.delete': ['platform.roles.manage'],
+  'platform.roles.feature.publish': ['platform.roles.manage', 'platform.roles.screen.main.update'],
+  'platform.roles.feature.clone': ['platform.roles.manage', 'platform.roles.screen.main.create'],
+  'platform.roles.feature.rollback': ['platform.roles.manage', 'platform.roles.feature.publish'],
+  'platform.roles.feature.manage_overrides': ['platform.roles.manage', 'platform.roles.screen.main.update'],
+  'platform.compliance.screen.main.view': ['platform.compliance.read'],
+  'platform.compliance.screen.main.create': ['platform.compliance.manage'],
+  'platform.compliance.screen.main.update': ['platform.compliance.manage'],
+  'platform.compliance.screen.main.delete': ['platform.compliance.manage'],
+  'platform.audit.screen.main.view': ['platform.audit.read'],
+  'platform.vault.screen.main.view': ['platform.vault.read'],
+  'platform.vault.screen.main.create': ['platform.vault.manage'],
+  'platform.vault.screen.main.update': ['platform.vault.manage'],
+  'platform.vault.screen.main.delete': ['platform.vault.manage'],
+  'platform.infra.screen.main.view': ['platform.security.read'],
+  'platform.infra.feature.control_services': ['platform.security.manage'],
+  'platform.apis.screen.main.view': ['platform.configuration.read'],
+  'platform.apis.screen.main.create': ['platform.configuration.manage'],
+  'platform.apis.screen.main.update': ['platform.configuration.manage'],
+  'platform.data.screen.main.view': ['platform.data.read'],
+  'platform.data.screen.main.create': ['platform.data.manage'],
+  'platform.data.screen.main.update': ['platform.data.manage'],
+  'platform.data.screen.main.delete': ['platform.data.manage'],
+  'platform.lookups.screen.main.view': ['platform.lookups.manage', 'platform.configuration.read'],
+  'platform.lookups.screen.main.read': ['platform.lookups.manage', 'platform.configuration.read'],
+  'platform.lookups.screen.main.create': ['platform.lookups.manage'],
+  'platform.lookups.screen.main.update': ['platform.lookups.manage'],
+  'platform.lookups.screen.main.delete': ['platform.lookups.manage'],
+  'platform.configuration.screen.main.view': ['platform.configuration.read'],
+  'platform.configuration.screen.main.update': ['platform.configuration.manage'],
+  'platform.website.screen.main.view': ['platform.configuration.read'],
+  'platform.website.screen.main.create': ['platform.configuration.manage'],
+  'platform.website.screen.main.update': ['platform.configuration.manage'],
+  'platform.website.screen.main.delete': ['platform.configuration.manage'],
+  'platform.dashboard.read': ['platform.dashboard.screen.main.view', 'platform.dashboard.screen.main.read'],
+  'platform.ai.use': ['platform.ai.screen.main.view', 'platform.ai.screen.main.create'],
+  'platform.work.read': ['platform.work.screen.main.view', 'platform.work.screen.main.read'],
+  'platform.calendar.read': ['platform.calendar.screen.main.view', 'platform.calendar.screen.main.read'],
+  'platform.messages.read': ['platform.messages.screen.main.view'],
+  'platform.institutes.read': ['platform.institutes.screen.main.view', 'platform.institutes.screen.detail.view'],
+  'platform.domains.read': ['platform.domains.screen.main.view'],
+  'platform.modules.read': ['platform.modules.screen.main.view'],
+  'platform.subscriptions.read': ['platform.subscriptions.screen.main.view'],
+  'platform.analytics.read': ['platform.analytics.screen.main.view'],
+  'platform.support.read': ['platform.support.screen.main.view'],
+  'platform.tickets.read': ['platform.tickets.screen.main.view'],
+  'platform.notifications.read': ['platform.notifications.screen.main.view', 'platform.announcements.screen.main.view'],
+  'platform.users.read': ['platform.users.screen.main.view'],
+  'platform.roles.read': ['platform.roles.screen.main.view'],
+  'platform.compliance.read': ['platform.compliance.screen.main.view'],
+  'platform.audit.read': ['platform.audit.screen.main.view'],
+  'platform.vault.read': ['platform.vault.screen.main.view'],
+  'platform.security.read': ['platform.infra.screen.main.view'],
+  'platform.data.read': ['platform.data.screen.main.view'],
+  'platform.configuration.read': ['platform.configuration.screen.main.view'],
+};
+
+/// Normalized slug helper shared across sidebar/tab/catalog permission matching.
+String _normalizeRbacSlug(String raw) {
+  return raw
+      .toLowerCase()
+      .replaceAll('&', '')
+      .replaceAll(RegExp(r'[^a-z0-9]+'), '_')
+      .replaceAll(RegExp(r'^_+|_+$'), '');
+}
 
 /// Dynamic effective permissions resolved for the signed-in user and active institute.
 class PermissionState {
@@ -203,20 +347,27 @@ class PermissionState {
 
   bool canViewScreen(String screenKeyOrPermission) {
     if (isSystemRoot) return true;
-    if (screens.contains(screenKeyOrPermission)) return true;
-    if (screenKeyOrPermission.endsWith('.view')) {
-      return hasPermission(screenKeyOrPermission);
+    final viewKey = screenKeyOrPermission.endsWith('.view')
+        ? screenKeyOrPermission
+        : '$screenKeyOrPermission.view';
+    if (deniedKeys.contains(screenKeyOrPermission) ||
+        deniedKeys.contains(viewKey)) {
+      return false;
     }
-    return hasPermission('$screenKeyOrPermission.view');
+    if (screens.contains(screenKeyOrPermission) || screens.contains(viewKey)) {
+      return true;
+    }
+    return hasPermission(viewKey);
   }
 
   bool canViewTab(String tabKey) {
     if (isSystemRoot) return true;
-    if (tabs.contains(tabKey)) return true;
-    if (tabKey.endsWith('.view')) {
-      return hasPermission(tabKey);
+    final viewKey = tabKey.endsWith('.view') ? tabKey : '$tabKey.view';
+    if (deniedKeys.contains(tabKey) || deniedKeys.contains(viewKey)) {
+      return false;
     }
-    return hasPermission('$tabKey.view');
+    if (tabs.contains(tabKey) || tabs.contains(viewKey)) return true;
+    return hasPermission(viewKey);
   }
 
   /// Checks sidebar sub-tab visibility using route-to-module mapping + label slug.
@@ -229,6 +380,7 @@ class PermissionState {
       '/admin/live-chat': 'live_chat.screen.main.tab.',
       '/admin/contact-queries': 'contact_management.screen.main.tab.',
       '/admin/announcements': 'notices.screen.main.tab.',
+      '/admin/notices': 'notices.screen.main.tab.',
       '/admin/config': 'system_config.screen.main.tab.',
       '/admin/modules': 'modules_mgmt.screen.main.tab.',
       '/admin/attendance': 'attendance.screen.main.tab.',
@@ -246,16 +398,14 @@ class PermissionState {
       '/admin/fleet': 'bus_tracking.screen.vehicles.tab.',
       '/admin/driver-management': 'bus_tracking.screen.drivers.tab.',
       '/admin/route-management': 'bus_tracking.screen.routes.tab.',
+      '/admin/finance': 'fee_management.screen.finance_suite.tab.',
+      '/admin/website': 'website_cms.screen.main.tab.',
     };
 
     final prefix = routePrefixes[baseRoute.split('?').first];
     if (prefix == null) return true;
 
-    final rawSlug = label
-        .toLowerCase()
-        .replaceAll('&', '')
-        .replaceAll(RegExp(r'[^a-z0-9]+'), '_')
-        .replaceAll(RegExp(r'^_+|_+$'), '');
+    final rawSlug = _normalizeRbacSlug(label);
 
     const slugAliases = <String, List<String>>{
       'chatbot_ai_settings': ['ai_assistant'],
@@ -264,6 +414,31 @@ class PermissionState {
       'role_hierarchy': ['hierarchy', 'role_hierarchy'],
       'assign_permissions': ['assign_permissions'],
       'drafted_permissions': ['drafted_permissions'],
+      'user_overrides': ['user_overrides'],
+      'p_l_statement': ['pnl_statement'],
+      'pl_statement': ['pnl_statement'],
+      'general_ledger': ['general_ledger'],
+      'revenue_dues': ['revenue_dues'],
+      'expenses_payroll': ['expenses_payroll'],
+      'budgets_forecast': ['budgets_forecast'],
+      'cms_dashboard': ['cms_dashboard'],
+      'pages': ['pages'],
+      'page_builder': ['page_builder'],
+      'content_management': ['content_management'],
+      'news_events_announcements': ['news_announcements'],
+      'news_events_announcement_categories': ['news_announcement_categories'],
+      'news_events_announcement_details': ['news_announcement_details'],
+      'news_events_achievements': ['news_achievements'],
+      'news_events_achievement_categories': ['news_achievement_categories'],
+      'news_events_achievement_levels': ['news_achievement_levels'],
+      'news_events_achievement_gallery': ['news_achievement_gallery'],
+      'news_events_achievement_settings': ['news_achievement_settings'],
+      'achievement_birthday_settings': ['news_achievement_settings'],
+      'media_library': ['media_library'],
+      'navigation_menus': ['navigation_menus'],
+      'theme_branding': ['theme_branding'],
+      'forms_enquiries': ['forms_enquiries'],
+      'seo_analytics': ['seo_analytics'],
     };
 
     final candidates = <String>[rawSlug, ...?slugAliases[rawSlug]];
@@ -272,12 +447,35 @@ class PermissionState {
     }
 
     final hasScreenTabs = tabs.any((t) => t.startsWith(prefix));
-    if (!hasScreenTabs) return true;
+    if (!hasScreenTabs) {
+      // Allow explicit tab grants or fallback when the screen has no per-tab split
+      for (final s in candidates) {
+        if (allowedKeys.contains('$prefix$s.view')) return true;
+      }
+      return true;
+    }
 
     for (final s in candidates) {
-      if (tabs.contains('$prefix$s.view')) return true;
+      if (tabs.contains('$prefix$s.view') || allowedKeys.contains('$prefix$s.view')) {
+        return true;
+      }
     }
     return false;
+  }
+
+  /// First permitted route from a prioritized list (fixes redirects after granting permissions).
+  String? firstPermittedRoute(List<String> candidates) {
+    if (isSystemRoot) return candidates.isNotEmpty ? candidates.first : '/admin/dashboard';
+    if (!isLoaded) return null;
+    for (final c in candidates) {
+      if (canAccessRoute(c)) return c;
+    }
+    for (final r in routes) {
+      if (r.startsWith('/admin/') && !r.contains(':') && canAccessRoute(r)) {
+        return r;
+      }
+    }
+    return null;
   }
 
   bool canUseFeature(String featureKey) {
@@ -465,3 +663,432 @@ final permissionProvider =
     StateNotifierProvider<PermissionNotifier, PermissionState>((ref) {
   return PermissionNotifier();
 });
+
+/// Bumped whenever `ApiService.platformUser` changes so UI & `PermissionGate`
+/// rebuild immediately after Partner role/override publishes or login/restore.
+final platformRbacTickProvider = StateProvider<int>((ref) => 0);
+
+/// Holds the active platform/partner RBAC user map for reactive `UnifiedRbacAccessor` rebuilds.
+final platformUserRbacProvider = StateProvider<Map<String, dynamic>?>((ref) => null);
+
+/// 5-Dimension RBAC evaluator for Partner & Platform Console (`edu_shamiit_partners`
+/// and shared screens running with `ApiService.isPlatformMode == true`).
+class PlatformRbacHelper {
+  final Map<String, dynamic>? user;
+  final bool isPlatformOwner;
+  final bool isRootPlatformOwner;
+  final bool isPartnerScoped;
+  final Set<String> allowedKeys;
+  final Set<String> deniedKeys;
+  final Set<String> screens;
+  final Set<String> tabs;
+  final Set<String> features;
+  final Set<String> routes;
+  final Map<String, dynamic> crud;
+  final Map<String, String> scopesByKey;
+  final String defaultScope;
+
+  const PlatformRbacHelper._({
+    required this.user,
+    required this.isPlatformOwner,
+    required this.isRootPlatformOwner,
+    required this.isPartnerScoped,
+    required this.allowedKeys,
+    required this.deniedKeys,
+    required this.screens,
+    required this.tabs,
+    required this.features,
+    required this.routes,
+    required this.crud,
+    required this.scopesByKey,
+    required this.defaultScope,
+  });
+
+  factory PlatformRbacHelper.fromUser(Map<String, dynamic>? rawUser) {
+    Set<String> toSet(dynamic raw) {
+      if (raw is Iterable) {
+        return raw.map((e) => e.toString()).where((e) => e.isNotEmpty).toSet();
+      }
+      return {};
+    }
+
+    if (rawUser == null) {
+      return const PlatformRbacHelper._(
+        user: null,
+        isPlatformOwner: false,
+        isRootPlatformOwner: false,
+        isPartnerScoped: false,
+        allowedKeys: {},
+        deniedKeys: {},
+        screens: {},
+        tabs: {},
+        features: {},
+        routes: {},
+        crud: {},
+        scopesByKey: {},
+        defaultScope: 'PARTNER',
+      );
+    }
+
+    final isOwner = rawUser['is_platform_owner'] == true;
+    final hasPartner = (rawUser['partner_id'] ?? '').toString().trim().isNotEmpty;
+    final isRoot = rawUser['is_root_platform_owner'] == true || (isOwner && !hasPartner);
+    final rawScopes = rawUser['scopes_by_key'];
+    final Map<String, String> scopes = {};
+    if (rawScopes is Map) {
+      rawScopes.forEach((k, v) {
+        if (k != null && v != null) scopes[k.toString()] = v.toString();
+      });
+    }
+    final rawCrud = rawUser['crud'];
+    final Map<String, dynamic> crudMap =
+        rawCrud is Map ? Map<String, dynamic>.from(rawCrud) : {};
+
+    return PlatformRbacHelper._(
+      user: rawUser,
+      isPlatformOwner: isOwner,
+      isRootPlatformOwner: isRoot,
+      isPartnerScoped: hasPartner && !isRoot,
+      allowedKeys: {
+        ...toSet(rawUser['allowed_keys']),
+        ...toSet(rawUser['permissions']),
+      },
+      deniedKeys: {
+        ...toSet(rawUser['denied_keys']),
+        ...toSet(rawUser['denied_permissions']),
+      },
+      screens: toSet(rawUser['screens']),
+      tabs: toSet(rawUser['tabs']),
+      features: toSet(rawUser['features']),
+      routes: toSet(rawUser['routes']),
+      crud: crudMap,
+      scopesByKey: scopes,
+      defaultScope:
+          (rawUser['default_scope'] ?? (hasPartner ? 'PARTNER' : 'PLATFORM'))
+              .toString(),
+    );
+  }
+
+  bool get _hasWildcardRoot => isRootPlatformOwner || (isPlatformOwner && !isPartnerScoped);
+
+  bool hasPermission(String permissionKey) {
+    if (permissionKey.isEmpty) return false;
+    if (_hasWildcardRoot) return true;
+    if (deniedKeys.contains(permissionKey)) return false;
+    if (allowedKeys.contains(permissionKey)) return true;
+    final aliases = _kPlatformPermissionAliases[permissionKey];
+    if (aliases != null) {
+      for (final a in aliases) {
+        if (!deniedKeys.contains(a) && allowedKeys.contains(a)) return true;
+      }
+    }
+    return false;
+  }
+
+  bool hasAnyPermission(List<String> keys) {
+    if (_hasWildcardRoot) return true;
+    for (final k in keys) {
+      if (hasPermission(k)) return true;
+    }
+    return false;
+  }
+
+  bool hasAllPermissions(List<String> keys) {
+    if (_hasWildcardRoot) return true;
+    for (final k in keys) {
+      if (!hasPermission(k)) return false;
+    }
+    return true;
+  }
+
+  bool canViewScreen(String screenOrPerm) {
+    if (_hasWildcardRoot) return true;
+    final viewKey = screenOrPerm.endsWith('.view') ? screenOrPerm : '$screenOrPerm.view';
+    if (deniedKeys.contains(screenOrPerm) || deniedKeys.contains(viewKey)) {
+      return false;
+    }
+    if (screens.contains(screenOrPerm) || screens.contains(viewKey)) {
+      return true;
+    }
+    return hasPermission(viewKey);
+  }
+
+  bool canViewTab(String tabOrPerm) {
+    if (_hasWildcardRoot) return true;
+    final viewKey = tabOrPerm.endsWith('.view') ? tabOrPerm : '$tabOrPerm.view';
+    if (deniedKeys.contains(tabOrPerm) || deniedKeys.contains(viewKey)) {
+      return false;
+    }
+    if (tabs.contains(tabOrPerm) || tabs.contains(viewKey)) return true;
+    return hasPermission(viewKey);
+  }
+
+  bool _canCrud(String screenKey, String action) {
+    if (_hasWildcardRoot) return true;
+    final key = screenKey.endsWith('.$action') ? screenKey : '$screenKey.$action';
+    if (deniedKeys.contains(key)) return false;
+    if (hasPermission(key)) return true;
+    final entry = crud[screenKey];
+    if (entry is List) {
+      return entry.map((e) => e.toString().toLowerCase()).contains(action);
+    } else if (entry is Map) {
+      return entry[action] == true;
+    }
+    return false;
+  }
+
+  bool canCreate(String screenKey) => _canCrud(screenKey, 'create');
+  bool canRead(String screenKey) => _canCrud(screenKey, 'read');
+  bool canUpdate(String screenKey) => _canCrud(screenKey, 'update');
+  bool canDelete(String screenKey) => _canCrud(screenKey, 'delete');
+
+  bool canUseFeature(String featureKey) {
+    if (_hasWildcardRoot) return true;
+    if (deniedKeys.contains(featureKey)) return false;
+    if (features.contains(featureKey)) return true;
+    return hasPermission(featureKey);
+  }
+
+  /// Check sidebar/route accessibility across all Partner routes (including sub-tabs).
+  bool canAccessRoute(String rawRoute) {
+    if (_hasWildcardRoot) return true;
+    if (user == null) return false;
+
+    final uri = Uri.tryParse(rawRoute);
+    final path = (uri?.path ?? rawRoute.split('?').first).trim();
+    if (path.isEmpty || path == '/' || path == '/platform/profile' || path == '/platform/security') {
+      return true;
+    }
+    final norm = path.endsWith('/') && path.length > 1
+        ? path.substring(0, path.length - 1)
+        : path;
+
+    final tabParam = int.tryParse(uri?.queryParameters['tab'] ?? '');
+    if (norm == '/platform/roles' && tabParam != null) {
+      const roleTabs = [
+        'platform.roles.screen.main.tab.roles_list.view',
+        'platform.roles.screen.main.tab.hierarchy.view',
+        'platform.roles.screen.main.tab.assign_permissions.view',
+        'platform.roles.screen.main.tab.drafted_permissions.view',
+        'platform.roles.screen.main.tab.user_overrides.view',
+      ];
+      if (tabParam >= 0 && tabParam < roleTabs.length) {
+        return canViewTab(roleTabs[tabParam]) ||
+            hasPermission('platform.roles.screen.main.view');
+      }
+    }
+    if (norm == '/platform/modules' && tabParam != null) {
+      const modTabs = [
+        'platform.modules.screen.main.tab.all_modules.view',
+        'platform.modules.screen.main.tab.module_categories.view',
+        'platform.modules.screen.main.tab.assign_modules.view',
+        'platform.modules.screen.main.tab.module_requests.view',
+      ];
+      if (tabParam >= 0 && tabParam < modTabs.length) {
+        return canViewTab(modTabs[tabParam]);
+      }
+    }
+    if (norm == '/platform/work' && tabParam != null) {
+      const workTabs = [
+        'platform.work.screen.main.tab.board.view',
+        'platform.work.screen.main.tab.list.view',
+        'platform.work.screen.main.tab.backlog.view',
+        'platform.work.screen.main.tab.sprints.view',
+        'platform.work.screen.main.tab.team.view',
+      ];
+      if (tabParam >= 0 && tabParam < workTabs.length) {
+        return canViewTab(workTabs[tabParam]);
+      }
+    }
+
+    const exactPermByRoute = <String, String>{
+      '/platform/dashboard': 'platform.dashboard.screen.main.view',
+      '/platform/approvals': 'platform.approvals.screen.main.view',
+      '/platform/ai-chat': 'platform.ai.screen.main.view',
+      '/platform/work': 'platform.work.screen.main.view',
+      '/platform/work/board': 'platform.work.screen.main.tab.board.view',
+      '/platform/work/list': 'platform.work.screen.main.tab.list.view',
+      '/platform/work/backlog': 'platform.work.screen.main.tab.backlog.view',
+      '/platform/work/sprints': 'platform.work.screen.main.tab.sprints.view',
+      '/platform.work/team': 'platform.work.screen.main.tab.team.view',
+      '/platform/work/team': 'platform.work.screen.main.tab.team.view',
+      '/platform/calendar': 'platform.calendar.screen.main.view',
+      '/platform/messages': 'platform.messages.screen.main.view',
+      '/platform/institutes': 'platform.institutes.screen.main.view',
+      '/platform/institutes/register': 'platform.institutes.screen.register.view',
+      '/platform/domains': 'platform.domains.screen.main.view',
+      '/platform/modules': 'platform.modules.screen.main.view',
+      '/platform/subscriptions/plans': 'platform.subscriptions.screen.main.tab.plans.view',
+      '/platform/subscriptions': 'platform.subscriptions.screen.main.view',
+      '/platform/billing': 'platform.subscriptions.screen.main.tab.billing_invoices.view',
+      '/platform/analytics': 'platform.analytics.screen.main.view',
+      '/platform/analytics/revenue': 'platform.analytics.screen.main.tab.revenue.view',
+      '/platform/analytics/usage': 'platform.analytics.screen.main.tab.usage.view',
+      '/platform/support-sessions': 'platform.support.screen.main.view',
+      '/platform/tickets': 'platform.tickets.screen.main.view',
+      '/platform/support': 'platform.tickets.screen.main.view',
+      '/platform/announcements': 'platform.announcements.screen.main.view',
+      '/platform/notifications': 'platform.notifications.screen.main.view',
+      '/platform/users': 'platform.users.screen.main.view',
+      '/platform/roles': 'platform.roles.screen.main.view',
+      '/platform/roles/matrix': 'platform.roles.screen.main.tab.assign_permissions.view',
+      '/platform/compliance': 'platform.compliance.screen.main.view',
+      '/platform/compliance/documents': 'platform.compliance.screen.main.tab.documents.view',
+      '/platform/compliance/agreements': 'platform.compliance.screen.main.tab.agreements.view',
+      '/platform/compliance/data-requests': 'platform.compliance.screen.main.tab.data_requests.view',
+      '/platform/compliance/retention': 'platform.compliance.screen.main.tab.retention.view',
+      '/platform/compliance/governance': 'platform.compliance.screen.main.tab.governance.view',
+      '/platform/audit-logs': 'platform.audit.screen.main.view',
+      '/platform/vault': 'platform.vault.screen.main.view',
+      '/platform/infra': 'platform.infra.screen.main.view',
+      '/platform/apis': 'platform.apis.screen.main.view',
+      '/platform/data-management': 'platform.data.screen.main.view',
+      '/platform/backups': 'platform.data.screen.main.tab.backups.view',
+      '/platform/data-management/deletions': 'platform.data.screen.main.tab.deletions.view',
+      '/platform/data-management/integrity': 'platform.data.screen.main.tab.integrity.view',
+      '/platform/lookups': 'platform.lookups.screen.main.view',
+      '/platform/config': 'platform.configuration.screen.main.view',
+      '/platform/website': 'platform.website.screen.main.view',
+    };
+
+    final reqPerm = exactPermByRoute[norm];
+    if (reqPerm != null) {
+      return hasPermission(reqPerm);
+    }
+    if (norm.startsWith('/platform/institutes/')) {
+      return hasPermission('platform.institutes.screen.detail.view') ||
+          hasPermission('platform.institutes.read');
+    }
+    if (norm.startsWith('/platform/support-sessions/')) {
+      return hasPermission('platform.support.screen.main.view');
+    }
+    if (routes.contains(norm)) return true;
+    return false;
+  }
+
+  /// Resolves the first permitted route for a Partner user (never bounces after permission grant).
+  String firstPermittedRoute({List<String>? candidates}) {
+    final ordered = candidates ??
+        const [
+          '/platform/dashboard',
+          '/platform/institutes',
+          '/platform/domains',
+          '/platform/modules',
+          '/platform/modules?tab=0',
+          '/platform/modules?tab=1',
+          '/platform/modules?tab=2',
+          '/platform/modules?tab=3',
+          '/platform/subscriptions',
+          '/platform/subscriptions/plans',
+          '/platform/billing',
+          '/platform/analytics',
+          '/platform/analytics/revenue',
+          '/platform/analytics/usage',
+          '/platform/support-sessions',
+          '/platform/tickets',
+          '/platform/announcements',
+          '/platform/notifications',
+          '/platform/users',
+          '/platform/roles?tab=0',
+          '/platform/roles?tab=1',
+          '/platform/roles?tab=2',
+          '/platform/roles?tab=3',
+          '/platform/roles?tab=4',
+          '/platform/compliance/documents',
+          '/platform/compliance/agreements',
+          '/platform/compliance/data-requests',
+          '/platform/compliance/retention',
+          '/platform/compliance/governance',
+          '/platform/audit-logs',
+          '/platform/data-management',
+          '/platform/backups',
+          '/platform/data-management/deletions',
+          '/platform/data-management/integrity',
+          '/platform/lookups',
+          '/platform/config',
+          '/platform/website',
+          '/platform/work/board',
+          '/platform/work/list',
+          '/platform/work/backlog',
+          '/platform/work/sprints',
+          '/platform/work/team',
+          '/platform/calendar',
+          '/platform/messages',
+          '/platform/approvals',
+          '/platform/ai-chat',
+          '/platform/profile',
+        ];
+    for (final r in ordered) {
+      if (canAccessRoute(r)) return r;
+    }
+    return '/platform/profile';
+  }
+}
+
+/// Unified read accessor so shared screens inside `edu_shamiit_core` respect
+/// whichever portal mode (`ApiService.isPlatformMode` vs Institute Admin) is active.
+class UnifiedRbacAccessor {
+  final PermissionState admin;
+  final PlatformRbacHelper platform;
+  final bool isPlatformMode;
+
+  const UnifiedRbacAccessor._({
+    required this.admin,
+    required this.platform,
+    required this.isPlatformMode,
+  });
+
+  factory UnifiedRbacAccessor.read(WidgetRef ref) {
+    final isPlat = ApiService.isPlatformMode;
+    final pUser = ref.read(platformUserRbacProvider) ?? ApiService.platformUser;
+    return UnifiedRbacAccessor._(
+      admin: ref.read(permissionProvider),
+      platform: PlatformRbacHelper.fromUser(pUser),
+      isPlatformMode: isPlat,
+    );
+  }
+
+  factory UnifiedRbacAccessor.watch(WidgetRef ref) {
+    final isPlat = ApiService.isPlatformMode;
+    ref.watch(platformRbacTickProvider);
+    final pUser = ref.watch(platformUserRbacProvider) ?? ApiService.platformUser;
+    return UnifiedRbacAccessor._(
+      admin: ref.watch(permissionProvider),
+      platform: PlatformRbacHelper.fromUser(pUser),
+      isPlatformMode: isPlat,
+    );
+  }
+
+  bool get isSystemRoot => isPlatformMode ? platform.isRootPlatformOwner : admin.isSystemRoot;
+
+  bool canViewScreen(String screenKey) =>
+      isPlatformMode ? platform.canViewScreen(screenKey) : admin.canViewScreen(screenKey);
+
+  bool hasPermission(String adminKey, {String? platformKey}) {
+    if (isPlatformMode) {
+      return platform.hasPermission(platformKey ?? adminKey);
+    }
+    return admin.hasPermission(adminKey);
+  }
+
+  bool hasAny(List<String> keys) =>
+      isPlatformMode ? platform.hasAnyPermission(keys) : admin.hasAnyPermission(keys);
+
+  bool canViewTab(String tabKey) =>
+      isPlatformMode ? platform.canViewTab(tabKey) : admin.canViewTab(tabKey);
+
+  bool canCreate(String screenKey) =>
+      isPlatformMode ? platform.canCreate(screenKey) : admin.canCreate(screenKey);
+
+  bool canRead(String screenKey) =>
+      isPlatformMode ? platform.canRead(screenKey) : admin.canRead(screenKey);
+
+  bool canUpdate(String screenKey) =>
+      isPlatformMode ? platform.canUpdate(screenKey) : admin.canUpdate(screenKey);
+
+  bool canDelete(String screenKey) =>
+      isPlatformMode ? platform.canDelete(screenKey) : admin.canDelete(screenKey);
+
+  bool canUseFeature(String featureKey) =>
+      isPlatformMode ? platform.canUseFeature(featureKey) : admin.canUseFeature(featureKey);
+}

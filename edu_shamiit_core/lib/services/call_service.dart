@@ -4,9 +4,9 @@ import 'dart:convert';
 import 'dart:math';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_webrtc/flutter_webrtc.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:web_socket_channel/web_socket_channel.dart';
 import '../config/app_config.dart';
 import '../utils/js_helper.dart';
 
@@ -53,6 +53,7 @@ class IncomingCallInfo {
   final RTCSessionDescription offer;
   final bool isGroup;
   final String? groupName;
+  final List<String> groupMemberIds;
 
   const IncomingCallInfo({
     required this.sessionId,
@@ -64,11 +65,13 @@ class IncomingCallInfo {
     required this.offer,
     this.isGroup = false,
     this.groupName,
+    this.groupMemberIds = const [],
   });
 }
 
 // ============================================================================
-// CALL SERVICE — Production WebRTC + Supabase Realtime Signaling
+// CALL SERVICE — Unified WebRTC + FastAPI Multi-Worker WebSocket Signaling
+// Works across Admin App, Partner App, and Master App without Supabase Realtime.
 // ============================================================================
 class CallService {
   CallService._();
@@ -84,14 +87,22 @@ class CallService {
   MediaStream? _remoteStream;
   MediaStream? _screenStream;
 
-  // Supabase Realtime signaling channel for the active call
-  RealtimeChannel? _signalingChannel;
-  String? _currentSignalingChannelName;
+  MediaStream? get localStream => _localStream;
+  MediaStream? get remoteStream => _remoteStream;
 
-  // Global listener channel (always active when user is logged in)
-  RealtimeChannel? _globalIncomingChannel;
-  int _globalReconnectAttempts = 0;
-  Timer? _globalReconnectTimer;
+  // Dedicated FastAPI WebSocket signaling socket (/api/ws/calls)
+  WebSocketChannel? _wsChannel;
+  StreamSubscription? _wsSub;
+  bool _wsConnected = false;
+  bool _wsConnecting = false;
+  bool _disposed = true;
+  int _wsReconnectAttempts = 0;
+  Timer? _wsReconnectTimer;
+  Timer? _wsHeartbeatTimer;
+  Timer? _deferredInitTimer;
+
+  // Peer targets keyed by session_id so ICE/answer/hangup always route cleanly
+  final Map<String, List<String>> _sessionPeers = {};
 
   // ICE config returned from backend
   Map<String, dynamic> _iceConfig = {
@@ -101,10 +112,12 @@ class CallService {
     ]
   };
 
-  // Pending ICE candidates (to flush after remote description is set)
+  // Pending ICE candidates (buffered while ringing or before remote SDP arrives)
   final List<RTCIceCandidate> _pendingIceCandidates = [];
+  String? _activeIceSessionId;
+  bool _isEndingLocally = false;
 
-  // Remote video renderer (managed externally by CallScreen)
+  // Remote/local video renderers (managed externally by CallScreen)
   RTCVideoRenderer? remoteRenderer;
   RTCVideoRenderer? localRenderer;
 
@@ -136,25 +149,244 @@ class CallService {
   // ─────────────────────────────────────────────────────────────────────────
   Future<void> initialize(String currentUserId, String fastApiBaseUrl) async {
     if (currentUserId.isEmpty) return;
-    if (_currentUserId == currentUserId && _globalIncomingChannel != null) {
-      debugPrint('[CallService] Already initialized for user $currentUserId. Skipping duplicate initialization.');
+    final cleanBase = fastApiBaseUrl.isNotEmpty ? fastApiBaseUrl : AppConfig.baseUrl;
+    if (!_disposed &&
+        _currentUserId == currentUserId &&
+        _fastApiBaseUrl == cleanBase &&
+        (_wsConnected || _wsConnecting)) {
       return;
     }
-    _fastApiBaseUrl = fastApiBaseUrl.isNotEmpty ? fastApiBaseUrl : AppConfig.baseUrl;
+    _fastApiBaseUrl = cleanBase;
     _currentUserId = currentUserId;
-    await _setupGlobalIncomingListener(currentUserId);
+    _disposed = false;
+
+    _deferredInitTimer?.cancel();
+    _deferredInitTimer = Timer(const Duration(milliseconds: 250), () {
+      if (!_disposed && _currentUserId == currentUserId) {
+        _ensureSignalingConnected();
+      }
+    });
     debugPrint('[CallService] Initialized for user $currentUserId at $_fastApiBaseUrl');
   }
 
   void dispose() {
-    _globalReconnectTimer?.cancel();
-    _globalReconnectTimer = null;
-    _teardownSignaling();
-    if (_globalIncomingChannel != null) {
+    _disposed = true;
+    _currentUserId = '';
+    _deferredInitTimer?.cancel();
+    _deferredInitTimer = null;
+    _wsReconnectTimer?.cancel();
+    _wsReconnectTimer = null;
+    _wsHeartbeatTimer?.cancel();
+    _wsHeartbeatTimer = null;
+    _closeWebSocket();
+  }
+
+  // ─────────────────────────────────────────────────────────────────────────
+  // FASTAPI WEBSOCKET SIGNALING CONNECTION (/api/ws/calls)
+  // ─────────────────────────────────────────────────────────────────────────
+  Future<String> _resolveAuthToken() async {
+    final prefs = await SharedPreferences.getInstance();
+    return (prefs.getString('platform_auth_token') ??
+            prefs.getString('shamiit_master_token') ??
+            prefs.getString('auth_token')) ??
+        '';
+  }
+
+  Future<bool> _ensureSignalingConnected({Duration timeout = const Duration(seconds: 4)}) async {
+    if (_disposed || _currentUserId.isEmpty) return false;
+    if (_wsConnected && _wsChannel != null) return true;
+    if (_wsConnecting) {
+      final deadline = DateTime.now().add(timeout);
+      while (_wsConnecting && DateTime.now().isBefore(deadline)) {
+        await Future.delayed(const Duration(milliseconds: 100));
+        if (_wsConnected) return true;
+      }
+      return _wsConnected;
+    }
+
+    _wsConnecting = true;
+    try {
+      final token = await _resolveAuthToken();
+      if (token.isEmpty || _disposed) {
+        _wsConnecting = false;
+        return false;
+      }
+      _closeWebSocket();
+
+      final wsUrl = AppConfig.callsWebSocketUrl(
+        token: token,
+        baseUrlOverride: _fastApiBaseUrl,
+      );
+      final channel = WebSocketChannel.connect(Uri.parse(wsUrl));
+      _wsChannel = channel;
+
+      // Attach stream listener synchronously BEFORE awaiting channel.ready so
+      // browser WebSocket handshake errors are never uncaught Zone exceptions.
+      _wsSub = channel.stream.listen(
+        _onWebSocketFrame,
+        onError: (err) {
+          debugPrint('[CallService] Signaling WS stream error: $err');
+          _handleWebSocketClosed(shouldReconnect: !_disposed);
+        },
+        onDone: () {
+          debugPrint('[CallService] Signaling WS closed');
+          _handleWebSocketClosed(shouldReconnect: !_disposed);
+        },
+        cancelOnError: false,
+      );
+
+      await channel.ready.timeout(timeout);
+      if (_disposed || _wsChannel != channel) {
+        return false;
+      }
+
+      _wsConnected = true;
+      _wsReconnectAttempts = 0;
+      _startHeartbeat();
+      debugPrint('[CallService] Signaling WS connected: ${wsUrl.split('?').first}');
+      return true;
+    } catch (e) {
+      debugPrint('[CallService] Signaling WS handshake note: $e');
+      _handleWebSocketClosed(shouldReconnect: !_disposed);
+      return false;
+    } finally {
+      _wsConnecting = false;
+    }
+  }
+
+  void _startHeartbeat() {
+    _wsHeartbeatTimer?.cancel();
+    _wsHeartbeatTimer = Timer.periodic(const Duration(seconds: 25), (_) {
+      if (_wsConnected && _wsChannel != null) {
+        try {
+          _wsChannel!.sink.add(jsonEncode({'type': 'ping'}));
+        } catch (_) {
+          _handleWebSocketClosed(shouldReconnect: !_disposed);
+        }
+      }
+    });
+  }
+
+  void _handleWebSocketClosed({required bool shouldReconnect}) {
+    _wsConnected = false;
+    _wsHeartbeatTimer?.cancel();
+    _wsHeartbeatTimer = null;
+    _closeWebSocket();
+
+    if (!shouldReconnect || _disposed || _currentUserId.isEmpty) return;
+    if (_wsReconnectTimer != null && _wsReconnectTimer!.isActive) return;
+
+    _wsReconnectAttempts++;
+    final delaySec = min(pow(2, min(_wsReconnectAttempts, 5)).toInt(), 30);
+    _wsReconnectTimer = Timer(Duration(seconds: delaySec), () {
+      _wsReconnectTimer = null;
+      if (!_disposed && _currentUserId.isNotEmpty) {
+        _ensureSignalingConnected();
+      }
+    });
+  }
+
+  void _closeWebSocket() {
+    try {
+      _wsSub?.cancel();
+    } catch (_) {}
+    _wsSub = null;
+    try {
+      _wsChannel?.sink.close();
+    } catch (_) {}
+    _wsChannel = null;
+    _wsConnected = false;
+  }
+
+  void _onWebSocketFrame(dynamic raw) {
+    try {
+      if (raw is! String || raw.isEmpty) return;
+      final decoded = jsonDecode(raw);
+      if (decoded is! Map) return;
+      final payload = Map<String, dynamic>.from(decoded);
+      final type = (payload['type'] ?? '').toString();
+
+      switch (type) {
+        case 'connected':
+          final serverUid = (payload['user_id'] ?? '').toString().trim();
+          if (serverUid.isNotEmpty) {
+            _currentUserId = serverUid;
+          }
+          break;
+        case 'pong':
+        case 'signal_ack':
+          break;
+        case 'call_offer':
+          _onIncomingOfferSignal(payload);
+          break;
+        case 'call_answer':
+          _onCallAnswer(payload);
+          break;
+        case 'ice_candidate':
+          _onRemoteIceCandidate(payload);
+          break;
+        case 'call_hangup':
+          _onRemoteHangup(payload);
+          break;
+        case 'call_rejected':
+          _onCallRejected(payload);
+          break;
+      }
+    } catch (e) {
+      debugPrint('[CallService] Error handling WS signaling frame: $e');
+    }
+  }
+
+  void _onIncomingOfferSignal(Map<String, dynamic> payload) {
+    if (activeCall.value != null) {
+      final callerId = (payload['caller_id'] ?? payload['sender_id'] ?? '').toString();
+      final sessionId = (payload['session_id'] ?? '').toString();
+      if (callerId.isNotEmpty) {
+        _sendSignal({
+          'type': 'call_rejected',
+          'session_id': sessionId,
+          'callee_id': _currentUserId,
+          'caller_id': callerId,
+          'to': [callerId],
+        });
+      }
+      return;
+    }
+    _handleIncomingOffer(payload);
+  }
+
+  Future<void> _sendSignal(Map<String, dynamic> payload) async {
+    final sessionId = (payload['session_id'] ?? '').toString();
+    final enriched = Map<String, dynamic>.from(payload);
+    if (!enriched.containsKey('to') && sessionId.isNotEmpty && _sessionPeers.containsKey(sessionId)) {
+      enriched['to'] = _sessionPeers[sessionId];
+    }
+
+    if (_wsConnected && _wsChannel != null) {
       try {
-        _globalIncomingChannel!.unsubscribe();
-      } catch (_) {}
-      _globalIncomingChannel = null;
+        _wsChannel!.sink.add(jsonEncode(enriched));
+        return;
+      } catch (e) {
+        debugPrint('[CallService] WS send failed, using HTTP relay fallback: $e');
+        _handleWebSocketClosed(shouldReconnect: !_disposed);
+      }
+    }
+
+    // Best-effort WS reconnect + immediate HTTP POST relay fallback
+    unawaited(_ensureSignalingConnected());
+    try {
+      final token = await _resolveAuthToken();
+      if (token.isEmpty) return;
+      await http.post(
+        Uri.parse('$_fastApiBaseUrl/api/calls/signal'),
+        headers: {
+          'Authorization': 'Bearer $token',
+          'Content-Type': 'application/json',
+        },
+        body: jsonEncode(enriched),
+      );
+    } catch (e) {
+      debugPrint('[CallService] HTTP signal relay fallback error: $e');
     }
   }
 
@@ -169,6 +401,7 @@ class CallService {
     bool isGroup = false,
     List<String> groupMemberIds = const [],
     String? groupName,
+    String? groupId,
   }) async {
     if (activeCall.value != null) {
       debugPrint('[CallService] Already in a call, rejecting new call initiation');
@@ -176,26 +409,66 @@ class CallService {
     }
 
     try {
-      if (kIsWeb) {
-        if (hasMediaDevices() == false) {
-          throw Exception(
-              'Camera/Microphone access is blocked because this page is not served over a secure connection (HTTPS or localhost).\n\nTo allow calls on this device:\n1. Open chrome://flags/#unsafely-treat-insecure-origin-as-secure in Chrome.\n2. Enable the flag and add the current website URL to the list.\n3. Relaunch your browser.');
-        }
+      if (kIsWeb && hasMediaDevices() == false) {
+        throw Exception(
+            'Camera/Microphone access is blocked because this page is not served over a secure connection (HTTPS or localhost).\n\nTo allow calls on this device:\n1. Open chrome://flags/#unsafely-treat-insecure-origin-as-secure in Chrome.\n2. Enable the flag and add the current website URL to the list.\n3. Relaunch your browser.');
       }
+
+      // Ensure our signaling socket is ready before placing offer
+      await _ensureSignalingConnected(timeout: const Duration(seconds: 3));
 
       // 1. Create backend session & get ICE credentials
       String sessionId;
+      List<String> targetUserIds = [
+        if (isGroup) ...groupMemberIds.where((id) => id.isNotEmpty && id != _currentUserId)
+        else if (calleeId.isNotEmpty && calleeId != _currentUserId) calleeId,
+      ];
       try {
-        final sessionData = await _createCallSession(calleeId, callType);
-        sessionId = sessionData['session_id'] as String;
+        final sessionData = await _createCallSession(
+          calleeId: calleeId,
+          callType: callType,
+          isGroup: isGroup,
+          groupId: groupId,
+          groupMemberIds: groupMemberIds,
+        );
+        sessionId = (sessionData['session_id'] ?? '').toString();
+        if (sessionData['caller_id'] != null && sessionData['caller_id'].toString().isNotEmpty) {
+          _currentUserId = sessionData['caller_id'].toString();
+        }
+        if (sessionData['target_user_ids'] is List) {
+          final serverTargets = (sessionData['target_user_ids'] as List)
+              .map((e) => e.toString())
+              .where((id) => id.isNotEmpty && id != _currentUserId)
+              .toList();
+          if (serverTargets.isNotEmpty) {
+            targetUserIds = serverTargets;
+          }
+        }
         if (sessionData['ice_config'] is Map<String, dynamic>) {
           _iceConfig = sessionData['ice_config'] as Map<String, dynamic>;
         }
       } catch (e) {
-        debugPrint('[CallService] Backend initiate call failed, falling back to direct signaling: $e');
-        final cleanId = _currentUserId.isNotEmpty ? _currentUserId.substring(0, min(8, _currentUserId.length)) : 'anon';
+        final errStr = e.toString();
+        if (errStr.contains('403') || errStr.contains('Cannot call') || errStr.contains('Cross-organization')) {
+          rethrow;
+        }
+        debugPrint('[CallService] Backend initiate fallback to direct signaling: $e');
+        final cleanId = _currentUserId.isNotEmpty
+            ? _currentUserId.substring(0, min(8, _currentUserId.length))
+            : 'anon';
         sessionId = 'call_${DateTime.now().millisecondsSinceEpoch}_$cleanId';
       }
+
+      if (sessionId.isEmpty) {
+        final cleanId = _currentUserId.isNotEmpty
+            ? _currentUserId.substring(0, min(8, _currentUserId.length))
+            : 'anon';
+        sessionId = 'call_${DateTime.now().millisecondsSinceEpoch}_$cleanId';
+      }
+
+      _activeIceSessionId = sessionId;
+      _pendingIceCandidates.clear();
+      _sessionPeers[sessionId] = targetUserIds;
 
       // 2. Create active call info
       activeCall.value = ActiveCallInfo(
@@ -208,53 +481,52 @@ class CallService {
         state: CallState.ringing,
       );
 
-      // 3. Subscribe to signaling channel
-      final channelName = _channelName(sessionId);
-      await _subscribeSignalingChannel(channelName);
-
-      // 4. Capture local media (Camera & Mic or Mic only)
+      // 3. Capture local media (Camera & Mic or Mic only)
       _localStream = await _getUserMedia(callType);
       onLocalStream?.call(_localStream!);
 
-      // 5. Create PeerConnection
+      // 4. Create PeerConnection
       await _createPeerConnection();
 
-      // 6. Add local tracks
+      // 5. Add local tracks
       for (final track in _localStream!.getTracks()) {
         await _peerConnection!.addTrack(track, _localStream!);
       }
 
-      // 7. Create and broadcast SDP offer
+      // 6. Create and transmit SDP offer over /api/ws/calls (+ HTTP fallback)
       final offer = await _peerConnection!.createOffer();
       await _peerConnection!.setLocalDescription(offer);
 
-      _broadcastSignal(channelName, {
+      await _sendSignal({
         'type': 'call_offer',
         'caller_id': _currentUserId,
         'caller_name': await _getCurrentUserName(),
         'caller_avatar': await _getCurrentUserAvatar(),
         'callee_id': calleeId,
+        'to': targetUserIds,
         'call_type': callType.name,
         'session_id': sessionId,
+        'channel': _channelName(sessionId),
         'sdp': offer.toMap(),
         'is_group': isGroup,
+        'group_id': groupId,
         'group_name': groupName,
-        'group_member_ids': groupMemberIds,
+        'group_member_ids': targetUserIds,
       });
 
       onCallStateChanged?.call();
-      debugPrint('[CallService] Call offer sent to $calleeName, waiting for answer...');
+      debugPrint('[CallService] Call offer sent to $calleeName (targets=$targetUserIds)');
     } catch (e) {
       debugPrint('[CallService] Error initiating call: $e');
       if (kIsWeb) {
-        String errMsg = e.toString();
+        String errMsg = e.toString().replaceAll('Exception: ', '');
         if (errMsg.contains('navigator.mediaDevices') ||
-            errMsg.contains('undefined') ||
+            errMsg.contains('NotAllowedError') ||
             errMsg.contains('Permission')) {
           errMsg =
-              'Camera/Microphone access is blocked because this page is not served over a secure connection (HTTPS or localhost).\n\nTo allow calls on this device:\n1. Open chrome://flags/#unsafely-treat-insecure-origin-as-secure in Chrome.\n2. Enable the flag and add the current website URL to the list.\n3. Relaunch your browser.';
+              'Camera/Microphone permission is required or blocked on insecure HTTP.\nUse HTTPS/localhost or grant browser Camera & Mic permissions.';
         }
-        jsAlert(errMsg.replaceAll('Exception: ', ''));
+        jsAlert(errMsg);
       }
       await _endCallLocally();
     }
@@ -266,21 +538,25 @@ class CallService {
   Future<void> answerCall(IncomingCallInfo incoming) async {
     _stopRingtone();
     incomingCall.value = null;
-    final channelName = incoming.channelName;
 
     try {
-      if (kIsWeb) {
-        if (hasMediaDevices() == false) {
-          throw Exception(
-              'Camera/Microphone access is blocked because this page is not served over a secure connection (HTTPS or localhost).\n\nTo allow calls on this device:\n1. Open chrome://flags/#unsafely-treat-insecure-origin-as-secure in Chrome.\n2. Enable the flag and add the current website URL to the list.\n3. Relaunch your browser.');
-        }
+      if (kIsWeb && hasMediaDevices() == false) {
+        throw Exception(
+            'Camera/Microphone access is blocked because this page is not served over a secure connection (HTTPS or localhost).');
       }
+
+      await _ensureSignalingConnected(timeout: const Duration(seconds: 3));
 
       // 1. Fetch fresh ICE config if available
       final iceConfig = await _fetchIceConfig();
       if (iceConfig != null) _iceConfig = iceConfig;
 
-      // 2. Set up active call
+      // 2. Store target peers & set active call
+      if (_activeIceSessionId != incoming.sessionId) {
+        _pendingIceCandidates.clear();
+        _activeIceSessionId = incoming.sessionId;
+      }
+      _sessionPeers[incoming.sessionId] = [incoming.callerId];
       activeCall.value = ActiveCallInfo(
         sessionId: incoming.sessionId,
         peerId: incoming.callerId,
@@ -291,49 +567,54 @@ class CallService {
         state: CallState.connecting,
       );
 
-      // 3. Subscribe to signaling channel
-      await _subscribeSignalingChannel(channelName);
-
-      // 4. Capture local media (Camera & Mic or Mic only)
+      // 3. Capture local media
       _localStream = await _getUserMedia(incoming.callType);
       onLocalStream?.call(_localStream!);
 
-      // 5. Create PeerConnection
+      // 4. Create PeerConnection
       await _createPeerConnection();
 
-      // 6. Add local tracks
+      // 5. Add local tracks
       for (final track in _localStream!.getTracks()) {
         await _peerConnection!.addTrack(track, _localStream!);
       }
 
-      // 7. Set remote description (the offer)
+      // 6. Set remote description & flush buffered ICE candidates
       await _peerConnection!.setRemoteDescription(incoming.offer);
       await _flushPendingIceCandidates();
 
-      // 8. Create and broadcast SDP answer
+      // 7. Create and transmit SDP answer
       final answer = await _peerConnection!.createAnswer();
       await _peerConnection!.setLocalDescription(answer);
 
-      _broadcastSignal(channelName, {
+      await _sendSignal({
         'type': 'call_answer',
+        'session_id': incoming.sessionId,
         'callee_id': _currentUserId,
         'caller_id': incoming.callerId,
+        'to': [incoming.callerId],
         'sdp': answer.toMap(),
       });
+
+      if (incoming.sessionId.isNotEmpty &&
+          !incoming.sessionId.startsWith('call_') &&
+          !incoming.sessionId.startsWith('incoming_')) {
+        unawaited(_updateCallStatus(incoming.sessionId, 'answered').catchError((_) {}));
+      }
 
       onCallStateChanged?.call();
       debugPrint('[CallService] Answer sent to ${incoming.callerName}');
     } catch (e) {
       debugPrint('[CallService] Error answering call: $e');
       if (kIsWeb) {
-        String errMsg = e.toString();
+        String errMsg = e.toString().replaceAll('Exception: ', '');
         if (errMsg.contains('navigator.mediaDevices') ||
-            errMsg.contains('undefined') ||
+            errMsg.contains('NotAllowedError') ||
             errMsg.contains('Permission')) {
           errMsg =
-              'Camera/Microphone access is blocked because this page is not served over a secure connection (HTTPS or localhost).\n\nTo allow calls on this device:\n1. Open chrome://flags/#unsafely-treat-insecure-origin-as-secure in Chrome.\n2. Enable the flag and add the current website URL to the list.\n3. Relaunch your browser.';
+              'Camera/Microphone permission is required or blocked on insecure HTTP.\nUse HTTPS/localhost or grant browser Camera & Mic permissions.';
         }
-        jsAlert(errMsg.replaceAll('Exception: ', ''));
+        jsAlert(errMsg);
       }
       await _endCallLocally();
     }
@@ -347,10 +628,12 @@ class CallService {
     final incoming = incomingCall.value;
     if (incoming == null) return;
 
-    _broadcastSignal(incoming.channelName, {
+    _sendSignal({
       'type': 'call_rejected',
+      'session_id': incoming.sessionId,
       'callee_id': _currentUserId,
       'caller_id': incoming.callerId,
+      'to': [incoming.callerId],
     });
 
     if (incoming.sessionId.isNotEmpty) {
@@ -370,14 +653,16 @@ class CallService {
     final call = activeCall.value;
     if (call == null) return;
 
-    // Signal hangup to peer
-    final channelName = _channelName(call.sessionId);
-    _broadcastSignal(channelName, {
+    final targets = _sessionPeers[call.sessionId] ??
+        (call.peerId.isNotEmpty ? [call.peerId] : const <String>[]);
+
+    await _sendSignal({
       'type': 'call_hangup',
+      'session_id': call.sessionId,
       'sender_id': _currentUserId,
+      'to': targets,
     });
 
-    // Update backend status
     if (!call.sessionId.startsWith('call_') && !call.sessionId.startsWith('incoming_')) {
       try {
         await _updateCallStatus(call.sessionId, 'ended');
@@ -513,69 +798,8 @@ class CallService {
   }
 
   // ─────────────────────────────────────────────────────────────────────────
-  // GLOBAL INCOMING LISTENER (Supabase Realtime)
+  // INCOMING SIGNAL HANDLERS
   // ─────────────────────────────────────────────────────────────────────────
-  Future<void> _setupGlobalIncomingListener(String userId) async {
-    _globalReconnectTimer?.cancel();
-    if (_globalIncomingChannel != null) {
-      debugPrint('[CallService] Global listener channel already set up. Skipping re-creation.');
-      return;
-    }
-
-    final sb = Supabase.instance.client;
-    final globalChannel = 'incoming_calls_$userId';
-    _globalIncomingChannel = sb.channel(globalChannel);
-
-    _globalIncomingChannel!
-        .onBroadcast(
-      event: 'call_offer',
-      callback: (payload) {
-        debugPrint('[CallService] Incoming call offer received: $payload');
-        if (activeCall.value != null) {
-          final channelName = payload['channel'] as String? ??
-              _channelName(payload['session_id'] as String? ?? '');
-          _broadcastSignal(channelName, {
-            'type': 'call_rejected',
-            'callee_id': _currentUserId,
-            'caller_id': payload['caller_id'],
-          });
-          return;
-        }
-        _handleIncomingOffer(payload);
-      },
-    )
-        .subscribe((status, [error]) async {
-      debugPrint('[CallService] Global listener status: $status, error: $error');
-
-      if (status == RealtimeSubscribeStatus.subscribed) {
-        _globalReconnectAttempts = 0;
-      } else if (status == RealtimeSubscribeStatus.channelError) {
-        debugPrint('[CallService] Global listener error. Attempting reconnect...');
-        final errorStr = error?.toString() ?? '';
-        if (errorStr.contains('InvalidJWTToken') || errorStr.contains('expired')) {
-          try {
-            await sb.auth.refreshSession();
-          } catch (e) {
-            debugPrint('[CallService] Error refreshing session: $e');
-          }
-        }
-
-        _globalReconnectAttempts++;
-        final delaySeconds = min(pow(2, _globalReconnectAttempts).toInt(), 30);
-        _globalReconnectTimer?.cancel();
-        _globalReconnectTimer = Timer(Duration(seconds: delaySeconds), () {
-          if (_globalIncomingChannel != null) {
-            try {
-              _globalIncomingChannel!.unsubscribe();
-            } catch (_) {}
-            _globalIncomingChannel = null;
-          }
-          _setupGlobalIncomingListener(userId);
-        });
-      }
-    });
-  }
-
   void _handleIncomingOffer(Map<String, dynamic> payload) {
     try {
       final sdpMap = payload['sdp'] as Map<String, dynamic>?;
@@ -587,13 +811,26 @@ class CallService {
       final callTypeStr = payload['call_type'] as String? ?? 'audio';
       final callType = callTypeStr == 'video' ? CallType.video : CallType.audio;
       final sessionId = payload['session_id'] as String? ?? '';
+      final callerId = (payload['caller_id'] ?? payload['sender_id'] ?? '').toString();
+      if (callerId.isEmpty) return;
+
       final channelName = _channelName(sessionId);
       final isGroup = payload['is_group'] == true;
       final groupName = payload['group_name'] as String?;
+      final groupMembers = (payload['group_member_ids'] as List?)
+              ?.map((e) => e.toString())
+              .toList() ??
+          const <String>[];
+
+      if (_activeIceSessionId != sessionId) {
+        _pendingIceCandidates.clear();
+        _activeIceSessionId = sessionId;
+      }
+      _sessionPeers[sessionId] = [callerId];
 
       incomingCall.value = IncomingCallInfo(
         sessionId: sessionId,
-        callerId: payload['caller_id'] as String,
+        callerId: callerId,
         callerName: payload['caller_name'] as String? ?? 'EduSHAMIIT User',
         callerAvatarUrl: payload['caller_avatar'] as String?,
         callType: callType,
@@ -601,60 +838,18 @@ class CallService {
         offer: offer,
         isGroup: isGroup,
         groupName: groupName,
+        groupMemberIds: groupMembers,
       );
       debugPrint('[CallService] Incoming call notification from ${payload['caller_name']}');
 
       _startRingtone();
-
-      _subscribeSignalingChannel(channelName).catchError((e) {
-        debugPrint('[CallService] Error early subscribing to incoming channel $channelName: $e');
-      });
     } catch (e) {
       debugPrint('[CallService] Error parsing incoming offer: $e');
     }
   }
 
-  Future<void> _subscribeSignalingChannel(String channelName) async {
-    final sb = Supabase.instance.client;
-
-    if (_signalingChannel != null &&
-        _currentSignalingChannelName == channelName) {
-      return;
-    }
-
-    if (_signalingChannel != null) {
-      _teardownSignaling();
-    }
-
-    _signalingChannel = sb.channel(channelName);
-    _currentSignalingChannelName = channelName;
-
-    final completer = Completer<void>();
-
-    _signalingChannel!
-        .onBroadcast(event: 'call_answer', callback: _onCallAnswer)
-        .onBroadcast(event: 'ice_candidate', callback: _onRemoteIceCandidate)
-        .onBroadcast(event: 'call_hangup', callback: _onRemoteHangup)
-        .onBroadcast(event: 'call_rejected', callback: _onCallRejected)
-        .subscribe((status, [error]) {
-      debugPrint('[CallService] Signaling channel [$channelName]: $status, error: $error');
-      if (status == RealtimeSubscribeStatus.subscribed) {
-        if (!completer.isCompleted) {
-          completer.complete();
-        }
-      } else if (status == RealtimeSubscribeStatus.channelError) {
-        if (!completer.isCompleted) {
-          completer.completeError(
-              error ?? Exception('Failed to subscribe to signaling channel'));
-        }
-      }
-    });
-
-    return completer.future;
-  }
-
   void _onCallAnswer(Map<String, dynamic> payload) async {
-    debugPrint('[CallService] _onCallAnswer payload received: $payload');
+    debugPrint('[CallService] _onCallAnswer payload received');
     if (_peerConnection == null) return;
     final callInfo = activeCall.value;
     if (callInfo == null) return;
@@ -672,11 +867,13 @@ class CallService {
       await _flushPendingIceCandidates();
 
       if (!callInfo.sessionId.startsWith('call_') && !callInfo.sessionId.startsWith('incoming_')) {
-        await _updateCallStatus(callInfo.sessionId, 'answered');
+        unawaited(_updateCallStatus(callInfo.sessionId, 'answered').catchError((_) {}));
       }
 
-      activeCall.value!.state = CallState.active;
-      onCallStateChanged?.call();
+      if (activeCall.value != null) {
+        activeCall.value!.state = CallState.active;
+        onCallStateChanged?.call();
+      }
       debugPrint('[CallService] Call answered successfully. WebRTC connected!');
     } catch (e) {
       debugPrint('[CallService] Error setting remote answer: $e');
@@ -687,6 +884,10 @@ class CallService {
     try {
       final candidateMap = payload['candidate'] as Map<String, dynamic>?;
       if (candidateMap == null) return;
+      final sid = (payload['session_id'] ?? '').toString();
+      if (sid.isNotEmpty && _activeIceSessionId != null && sid != _activeIceSessionId) {
+        return;
+      }
       final candidate = RTCIceCandidate(
         candidateMap['candidate'] as String,
         candidateMap['sdpMid'] as String?,
@@ -710,12 +911,18 @@ class CallService {
   }
 
   void _onRemoteHangup(Map<String, dynamic> payload) {
+    final sid = (payload['session_id'] ?? '').toString();
+    final activeSid = activeCall.value?.sessionId ?? incomingCall.value?.sessionId ?? '';
+    if (sid.isNotEmpty && activeSid.isNotEmpty && sid != activeSid) return;
     debugPrint('[CallService] _onRemoteHangup received');
     incomingCall.value = null;
     _endCallLocally();
   }
 
   void _onCallRejected(Map<String, dynamic> payload) {
+    final sid = (payload['session_id'] ?? '').toString();
+    final activeSid = activeCall.value?.sessionId ?? incomingCall.value?.sessionId ?? '';
+    if (sid.isNotEmpty && activeSid.isNotEmpty && sid != activeSid) return;
     debugPrint('[CallService] _onCallRejected received');
     incomingCall.value = null;
     activeCall.value?.state = CallState.ended;
@@ -730,9 +937,13 @@ class CallService {
       if (candidate.candidate == null || candidate.candidate!.isEmpty) return;
       final call = activeCall.value;
       if (call == null) return;
-      _broadcastSignal(_channelName(call.sessionId), {
+      final targets = _sessionPeers[call.sessionId] ??
+          (call.peerId.isNotEmpty ? [call.peerId] : const <String>[]);
+      _sendSignal({
         'type': 'ice_candidate',
+        'session_id': call.sessionId,
         'sender_id': _currentUserId,
+        'to': targets,
         'candidate': {
           'candidate': candidate.candidate,
           'sdpMid': candidate.sdpMid,
@@ -745,10 +956,12 @@ class CallService {
       debugPrint('[CallService] ICE connection state: $state');
       if (state == RTCIceConnectionState.RTCIceConnectionStateConnected ||
           state == RTCIceConnectionState.RTCIceConnectionStateCompleted) {
-        activeCall.value?.state = CallState.active;
-        onCallStateChanged?.call();
+        if (activeCall.value != null) {
+          activeCall.value!.state = CallState.active;
+          onCallStateChanged?.call();
+        }
       } else if (state == RTCIceConnectionState.RTCIceConnectionStateFailed ||
-          state == RTCIceConnectionState.RTCIceConnectionStateDisconnected) {
+          state == RTCIceConnectionState.RTCIceConnectionStateClosed) {
         _endCallLocally();
       }
     };
@@ -790,95 +1003,48 @@ class CallService {
     _pendingIceCandidates.clear();
   }
 
-  void _broadcastSignal(String channelName, Map<String, dynamic> payload) {
-    final sb = Supabase.instance.client;
-    final event = payload['type'] as String? ?? 'signal';
-
-    final targetChannel = (_signalingChannel != null &&
-            _currentSignalingChannelName == channelName)
-        ? _signalingChannel!
-        : sb.channel(channelName);
-
-    targetChannel.sendBroadcastMessage(event: event, payload: payload);
-
-    // Broadcast to callee's personal incoming channel for call offers
-    if (event == 'call_offer') {
-      final isGroup = payload['is_group'] == true;
-      final groupMemberIds = (payload['group_member_ids'] as List?)?.cast<String>() ?? [];
-
-      final targetUserIds = <String>{};
-      if (isGroup && groupMemberIds.isNotEmpty) {
-        targetUserIds.addAll(groupMemberIds.where((id) => id != _currentUserId));
-      } else {
-        final calleeId = payload['callee_id'] as String? ?? '';
-        if (calleeId.isNotEmpty) targetUserIds.add(calleeId);
-      }
-
-      for (final targetId in targetUserIds) {
-        final incomingChannelName = 'incoming_calls_$targetId';
-        final incomingChannel = sb.channel(incomingChannelName);
-
-        incomingChannel.subscribe((status, [error]) {
-          if (status == RealtimeSubscribeStatus.subscribed) {
-            incomingChannel.sendBroadcastMessage(event: 'call_offer', payload: {
-              ...payload,
-              'channel': channelName,
-            });
-            debugPrint('[CallService] Broadcasted call offer to $incomingChannelName');
-
-            Future.delayed(const Duration(seconds: 4), () {
-              incomingChannel.unsubscribe().catchError((_) => '');
-            });
-          } else if (status == RealtimeSubscribeStatus.channelError ||
-                     status == RealtimeSubscribeStatus.timedOut) {
-            incomingChannel.unsubscribe().catchError((_) => '');
-          }
-        });
-      }
-    }
-  }
-
   Future<void> _endCallLocally() async {
-    _stopRingtone();
-    _peerConnection?.close();
-    _peerConnection = null;
+    if (_isEndingLocally) return;
+    _isEndingLocally = true;
+    try {
+      _stopRingtone();
+      final sid = activeCall.value?.sessionId;
+      if (sid != null) {
+        _sessionPeers.remove(sid);
+      }
 
-    _localStream?.getTracks().forEach((t) => t.stop());
-    _localStream = null;
-
-    _remoteStream?.getTracks().forEach((t) => t.stop());
-    _remoteStream = null;
-
-    _screenStream?.getTracks().forEach((t) => t.stop());
-    _screenStream = null;
-
-    _pendingIceCandidates.clear();
-    _isScreenSharing = false;
-    _isMuted = false;
-    _isCameraOff = false;
-
-    _teardownSignaling();
-
-    activeCall.value = null;
-    onCallStateChanged?.call();
-    debugPrint('[CallService] Call ended locally, hardware media released');
-  }
-
-  void _teardownSignaling() {
-    if (_signalingChannel != null) {
       try {
-        _signalingChannel!.unsubscribe();
+        await _peerConnection?.close();
       } catch (_) {}
-      _signalingChannel = null;
+      _peerConnection = null;
+
+      _localStream?.getTracks().forEach((t) => t.stop());
+      _localStream = null;
+
+      _remoteStream?.getTracks().forEach((t) => t.stop());
+      _remoteStream = null;
+
+      _screenStream?.getTracks().forEach((t) => t.stop());
+      _screenStream = null;
+
+      _pendingIceCandidates.clear();
+      _activeIceSessionId = null;
+      _isScreenSharing = false;
+      _isMuted = false;
+      _isCameraOff = false;
+
+      activeCall.value = null;
+      onCallStateChanged?.call();
+      debugPrint('[CallService] Call ended locally, hardware media released');
+    } finally {
+      _isEndingLocally = false;
     }
-    _currentSignalingChannelName = null;
   }
 
   void _startRingtone() {
     if (!kIsWeb) return;
     try {
       startWebRingtone();
-      debugPrint('[CallService] Started synthesized incoming ringtone');
     } catch (e) {
       debugPrint('[CallService] Error playing synthesized ringtone: $e');
     }
@@ -888,7 +1054,6 @@ class CallService {
     if (!kIsWeb) return;
     try {
       stopWebRingtone();
-      debugPrint('[CallService] Stopped synthesized incoming ringtone');
     } catch (e) {
       debugPrint('[CallService] Error stopping synthesized ringtone: $e');
     }
@@ -897,36 +1062,41 @@ class CallService {
   // ─────────────────────────────────────────────────────────────────────────
   // BACKEND API CALLS
   // ─────────────────────────────────────────────────────────────────────────
-  Future<Map<String, dynamic>> _createCallSession(
-      String calleeId, CallType callType) async {
-    final prefs = await SharedPreferences.getInstance();
-    final token = (prefs.getString('platform_auth_token') ??
-            prefs.getString('auth_token')) ??
-        '';
+  Future<Map<String, dynamic>> _createCallSession({
+    required String calleeId,
+    required CallType callType,
+    bool isGroup = false,
+    String? groupId,
+    List<String> groupMemberIds = const [],
+  }) async {
+    final token = await _resolveAuthToken();
     final resp = await http.post(
       Uri.parse('$_fastApiBaseUrl/api/calls/initiate'),
       headers: {
         'Authorization': 'Bearer $token',
-        'Content-Type': 'application/json'
+        'Content-Type': 'application/json',
       },
-      body: jsonEncode({'callee_id': calleeId, 'call_type': callType.name}),
+      body: jsonEncode({
+        'callee_id': calleeId,
+        'call_type': callType.name,
+        'is_group': isGroup,
+        if (groupId != null && groupId.isNotEmpty) 'group_id': groupId,
+        if (groupMemberIds.isNotEmpty) 'group_member_ids': groupMemberIds,
+      }),
     );
     if (resp.statusCode == 200) {
       return jsonDecode(resp.body) as Map<String, dynamic>;
     }
-    throw Exception('Failed to initiate call session: ${resp.body}');
+    throw Exception('Failed to initiate call session (${resp.statusCode}): ${resp.body}');
   }
 
   Future<void> _updateCallStatus(String sessionId, String status) async {
-    final prefs = await SharedPreferences.getInstance();
-    final token = (prefs.getString('platform_auth_token') ??
-            prefs.getString('auth_token')) ??
-        '';
+    final token = await _resolveAuthToken();
     await http.put(
       Uri.parse('$_fastApiBaseUrl/api/calls/$sessionId/status'),
       headers: {
         'Authorization': 'Bearer $token',
-        'Content-Type': 'application/json'
+        'Content-Type': 'application/json',
       },
       body: jsonEncode({'status': status}),
     );
@@ -934,10 +1104,7 @@ class CallService {
 
   Future<Map<String, dynamic>?> _fetchIceConfig() async {
     try {
-      final prefs = await SharedPreferences.getInstance();
-      final token = (prefs.getString('platform_auth_token') ??
-              prefs.getString('auth_token')) ??
-          '';
+      final token = await _resolveAuthToken();
       final resp = await http.get(
         Uri.parse('$_fastApiBaseUrl/api/calls/ice-config'),
         headers: {'Authorization': 'Bearer $token'},
@@ -954,7 +1121,7 @@ class CallService {
     final prefs = await SharedPreferences.getInstance();
     final name = prefs.getString('user_name');
     if (name != null && name.isNotEmpty) return name;
-    final dataStr = prefs.getString('user_data');
+    final dataStr = prefs.getString('user_data') ?? prefs.getString('platform_user_json');
     if (dataStr != null) {
       try {
         final map = jsonDecode(dataStr);
@@ -966,7 +1133,7 @@ class CallService {
 
   Future<String?> _getCurrentUserAvatar() async {
     final prefs = await SharedPreferences.getInstance();
-    final dataStr = prefs.getString('user_data');
+    final dataStr = prefs.getString('user_data') ?? prefs.getString('platform_user_json');
     if (dataStr != null) {
       try {
         final map = jsonDecode(dataStr);
@@ -976,4 +1143,3 @@ class CallService {
     return null;
   }
 }
-

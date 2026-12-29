@@ -1,4 +1,4 @@
-import 'package:edu_shamiit_core/widgets/dropdowns/dropdowns.dart';
+import 'package:edu_shamiit_core/edu_shamiit_core.dart';
 import 'package:edu_shamiit_core/widgets/resizable_table.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -166,8 +166,11 @@ class _LookupValuesTableState extends ConsumerState<LookupValuesTable> {
                             fontSize: 12, fontWeight: FontWeight.w700)),
                   ),
                 ] else ...[
-                  // Add Value Button (Creator/Owner Only)
-                  if (widget.isOwner) ...[
+                  // Add Value Button (Creator/Owner Only + Create Perm)
+                  if (widget.isOwner &&
+                      (UnifiedRbacAccessor.watch(ref).isPlatformMode
+                          ? UnifiedRbacAccessor.watch(ref).canCreate('platform.lookups.screen.main')
+                          : UnifiedRbacAccessor.watch(ref).canCreate('lookups.screen.main'))) ...[
                     ElevatedButton.icon(
                       onPressed: () {
                         showDialog(
@@ -355,7 +358,10 @@ class _LookupValuesTableState extends ConsumerState<LookupValuesTable> {
                             : const Color(0xFF64748B),
                       ),
                     ),
-                    if (widget.isOwner) ...[
+                    if (widget.isOwner &&
+                        (UnifiedRbacAccessor.watch(ref).isPlatformMode
+                            ? UnifiedRbacAccessor.watch(ref).canCreate('platform.lookups.screen.main')
+                            : UnifiedRbacAccessor.watch(ref).canCreate('lookups.screen.main'))) ...[
                       const SizedBox(height: 12),
                       ElevatedButton.icon(
                         onPressed: () {
@@ -1054,7 +1060,10 @@ class _LookupValuesTableState extends ConsumerState<LookupValuesTable> {
               alignment: WrapAlignment.center,
               crossAxisAlignment: WrapCrossAlignment.center,
               children: [
-                if (widget.isOwner) ...[
+                if (widget.isOwner &&
+                    (UnifiedRbacAccessor.read(ref).isPlatformMode
+                        ? UnifiedRbacAccessor.read(ref).canUpdate('platform.lookups.screen.main')
+                        : UnifiedRbacAccessor.read(ref).canUpdate('lookups.screen.main')))
                   IconButton(
                     icon: const Icon(Icons.edit_outlined, size: 16),
                     color: Theme.of(context).colorScheme.primary,
@@ -1071,6 +1080,10 @@ class _LookupValuesTableState extends ConsumerState<LookupValuesTable> {
                       );
                     },
                   ),
+                if (widget.isOwner &&
+                    (UnifiedRbacAccessor.read(ref).isPlatformMode
+                        ? UnifiedRbacAccessor.read(ref).canDelete('platform.lookups.screen.main')
+                        : UnifiedRbacAccessor.read(ref).canDelete('lookups.screen.main')))
                   IconButton(
                     icon: const Icon(Icons.delete_outline_rounded, size: 16),
                     color: Colors.red,
@@ -1088,9 +1101,15 @@ class _LookupValuesTableState extends ConsumerState<LookupValuesTable> {
                       );
                     },
                   ),
-                ] else
+                if (!widget.isOwner ||
+                    (!(UnifiedRbacAccessor.read(ref).isPlatformMode
+                            ? UnifiedRbacAccessor.read(ref).canUpdate('platform.lookups.screen.main')
+                            : UnifiedRbacAccessor.read(ref).canUpdate('lookups.screen.main')) &&
+                        !(UnifiedRbacAccessor.read(ref).isPlatformMode
+                            ? UnifiedRbacAccessor.read(ref).canDelete('platform.lookups.screen.main')
+                            : UnifiedRbacAccessor.read(ref).canDelete('lookups.screen.main'))))
                   const Tooltip(
-                    message: 'View only (Only the owner can modify)',
+                    message: 'View only (read-only access)',
                     child: Icon(Icons.lock_outline_rounded,
                         size: 16, color: Color(0xFF94A3B8)),
                   ),

@@ -389,21 +389,24 @@ class _AdminApprovalsInboxScreenState
                                 child: const Text('Inspect'),
                               ),
                             ),
-                            OutlinedButton(
-                              style: OutlinedButton.styleFrom(
-                                foregroundColor: const Color(0xFFEF4444),
-                                side: const BorderSide(color: Color(0xFFEF4444)),
+                            if (ref.watch(permissionProvider).canUpdate('approvals.screen.main') ||
+                                ref.watch(permissionProvider).canUseFeature('approvals.feature.decide')) ...[
+                              OutlinedButton(
+                                style: OutlinedButton.styleFrom(
+                                  foregroundColor: const Color(0xFFEF4444),
+                                  side: const BorderSide(color: Color(0xFFEF4444)),
+                                ),
+                                onPressed: _busy ? null : () => _decideItem(item, false),
+                                child: const Text('Reject'),
                               ),
-                              onPressed: _busy ? null : () => _decideItem(item, false),
-                              child: const Text('Reject'),
-                            ),
-                            FilledButton(
-                              style: FilledButton.styleFrom(
-                                backgroundColor: const Color(0xFF10B981),
+                              FilledButton(
+                                style: FilledButton.styleFrom(
+                                  backgroundColor: const Color(0xFF10B981),
+                                ),
+                                onPressed: _busy ? null : () => _decideItem(item, true),
+                                child: const Text('Approve'),
                               ),
-                              onPressed: _busy ? null : () => _decideItem(item, true),
-                              child: const Text('Approve'),
-                            ),
+                            ],
                           ],
                         ),
                       ],

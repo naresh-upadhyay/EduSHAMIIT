@@ -467,11 +467,12 @@ class _PlatformDomainsScreenState extends ConsumerState<PlatformDomainsScreen> {
             isLoading: _loading,
             onRefresh: _load,
             actions: [
-              PlatformPageHeader.primaryButton(
-                onPressed: () => _showBindDialog(),
-                icon: Icons.add_link_rounded,
-                label: 'Bind Institute Domain',
-              ),
+              if (ref.watch(platformAuthProvider).canCreate('platform.domains.screen.main'))
+                PlatformPageHeader.primaryButton(
+                  onPressed: () => _showBindDialog(),
+                  icon: Icons.add_link_rounded,
+                  label: 'Bind Institute Domain',
+                ),
             ],
           ),
           const SizedBox(height: 16),
@@ -844,36 +845,39 @@ class _PlatformDomainsScreenState extends ConsumerState<PlatformDomainsScreen> {
                                 ],
                               ),
                             ),
-                            IconButton(
-                              tooltip: 'Verify DNS Now',
-                              icon: const Icon(Icons.verified_outlined,
-                                  size: 17, color: Color(0xFF10B981)),
-                              onPressed: _verifyingId || _provisioningSsl
-                                  ? null
-                                  : () => _verifyDomain(item),
-                            ),
-                            IconButton(
-                              tooltip: "Apply Let's Encrypt SSL",
-                              icon: const Icon(Icons.https_rounded,
-                                  size: 17, color: Color(0xFF0EA5E9)),
-                              onPressed: _verifyingId || _provisioningSsl
-                                  ? null
-                                  : () => _provisionSsl(
-                                        item,
-                                        force: tlsStatus == 'active',
-                                      ),
-                            ),
-                            IconButton(
-                              tooltip: 'Edit domain',
-                              icon: const Icon(Icons.edit_outlined, size: 17),
-                              onPressed: () => _showBindDialog(existing: item),
-                            ),
-                            IconButton(
-                              tooltip: 'Remove domain',
-                              icon: const Icon(Icons.delete_outline_rounded,
-                                  size: 17, color: Color(0xFFEF4444)),
-                              onPressed: () => _deleteDomain(item),
-                            ),
+                            if (ref.watch(platformAuthProvider).canUpdate('platform.domains.screen.main')) ...[
+                              IconButton(
+                                tooltip: 'Verify DNS Now',
+                                icon: const Icon(Icons.verified_outlined,
+                                    size: 17, color: Color(0xFF10B981)),
+                                onPressed: _verifyingId || _provisioningSsl
+                                    ? null
+                                    : () => _verifyDomain(item),
+                              ),
+                              IconButton(
+                                tooltip: "Apply Let's Encrypt SSL",
+                                icon: const Icon(Icons.https_rounded,
+                                    size: 17, color: Color(0xFF0EA5E9)),
+                                onPressed: _verifyingId || _provisioningSsl
+                                    ? null
+                                    : () => _provisionSsl(
+                                          item,
+                                          force: tlsStatus == 'active',
+                                        ),
+                              ),
+                              IconButton(
+                                tooltip: 'Edit domain',
+                                icon: const Icon(Icons.edit_outlined, size: 17),
+                                onPressed: () => _showBindDialog(existing: item),
+                              ),
+                            ],
+                            if (ref.watch(platformAuthProvider).canDelete('platform.domains.screen.main'))
+                              IconButton(
+                                tooltip: 'Remove domain',
+                                icon: const Icon(Icons.delete_outline_rounded,
+                                    size: 17, color: Color(0xFFEF4444)),
+                                onPressed: () => _deleteDomain(item),
+                              ),
                           ],
                         );
                         final info = Column(
@@ -1100,31 +1104,33 @@ class _PlatformDomainsScreenState extends ConsumerState<PlatformDomainsScreen> {
             spacing: 8,
             runSpacing: 8,
             children: [
-              PlatformPageHeader.primaryButton(
-                onPressed: _verifyingId || _provisioningSsl
-                    ? null
-                    : () => _verifyDomain(sel),
-                icon: _verifyingId
-                    ? Icons.sync_rounded
-                    : Icons.verified_user_rounded,
-                label: _verifyingId
-                    ? 'Checking DNS & TLS...'
-                    : 'Check DNS & Activate HTTPS',
-              ),
-              PlatformPageHeader.secondaryButton(
-                context: context,
-                onPressed: _verifyingId || _provisioningSsl
-                    ? null
-                    : () => _provisionSsl(sel, force: tlsStatus == 'active'),
-                icon: _provisioningSsl
-                    ? Icons.sync_rounded
-                    : Icons.https_rounded,
-                label: _provisioningSsl
-                    ? "Issuing Let's Encrypt SSL..."
-                    : (tlsStatus == 'active'
-                        ? "Renew / Re-apply Let's Encrypt SSL"
-                        : "Apply Let's Encrypt SSL"),
-              ),
+              if (ref.watch(platformAuthProvider).canUpdate('platform.domains.screen.main')) ...[
+                PlatformPageHeader.primaryButton(
+                  onPressed: _verifyingId || _provisioningSsl
+                      ? null
+                      : () => _verifyDomain(sel),
+                  icon: _verifyingId
+                      ? Icons.sync_rounded
+                      : Icons.verified_user_rounded,
+                  label: _verifyingId
+                      ? 'Checking DNS & TLS...'
+                      : 'Check DNS & Activate HTTPS',
+                ),
+                PlatformPageHeader.secondaryButton(
+                  context: context,
+                  onPressed: _verifyingId || _provisioningSsl
+                      ? null
+                      : () => _provisionSsl(sel, force: tlsStatus == 'active'),
+                  icon: _provisioningSsl
+                      ? Icons.sync_rounded
+                      : Icons.https_rounded,
+                  label: _provisioningSsl
+                      ? "Issuing Let's Encrypt SSL..."
+                      : (tlsStatus == 'active'
+                          ? "Renew / Re-apply Let's Encrypt SSL"
+                          : "Apply Let's Encrypt SSL"),
+                ),
+              ],
               OutlinedButton.icon(
                 onPressed: () async {
                   final url = Uri.parse(
@@ -1142,7 +1148,9 @@ class _PlatformDomainsScreenState extends ConsumerState<PlatformDomainsScreen> {
 
           AppGradientSwitchListTile(
             value: enforceHttps,
-            onChanged: (v) => _toggleDomainFlag(sel, enforceHttps: v),
+            onChanged: ref.watch(platformAuthProvider).canUpdate('platform.domains.screen.main')
+                ? (v) => _toggleDomainFlag(sel, enforceHttps: v)
+                : null,
             contentPadding: EdgeInsets.zero,
             title: Text('Enforce HTTPS',
                 style: GoogleFonts.dmSans(
@@ -1156,7 +1164,9 @@ class _PlatformDomainsScreenState extends ConsumerState<PlatformDomainsScreen> {
           ),
           AppGradientSwitchListTile(
             value: isActive,
-            onChanged: (v) => _toggleDomainFlag(sel, isActive: v),
+            onChanged: ref.watch(platformAuthProvider).canUpdate('platform.domains.screen.main')
+                ? (v) => _toggleDomainFlag(sel, isActive: v)
+                : null,
             contentPadding: EdgeInsets.zero,
             title: Text('Domain Enabled (Tenant Login Gate)',
                 style: GoogleFonts.dmSans(

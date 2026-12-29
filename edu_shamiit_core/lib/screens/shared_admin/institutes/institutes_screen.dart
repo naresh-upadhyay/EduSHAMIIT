@@ -1,18 +1,42 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:edu_shamiit_core/edu_shamiit_core.dart';
 import 'dart:typed_data';
 import 'package:image_picker/image_picker.dart';
 import 'package:image_cropper/image_cropper.dart';
 
-class AdminInstitutesScreen extends StatefulWidget {
+class AdminInstitutesScreen extends ConsumerStatefulWidget {
   const AdminInstitutesScreen({super.key});
 
   @override
-  State<AdminInstitutesScreen> createState() => _AdminInstitutesScreenState();
+  ConsumerState<AdminInstitutesScreen> createState() => _AdminInstitutesScreenState();
 }
 
-class _AdminInstitutesScreenState extends State<AdminInstitutesScreen> {
+class _AdminInstitutesScreenState extends ConsumerState<AdminInstitutesScreen> {
+  bool _canViewInstTab(UnifiedRbacAccessor rbac, int idx) {
+    if (rbac.isPlatformMode) {
+      return rbac.canViewScreen('platform.institutes.screen.main.view');
+    }
+    const keys = [
+      'institutes_tenants.screen.main.tab.tenants.view',
+      'institutes_tenants.screen.main.tab.mail_configs.view',
+      'institutes_tenants.screen.main.tab.subscription_plans.view',
+    ];
+    return idx >= 0 && idx < keys.length && rbac.canViewTab(keys[idx]);
+  }
+
+  bool _canCreateInst(UnifiedRbacAccessor rbac) => rbac.isPlatformMode
+      ? rbac.canCreate('platform.institutes.screen.main')
+      : rbac.canCreate('institutes_tenants.screen.main');
+
+  bool _canUpdateInst(UnifiedRbacAccessor rbac) => rbac.isPlatformMode
+      ? rbac.canUpdate('platform.institutes.screen.main')
+      : rbac.canUpdate('institutes_tenants.screen.main');
+
+  bool _canDeleteInst(UnifiedRbacAccessor rbac) => rbac.isPlatformMode
+      ? rbac.canDelete('platform.institutes.screen.main')
+      : rbac.canDelete('institutes_tenants.screen.main');
   int _activeTab = 0; // 0: Tenants, 1: Mail Configs, 2: Subscription Plans
 
   List<dynamic> _institutes = [];
@@ -394,11 +418,26 @@ class _AdminInstitutesScreenState extends State<AdminInstitutesScreen> {
     final shellHasTopBar = hasShellTopBar(context);
     final showTopTabsInBody = isMobile || shellHasTopBar;
 
-    final tabItems = [
-      _buildCompactTabItem('Tenants', 0, Icons.business_rounded),
-      _buildCompactTabItem('Mail Server Configs', 1, Icons.mail_outline_rounded),
-      _buildCompactTabItem(
-          'Subscription Plans', 2, Icons.workspace_premium_rounded),
+    final rbac = UnifiedRbacAccessor.watch(ref);
+    final allowedInstTabs = [
+      for (int i = 0; i < 3; i++)
+        if (_canViewInstTab(rbac, i)) i,
+    ];
+    if (allowedInstTabs.isNotEmpty && !allowedInstTabs.contains(_activeTab)) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) setState(() => _activeTab = allowedInstTabs.first);
+      });
+    }
+    final tabItems = <Widget>[
+      if (allowedInstTabs.contains(0))
+        _buildCompactTabItem(
+            'Tenants (${_institutes.length})', 0, Icons.apartment_rounded),
+      if (allowedInstTabs.contains(1))
+        _buildCompactTabItem(
+            'Mail Configs (${_mailSubs.length})', 1, Icons.mail_lock_rounded),
+      if (allowedInstTabs.contains(2))
+        _buildCompactTabItem(
+            'Subscription Plans', 2, Icons.workspace_premium_rounded),
     ];
 
     final tabSwitcher = Container(
@@ -625,46 +664,52 @@ class _AdminInstitutesScreenState extends State<AdminInstitutesScreen> {
       }).toList(),
     );
 
-    final onboardWizardBtn = ElevatedButton.icon(
-      onPressed: () {
-        showDialog(
-          context: context,
-          barrierDismissible: false,
-          builder: (_) => InstituteOnboardingWizardDialog(
-            plans: _plans,
-            existingInstitutes: _institutes,
-            onCompleted: () {
-              _fetchInstitutes();
-              _fetchMailSubscriptions(showLoading: false);
+    final rbac = UnifiedRbacAccessor.read(ref);
+    final canCreate = _canCreateInst(rbac);
+    final onboardWizardBtn = canCreate
+        ? ElevatedButton.icon(
+            onPressed: () {
+              showDialog(
+                context: context,
+                barrierDismissible: false,
+                builder: (_) => InstituteOnboardingWizardDialog(
+                  plans: _plans,
+                  existingInstitutes: _institutes,
+                  onCompleted: () {
+                    _fetchInstitutes();
+                    _fetchMailSubscriptions(showLoading: false);
+                  },
+                ),
+              );
             },
-          ),
-        );
-      },
-      icon: const Icon(Icons.rocket_launch_rounded, size: 14),
-      label: Text(isMobile ? 'Quick Onboard' : 'Quick Onboard Institute',
-          style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold)),
-      style: ElevatedButton.styleFrom(
-        backgroundColor: const Color(0xFF10B981),
-        foregroundColor: Colors.white,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-        padding: EdgeInsets.symmetric(
-            horizontal: isMobile ? 10 : 14, vertical: isMobile ? 10 : 12),
-      ),
-    );
+            icon: const Icon(Icons.rocket_launch_rounded, size: 14),
+            label: Text(isMobile ? 'Quick Onboard' : 'Quick Onboard Institute',
+                style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold)),
+            style: ElevatedButton.styleFrom(
+              backgroundColor: const Color(0xFF10B981),
+              foregroundColor: Colors.white,
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+              padding: EdgeInsets.symmetric(
+                  horizontal: isMobile ? 10 : 14, vertical: isMobile ? 10 : 12),
+            ),
+          )
+        : const SizedBox.shrink();
 
-    final addTenantBtn = ElevatedButton.icon(
-      onPressed: () => _showInstituteForm(),
-      icon: const Icon(Icons.add_rounded, size: 14),
-      label: Text(isMobile ? 'Add' : 'Add Tenant',
-          style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold)),
-      style: ElevatedButton.styleFrom(
-        backgroundColor: Theme.of(context).colorScheme.primary,
-        foregroundColor: Colors.white,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-        padding: EdgeInsets.symmetric(
-            horizontal: isMobile ? 10 : 14, vertical: isMobile ? 10 : 12),
-      ),
-    );
+    final addTenantBtn = canCreate
+        ? ElevatedButton.icon(
+            onPressed: () => _showInstituteForm(),
+            icon: const Icon(Icons.add_rounded, size: 14),
+            label: Text(isMobile ? 'Add' : 'Add Tenant',
+                style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold)),
+            style: ElevatedButton.styleFrom(
+              backgroundColor: Theme.of(context).colorScheme.primary,
+              foregroundColor: Colors.white,
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+              padding: EdgeInsets.symmetric(
+                  horizontal: isMobile ? 10 : 14, vertical: isMobile ? 10 : 12),
+            ),
+          )
+        : const SizedBox.shrink();
 
     final refreshBtn = IconButton(
       onPressed: _fetchInstitutes,
@@ -1013,7 +1058,7 @@ class _AdminInstitutesScreenState extends State<AdminInstitutesScreen> {
               ),
               Row(
                 children: [
-                  if (isArchived)
+                  if (isArchived && _canUpdateInst(UnifiedRbacAccessor.read(ref)))
                     ElevatedButton.icon(
                       onPressed: () => _restoreInstitute(
                         '${institute['id']}',
@@ -1030,39 +1075,44 @@ class _AdminInstitutesScreenState extends State<AdminInstitutesScreen> {
                         tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                       ),
                     )
-                  else ...[
-                    IconButton(
-                      onPressed: () => _sendReminder(institute['id'], name),
-                      icon: const Icon(Icons.notification_important_outlined,
-                          color: Colors.orange, size: 18),
-                      tooltip: 'Send Renewal Warning Email',
-                      constraints: isMobile ? const BoxConstraints() : null,
-                      padding: isMobile
-                          ? const EdgeInsets.all(4)
-                          : const EdgeInsets.all(8),
-                    ),
-                    if (isMobile) const SizedBox(width: 4),
-                    IconButton(
-                      onPressed: () => _deleteInstitute(institute['id'], name),
-                      icon: const Icon(Icons.archive_outlined,
-                          color: Colors.redAccent, size: 18),
-                      tooltip: 'Archive Tenant',
-                      constraints: isMobile ? const BoxConstraints() : null,
-                      padding: isMobile
-                          ? const EdgeInsets.all(4)
-                          : const EdgeInsets.all(8),
-                    ),
-                    if (isMobile) const SizedBox(width: 4),
-                    IconButton(
-                      onPressed: () => _showInstituteForm(institute: institute),
-                      icon: Icon(Icons.edit_rounded,
-                          color: Theme.of(context).colorScheme.primary, size: 18),
-                      tooltip: 'Edit Subscription Details',
-                      constraints: isMobile ? const BoxConstraints() : null,
-                      padding: isMobile
-                          ? const EdgeInsets.all(4)
-                          : const EdgeInsets.all(8),
-                    ),
+                  else if (!isArchived) ...[
+                    if (_canUpdateInst(UnifiedRbacAccessor.read(ref)))
+                      IconButton(
+                        onPressed: () => _sendReminder(institute['id'], name),
+                        icon: const Icon(Icons.notification_important_outlined,
+                            color: Colors.orange, size: 18),
+                        tooltip: 'Send Renewal Warning Email',
+                        constraints: isMobile ? const BoxConstraints() : null,
+                        padding: isMobile
+                            ? const EdgeInsets.all(4)
+                            : const EdgeInsets.all(8),
+                      ),
+                    if (_canDeleteInst(UnifiedRbacAccessor.read(ref))) ...[
+                      if (isMobile) const SizedBox(width: 4),
+                      IconButton(
+                        onPressed: () => _deleteInstitute(institute['id'], name),
+                        icon: const Icon(Icons.archive_outlined,
+                            color: Colors.redAccent, size: 18),
+                        tooltip: 'Archive Tenant',
+                        constraints: isMobile ? const BoxConstraints() : null,
+                        padding: isMobile
+                            ? const EdgeInsets.all(4)
+                            : const EdgeInsets.all(8),
+                      ),
+                    ],
+                    if (_canUpdateInst(UnifiedRbacAccessor.read(ref))) ...[
+                      if (isMobile) const SizedBox(width: 4),
+                      IconButton(
+                        onPressed: () => _showInstituteForm(institute: institute),
+                        icon: Icon(Icons.edit_rounded,
+                            color: Theme.of(context).colorScheme.primary, size: 18),
+                        tooltip: 'Edit Subscription Details',
+                        constraints: isMobile ? const BoxConstraints() : null,
+                        padding: isMobile
+                            ? const EdgeInsets.all(4)
+                            : const EdgeInsets.all(8),
+                      ),
+                    ],
                   ],
                 ],
               ),
@@ -1212,19 +1262,21 @@ class _AdminInstitutesScreenState extends State<AdminInstitutesScreen> {
       }).toList(),
     );
 
-    final configureSmtpBtn = ElevatedButton.icon(
-      onPressed: () => _showMailConfigForm({}),
-      icon: const Icon(Icons.settings_outlined, size: 14),
-      label: Text(isMobile ? 'Configure' : 'Configure SMTP',
-          style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold)),
-      style: ElevatedButton.styleFrom(
-        backgroundColor: Theme.of(context).colorScheme.primary,
-        foregroundColor: Colors.white,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-        padding: EdgeInsets.symmetric(
-            horizontal: isMobile ? 10 : 14, vertical: isMobile ? 10 : 12),
-      ),
-    );
+    final configureSmtpBtn = _canUpdateInst(UnifiedRbacAccessor.read(ref))
+        ? ElevatedButton.icon(
+            onPressed: () => _showMailConfigForm({}),
+            icon: const Icon(Icons.settings_outlined, size: 14),
+            label: Text(isMobile ? 'Configure' : 'Configure SMTP',
+                style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold)),
+            style: ElevatedButton.styleFrom(
+              backgroundColor: Theme.of(context).colorScheme.primary,
+              foregroundColor: Colors.white,
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+              padding: EdgeInsets.symmetric(
+                  horizontal: isMobile ? 10 : 14, vertical: isMobile ? 10 : 12),
+            ),
+          )
+        : const SizedBox.shrink();
 
     final refreshBtn = IconButton(
       onPressed: _fetchMailSubscriptions,
@@ -1394,33 +1446,34 @@ class _AdminInstitutesScreenState extends State<AdminInstitutesScreen> {
                 child: Switch(
                   value: enabled,
                   activeTrackColor: const Color(0xFF10B981),
-                  onChanged: (val) async {
-                    setState(() {
-                      sub['enabled'] = val;
-                    });
-                    try {
-                      final res = await ApiService().put(
-                          '/admin/institutes/${sub['institute_id']}/mail-subscription',
-                          {
-                            'enabled': val,
+                  onChanged: _canUpdateInst(UnifiedRbacAccessor.read(ref))
+                      ? (val) async {
+                          setState(() {
+                            sub['enabled'] = val;
                           });
-                      if (res['success'] == true) {
-                        _showSuccess('Mail status updated.');
-                        // Fetch in background to sync backend changes without showing the spinner
-                        _fetchMailSubscriptions(showLoading: false);
-                      } else {
-                        setState(() {
-                          sub['enabled'] = !val;
-                        });
-                        _showError('Failed to toggle status.');
-                      }
-                    } catch (e) {
-                      setState(() {
-                        sub['enabled'] = !val;
-                      });
-                      _showError('Failed to toggle status.');
-                    }
-                  },
+                          try {
+                            final res = await ApiService().put(
+                                '/admin/institutes/${sub['institute_id']}/mail-subscription',
+                                {
+                                  'enabled': val,
+                                });
+                            if (res['success'] == true) {
+                              _showSuccess('Mail status updated.');
+                              _fetchMailSubscriptions(showLoading: false);
+                            } else {
+                              setState(() {
+                                sub['enabled'] = !val;
+                              });
+                              _showError('Failed to toggle status.');
+                            }
+                          } catch (e) {
+                            setState(() {
+                              sub['enabled'] = !val;
+                            });
+                            _showError('Failed to toggle status.');
+                          }
+                        }
+                      : null,
                   activeThumbColor: Colors.white,
                 ),
               ),
@@ -1523,25 +1576,26 @@ class _AdminInstitutesScreenState extends State<AdminInstitutesScreen> {
           Row(
             mainAxisAlignment: MainAxisAlignment.end,
             children: [
-              ElevatedButton.icon(
-                onPressed: () => _showMailConfigForm(sub),
-                icon: const Icon(Icons.settings_outlined, size: 12),
-                label: const Text('Configure SMTP & Limits',
-                    style:
-                        TextStyle(fontSize: 10, fontWeight: FontWeight.bold)),
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: Theme.of(context)
-                      .colorScheme
-                      .primary
-                      .withValues(alpha: 0.08),
-                  foregroundColor: Theme.of(context).colorScheme.primary,
-                  elevation: 0,
-                  shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(8)),
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+              if (_canUpdateInst(UnifiedRbacAccessor.read(ref)))
+                ElevatedButton.icon(
+                  onPressed: () => _showMailConfigForm(sub),
+                  icon: const Icon(Icons.settings_outlined, size: 12),
+                  label: const Text('Configure SMTP & Limits',
+                      style:
+                          TextStyle(fontSize: 10, fontWeight: FontWeight.bold)),
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: Theme.of(context)
+                        .colorScheme
+                        .primary
+                        .withValues(alpha: 0.08),
+                    foregroundColor: Theme.of(context).colorScheme.primary,
+                    elevation: 0,
+                    shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(8)),
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                  ),
                 ),
-              ),
             ],
           ),
         ],
@@ -1644,19 +1698,21 @@ class _AdminInstitutesScreenState extends State<AdminInstitutesScreen> {
       ],
     );
 
-    final addPlanBtn = ElevatedButton.icon(
-      onPressed: () => _showPlanForm(),
-      icon: const Icon(Icons.add_rounded, size: 14),
-      label: Text(isMobile ? 'Add' : 'Add Plan',
-          style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold)),
-      style: ElevatedButton.styleFrom(
-        backgroundColor: const Color(0xFF10B981),
-        foregroundColor: Colors.white,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-        padding: EdgeInsets.symmetric(
-            horizontal: isMobile ? 10 : 14, vertical: isMobile ? 10 : 12),
-      ),
-    );
+    final addPlanBtn = _canCreateInst(UnifiedRbacAccessor.read(ref))
+        ? ElevatedButton.icon(
+            onPressed: () => _showPlanForm(),
+            icon: const Icon(Icons.add_rounded, size: 14),
+            label: Text(isMobile ? 'Add' : 'Add Plan',
+                style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold)),
+            style: ElevatedButton.styleFrom(
+              backgroundColor: const Color(0xFF10B981),
+              foregroundColor: Colors.white,
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+              padding: EdgeInsets.symmetric(
+                  horizontal: isMobile ? 10 : 14, vertical: isMobile ? 10 : 12),
+            ),
+          )
+        : const SizedBox.shrink();
 
     final Widget controlsRow = LayoutBuilder(
       builder: (context, constraints) {

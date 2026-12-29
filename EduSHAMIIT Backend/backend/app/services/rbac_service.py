@@ -93,6 +93,14 @@ LEGACY_PERMISSION_ALIASES: Dict[str, List[str]] = {
     "xp.rewards.manage": ["leaderboard_xp.screen.main.tab.rewards.view", "leaderboard_xp.feature.approve_rewards"],
     "xp.rewards.redeem": ["leaderboard_xp.screen.main.tab.rewards.view"],
     "xp.analytics.export": ["leaderboard_xp.feature.export"],
+    # Approvals
+    "approvals.view": ["approvals.screen.main.view", "approvals.screen.main.read"],
+    "approvals.decide": ["approvals.feature.decide", "approvals.screen.main.update"],
+    # Website CMS
+    "website_cms.view": ["website_cms.screen.main.view", "website_cms.screen.main.read"],
+    "website_cms.create": ["website_cms.screen.main.create"],
+    "website_cms.edit": ["website_cms.screen.main.update"],
+    "website_cms.delete": ["website_cms.screen.main.delete"],
 }
 
 

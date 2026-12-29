@@ -519,9 +519,37 @@ class AppConfig {
     ).toString();
   }
 
-  /// Supabase Anon Key — uses cloud key in production, local key in dev
-  static const String _productionSupabaseAnonKey =
-      'sb_publishable_OPkfyiUb-oJJ-Y56ZOY2XA_jn1OymYc';
+  /// Builds the unified FastAPI WebRTC signaling WebSocket URI (`/api/ws/calls`).
+  static String callsWebSocketUrl({
+    required String token,
+    String? baseUrlOverride,
+  }) {
+    final cleanBase = (baseUrlOverride != null && baseUrlOverride.trim().isNotEmpty
+            ? baseUrlOverride
+            : baseUrl)
+        .trim()
+        .replaceAll(RegExp(r'/+$'), '');
+    final baseUri = Uri.parse(cleanBase);
+    final wsScheme = baseUri.scheme.toLowerCase() == 'https' ? 'wss' : 'ws';
+    final normalizedPath = baseUri.path.endsWith('/api')
+        ? '${baseUri.path}/ws/calls'
+        : '${baseUri.path.replaceAll(RegExp(r'/+$'), '')}/api/ws/calls';
+    return Uri(
+      scheme: wsScheme,
+      userInfo: baseUri.userInfo.isNotEmpty ? baseUri.userInfo : null,
+      host: baseUri.host,
+      port: baseUri.hasPort ? baseUri.port : null,
+      path: normalizedPath,
+      queryParameters: {'token': token},
+    ).toString();
+  }
+
+  /// Supabase Anon Key — uses compile-time override or self-hosted Kong anon key in production/local
+  static const String _productionSupabaseAnonKey = String.fromEnvironment(
+    'SUPABASE_ANON_KEY',
+    defaultValue:
+        'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJyb2xlIjoiYW5vbiIsImlzcyI6InN1cGFiYXNlIiwiaWF0IjoxNjAwMDAwMDAwLCJleHAiOjIwMDAwMDAwMDB9.V-Nq7_uazFUYvZFXyq_whGnFkWy4W_3o4k6m04sGc5Q',
+  );
   static const String _localSupabaseAnonKey =
       'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJyb2xlIjoiYW5vbiIsImlzcyI6InN1cGFiYXNlIiwiaWF0IjoxNjAwMDAwMDAwLCJleHAiOjIwMDAwMDAwMDB9.V-Nq7_uazFUYvZFXyq_whGnFkWy4W_3o4k6m04sGc5Q';
 

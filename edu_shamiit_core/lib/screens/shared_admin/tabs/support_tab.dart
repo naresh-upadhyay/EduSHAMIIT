@@ -16,6 +16,18 @@ class SupportTab extends ConsumerStatefulWidget {
 }
 
 class _SupportTabState extends ConsumerState<SupportTab> {
+  bool _canCreateTicket(UnifiedRbacAccessor rbac) => rbac.isPlatformMode
+      ? rbac.canCreate('platform.tickets.screen.main')
+      : rbac.canCreate('it_support.screen.main');
+
+  bool _canUpdateTicket(UnifiedRbacAccessor rbac) => rbac.isPlatformMode
+      ? rbac.canUpdate('platform.tickets.screen.main')
+      : rbac.canUpdate('it_support.screen.main');
+
+  bool _canDeleteTicket(UnifiedRbacAccessor rbac) => rbac.isPlatformMode
+      ? rbac.canDelete('platform.tickets.screen.main')
+      : rbac.canDelete('it_support.screen.main');
+
   String? _handledInitialTicketId;
   List<dynamic> _tickets = [];
   Map<String, dynamic> _stats = {};
@@ -1076,24 +1088,25 @@ class _SupportTabState extends ConsumerState<SupportTab> {
                     const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
               ),
             ),
-            ElevatedButton.icon(
-              key: const Key('support_new_ticket_btn'),
-              onPressed: _openCreateDrawer,
-              icon: const Icon(Icons.add_rounded, size: 18, color: Colors.white),
-              label: const Text(
-                'New Ticket',
-                style:
-                    TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 12),
+            if (_canCreateTicket(UnifiedRbacAccessor.watch(ref)))
+              ElevatedButton.icon(
+                key: const Key('support_new_ticket_btn'),
+                onPressed: _openCreateDrawer,
+                icon: const Icon(Icons.add_rounded, size: 18, color: Colors.white),
+                label: const Text(
+                  'New Ticket',
+                  style:
+                      TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 12),
+                ),
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: theme.colorScheme.primary,
+                  shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(8)),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
+                  elevation: 0,
+                ),
               ),
-              style: ElevatedButton.styleFrom(
-                backgroundColor: theme.colorScheme.primary,
-                shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(8)),
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
-                elevation: 0,
-              ),
-            ),
           ],
         ),
       ],
@@ -1436,34 +1449,37 @@ class _SupportTabState extends ConsumerState<SupportTab> {
             spacing: 8,
             runSpacing: 6,
             children: [
-              OutlinedButton.icon(
-                onPressed: _isBulkRunning
-                    ? null
-                    : () => _bulkTicketAction('status', status: 'In Progress'),
-                icon: const Icon(Icons.loop_rounded, size: 14),
-                label: const Text('In Progress', style: TextStyle(fontSize: 11)),
-              ),
-              OutlinedButton.icon(
-                onPressed: _isBulkRunning
-                    ? null
-                    : () => _bulkTicketAction('status', status: 'Resolved'),
-                icon: const Icon(Icons.check_circle_outline_rounded, size: 14),
-                label: const Text('Resolve', style: TextStyle(fontSize: 11)),
-              ),
-              OutlinedButton.icon(
-                onPressed: _isBulkRunning
-                    ? null
-                    : () => _bulkTicketAction('status', status: 'Closed'),
-                icon: const Icon(Icons.task_alt_rounded, size: 14),
-                label: const Text('Close', style: TextStyle(fontSize: 11)),
-              ),
-              OutlinedButton.icon(
-                onPressed: _isBulkRunning ? null : _showConfirmBulkDeleteDialog,
-                icon: const Icon(Icons.delete_outline_rounded,
-                    size: 14, color: Colors.redAccent),
-                label: const Text('Delete',
-                    style: TextStyle(fontSize: 11, color: Colors.redAccent)),
-              ),
+              if (_canUpdateTicket(UnifiedRbacAccessor.read(ref))) ...[
+                OutlinedButton.icon(
+                  onPressed: _isBulkRunning
+                      ? null
+                      : () => _bulkTicketAction('status', status: 'In Progress'),
+                  icon: const Icon(Icons.loop_rounded, size: 14),
+                  label: const Text('In Progress', style: TextStyle(fontSize: 11)),
+                ),
+                OutlinedButton.icon(
+                  onPressed: _isBulkRunning
+                      ? null
+                      : () => _bulkTicketAction('status', status: 'Resolved'),
+                  icon: const Icon(Icons.check_circle_outline_rounded, size: 14),
+                  label: const Text('Resolve', style: TextStyle(fontSize: 11)),
+                ),
+                OutlinedButton.icon(
+                  onPressed: _isBulkRunning
+                      ? null
+                      : () => _bulkTicketAction('status', status: 'Closed'),
+                  icon: const Icon(Icons.task_alt_rounded, size: 14),
+                  label: const Text('Close', style: TextStyle(fontSize: 11)),
+                ),
+              ],
+              if (_canDeleteTicket(UnifiedRbacAccessor.read(ref)))
+                OutlinedButton.icon(
+                  onPressed: _isBulkRunning ? null : _showConfirmBulkDeleteDialog,
+                  icon: const Icon(Icons.delete_outline_rounded,
+                      size: 14, color: Colors.redAccent),
+                  label: const Text('Delete',
+                      style: TextStyle(fontSize: 11, color: Colors.redAccent)),
+                ),
               TextButton(
                 onPressed: () => setState(() => _selectedTicketIds.clear()),
                 child: const Text('Clear', style: TextStyle(fontSize: 11)),
@@ -2014,18 +2030,19 @@ class _SupportTabState extends ConsumerState<SupportTab> {
                                             _openTicketDetails(ticket),
                                       ),
                                     ),
-                                    Tooltip(
-                                      message: 'Delete Ticket',
-                                      child: IconButton(
-                                        icon: const Icon(
-                                          Icons.delete_outline_rounded,
-                                          color: Colors.redAccent,
-                                          size: 17,
+                                    if (_canDeleteTicket(UnifiedRbacAccessor.read(ref)))
+                                      Tooltip(
+                                        message: 'Delete Ticket',
+                                        child: IconButton(
+                                          icon: const Icon(
+                                            Icons.delete_outline_rounded,
+                                            color: Colors.redAccent,
+                                            size: 17,
+                                          ),
+                                          onPressed: () =>
+                                              _showConfirmDeleteDialog(tid),
                                         ),
-                                        onPressed: () =>
-                                            _showConfirmDeleteDialog(tid),
                                       ),
-                                    ),
                                   ],
                                 ),
                               ),
@@ -2283,42 +2300,44 @@ class _SupportTabState extends ConsumerState<SupportTab> {
                   ],
                 ),
               ),
-              TextButton.icon(
-                onPressed: () => _updateTicketField(
-                  {'status': isResolvedOrClosed ? 'In Progress' : 'Resolved'},
-                  isResolvedOrClosed
-                      ? 'Ticket reopened to In Progress.'
-                      : 'Ticket marked Resolved.',
-                ),
-                icon: Icon(
-                  isResolvedOrClosed
-                      ? Icons.replay_rounded
-                      : Icons.check_circle_outline_rounded,
-                  size: 15,
-                  color: isResolvedOrClosed
-                      ? const Color(0xFFF59E0B)
-                      : const Color(0xFF10B981),
-                ),
-                label: Text(
-                  isResolvedOrClosed ? 'Reopen' : 'Resolve',
-                  style: TextStyle(
-                    fontSize: 11,
-                    fontWeight: FontWeight.bold,
+              if (_canUpdateTicket(UnifiedRbacAccessor.read(ref)))
+                TextButton.icon(
+                  onPressed: () => _updateTicketField(
+                    {'status': isResolvedOrClosed ? 'In Progress' : 'Resolved'},
+                    isResolvedOrClosed
+                        ? 'Ticket reopened to In Progress.'
+                        : 'Ticket marked Resolved.',
+                  ),
+                  icon: Icon(
+                    isResolvedOrClosed
+                        ? Icons.replay_rounded
+                        : Icons.check_circle_outline_rounded,
+                    size: 15,
                     color: isResolvedOrClosed
                         ? const Color(0xFFF59E0B)
                         : const Color(0xFF10B981),
                   ),
+                  label: Text(
+                    isResolvedOrClosed ? 'Reopen' : 'Resolve',
+                    style: TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.bold,
+                      color: isResolvedOrClosed
+                          ? const Color(0xFFF59E0B)
+                          : const Color(0xFF10B981),
+                    ),
+                  ),
                 ),
-              ),
-              Tooltip(
-                message: 'Delete ticket',
-                child: IconButton(
-                  icon: const Icon(Icons.delete_outline_rounded,
-                      color: Colors.redAccent, size: 19),
-                  onPressed: () => _showConfirmDeleteDialog(
-                      _selectedTicket['id'].toString()),
+              if (_canDeleteTicket(UnifiedRbacAccessor.read(ref)))
+                Tooltip(
+                  message: 'Delete ticket',
+                  child: IconButton(
+                    icon: const Icon(Icons.delete_outline_rounded,
+                        color: Colors.redAccent, size: 19),
+                    onPressed: () => _showConfirmDeleteDialog(
+                        _selectedTicket['id'].toString()),
+                  ),
                 ),
-              ),
               Tooltip(
                 message: 'Close (Esc)',
                 child: IconButton(
@@ -2647,21 +2666,22 @@ class _SupportTabState extends ConsumerState<SupportTab> {
                                   fontWeight: FontWeight.bold,
                                 ),
                               ),
-                              TextButton.icon(
-                                onPressed: _isSavingSummary
-                                    ? null
-                                    : _saveResolutionSummary,
-                                icon: _isSavingSummary
-                                    ? const SizedBox(
-                                        width: 12,
-                                        height: 12,
-                                        child: CircularProgressIndicator(
-                                            strokeWidth: 2),
-                                      )
-                                    : const Icon(Icons.save_outlined, size: 14),
-                                label: const Text('Save',
-                                    style: TextStyle(fontSize: 11)),
-                                style: TextButton.styleFrom(
+                              if (_canUpdateTicket(UnifiedRbacAccessor.read(ref)))
+                                TextButton.icon(
+                                  onPressed: _isSavingSummary
+                                      ? null
+                                      : _saveResolutionSummary,
+                                  icon: _isSavingSummary
+                                      ? const SizedBox(
+                                          width: 12,
+                                          height: 12,
+                                          child: CircularProgressIndicator(
+                                              strokeWidth: 2),
+                                        )
+                                      : const Icon(Icons.save_outlined, size: 14),
+                                  label: const Text('Save',
+                                      style: TextStyle(fontSize: 11)),
+                                  style: TextButton.styleFrom(
                                   padding: const EdgeInsets.symmetric(
                                       horizontal: 8, vertical: 2),
                                   minimumSize: Size.zero,
@@ -2766,8 +2786,10 @@ class _SupportTabState extends ConsumerState<SupportTab> {
           ),
         ),
 
-        // Sticky Reply Composer (hidden on Attachments tab)
-        if (_activeTab != 'Attachments')
+        // Sticky Reply Composer (hidden on Attachments tab or read-only access)
+        if (_activeTab != 'Attachments' &&
+            (_canCreateTicket(UnifiedRbacAccessor.watch(ref)) ||
+                _canUpdateTicket(UnifiedRbacAccessor.watch(ref))))
           Container(
             padding: const EdgeInsets.fromLTRB(16, 10, 16, 14),
             decoration: BoxDecoration(

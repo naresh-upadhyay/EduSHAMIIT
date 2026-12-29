@@ -1,47 +1,82 @@
 """
-EduSHAMIIT – WebRTC Call Sessions API
-Provides ICE server credentials, call session management, and call history.
-"""
-import os
-import hmac
-import hashlib
-import time
-import math
-from fastapi import APIRouter, Depends, HTTPException
+EduSHAMIIT – Unified WebRTC Call Sessions & WebSocket Signaling Hub API
+=======================================================================
+Supports ALL portals on EduSHAMIIT with strict tenant isolation:
+  1. Institute ERP Users (Admin, Staff, Teacher, Student, Parent) -> `call_sessions`
+  2. Partner / Platform Users -> `platform_call_sessions` (partner_id isolated)
 
-from app.middleware.auth import get_current_user, require_institute_id
+Provides:
+  - WS   /api/ws/calls                (Real-time multi-worker WebRTC signaling via Redis Pub/Sub)
+  - POST /api/calls/signal            (HTTP fallback signaling relay)
+  - POST /api/calls/initiate          (Create DB session & issue STUN/TURN ICE credentials)
+  - PUT  /api/calls/{session_id}/status
+  - GET  /api/calls/history
+  - GET  /api/calls/ice-config
+"""
+
+from __future__ import annotations
+
+import asyncio
+import base64
+import hashlib
+import hmac
+import inspect
+import json
+import logging
+import math
+import os
+import time
+import uuid
+from typing import Any, Dict, Iterable, List, Optional, Set, Tuple
+
+from fastapi import APIRouter, HTTPException, Request, WebSocket, WebSocketDisconnect
+from starlette.requests import HTTPConnection
+
+from app.core.platform_security import actor_partner_scope, get_platform_user
+from app.middleware.auth import get_current_user, resolve_institute_id
+from app.services.db_pool import call_sp, exec_one, exec_sql
 from app.services.supabase_client import get_supabase
 
+logger = logging.getLogger(__name__)
 router = APIRouter()
 
-# ---------------------------------------------------------------------------
-# TURN credential helper
-# RFC 5766 time-limited credential format
-# username = "<timestamp>:<user_id>"
-# password  = HMAC-SHA1(secret, username)
-# ---------------------------------------------------------------------------
-def _generate_turn_credentials(user_id: str) -> dict:
-    coturn_secret = os.environ.get("COTURN_SECRET", "")
-    coturn_host   = os.environ.get("COTURN_HOST", "127.0.0.1")
+_LOCAL_WORKER_ID = uuid.uuid4().hex[:10]
+_CALL_SIGNAL_REDIS_CHANNEL = "edushamiit:call_signal_events"
 
-    expiry   = math.floor(time.time()) + 86400  # 24 hours
+
+def _is_uuid(val: Optional[str]) -> bool:
+    if not val:
+        return False
+    try:
+        uuid.UUID(str(val).strip())
+        return True
+    except Exception:
+        return False
+
+
+def _generate_turn_credentials(user_id: str, request_host: str = "") -> dict:
+    coturn_secret = os.environ.get("COTURN_SECRET", "")
+    coturn_host = (os.environ.get("COTURN_HOST") or "").strip()
+    clean_req_host = (request_host or "").split(":")[0].strip().lower()
+    if (not coturn_host or coturn_host in ("127.0.0.1", "localhost")) and clean_req_host and clean_req_host not in ("127.0.0.1", "localhost", "testserver"):
+        coturn_host = clean_req_host
+    if not coturn_host:
+        coturn_host = "127.0.0.1"
+
+    expiry = math.floor(time.time()) + 86400
     username = f"{expiry}:{user_id}"
     password = hmac.new(
         coturn_secret.encode("utf-8"),
         username.encode("utf-8"),
         hashlib.sha1,
     ).digest()
-    import base64
     credential = base64.b64encode(password).decode("utf-8")
 
     return {
         "iceServers": [
-            # Google public STUN (fallback)
             {"urls": "stun:stun.l.google.com:19302"},
             {"urls": "stun:stun1.l.google.com:19302"},
-            # Self-hosted coturn STUN
             {"urls": f"stun:{coturn_host}:3478"},
-            # Self-hosted coturn TURN (UDP + TCP relay for strict NATs)
             {
                 "urls": [
                     f"turn:{coturn_host}:3478?transport=udp",
@@ -54,58 +89,537 @@ def _generate_turn_credentials(user_id: str) -> dict:
     }
 
 
+async def _resolve_call_actor(conn: HTTPConnection) -> Dict[str, Any]:
+    """
+    Authenticate caller from either Platform/Partner JWT (`get_platform_user`) OR
+    Institute ERP JWT (`get_current_user`), respecting FastAPI dependency overrides in tests.
+    """
+    auth_header = conn.headers.get("Authorization") or ""
+    bearer_token = auth_header[7:].strip() if auth_header.startswith("Bearer ") else ""
+    query_token = (conn.query_params.get("token") or "").strip()
+    token = bearer_token or query_token
+
+    overrides = getattr(conn.app, "dependency_overrides", {}) or {}
+
+    if not token:
+        if get_platform_user in overrides:
+            puser = overrides[get_platform_user]()
+            if inspect.isawaitable(puser):
+                puser = await puser
+            pid, is_root = actor_partner_scope(puser)
+            uid = str(puser.get("id") or "")
+            return {
+                "mode": "platform",
+                "id": uid,
+                "alt_ids": [uid],
+                "partner_id": pid,
+                "is_root": bool(is_root),
+                "name": str(puser.get("full_name") or "Partner Staff"),
+                "email": str(puser.get("email") or ""),
+            }
+        if get_current_user in overrides:
+            iuser = overrides[get_current_user]()
+            if inspect.isawaitable(iuser):
+                iuser = await iuser
+            uid = str(iuser.get("id") or iuser.get("sub") or "")
+            inst_id = iuser.get("institute_id")
+            if not inst_id:
+                raise HTTPException(status_code=403, detail="Institute context required")
+            return {
+                "mode": "institute",
+                "id": uid,
+                "alt_ids": [uid],
+                "institute_id": str(inst_id),
+                "name": str(iuser.get("full_name") or "EduSHAMIIT User"),
+                "email": str(iuser.get("email") or ""),
+            }
+        raise HTTPException(status_code=401, detail="Not authenticated")
+
+    # Attempt Platform/Partner verification first when token is present
+    try:
+        puser = await get_platform_user(conn)
+        pid, is_root = actor_partner_scope(puser)
+        uid = str(puser.get("id") or "")
+        alt_ids = [uid]
+        from app.services.master_hub_client import decode_master_or_local_jwt
+        try:
+            raw_payload = decode_master_or_local_jwt(token)
+            raw_sub = str(raw_payload.get("sub") or "").strip()
+            if raw_sub and raw_sub not in alt_ids:
+                alt_ids.append(raw_sub)
+        except Exception:
+            pass
+        return {
+            "mode": "platform",
+            "id": uid,
+            "alt_ids": alt_ids,
+            "partner_id": pid,
+            "is_root": bool(is_root),
+            "name": str(puser.get("full_name") or "Partner Staff"),
+            "email": str(puser.get("email") or ""),
+        }
+    except HTTPException as plat_exc:
+        if plat_exc.status_code not in (401, 403):
+            raise
+
+    # Fallback: Institute ERP JWT verification
+    iuser = await get_current_user(conn)
+    uid = str(iuser.get("id") or iuser.get("sub") or "")
+    header_institute = (
+        conn.headers.get("x-institute-id")
+        or conn.headers.get("X-Institute-Id")
+        or conn.headers.get("x-org-id")
+        or conn.headers.get("X-Org-ID")
+        or ""
+    ).strip() or None
+    inst_id = resolve_institute_id(iuser, explicit_institute_id=header_institute)
+    return {
+        "mode": "institute",
+        "id": uid,
+        "alt_ids": [uid],
+        "institute_id": str(inst_id),
+        "name": str(iuser.get("full_name") or "EduSHAMIIT User"),
+        "email": str(iuser.get("email") or ""),
+    }
+
+
 # ---------------------------------------------------------------------------
-# POST /calls/initiate — Start a new call session
+# Multi-Worker Call Signaling Hub (WebSocket + Redis Pub/Sub + HTTP Fallback)
+# ---------------------------------------------------------------------------
+class _CallConn:
+    def __init__(self, ws: WebSocket, actor: Dict[str, Any]):
+        self.ws = ws
+        self.actor = actor
+        self.keys: Set[str] = {str(x) for x in (actor.get("alt_ids") or [actor.get("id")]) if x}
+
+
+class _CallSignalingHub:
+    def __init__(self):
+        self._by_user: Dict[str, List[_CallConn]] = {}
+        self._auth_cache: Dict[Tuple[str, str, str], Tuple[bool, Optional[str], float]] = {}
+        self._sub_task: Optional[asyncio.Task] = None
+
+    def _build_redis(self):
+        import redis.asyncio as aioredis
+        redis_url = os.getenv("REDIS_URL", "redis://127.0.0.1:6379")
+        if "localhost" in redis_url:
+            redis_url = redis_url.replace("localhost", "127.0.0.1")
+        ssl_params = {"ssl_cert_reqs": None} if redis_url.startswith("rediss://") else {}
+        redis_pass = os.getenv("REDIS_PASSWORD", "redis_password_2026")
+        if redis_pass and "@" not in redis_url:
+            if redis_url.startswith("redis://"):
+                redis_url = redis_url.replace("redis://", f"redis://:{redis_pass}@")
+            elif redis_url.startswith("rediss://"):
+                redis_url = redis_url.replace("rediss://", f"rediss://:{redis_pass}@")
+        return aioredis.from_url(
+            redis_url,
+            decode_responses=True,
+            socket_timeout=None,
+            socket_connect_timeout=2.0,
+            health_check_interval=30,
+            **ssl_params,
+        )
+
+    def ensure_redis_listener(self):
+        try:
+            loop = asyncio.get_running_loop()
+            if not self._sub_task or self._sub_task.done():
+                self._sub_task = loop.create_task(self._redis_loop())
+        except RuntimeError:
+            pass
+
+    async def _redis_loop(self):
+        while True:
+            rc = None
+            pubsub = None
+            try:
+                rc = self._build_redis()
+                pubsub = rc.pubsub(ignore_subscribe_messages=True)
+                await pubsub.subscribe(_CALL_SIGNAL_REDIS_CHANNEL)
+                async for item in pubsub.listen():
+                    if item.get("type") != "message":
+                        continue
+                    raw = item.get("data")
+                    if not raw:
+                        continue
+                    try:
+                        msg = json.loads(raw)
+                        if msg.get("_worker_id") == _LOCAL_WORKER_ID:
+                            continue
+                        targets = msg.get("targets") or []
+                        event = msg.get("event") or {}
+                        await self._deliver_local(targets, event)
+                    except Exception as exc:
+                        logger.debug("[CallWS] Redis dispatch skipped: %s", exc)
+            except asyncio.CancelledError:
+                break
+            except Exception as exc:
+                logger.debug("[CallWS] Redis listener reconnecting: %s", exc)
+                await asyncio.sleep(2)
+            finally:
+                try:
+                    if pubsub is not None:
+                        await pubsub.close()
+                    if rc is not None:
+                        await rc.aclose()
+                except Exception:
+                    pass
+
+    def register(self, ws: WebSocket, actor: Dict[str, Any]) -> _CallConn:
+        conn = _CallConn(ws, actor)
+        for k in conn.keys:
+            self._by_user.setdefault(k, []).append(conn)
+        self.ensure_redis_listener()
+        return conn
+
+    def unregister(self, conn: _CallConn):
+        for k in conn.keys:
+            lst = self._by_user.get(k)
+            if lst and conn in lst:
+                lst.remove(conn)
+                if not lst:
+                    self._by_user.pop(k, None)
+
+    async def _deliver_local(self, targets: Iterable[str], event: Dict[str, Any]):
+        sent_ws: Set[int] = set()
+        dead: List[_CallConn] = []
+        for tid in targets:
+            for conn in list(self._by_user.get(str(tid), [])):
+                wid = id(conn.ws)
+                if wid in sent_ws:
+                    continue
+                sent_ws.add(wid)
+                try:
+                    await conn.ws.send_json(event)
+                except Exception:
+                    dead.append(conn)
+        for d in dead:
+            self.unregister(d)
+
+    async def _authorize_target(
+        self, actor: Dict[str, Any], raw_target: str, force_fresh: bool = False
+    ) -> Optional[str]:
+        if not _is_uuid(raw_target):
+            return None
+        scope_key = (
+            f"plat:{actor.get('partner_id') or ('root' if actor.get('is_root') else 'none')}"
+            if actor["mode"] == "platform"
+            else f"inst:{actor.get('institute_id')}"
+        )
+        cache_k = (scope_key, str(actor["id"]), str(raw_target))
+        now = time.monotonic()
+        if not force_fresh and cache_k in self._auth_cache:
+            allowed, canonical_uid, exp = self._auth_cache[cache_k]
+            if exp > now:
+                return canonical_uid if allowed else None
+
+        allowed = False
+        canonical_uid: Optional[str] = None
+        if actor["mode"] == "platform":
+            pid = actor.get("partner_id")
+            is_root = bool(actor.get("is_root"))
+            row = await exec_one(
+                """
+                WITH resolved AS (
+                    SELECT COALESCE(public.fn_resolve_platform_user_id(%s::uuid), %s::uuid) AS uid
+                )
+                SELECT
+                    r.uid::text AS uid,
+                    public.fn_platform_user_in_partner_scope(r.uid, %s::uuid, %s::boolean) AS in_scope,
+                    EXISTS (
+                        SELECT 1 FROM public.platform_blocked_users b
+                        WHERE (b.blocker_id = %s::uuid AND b.blocked_id = r.uid)
+                           OR (b.blocker_id = r.uid AND b.blocked_id = %s::uuid)
+                    ) AS is_blocked
+                FROM resolved r;
+                """,
+                (raw_target, raw_target, pid, is_root, actor["id"], actor["id"]),
+            )
+            if row and row.get("uid") and row.get("in_scope") and not row.get("is_blocked"):
+                allowed = True
+                canonical_uid = str(row["uid"])
+        else:
+            inst_id = actor.get("institute_id")
+            row = await exec_one(
+                """
+                SELECT
+                    p.id::text AS uid,
+                    EXISTS (
+                        SELECT 1 FROM public.blocked_users b
+                        WHERE b.institute_id = %s::uuid
+                          AND ((b.blocker_id = %s::uuid AND b.blocked_id = p.id)
+                            OR (b.blocker_id = p.id AND b.blocked_id = %s::uuid))
+                    ) AS is_blocked
+                FROM public.profiles p
+                WHERE p.id = %s::uuid AND p.institute_id = %s::uuid
+                LIMIT 1;
+                """,
+                (inst_id, actor["id"], actor["id"], raw_target, inst_id),
+            )
+            if row and row.get("uid") and not row.get("is_blocked"):
+                allowed = True
+                canonical_uid = str(row["uid"])
+
+        if len(self._auth_cache) > 5000:
+            self._auth_cache.clear()
+        self._auth_cache[cache_k] = (allowed, canonical_uid, now + 45.0)
+        return canonical_uid if allowed else None
+
+    async def resolve_targets(
+        self, actor: Dict[str, Any], raw_targets: List[str], event_type: str
+    ) -> List[str]:
+        force_fresh = event_type in ("call_offer", "call_answer")
+        out: List[str] = []
+        seen: Set[str] = set()
+        for t in raw_targets:
+            ts = str(t or "").strip()
+            if not ts or ts == actor["id"] or ts in (actor.get("alt_ids") or []):
+                continue
+            canonical = await self._authorize_target(actor, ts, force_fresh=force_fresh)
+            if canonical and canonical not in seen:
+                seen.add(canonical)
+                out.append(canonical)
+            # Also include raw target if it wasn't identical to canonical (covers central_identity alt_id)
+            if canonical and ts not in seen:
+                seen.add(ts)
+                out.append(ts)
+        return out
+
+    async def publish_signal(self, actor: Dict[str, Any], payload: Dict[str, Any]) -> Dict[str, Any]:
+        ev_type = str(payload.get("type") or "").strip()
+        if not ev_type:
+            return {"delivered": 0, "targets": []}
+
+        raw_targets: List[str] = []
+        if isinstance(payload.get("to"), list):
+            raw_targets.extend(str(x) for x in payload["to"])
+        elif payload.get("to"):
+            raw_targets.append(str(payload["to"]))
+        for k in ("callee_id", "caller_id", "target_id"):
+            val = str(payload.get(k) or "").strip()
+            if val and val != actor["id"] and val not in (actor.get("alt_ids") or []):
+                raw_targets.append(val)
+        if isinstance(payload.get("group_member_ids"), list):
+            raw_targets.extend(str(x) for x in payload["group_member_ids"])
+
+        # Fallback: look up target user(s) from DB session_id if client omitted peer ID
+        session_id = str(payload.get("session_id") or "").strip()
+        if not raw_targets and _is_uuid(session_id):
+            if actor["mode"] == "platform":
+                srow = await exec_one(
+                    "SELECT caller_id::text AS caller_id, callee_id::text AS callee_id, group_id::text AS group_id FROM public.platform_call_sessions WHERE id = %s::uuid LIMIT 1;",
+                    (session_id,),
+                )
+                if srow:
+                    for fld in ("caller_id", "callee_id"):
+                        if srow.get(fld) and srow[fld] != actor["id"]:
+                            raw_targets.append(srow[fld])
+                    if srow.get("group_id"):
+                        grows = await exec_sql(
+                            "SELECT platform_user_id::text AS uid FROM public.platform_message_participants WHERE thread_id = %s::uuid;",
+                            (srow["group_id"],),
+                        ) or []
+                        raw_targets.extend(r["uid"] for r in grows if r.get("uid"))
+            else:
+                srow = await exec_one(
+                    "SELECT caller_id::text AS caller_id, callee_id::text AS callee_id FROM public.call_sessions WHERE id = %s::uuid AND institute_id = %s::uuid LIMIT 1;",
+                    (session_id, actor["institute_id"]),
+                )
+                if srow:
+                    for fld in ("caller_id", "callee_id"):
+                        if srow.get(fld) and srow[fld] != actor["id"]:
+                            raw_targets.append(srow[fld])
+
+        targets = await self.resolve_targets(actor, raw_targets, ev_type)
+        if not targets:
+            return {"delivered": 0, "targets": []}
+
+        # Server stamps verified identity (never trust client-spoofed sender_id / caller_id on offer)
+        out_event = dict(payload)
+        out_event["type"] = ev_type
+        out_event["sender_id"] = actor["id"]
+        if ev_type == "call_offer":
+            out_event["caller_id"] = actor["id"]
+            if not out_event.get("caller_name"):
+                out_event["caller_name"] = actor.get("name") or "User"
+
+        await self._deliver_local(targets, out_event)
+        try:
+            rc = self._build_redis()
+            try:
+                await rc.publish(
+                    _CALL_SIGNAL_REDIS_CHANNEL,
+                    json.dumps(
+                        {
+                            "_worker_id": _LOCAL_WORKER_ID,
+                            "targets": targets,
+                            "event": out_event,
+                        }
+                    ),
+                )
+            finally:
+                await rc.aclose()
+        except Exception as exc:
+            logger.debug("[CallWS] Redis publish skipped (local delivery ran): %s", exc)
+
+        return {"delivered": len(targets), "targets": targets}
+
+
+_call_hub = _CallSignalingHub()
+
+
+# ---------------------------------------------------------------------------
+# WS /api/ws/calls — Real-Time WebRTC Call Signaling WebSocket
+# ---------------------------------------------------------------------------
+@router.websocket("/ws/calls")
+async def calls_signaling_websocket(websocket: WebSocket):
+    try:
+        actor = await _resolve_call_actor(websocket)
+    except HTTPException as exc:
+        await websocket.close(code=4401 if exc.status_code == 401 else 4403)
+        return
+    except Exception:
+        await websocket.close(code=4401)
+        return
+
+    await websocket.accept()
+    conn = _call_hub.register(websocket, actor)
+    try:
+        await websocket.send_json(
+            {
+                "type": "connected",
+                "user_id": actor["id"],
+                "alt_ids": actor.get("alt_ids") or [actor["id"]],
+                "mode": actor["mode"],
+            }
+        )
+        while True:
+            raw = await websocket.receive_text()
+            if not raw:
+                continue
+            if raw.strip().lower() == "ping":
+                await websocket.send_json({"type": "pong", "ts": time.time()})
+                continue
+            try:
+                msg = json.loads(raw)
+            except Exception:
+                continue
+            if not isinstance(msg, dict):
+                continue
+            mtype = str(msg.get("type") or "").strip()
+            if mtype == "ping":
+                await websocket.send_json({"type": "pong", "ts": time.time()})
+                continue
+            if mtype in ("call_offer", "call_answer", "ice_candidate", "call_hangup", "call_rejected"):
+                res = await _call_hub.publish_signal(actor, msg)
+                if mtype == "call_offer" and res["delivered"] == 0:
+                    # Acknowledge attempt (user might be offline or blocked — offer won't hang caller)
+                    await websocket.send_json(
+                        {
+                            "type": "signal_ack",
+                            "event": mtype,
+                            "session_id": msg.get("session_id"),
+                            "delivered": 0,
+                        }
+                    )
+    except WebSocketDisconnect:
+        pass
+    except Exception as exc:
+        logger.debug("[CallWS] Connection error for %s: %s", actor.get("id"), exc)
+    finally:
+        _call_hub.unregister(conn)
+
+
+# ---------------------------------------------------------------------------
+# POST /calls/signal — HTTP Fallback Relay when WS is reconnecting
+# ---------------------------------------------------------------------------
+@router.post("/calls/signal")
+async def relay_call_signal(payload: dict, request: Request):
+    actor = await _resolve_call_actor(request)
+    res = await _call_hub.publish_signal(actor, payload or {})
+    return {"success": True, **res}
+
+
+# ---------------------------------------------------------------------------
+# POST /calls/initiate — Start a new call session (Admin ERP OR Partner/Platform)
 # ---------------------------------------------------------------------------
 @router.post("/calls/initiate")
-async def initiate_call(
-    request: dict,
-    user=Depends(get_current_user),
-    institute_id=Depends(require_institute_id),
-):
-    sb = get_supabase()
-    callee_id = request.get("callee_id")
-    call_type  = request.get("call_type", "audio")
-
-    if not callee_id:
-        raise HTTPException(status_code=400, detail="callee_id is required")
+async def initiate_call(payload: dict, request: Request):
+    actor = await _resolve_call_actor(request)
+    callee_id = payload.get("callee_id")
+    group_id = payload.get("group_id")
+    is_group = bool(payload.get("is_group", False))
+    call_type = str(payload.get("call_type") or "audio").strip().lower()
     if call_type not in ("audio", "video"):
         raise HTTPException(status_code=400, detail="call_type must be 'audio' or 'video'")
 
-    # Check block relationship (institute-scoped)
+    ice_config = _generate_turn_credentials(actor["id"], request.headers.get("host") or "")
+
+    if actor["mode"] == "platform":
+        cid = str(callee_id).strip() if _is_uuid(callee_id) else None
+        gid = str(group_id).strip() if _is_uuid(group_id) else None
+        res = await call_sp(
+            "fn_platform_call_initiate",
+            "%s::UUID, %s::UUID, %s, %s::BOOLEAN, %s::UUID, %s::UUID, %s::BOOLEAN",
+            (actor["id"], cid, call_type, is_group, gid, actor.get("partner_id"), bool(actor.get("is_root"))),
+        ) or {}
+        if not res.get("success"):
+            code = str(res.get("code") or "")
+            status_code = 403 if code in ("FORBIDDEN", "BLOCKED") else (401 if code == "UNAUTHORIZED" else 400)
+            raise HTTPException(status_code=status_code, detail=res.get("error") or "Failed to initiate call")
+        return {
+            "success": True,
+            "session_id": res["session_id"],
+            "caller_id": res.get("caller_id") or actor["id"],
+            "callee_id": res.get("callee_id"),
+            "is_group": bool(res.get("is_group", False)),
+            "group_id": res.get("group_id"),
+            "target_user_ids": res.get("target_user_ids") or [],
+            "ice_config": ice_config,
+        }
+
+    # Institute ERP path (preserves existing behavior cleanly)
+    institute_id = actor["institute_id"]
+    resolved_callee = str(callee_id or "").strip()
+    raw_members = [str(x).strip() for x in (payload.get("group_member_ids") or []) if str(x).strip() and str(x).strip() != actor["id"]]
+    if is_group and (not resolved_callee or resolved_callee == str(group_id or "").strip()) and raw_members:
+        resolved_callee = raw_members[0]
+    if not resolved_callee:
+        raise HTTPException(status_code=400, detail="callee_id is required")
+
+    sb = get_supabase()
     try:
         blocks = await sb.table("blocked_users").select("blocker_id, blocked_id").eq(
             "institute_id", institute_id
         ).or_(
-            f"blocker_id.eq.{user['id']},blocked_id.eq.{user['id']}"
+            f"blocker_id.eq.{actor['id']},blocked_id.eq.{actor['id']}"
         ).aexecute()
         if blocks.data:
             blocked_ids = {r["blocker_id"] for r in blocks.data} | {r["blocked_id"] for r in blocks.data}
-            if callee_id in blocked_ids:
+            if resolved_callee in blocked_ids:
                 raise HTTPException(status_code=403, detail="Cannot call this user")
     except HTTPException:
         raise
     except Exception:
-        pass  # don't block on non-critical check failure
+        pass
 
-    # Create call session record
     session_res = await sb.table("call_sessions").insert({
         "institute_id": institute_id,
-        "caller_id": user["id"],
-        "callee_id": callee_id,
+        "caller_id": actor["id"],
+        "callee_id": resolved_callee,
         "call_type": call_type,
-        "status":    "ringing",
+        "status": "ringing",
     }).aexecute()
 
     if not session_res.data:
         raise HTTPException(status_code=500, detail="Failed to create call session")
 
-    session_id = session_res.data[0]["id"]
-    ice_config = _generate_turn_credentials(user["id"])
-
     return {
-        "success":    True,
-        "session_id": session_id,
+        "success": True,
+        "session_id": session_res.data[0]["id"],
+        "caller_id": actor["id"],
+        "callee_id": resolved_callee,
+        "target_user_ids": raw_members if is_group and raw_members else [resolved_callee],
         "ice_config": ice_config,
     }
 
@@ -114,31 +628,42 @@ async def initiate_call(
 # PUT /calls/{session_id}/status — Update call status
 # ---------------------------------------------------------------------------
 @router.put("/calls/{session_id}/status")
-async def update_call_status(
-    session_id: str,
-    request: dict,
-    user=Depends(get_current_user),
-    institute_id=Depends(require_institute_id),
-):
-    sb = get_supabase()
-    new_status = request.get("status")
+async def update_call_status(session_id: str, payload: dict, request: Request):
+    actor = await _resolve_call_actor(request)
+    new_status = str(payload.get("status") or "").strip().lower()
     valid = ("answered", "ended", "rejected", "missed")
     if new_status not in valid:
         raise HTTPException(status_code=400, detail=f"status must be one of {valid}")
 
-    # Fetch session to validate caller/callee and institute isolation
+    if actor["mode"] == "platform":
+        if not _is_uuid(session_id):
+            return {"success": True, "session_id": session_id, "status": new_status}
+        res = await call_sp(
+            "fn_platform_call_update_status",
+            "%s::UUID, %s::UUID, %s, %s::UUID, %s::BOOLEAN",
+            (session_id, actor["id"], new_status, actor.get("partner_id"), bool(actor.get("is_root"))),
+        ) or {}
+        if not res.get("success"):
+            code = str(res.get("code") or "")
+            raise HTTPException(
+                status_code=404 if code == "NOT_FOUND" else (403 if code == "FORBIDDEN" else 400),
+                detail=res.get("error") or "Call session not found",
+            )
+        return res
+
+    institute_id = actor["institute_id"]
+    sb = get_supabase()
     sess_res = await sb.table("call_sessions").select("*").eq("id", session_id).eq("institute_id", institute_id).maybe_single().aexecute()
     if not sess_res.data:
         raise HTTPException(status_code=404, detail="Call session not found")
 
     session = sess_res.data
-    if user["id"] not in (session["caller_id"], session["callee_id"]):
+    if actor["id"] not in (session["caller_id"], session["callee_id"]):
         raise HTTPException(status_code=403, detail="Not authorized to update this call session")
 
     from datetime import datetime, timezone
     patch: dict = {"status": new_status}
     now_iso = datetime.now(timezone.utc).isoformat()
-
     if new_status == "answered":
         patch["answered_at"] = now_iso
     elif new_status in ("ended", "rejected", "missed"):
@@ -147,7 +672,6 @@ async def update_call_status(
             patch["status"] = "missed"
 
     await sb.table("call_sessions").update(patch).eq("id", session_id).aexecute()
-
     return {"success": True, "session_id": session_id, "status": new_status}
 
 
@@ -155,39 +679,43 @@ async def update_call_status(
 # GET /calls/history — Paginated call history for current user
 # ---------------------------------------------------------------------------
 @router.get("/calls/history")
-async def get_call_history(
-    limit: int = 50,
-    offset: int = 0,
-    user=Depends(get_current_user),
-    institute_id=Depends(require_institute_id),
-):
-    sb = get_supabase()
+async def get_call_history(request: Request, limit: int = 50, offset: int = 0):
+    actor = await _resolve_call_actor(request)
+    if actor["mode"] == "platform":
+        sessions = await call_sp(
+            "fn_platform_call_history",
+            "%s::UUID, %s::INT, %s::INT, %s::UUID, %s::BOOLEAN",
+            (actor["id"], limit, offset, actor.get("partner_id"), bool(actor.get("is_root"))),
+        ) or []
+        return {"success": True, "data": {"calls": sessions, "total": len(sessions)}}
 
+    institute_id = actor["institute_id"]
+    sb = get_supabase()
     res = await sb.table("call_sessions").select(
         "*, "
         "caller:profiles!caller_id(id, full_name, avatar_url), "
         "callee:profiles!callee_id(id, full_name, avatar_url)"
     ).eq("institute_id", institute_id).or_(
-        f"caller_id.eq.{user['id']},callee_id.eq.{user['id']}"
+        f"caller_id.eq.{actor['id']},callee_id.eq.{actor['id']}"
     ).order("started_at", ascending=False).limit(limit).offset(offset).aexecute()
 
     sessions = []
     for s in (res.data or []):
         caller = s.get("caller") or {}
         callee = s.get("callee") or {}
-        is_outgoing = s["caller_id"] == user["id"]
+        is_outgoing = s["caller_id"] == actor["id"]
         peer = callee if is_outgoing else caller
         sessions.append({
-            "id":               s["id"],
-            "call_type":        s["call_type"],
-            "status":           s["status"],
-            "direction":        "outgoing" if is_outgoing else "incoming",
-            "peer_id":          peer.get("id"),
-            "peer_name":        peer.get("full_name", "Unknown"),
-            "peer_avatar":      peer.get("avatar_url"),
-            "started_at":       s["started_at"],
-            "answered_at":      s.get("answered_at"),
-            "ended_at":         s.get("ended_at"),
+            "id": s["id"],
+            "call_type": s["call_type"],
+            "status": s["status"],
+            "direction": "outgoing" if is_outgoing else "incoming",
+            "peer_id": peer.get("id"),
+            "peer_name": peer.get("full_name", "Unknown"),
+            "peer_avatar": peer.get("avatar_url"),
+            "started_at": s["started_at"],
+            "answered_at": s.get("answered_at"),
+            "ended_at": s.get("ended_at"),
             "duration_seconds": s.get("duration_seconds"),
         })
 
@@ -199,11 +727,12 @@ async def get_call_history(
 
 
 # ---------------------------------------------------------------------------
-# GET /calls/ice-config — Get fresh ICE credentials (for reconnect)
+# GET /calls/ice-config — Fresh ICE credentials (both Institute & Platform)
 # ---------------------------------------------------------------------------
 @router.get("/calls/ice-config")
-async def get_ice_config(user=Depends(get_current_user)):
+async def get_ice_config(request: Request):
+    actor = await _resolve_call_actor(request)
     return {
         "success": True,
-        "ice_config": _generate_turn_credentials(user["id"]),
+        "ice_config": _generate_turn_credentials(actor["id"], request.headers.get("host") or ""),
     }

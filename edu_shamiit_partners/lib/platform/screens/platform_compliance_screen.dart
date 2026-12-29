@@ -273,18 +273,65 @@ class _PlatformComplianceScreenState
     }
   }
 
+  static const _tabPermKeys = [
+    'platform.compliance.screen.main.tab.documents.view',
+    'platform.compliance.screen.main.tab.agreements.view',
+    'platform.compliance.screen.main.tab.data_requests.view',
+    'platform.compliance.screen.main.tab.retention.view',
+    'platform.compliance.screen.main.tab.governance.view',
+  ];
+
   @override
   Widget build(BuildContext context) {
     final lookups = ref.watch(platformLookupsProvider);
+    final pAuth = ref.watch(platformAuthProvider);
+    final canCreate = pAuth.canCreate('platform.compliance.screen.main');
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final primary = Theme.of(context).colorScheme.primary;
     final urgentBreaches = (_kpis['breaches_72h_urgent_count'] as num?)?.toInt() ?? 0;
 
-    return PlatformTabbedScaffold(
-      loading: _loading && _kpis.isEmpty,
-      error: _kpis.isEmpty ? _error : null,
-      onRetry: _load,
-      headerWidgets: [
+    final visibleIndices = [
+      for (int i = 0; i < _tabPermKeys.length; i++)
+        if (pAuth.canViewTab(_tabPermKeys[i])) i,
+    ];
+    if (visibleIndices.isEmpty) {
+      return const PlatformEmptyState(
+        title: 'Access Restricted',
+        subtitle: 'No Legal & Compliance tabs are enabled for your role.',
+        icon: Icons.lock_outline_rounded,
+      );
+    }
+    final activeOrigIdx = visibleIndices.contains(_tabCtrl.index)
+        ? _tabCtrl.index
+        : visibleIndices.first;
+    final initialVisiblePos = visibleIndices.indexOf(activeOrigIdx);
+
+    return DefaultTabController(
+      key: ValueKey('compliance_${visibleIndices.join("_")}_$initialVisiblePos'),
+      length: visibleIndices.length,
+      initialIndex: initialVisiblePos >= 0 ? initialVisiblePos : 0,
+      child: Builder(builder: (tabCtx) {
+        final tabController = DefaultTabController.of(tabCtx);
+        const allTabItems = [
+          PlatformTabItem('Legal Documents & Versions'),
+          PlatformTabItem('Institute Acceptances'),
+          PlatformTabItem('DPDP & Data Rights'),
+          PlatformTabItem('Retention & 72h Breaches'),
+          PlatformTabItem('Sub-processors, RoPA & DPO'),
+        ];
+        final allTabViews = [
+          _buildDocumentsTab(lookups, isDark, primary),
+          _buildAcceptancesTab(lookups, isDark, primary),
+          _buildDpdpTab(lookups, isDark, primary),
+          _buildRetentionAndBreachTab(lookups, isDark, primary),
+          _buildGovernanceTab(lookups, isDark, primary),
+        ];
+
+        return PlatformTabbedScaffold(
+          loading: _loading && _kpis.isEmpty,
+          error: _kpis.isEmpty ? _error : null,
+          onRetry: _load,
+          headerWidgets: [
                 PlatformPageHeader(
                   eyebrow: 'INDIA DPDP ACT 2023 & SAAS GOVERNANCE',
                   title: 'Legal, Agreements & DPDP Compliance',
@@ -300,7 +347,7 @@ class _PlatformComplianceScreenState
                       icon: Icons.download_rounded,
                       label: 'Export Trust CSV',
                     ),
-                    if (ref.watch(platformAuthProvider).isRootPlatformOwner)
+                    if (canCreate)
                       PlatformPageHeader.secondaryButton(
                         context: context,
                         onPressed: () async {
@@ -312,16 +359,17 @@ class _PlatformComplianceScreenState
                         icon: Icons.warning_amber_rounded,
                         label: 'Log Incident',
                       ),
-                    PlatformPageHeader.primaryButton(
-                      onPressed: () async {
-                        if (await showDpdpRequestDialog(context,
-                            lookups: lookups, institutes: _institutes)) {
-                          await _load();
-                        }
-                      },
-                      icon: Icons.privacy_tip_rounded,
-                      label: 'New DSAR',
-                    ),
+                    if (canCreate)
+                      PlatformPageHeader.primaryButton(
+                        onPressed: () async {
+                          if (await showDpdpRequestDialog(context,
+                              lookups: lookups, institutes: _institutes)) {
+                            await _load();
+                          }
+                        },
+                        icon: Icons.privacy_tip_rounded,
+                        label: 'New DSAR',
+                      ),
                   ],
                 ),
                 const SizedBox(height: 14),
@@ -365,32 +413,24 @@ class _PlatformComplianceScreenState
                 const SizedBox(height: 12),
       ],
       tabBar: PlatformTabBar(
-        controller: _tabCtrl,
-        onTap: (idx) {
-          if (idx >= 0 && idx < _tabRoutes.length) {
+        controller: tabController,
+        onTap: (pos) {
+          if (pos >= 0 && pos < visibleIndices.length) {
+            final orig = visibleIndices[pos];
+            if (_tabCtrl.index != orig) _tabCtrl.animateTo(orig);
             WidgetsBinding.instance.addPostFrameCallback((_) {
-              if (mounted) context.go(_tabRoutes[idx]);
+              if (mounted) context.go(_tabRoutes[orig]);
             });
           }
         },
-        tabs: const [
-          PlatformTabItem('Legal Documents & Versions'),
-          PlatformTabItem('Institute Acceptances'),
-          PlatformTabItem('DPDP & Data Rights'),
-          PlatformTabItem('Retention & 72h Breaches'),
-          PlatformTabItem('Sub-processors, RoPA & DPO'),
-        ],
+        tabs: [for (final orig in visibleIndices) allTabItems[orig]],
       ),
       body: TabBarView(
-        controller: _tabCtrl,
-        children: [
-          _buildDocumentsTab(lookups, isDark, primary),
-          _buildAcceptancesTab(lookups, isDark, primary),
-          _buildDpdpTab(lookups, isDark, primary),
-          _buildRetentionAndBreachTab(lookups, isDark, primary),
-          _buildGovernanceTab(lookups, isDark, primary),
-        ],
+        controller: tabController,
+        children: [for (final orig in visibleIndices) allTabViews[orig]],
       ),
+    );
+      }),
     );
   }
 
@@ -499,20 +539,21 @@ class _PlatformComplianceScreenState
       title: 'Platform Legal Documents & Agreements',
       items: _agreements,
       itemKey: (a) => '${a['id'] ?? a['code']}',
-      enableSelection: true,
+      enableSelection: ref.watch(platformAuthProvider).canDelete('platform.compliance.screen.main'),
       selectionResetVersion: _gridResetVer,
       onRefresh: _load,
       bulkActions: (bCtx, selected) => [
-        PlatformPageHeader.primaryButton(
-          onPressed: () => _bulkComplianceAction('agreements', 'delete', selected),
-          icon: Icons.delete_outline,
-          label: 'Delete (${selected.length})',
-          color: const Color(0xFFEF4444),
-        ),
+        if (ref.watch(platformAuthProvider).canDelete('platform.compliance.screen.main'))
+          PlatformPageHeader.primaryButton(
+            onPressed: () => _bulkComplianceAction('agreements', 'delete', selected),
+            icon: Icons.delete_outline,
+            label: 'Delete (${selected.length})',
+            color: const Color(0xFFEF4444),
+          ),
       ],
       searchMatcher: (a) => '${a['code']} ${a['title']} ${a['agreement_type']} ${a['summary']}',
       extraCommandActions: [
-        if (ref.watch(platformAuthProvider).isRootPlatformOwner)
+        if (ref.watch(platformAuthProvider).canCreate('platform.compliance.screen.main'))
           PlatformPageHeader.primaryButton(
             onPressed: () async {
               if (await showAgreementUpsertDialog(context, lookups: lookups)) {
@@ -610,29 +651,31 @@ class _PlatformComplianceScreenState
                   _selectedVersionId = null;
                 }),
               ),
-              IconButton(
-                tooltip: 'Publish New Version',
-                constraints: const BoxConstraints.tightFor(width: 30, height: 30),
-                padding: EdgeInsets.zero,
-                icon: const Icon(Icons.publish_rounded, size: 17),
-                onPressed: () async {
-                  if (await showPublishVersionDialog(context, a)) {
-                    await _load();
-                  }
-                },
-              ),
-              IconButton(
-                tooltip: 'Edit Metadata',
-                constraints: const BoxConstraints.tightFor(width: 30, height: 30),
-                padding: EdgeInsets.zero,
-                icon: const Icon(Icons.edit_outlined, size: 17),
-                onPressed: () async {
-                  if (await showAgreementUpsertDialog(context, lookups: lookups, existing: a)) {
-                    await _load();
-                  }
-                },
-              ),
-              if (ref.watch(platformAuthProvider).isRootPlatformOwner)
+              if (ref.watch(platformAuthProvider).canUpdate('platform.compliance.screen.main')) ...[
+                IconButton(
+                  tooltip: 'Publish New Version',
+                  constraints: const BoxConstraints.tightFor(width: 30, height: 30),
+                  padding: EdgeInsets.zero,
+                  icon: const Icon(Icons.publish_rounded, size: 17),
+                  onPressed: () async {
+                    if (await showPublishVersionDialog(context, a)) {
+                      await _load();
+                    }
+                  },
+                ),
+                IconButton(
+                  tooltip: 'Edit Metadata',
+                  constraints: const BoxConstraints.tightFor(width: 30, height: 30),
+                  padding: EdgeInsets.zero,
+                  icon: const Icon(Icons.edit_outlined, size: 17),
+                  onPressed: () async {
+                    if (await showAgreementUpsertDialog(context, lookups: lookups, existing: a)) {
+                      await _load();
+                    }
+                  },
+                ),
+              ],
+              if (ref.watch(platformAuthProvider).canDelete('platform.compliance.screen.main'))
                 IconButton(
                   tooltip: 'Delete Agreement',
                   constraints: const BoxConstraints.tightFor(width: 30, height: 30),
@@ -1137,23 +1180,25 @@ class _PlatformComplianceScreenState
                       cellBuilder: (r) => Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          TextButton(
-                            onPressed: () async {
-                              if (await showDpdpRequestDialog(context, lookups: lookups, institutes: _institutes, existing: r)) {
-                                await _load();
-                              }
-                            },
-                            child: const Text('Process'),
-                          ),
-                          IconButton(
-                            tooltip: 'Delete DSAR',
-                            icon: const Icon(Icons.delete_outline, size: 18, color: Color(0xFFEF4444)),
-                            onPressed: () => _deleteResource(
-                              'Delete DPDP Request',
-                              'Remove request ${r['request_code']} from DPDP ledger?',
-                              '/platform/compliance/dpdp-requests/${r['id']}',
+                          if (ref.watch(platformAuthProvider).canUpdate('platform.compliance.screen.main'))
+                            TextButton(
+                              onPressed: () async {
+                                if (await showDpdpRequestDialog(context, lookups: lookups, institutes: _institutes, existing: r)) {
+                                  await _load();
+                                }
+                              },
+                              child: const Text('Process'),
                             ),
-                          ),
+                          if (ref.watch(platformAuthProvider).canDelete('platform.compliance.screen.main'))
+                            IconButton(
+                              tooltip: 'Delete DSAR',
+                              icon: const Icon(Icons.delete_outline, size: 18, color: Color(0xFFEF4444)),
+                              onPressed: () => _deleteResource(
+                                'Delete DPDP Request',
+                                'Remove request ${r['request_code']} from DPDP ledger?',
+                                '/platform/compliance/dpdp-requests/${r['id']}',
+                              ),
+                            ),
                         ],
                       ),
                     ),
@@ -1313,24 +1358,26 @@ class _PlatformComplianceScreenState
                       cellBuilder: (b) => Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          IconButton(
-                            tooltip: 'Manage / Escalate',
-                            icon: Icon(Icons.edit_outlined, size: 18, color: primary),
-                            onPressed: () async {
-                              if (await showBreachIncidentDialog(context, lookups: lookups, institutes: _institutes, existing: b)) {
-                                await _load();
-                              }
-                            },
-                          ),
-                          IconButton(
-                            tooltip: 'Delete Incident',
-                            icon: const Icon(Icons.delete_outline, size: 18, color: Color(0xFFEF4444)),
-                            onPressed: () => _deleteResource(
-                              'Delete Breach Incident',
-                              'Remove ${b['incident_code']} from breach register?',
-                              '/platform/compliance/breach-incidents/${b['id']}',
+                          if (ref.watch(platformAuthProvider).canUpdate('platform.compliance.screen.main'))
+                            IconButton(
+                              tooltip: 'Manage / Escalate',
+                              icon: Icon(Icons.edit_outlined, size: 18, color: primary),
+                              onPressed: () async {
+                                if (await showBreachIncidentDialog(context, lookups: lookups, institutes: _institutes, existing: b)) {
+                                  await _load();
+                                }
+                              },
                             ),
-                          ),
+                          if (ref.watch(platformAuthProvider).canDelete('platform.compliance.screen.main'))
+                            IconButton(
+                              tooltip: 'Delete Incident',
+                              icon: const Icon(Icons.delete_outline, size: 18, color: Color(0xFFEF4444)),
+                              onPressed: () => _deleteResource(
+                                'Delete Breach Incident',
+                                'Remove ${b['incident_code']} from breach register?',
+                                '/platform/compliance/breach-incidents/${b['id']}',
+                              ),
+                            ),
                         ],
                       ),
                     ),
@@ -1401,34 +1448,37 @@ class _PlatformComplianceScreenState
                           cellBuilder: (rp) => Row(
                             mainAxisSize: MainAxisSize.min,
                             children: [
-                              IconButton(
-                                tooltip: 'Run Dry-Run Scan',
-                                icon: Icon(Icons.play_circle_outline_rounded, size: 19, color: primary),
-                                onPressed: () => _executeRetention(rp, dryRun: true),
-                              ),
-                              IconButton(
-                                tooltip: 'Enforce Policy Sweep',
-                                icon: const Icon(Icons.bolt_rounded, size: 19, color: Color(0xFFF59E0B)),
-                                onPressed: () => _executeRetention(rp, dryRun: false),
-                              ),
-                              IconButton(
-                                tooltip: 'Edit Policy',
-                                icon: const Icon(Icons.edit_outlined, size: 18),
-                                onPressed: () async {
-                                  if (await showRetentionPolicyDialog(context, lookups: lookups, existing: rp)) {
-                                    await _load();
-                                  }
-                                },
-                              ),
-                              IconButton(
-                                tooltip: 'Delete Policy',
-                                icon: const Icon(Icons.delete_outline, size: 18, color: Color(0xFFEF4444)),
-                                onPressed: () => _deleteResource(
-                                  'Delete Retention Policy',
-                                  'Delete ${rp['policy_code']} schedule?',
-                                  '/platform/compliance/retention-policies/${rp['id']}',
+                              if (ref.watch(platformAuthProvider).canUpdate('platform.compliance.screen.main')) ...[
+                                IconButton(
+                                  tooltip: 'Run Dry-Run Scan',
+                                  icon: Icon(Icons.play_circle_outline_rounded, size: 19, color: primary),
+                                  onPressed: () => _executeRetention(rp, dryRun: true),
                                 ),
-                              ),
+                                IconButton(
+                                  tooltip: 'Enforce Policy Sweep',
+                                  icon: const Icon(Icons.bolt_rounded, size: 19, color: Color(0xFFF59E0B)),
+                                  onPressed: () => _executeRetention(rp, dryRun: false),
+                                ),
+                                IconButton(
+                                  tooltip: 'Edit Policy',
+                                  icon: const Icon(Icons.edit_outlined, size: 18),
+                                  onPressed: () async {
+                                    if (await showRetentionPolicyDialog(context, lookups: lookups, existing: rp)) {
+                                      await _load();
+                                    }
+                                  },
+                                ),
+                              ],
+                              if (ref.watch(platformAuthProvider).canDelete('platform.compliance.screen.main'))
+                                IconButton(
+                                  tooltip: 'Delete Policy',
+                                  icon: const Icon(Icons.delete_outline, size: 18, color: Color(0xFFEF4444)),
+                                  onPressed: () => _deleteResource(
+                                    'Delete Retention Policy',
+                                    'Delete ${rp['policy_code']} schedule?',
+                                    '/platform/compliance/retention-policies/${rp['id']}',
+                                  ),
+                                ),
                             ],
                           ),
                         ),
@@ -1580,30 +1630,34 @@ class _PlatformComplianceScreenState
                         runSpacing: 2,
                         crossAxisAlignment: WrapCrossAlignment.center,
                         children: [
-                          if (ref.watch(platformAuthProvider).isRootPlatformOwner) ...[
-                            TextButton.icon(
-                              onPressed: () => _notifySubprocessorChange(sp),
-                              icon: const Icon(Icons.campaign_rounded, size: 15),
-                              label: Text('${sp['notice_period_days'] ?? 30}d Notice'),
-                            ),
-                            IconButton(
-                              tooltip: 'Edit Vendor',
-                              icon: const Icon(Icons.edit_outlined, size: 18),
-                              onPressed: () async {
-                                if (await showSubprocessorDialog(context, lookups: lookups, existing: sp)) {
-                                  await _load();
-                                }
-                              },
-                            ),
-                            IconButton(
-                              tooltip: 'Delete Vendor',
-                              icon: const Icon(Icons.delete_outline, size: 18, color: Color(0xFFEF4444)),
-                              onPressed: () => _deleteResource(
-                                'Remove Sub-processor',
-                                'Remove ${sp['vendor_name']} from sub-processor registry?',
-                                '/platform/compliance/subprocessors/${sp['id']}',
+                          if (ref.watch(platformAuthProvider).canUpdate('platform.compliance.screen.main') ||
+                              ref.watch(platformAuthProvider).canDelete('platform.compliance.screen.main')) ...[
+                            if (ref.watch(platformAuthProvider).canUpdate('platform.compliance.screen.main')) ...[
+                              TextButton.icon(
+                                onPressed: () => _notifySubprocessorChange(sp),
+                                icon: const Icon(Icons.campaign_rounded, size: 15),
+                                label: Text('${sp['notice_period_days'] ?? 30}d Notice'),
                               ),
-                            ),
+                              IconButton(
+                                tooltip: 'Edit Vendor',
+                                icon: const Icon(Icons.edit_outlined, size: 18),
+                                onPressed: () async {
+                                  if (await showSubprocessorDialog(context, lookups: lookups, existing: sp)) {
+                                    await _load();
+                                  }
+                                },
+                              ),
+                            ],
+                            if (ref.watch(platformAuthProvider).canDelete('platform.compliance.screen.main'))
+                              IconButton(
+                                tooltip: 'Delete Vendor',
+                                icon: const Icon(Icons.delete_outline, size: 18, color: Color(0xFFEF4444)),
+                                onPressed: () => _deleteResource(
+                                  'Remove Sub-processor',
+                                  'Remove ${sp['vendor_name']} from sub-processor registry?',
+                                  '/platform/compliance/subprocessors/${sp['id']}',
+                                ),
+                              ),
                           ] else
                             const Text('Read-only', style: TextStyle(fontSize: 11, color: Colors.grey)),
                         ],
@@ -1623,7 +1677,7 @@ class _PlatformComplianceScreenState
                   onRefresh: _load,
                   searchMatcher: (r) => '${r['activity_code']} ${r['activity_name']} ${r['platform_role']} ${r['personal_data_categories']}',
                   extraCommandActions: [
-                    if (ref.watch(platformAuthProvider).isRootPlatformOwner)
+                    if (ref.watch(platformAuthProvider).canCreate('platform.compliance.screen.main'))
                       PlatformPageHeader.primaryButton(
                         onPressed: () async {
                           if (await showRopaEntryDialog(context, lookups: lookups)) {
@@ -1663,24 +1717,26 @@ class _PlatformComplianceScreenState
                       cellBuilder: (r) => Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          IconButton(
-                            tooltip: 'Edit RoPA Entry',
-                            icon: const Icon(Icons.edit_outlined, size: 18),
-                            onPressed: () async {
-                              if (await showRopaEntryDialog(context, lookups: lookups, existing: r)) {
-                                await _load();
-                              }
-                            },
-                          ),
-                          IconButton(
-                            tooltip: 'Delete RoPA Entry',
-                            icon: const Icon(Icons.delete_outline, size: 18, color: Color(0xFFEF4444)),
-                            onPressed: () => _deleteResource(
-                              'Delete RoPA Entry',
-                              'Remove ${r['activity_code']} (${r['activity_name']})?',
-                              '/platform/compliance/ropa/${r['id']}',
+                          if (ref.watch(platformAuthProvider).canUpdate('platform.compliance.screen.main'))
+                            IconButton(
+                              tooltip: 'Edit RoPA Entry',
+                              icon: const Icon(Icons.edit_outlined, size: 18),
+                              onPressed: () async {
+                                if (await showRopaEntryDialog(context, lookups: lookups, existing: r)) {
+                                  await _load();
+                                }
+                              },
                             ),
-                          ),
+                          if (ref.watch(platformAuthProvider).canDelete('platform.compliance.screen.main'))
+                            IconButton(
+                              tooltip: 'Delete RoPA Entry',
+                              icon: const Icon(Icons.delete_outline, size: 18, color: Color(0xFFEF4444)),
+                              onPressed: () => _deleteResource(
+                                'Delete RoPA Entry',
+                                'Remove ${r['activity_code']} (${r['activity_name']})?',
+                                '/platform/compliance/ropa/${r['id']}',
+                              ),
+                            ),
                         ],
                       ),
                     ),

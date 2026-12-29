@@ -6,8 +6,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../constants/app_fonts.dart';
+import '../../providers/permission_provider.dart';
 import '../../utils/download_helper.dart';
 import '../../utils/nav_helper.dart';
+import '../../widgets/permission_gate.dart';
 import 'services/exams_api_service.dart';
 import 'services/question_bank_lookup_helper.dart';
 import 'utils/exam_nav_helper.dart';
@@ -677,33 +679,40 @@ class _ExamsManagementScreenState extends ConsumerState<ExamsManagementScreen> {
               ],
             )
           else
-            ElevatedButton.icon(
-              onPressed: () => _openCreateExamDialog(context),
-              icon:
-                  const Icon(Icons.add_rounded, size: 18, color: Colors.white),
-              label: const Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(
-                    'Create Examination',
-                    style: TextStyle(
-                        fontSize: 13,
-                        fontWeight: FontWeight.w600,
-                        color: Colors.white),
-                  ),
-                  SizedBox(width: 4),
-                  Icon(Icons.arrow_drop_down_rounded,
-                      size: 18, color: Colors.white),
-                ],
-              ),
-              style: ElevatedButton.styleFrom(
-                backgroundColor: Theme.of(context).colorScheme.primary,
-                foregroundColor: Colors.white,
-                elevation: 0,
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 16, vertical: 13),
-                shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(8)),
+            PermissionGate(
+              permissionKey: 'exam_system.screen.list.create',
+              anyOf: const [
+                'exam_system.screen.create_edit.create',
+                'academic_teacher_portal.screen.exams.create',
+              ],
+              child: ElevatedButton.icon(
+                onPressed: () => _openCreateExamDialog(context),
+                icon:
+                    const Icon(Icons.add_rounded, size: 18, color: Colors.white),
+                label: const Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      'Create Examination',
+                      style: TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w600,
+                          color: Colors.white),
+                    ),
+                    SizedBox(width: 4),
+                    Icon(Icons.arrow_drop_down_rounded,
+                        size: 18, color: Colors.white),
+                  ],
+                ),
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: Theme.of(context).colorScheme.primary,
+                  foregroundColor: Colors.white,
+                  elevation: 0,
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 16, vertical: 13),
+                  shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(8)),
+                ),
               ),
             ),
         ],
@@ -879,6 +888,29 @@ class _ExamsManagementScreenState extends ConsumerState<ExamsManagementScreen> {
     final upcomingCount = _tabCounts['upcoming'] ?? 0;
     final ongoingCount = _tabCounts['ongoing'] ?? 0;
     final completedCount = _tabCounts['completed'] ?? 0;
+    final perm = ref.watch(permissionProvider);
+    final enforceTabRbac = !_isStudent && perm.isLoaded;
+    final visibleKeys = <String>[
+      if (!enforceTabRbac || perm.canViewTab('exam_system.screen.list.tab.all.view'))
+        'all',
+      if (!enforceTabRbac ||
+          perm.canViewTab('exam_system.screen.list.tab.upcoming.view'))
+        'upcoming',
+      if (!enforceTabRbac ||
+          perm.canViewTab('exam_system.screen.list.tab.ongoing.view'))
+        'ongoing',
+      if (!enforceTabRbac ||
+          perm.canViewTab('exam_system.screen.list.tab.completed.view'))
+        'completed',
+    ];
+    if (visibleKeys.isNotEmpty && !visibleKeys.contains(_activeStatusTab)) {
+      final fallback = visibleKeys.first;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && _activeStatusTab != fallback) {
+          _onStatusTabSelected(fallback);
+        }
+      });
+    }
 
     return Container(
       width: double.infinity,
@@ -889,16 +921,23 @@ class _ExamsManagementScreenState extends ConsumerState<ExamsManagementScreen> {
         scrollDirection: Axis.horizontal,
         child: Row(
           children: [
-            _buildStatusTabItem(title: 'All Exams ($allCount)', key: 'all'),
-            const SizedBox(width: 8),
-            _buildStatusTabItem(
-                title: 'Upcoming ($upcomingCount)', key: 'upcoming'),
-            const SizedBox(width: 8),
-            _buildStatusTabItem(
-                title: 'Ongoing ($ongoingCount)', key: 'ongoing'),
-            const SizedBox(width: 8),
-            _buildStatusTabItem(
-                title: 'Completed ($completedCount)', key: 'completed'),
+            if (visibleKeys.contains('all')) ...[
+              _buildStatusTabItem(title: 'All Exams ($allCount)', key: 'all'),
+              const SizedBox(width: 8),
+            ],
+            if (visibleKeys.contains('upcoming')) ...[
+              _buildStatusTabItem(
+                  title: 'Upcoming ($upcomingCount)', key: 'upcoming'),
+              const SizedBox(width: 8),
+            ],
+            if (visibleKeys.contains('ongoing')) ...[
+              _buildStatusTabItem(
+                  title: 'Ongoing ($ongoingCount)', key: 'ongoing'),
+              const SizedBox(width: 8),
+            ],
+            if (visibleKeys.contains('completed'))
+              _buildStatusTabItem(
+                  title: 'Completed ($completedCount)', key: 'completed'),
           ],
         ),
       ),
@@ -1313,47 +1352,64 @@ class _ExamsManagementScreenState extends ConsumerState<ExamsManagementScreen> {
             mainAxisSize: MainAxisSize.min,
             children: [
               // Bulk Publish
-              ElevatedButton.icon(
-                onPressed: _bulkPublishResults,
-                icon: const Icon(Icons.verified_rounded,
-                    size: 15, color: Colors.white),
-                label: const Text('Publish Results',
-                    style: TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w600,
-                        color: Colors.white)),
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: const Color(0xFF16A34A),
-                  elevation: 0,
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                  shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(6)),
+              PermissionGate(
+                permissionKey: 'exam_system.feature.publish_scores',
+                anyOf: const [
+                  'exam_system.screen.list.update',
+                  'academic_teacher_portal.screen.exams.update',
+                ],
+                child: Padding(
+                  padding: const EdgeInsets.only(right: 8),
+                  child: ElevatedButton.icon(
+                    onPressed: _bulkPublishResults,
+                    icon: const Icon(Icons.verified_rounded,
+                        size: 15, color: Colors.white),
+                    label: const Text('Publish Results',
+                        style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
+                            color: Colors.white)),
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: const Color(0xFF16A34A),
+                      elevation: 0,
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 12, vertical: 8),
+                      shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(6)),
+                    ),
+                  ),
                 ),
               ),
-              const SizedBox(width: 8),
 
               // Bulk Status Update
-              OutlinedButton.icon(
-                onPressed: _showBulkStatusDialog,
-                icon: Icon(Icons.sync_rounded,
-                    size: 15,
-                    color: _isDark ? Colors.white : const Color(0xFF0F172A)),
-                label: Text('Change Status',
-                    style: TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w600,
+              PermissionGate(
+                permissionKey: 'exam_system.screen.list.update',
+                anyOf: const ['academic_teacher_portal.screen.exams.update'],
+                child: Padding(
+                  padding: const EdgeInsets.only(right: 8),
+                  child: OutlinedButton.icon(
+                    onPressed: _showBulkStatusDialog,
+                    icon: Icon(Icons.sync_rounded,
+                        size: 15,
                         color:
-                            _isDark ? Colors.white : const Color(0xFF0F172A))),
-                style: OutlinedButton.styleFrom(
-                  side: BorderSide(color: _cardBorder),
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                  shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(6)),
+                            _isDark ? Colors.white : const Color(0xFF0F172A)),
+                    label: Text('Change Status',
+                        style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
+                            color: _isDark
+                                ? Colors.white
+                                : const Color(0xFF0F172A))),
+                    style: OutlinedButton.styleFrom(
+                      side: BorderSide(color: _cardBorder),
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 12, vertical: 8),
+                      shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(6)),
+                    ),
+                  ),
                 ),
               ),
-              const SizedBox(width: 8),
 
               // Bulk Export / Hall Tickets
               OutlinedButton.icon(
@@ -1378,22 +1434,26 @@ class _ExamsManagementScreenState extends ConsumerState<ExamsManagementScreen> {
               const SizedBox(width: 8),
 
               // Bulk Delete
-              ElevatedButton.icon(
-                onPressed: _bulkDeleteExams,
-                icon: const Icon(Icons.delete_outline_rounded,
-                    size: 15, color: Colors.white),
-                label: const Text('Delete',
-                    style: TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w600,
-                        color: Colors.white)),
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: const Color(0xFFDC2626),
-                  elevation: 0,
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                  shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(6)),
+              PermissionGate(
+                permissionKey: 'exam_system.screen.list.delete',
+                anyOf: const ['academic_teacher_portal.screen.exams.delete'],
+                child: ElevatedButton.icon(
+                  onPressed: _bulkDeleteExams,
+                  icon: const Icon(Icons.delete_outline_rounded,
+                      size: 15, color: Colors.white),
+                  label: const Text('Delete',
+                      style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                          color: Colors.white)),
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: const Color(0xFFDC2626),
+                    elevation: 0,
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                    shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(6)),
+                  ),
                 ),
               ),
               const SizedBox(width: 4),

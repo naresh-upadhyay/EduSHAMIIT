@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:edu_shamiit_core/edu_shamiit_core.dart';
+import '../platform_providers.dart';
 
 
 
@@ -354,9 +355,19 @@ class _PlatformDataBackupsScreenState
     showPlatformToast(context, 'Data & Backup governance CSV exported.');
   }
 
+  static const _tabPermKeys = [
+    'platform.data.screen.main.tab.storage.view',
+    'platform.data.screen.main.tab.backups.view',
+    'platform.data.screen.main.tab.deletions.view',
+    'platform.data.screen.main.tab.integrity.view',
+  ];
+
   @override
   Widget build(BuildContext context) {
     final primary = Theme.of(context).colorScheme.primary;
+    final pAuth = ref.watch(platformAuthProvider);
+    final canCreate = pAuth.canCreate('platform.data.screen.main');
+    final canUpdate = pAuth.canUpdate('platform.data.screen.main');
     final totalUsedMb = _num(_kpis['total_used_mb']);
     final totalQuotaMb = _num(_kpis['total_quota_mb']);
     final utilPct = _num(_kpis['overall_utilization_pct']);
@@ -373,11 +384,47 @@ class _PlatformDataBackupsScreenState
     final tablesChecked = _kpis['tables_checked'] ?? _integrity['tables_checked'] ?? 0;
     final issuesCnt = _kpis['isolation_issues_count'] ?? _integrity['issues_count'] ?? 0;
 
-    return PlatformTabbedScaffold(
-      loading: _loading && _kpis.isEmpty && _storage.isEmpty,
-      error: (_kpis.isEmpty && _storage.isEmpty) ? _error : null,
-      onRetry: _load,
-      headerWidgets: [
+    return Builder(builder: (ctx) {
+      final visibleIndices = [
+        for (int i = 0; i < _tabPermKeys.length; i++)
+          if (pAuth.canViewTab(_tabPermKeys[i])) i,
+      ];
+      if (visibleIndices.isEmpty) {
+        return const PlatformEmptyState(
+          title: 'Access Restricted',
+          subtitle: 'No Data & Backups tabs are enabled for your role.',
+          icon: Icons.lock_outline_rounded,
+        );
+      }
+      final activeOrigIdx = visibleIndices.contains(_tabCtrl.index)
+          ? _tabCtrl.index
+          : visibleIndices.first;
+      final initialVisiblePos = visibleIndices.indexOf(activeOrigIdx);
+
+      return DefaultTabController(
+        key: ValueKey('data_backups_${visibleIndices.join("_")}_$initialVisiblePos'),
+        length: visibleIndices.length,
+        initialIndex: initialVisiblePos >= 0 ? initialVisiblePos : 0,
+        child: Builder(builder: (tabCtx) {
+          final tabController = DefaultTabController.of(tabCtx);
+          const allTabItems = [
+            PlatformTabItem('Storage Utilization', icon: Icons.storage_outlined),
+            PlatformTabItem('Backup & DR Console', icon: Icons.backup_outlined),
+            PlatformTabItem('Deletion Workflows', icon: Icons.delete_sweep_outlined),
+            PlatformTabItem('Tenant Isolation Monitor', icon: Icons.verified_user_outlined),
+          ];
+          final allTabViews = [
+            _buildStorageTab(primary),
+            _buildBackupTab(primary),
+            _buildDeletionTab(primary),
+            _buildIntegrityTab(primary),
+          ];
+
+          return PlatformTabbedScaffold(
+            loading: _loading && _kpis.isEmpty && _storage.isEmpty,
+            error: (_kpis.isEmpty && _storage.isEmpty) ? _error : null,
+            onRetry: _load,
+            headerWidgets: [
                 PlatformPageHeader(
                   eyebrow: 'Infrastructure & Governance',
                   title: 'Data, Storage & Backup Operations',
@@ -393,23 +440,26 @@ class _PlatformDataBackupsScreenState
                       icon: Icons.download_rounded,
                       label: 'Export CSV',
                     ),
-                    PlatformPageHeader.secondaryButton(
-                      context: context,
-                      onPressed: _busyAction ? null : _recalculateStorage,
-                      icon: Icons.calculate_outlined,
-                      label: 'Recalculate',
-                    ),
-                    PlatformPageHeader.secondaryButton(
-                      context: context,
-                      onPressed: _createDeletionRequest,
-                      icon: Icons.delete_sweep_outlined,
-                      label: '+ Erasure',
-                    ),
-                    PlatformPageHeader.primaryButton(
-                      onPressed: _triggerBackup,
-                      icon: Icons.backup_rounded,
-                      label: 'Trigger Backup',
-                    ),
+                    if (canUpdate)
+                      PlatformPageHeader.secondaryButton(
+                        context: context,
+                        onPressed: _busyAction ? null : _recalculateStorage,
+                        icon: Icons.calculate_outlined,
+                        label: 'Recalculate',
+                      ),
+                    if (canCreate)
+                      PlatformPageHeader.secondaryButton(
+                        context: context,
+                        onPressed: _createDeletionRequest,
+                        icon: Icons.delete_sweep_outlined,
+                        label: '+ Erasure',
+                      ),
+                    if (canCreate)
+                      PlatformPageHeader.primaryButton(
+                        onPressed: _triggerBackup,
+                        icon: Icons.backup_rounded,
+                        label: 'Trigger Backup',
+                      ),
                   ],
                 ),
                 const SizedBox(height: 12),
@@ -501,31 +551,26 @@ class _PlatformDataBackupsScreenState
                 const SizedBox(height: 12),
       ],
       tabBar: PlatformTabBar(
-        controller: _tabCtrl,
-        onTap: (idx) {
-          if (idx >= 0 && idx < _tabRoutes.length) {
+        controller: tabController,
+        onTap: (pos) {
+          if (pos >= 0 && pos < visibleIndices.length) {
+            final orig = visibleIndices[pos];
+            if (_tabCtrl.index != orig) _tabCtrl.animateTo(orig);
             WidgetsBinding.instance.addPostFrameCallback((_) {
-              if (mounted) context.go(_tabRoutes[idx]);
+              if (mounted) context.go(_tabRoutes[orig]);
             });
           }
         },
-        tabs: const [
-          PlatformTabItem('Storage Utilization', icon: Icons.storage_outlined),
-          PlatformTabItem('Backup & DR Console', icon: Icons.backup_outlined),
-          PlatformTabItem('Deletion Workflows', icon: Icons.delete_sweep_outlined),
-          PlatformTabItem('Tenant Isolation Monitor', icon: Icons.verified_user_outlined),
-        ],
+        tabs: [for (final orig in visibleIndices) allTabItems[orig]],
       ),
       body: TabBarView(
-        controller: _tabCtrl,
-        children: [
-          _buildStorageTab(primary),
-          _buildBackupTab(primary),
-          _buildDeletionTab(primary),
-          _buildIntegrityTab(primary),
-        ],
+        controller: tabController,
+        children: [for (final orig in visibleIndices) allTabViews[orig]],
       ),
-    );
+          );
+        }),
+      );
+    });
   }
 
   Widget _buildStorageTab(Color primary) {
@@ -730,20 +775,21 @@ class _PlatformDataBackupsScreenState
                 cellBuilder: (s) => Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    IconButton(
-                      tooltip: 'Adjust Storage Quota',
-                      icon: const Icon(Icons.tune_rounded, size: 18),
-                      onPressed: () async {
-                        final updated = await showAdjustQuotaDialog(
-                          context,
-                          instituteStorage: s,
-                        );
-                        if (updated && mounted) {
-                          showPlatformToast(context, 'Institute quota updated.');
-                          await _load();
-                        }
-                      },
-                    ),
+                    if (ref.watch(platformAuthProvider).canUpdate('platform.data.screen.main'))
+                      IconButton(
+                        tooltip: 'Adjust Storage Quota',
+                        icon: const Icon(Icons.tune_rounded, size: 18),
+                        onPressed: () async {
+                          final updated = await showAdjustQuotaDialog(
+                            context,
+                            instituteStorage: s,
+                          );
+                          if (updated && mounted) {
+                            showPlatformToast(context, 'Institute quota updated.');
+                            await _load();
+                          }
+                        },
+                      ),
                     ShamiitRouteLink(
                       route: '/platform/institutes/${s['institute_id']}',
                       onTapOverride: () =>
@@ -1024,36 +1070,39 @@ class _PlatformDataBackupsScreenState
                 cellBuilder: (b) => Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    IconButton(
-                      tooltip: 'Verify SHA-256 Checksum',
-                      icon: const Icon(Icons.verified_outlined, size: 18),
-                      visualDensity: VisualDensity.compact,
-                      padding: EdgeInsets.zero,
-                      constraints: const BoxConstraints.tightFor(width: 34, height: 34),
-                      onPressed: _busyAction
-                          ? null
-                          : () => _verifyBackup('${b['id']}'),
-                    ),
-                    IconButton(
-                      tooltip: 'Run DR Sandbox Restore Drill',
-                      icon: const Icon(Icons.play_circle_outline_rounded,
-                          size: 18),
-                      visualDensity: VisualDensity.compact,
-                      padding: EdgeInsets.zero,
-                      constraints: const BoxConstraints.tightFor(width: 34, height: 34),
-                      onPressed:
-                          _busyAction ? null : () => _runDrDrill('${b['id']}'),
-                    ),
-                    IconButton(
-                      tooltip: 'Delete Backup Record',
-                      icon: const Icon(Icons.delete_outline,
-                          size: 18, color: Color(0xFFEF4444)),
-                      visualDensity: VisualDensity.compact,
-                      padding: EdgeInsets.zero,
-                      constraints: const BoxConstraints.tightFor(width: 34, height: 34),
-                      onPressed:
-                          _busyAction ? null : () => _deleteBackup('${b['id']}'),
-                    ),
+                    if (ref.watch(platformAuthProvider).canUpdate('platform.data.screen.main')) ...[
+                      IconButton(
+                        tooltip: 'Verify SHA-256 Checksum',
+                        icon: const Icon(Icons.verified_outlined, size: 18),
+                        visualDensity: VisualDensity.compact,
+                        padding: EdgeInsets.zero,
+                        constraints: const BoxConstraints.tightFor(width: 34, height: 34),
+                        onPressed: _busyAction
+                            ? null
+                            : () => _verifyBackup('${b['id']}'),
+                      ),
+                      IconButton(
+                        tooltip: 'Run DR Sandbox Restore Drill',
+                        icon: const Icon(Icons.play_circle_outline_rounded,
+                            size: 18),
+                        visualDensity: VisualDensity.compact,
+                        padding: EdgeInsets.zero,
+                        constraints: const BoxConstraints.tightFor(width: 34, height: 34),
+                        onPressed:
+                            _busyAction ? null : () => _runDrDrill('${b['id']}'),
+                      ),
+                    ],
+                    if (ref.watch(platformAuthProvider).canDelete('platform.data.screen.main'))
+                      IconButton(
+                        tooltip: 'Delete Backup Record',
+                        icon: const Icon(Icons.delete_outline,
+                            size: 18, color: Color(0xFFEF4444)),
+                        visualDensity: VisualDensity.compact,
+                        padding: EdgeInsets.zero,
+                        constraints: const BoxConstraints.tightFor(width: 34, height: 34),
+                        onPressed:
+                            _busyAction ? null : () => _deleteBackup('${b['id']}'),
+                      ),
                   ],
                 ),
               ),
@@ -1292,52 +1341,58 @@ class _PlatformDataBackupsScreenState
                               ),
                             ),
                           ],
-                          if (!isDone) ...[
+                          if (!isDone &&
+                              (ref.watch(platformAuthProvider).canUpdate('platform.data.screen.main') ||
+                                  ref.watch(platformAuthProvider).canDelete('platform.data.screen.main'))) ...[
                             const SizedBox(height: 12),
                             Wrap(
                               spacing: 8,
                               runSpacing: 8,
                               children: [
-                                OutlinedButton.icon(
-                                  icon: const Icon(Icons.fact_check_outlined,
-                                      size: 16),
-                                  label: const Text('Check Dependencies'),
-                                  onPressed: _busyAction
-                                      ? null
-                                      : () => _processDeletion(
-                                          d, 'check_dependencies'),
-                                ),
-                                if (!isHold)
+                                if (ref.watch(platformAuthProvider).canUpdate('platform.data.screen.main')) ...[
                                   OutlinedButton.icon(
-                                    icon: const Icon(Icons.gavel_rounded,
-                                        size: 16, color: Color(0xFFF59E0B)),
-                                    label: const Text('Place Legal Hold'),
+                                    icon: const Icon(Icons.fact_check_outlined,
+                                        size: 16),
+                                    label: const Text('Check Dependencies'),
                                     onPressed: _busyAction
                                         ? null
                                         : () => _processDeletion(
-                                            d, 'legal_hold',
-                                            legalHold: true),
-                                  )
-                                else
-                                  OutlinedButton.icon(
-                                    icon: const Icon(Icons.lock_open_rounded,
-                                        size: 16),
-                                    label: const Text('Release Hold'),
-                                    onPressed: _busyAction
-                                        ? null
-                                        : () =>
-                                            _processDeletion(d, 'release_hold'),
+                                            d, 'check_dependencies'),
                                   ),
-                                if (!isHold && status != 'approved')
-                                  OutlinedButton.icon(
-                                    icon: const Icon(Icons.thumb_up_outlined,
-                                        size: 16, color: Color(0xFF10B981)),
-                                    label: const Text('Approve'),
-                                    onPressed: _busyAction
-                                        ? null
-                                        : () => _processDeletion(d, 'approve'),
-                                  ),
-                                if (!isHold)
+                                  if (!isHold)
+                                    OutlinedButton.icon(
+                                      icon: const Icon(Icons.gavel_rounded,
+                                          size: 16, color: Color(0xFFF59E0B)),
+                                      label: const Text('Place Legal Hold'),
+                                      onPressed: _busyAction
+                                          ? null
+                                          : () => _processDeletion(
+                                              d, 'legal_hold',
+                                              legalHold: true),
+                                    )
+                                  else
+                                    OutlinedButton.icon(
+                                      icon: const Icon(Icons.lock_open_rounded,
+                                          size: 16),
+                                      label: const Text('Release Hold'),
+                                      onPressed: _busyAction
+                                          ? null
+                                          : () =>
+                                              _processDeletion(d, 'release_hold'),
+                                    ),
+                                  if (!isHold && status != 'approved')
+                                    OutlinedButton.icon(
+                                      icon: const Icon(Icons.thumb_up_outlined,
+                                          size: 16, color: Color(0xFF10B981)),
+                                      label: const Text('Approve'),
+                                      onPressed: _busyAction
+                                          ? null
+                                          : () => _processDeletion(d, 'approve'),
+                                    ),
+                                ],
+                                if (!isHold &&
+                                    (ref.watch(platformAuthProvider).canDelete('platform.data.screen.main') ||
+                                        ref.watch(platformAuthProvider).canUpdate('platform.data.screen.main')))
                                   ElevatedButton.icon(
                                     style: ElevatedButton.styleFrom(
                                       backgroundColor: const Color(0xFFEF4444),

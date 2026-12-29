@@ -1,6 +1,7 @@
 import 'package:edu_shamiit_core/widgets/dropdowns/dropdowns.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:edu_shamiit_core/providers/permission_provider.dart';
 import 'package:edu_shamiit_core/utils/responsive.dart';
 import '../models/calendar_models.dart';
 import '../providers/calendar_provider.dart';
@@ -424,6 +425,11 @@ class CalendarHeaderWidget extends ConsumerWidget {
   }
 
   Widget _buildCreateScheduleButton(BuildContext context, WidgetRef ref) {
+    final rbac = UnifiedRbacAccessor.watch(ref);
+    final canCreate = rbac.isPlatformMode
+        ? rbac.canCreate('platform.calendar.screen.main')
+        : rbac.canCreate('calendar.screen.main');
+    if (!canCreate) return const SizedBox.shrink();
     final state = ref.watch(calendarProvider);
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;

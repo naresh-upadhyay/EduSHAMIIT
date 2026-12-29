@@ -1,6 +1,8 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:edu_shamiit_core/providers/permission_provider.dart';
 import 'package:edu_shamiit_core/utils/nav_helper.dart';
 import 'package:edu_shamiit_core/widgets/dropdowns/dropdowns.dart';
 import '../services/lms_api_service.dart';
@@ -11,7 +13,7 @@ import '../widgets/lms_subject_tab.dart';
 
 /// Complete Enterprise LMS Discovery Screen uniting General, Subject,
 /// Class-Section modes, Global Search, Notifications, XP Summary Panel, and Teacher Studio jump.
-class LmsHomeScreen extends StatefulWidget {
+class LmsHomeScreen extends ConsumerStatefulWidget {
   final String initialMode;
   final String? courseRoutePrefix;
   final String? studioRoute;
@@ -28,10 +30,10 @@ class LmsHomeScreen extends StatefulWidget {
   });
 
   @override
-  State<LmsHomeScreen> createState() => _LmsHomeScreenState();
+  ConsumerState<LmsHomeScreen> createState() => _LmsHomeScreenState();
 }
 
-class _LmsHomeScreenState extends State<LmsHomeScreen> {
+class _LmsHomeScreenState extends ConsumerState<LmsHomeScreen> {
   final LmsApiService _api = LmsApiService.instance;
   final TextEditingController _searchCtrl = TextEditingController();
   Timer? _debounce;
@@ -261,6 +263,26 @@ class _LmsHomeScreenState extends State<LmsHomeScreen> {
   @override
   Widget build(BuildContext context) {
     final p = LmsPalette.of(context);
+    final perm = ref.watch(permissionProvider);
+    final enforceLmsRbac = perm.isLoaded && widget.isStaffOverride;
+    final canOpenStudio = !enforceLmsRbac || perm.canViewScreen('lms.screen.studio.view');
+    final visibleModes = <String>[
+      if (!enforceLmsRbac || perm.canViewTab('lms.screen.home.tab.general.view')) 'general',
+      if (!enforceLmsRbac || perm.canViewTab('lms.screen.home.tab.subject.view')) 'subject',
+      if (!enforceLmsRbac || perm.canViewTab('lms.screen.home.tab.class_section.view')) 'class_section',
+    ];
+    if (visibleModes.isNotEmpty && !visibleModes.contains(_mode)) {
+      final fallback = visibleModes.first;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted || _mode == fallback) return;
+        setState(() {
+          _mode = fallback;
+          _contentTab = 'all';
+          _page = 1;
+        });
+        _refreshCatalog();
+      });
+    }
 
     if (_loadingInitial) {
       return Scaffold(
@@ -352,7 +374,7 @@ class _LmsHomeScreenState extends State<LmsHomeScreen> {
                     runSpacing: 8,
                     crossAxisAlignment: WrapCrossAlignment.center,
                     children: [
-                      if (_isStaff && widget.studioRoute != null)
+                      if (_isStaff && widget.studioRoute != null && canOpenStudio)
                         ElevatedButton.icon(
                           onPressed: () => context.push(widget.studioRoute!).then((_) => _loadInitial()),
                           style: ElevatedButton.styleFrom(
@@ -587,50 +609,53 @@ class _LmsHomeScreenState extends State<LmsHomeScreen> {
                         runSpacing: 8,
                         crossAxisAlignment: WrapCrossAlignment.center,
                         children: [
-                          _ModePill(
-                            icon: Icons.grid_view_rounded,
-                            label: 'General',
-                            active: _mode == 'general',
-                            palette: p,
-                            onTap: () {
-                              setState(() {
-                                _mode = 'general';
-                                _contentTab = 'all';
-                                _subjectId = null;
-                                _difficulty = null;
-                                _page = 1;
-                              });
-                              _refreshCatalog();
-                            },
-                          ),
-                          _ModePill(
-                            icon: Icons.menu_book_rounded,
-                            label: 'Subject',
-                            active: _mode == 'subject',
-                            palette: p,
-                            onTap: () {
-                              setState(() {
-                                _mode = 'subject';
-                                _contentTab = 'all';
-                                _page = 1;
-                              });
-                              _refreshCatalog();
-                            },
-                          ),
-                          _ModePill(
-                            icon: Icons.groups_rounded,
-                            label: 'Class - Section',
-                            active: _mode == 'class_section',
-                            palette: p,
-                            onTap: () {
-                              setState(() {
-                                _mode = 'class_section';
-                                _contentTab = 'all';
-                                _page = 1;
-                              });
-                              _refreshCatalog();
-                            },
-                          ),
+                          if (visibleModes.contains('general'))
+                            _ModePill(
+                              icon: Icons.grid_view_rounded,
+                              label: 'General',
+                              active: _mode == 'general',
+                              palette: p,
+                              onTap: () {
+                                setState(() {
+                                  _mode = 'general';
+                                  _contentTab = 'all';
+                                  _subjectId = null;
+                                  _difficulty = null;
+                                  _page = 1;
+                                });
+                                _refreshCatalog();
+                              },
+                            ),
+                          if (visibleModes.contains('subject'))
+                            _ModePill(
+                              icon: Icons.menu_book_rounded,
+                              label: 'Subject',
+                              active: _mode == 'subject',
+                              palette: p,
+                              onTap: () {
+                                setState(() {
+                                  _mode = 'subject';
+                                  _contentTab = 'all';
+                                  _page = 1;
+                                });
+                                _refreshCatalog();
+                              },
+                            ),
+                          if (visibleModes.contains('class_section'))
+                            _ModePill(
+                              icon: Icons.groups_rounded,
+                              label: 'Class - Section',
+                              active: _mode == 'class_section',
+                              palette: p,
+                              onTap: () {
+                                setState(() {
+                                  _mode = 'class_section';
+                                  _contentTab = 'all';
+                                  _page = 1;
+                                });
+                                _refreshCatalog();
+                              },
+                            ),
                         ],
                       ),
                       Wrap(

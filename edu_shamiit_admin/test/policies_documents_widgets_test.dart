@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:edu_shamiit_core/edu_shamiit_core.dart';
 import 'package:edu_shamiit_admin/widgets/hr_management_tab_header.dart';
 import 'package:edu_shamiit_admin/screens/modules/recruit/widgets/manage_categories_dialog.dart';
 import 'package:edu_shamiit_admin/screens/modules/recruit/widgets/create_policy_dialog.dart';
@@ -12,6 +14,19 @@ import 'package:edu_shamiit_admin/screens/modules/recruit/widgets/template_edito
 import 'package:edu_shamiit_admin/screens/modules/recruit/widgets/institutional_document_renderer.dart';
 import 'package:edu_shamiit_admin/screens/modules/recruit/widgets/reports_dialog.dart';
 import 'package:edu_shamiit_admin/screens/modules/recruit/hr_policies_screen.dart';
+
+class _RootPermNotifier extends PermissionNotifier {
+  _RootPermNotifier() : super() {
+    state = PermissionState.fromJson({'role_name': 'super_admin', 'is_system_root': true});
+  }
+  @override
+  Future<void> load({String? instituteId, bool force = false}) async {}
+}
+
+Widget _wrapRoot(Widget child) => ProviderScope(
+      overrides: [permissionProvider.overrideWith((_) => _RootPermNotifier())],
+      child: child,
+    );
 
 void main() {
   setUp(() {
@@ -235,8 +250,10 @@ void main() {
       addTearDown(() => tester.view.resetPhysicalSize());
 
       await tester.pumpWidget(
-        const MaterialApp(
-          home: HRPoliciesScreen(),
+        _wrapRoot(
+          const MaterialApp(
+            home: HRPoliciesScreen(),
+          ),
         ),
       );
       await tester.pump();
@@ -276,7 +293,7 @@ void main() {
       for (final size in screenSizes) {
         tester.view.physicalSize = size;
         tester.view.devicePixelRatio = 1.0;
-        await tester.pumpWidget(const MaterialApp(home: HRPoliciesScreen()));
+        await tester.pumpWidget(_wrapRoot(const MaterialApp(home: HRPoliciesScreen())));
         await tester.pump();
         expect(find.byType(HRPoliciesScreen), findsOneWidget);
       }
@@ -290,29 +307,31 @@ void main() {
       addTearDown(() => tester.view.resetPhysicalSize());
 
       await tester.pumpWidget(
-        const MaterialApp(
-          home: HRPoliciesScreen(
-            initialItemsForTesting: [
-              {
-                'id': 'test-doc-1',
-                'title': 'Laboratory Biohazard Safety Policy',
-                'category_name': 'Health & Safety',
-                'document_type': 'Policy',
-                'version_number': '2.0',
-                'status': 'ACTIVE',
-                'is_policy': true,
-              },
-              {
-                'id': 'test-doc-2',
-                'title': 'Institutional Safeguarding Protocol',
-                'category_name': 'Health & Safety',
-                'document_type': 'Policy',
-                'version_number': '1.0',
-                'status': 'ACTIVE',
-                'is_policy': true,
-              },
-            ],
-            initialSelectedIdsForTesting: {'test-doc-1', 'test-doc-2'},
+        _wrapRoot(
+          const MaterialApp(
+            home: HRPoliciesScreen(
+              initialItemsForTesting: [
+                {
+                  'id': 'test-doc-1',
+                  'title': 'Laboratory Biohazard Safety Policy',
+                  'category_name': 'Health & Safety',
+                  'document_type': 'Policy',
+                  'version_number': '2.0',
+                  'status': 'ACTIVE',
+                  'is_policy': true,
+                },
+                {
+                  'id': 'test-doc-2',
+                  'title': 'Institutional Safeguarding Protocol',
+                  'category_name': 'Health & Safety',
+                  'document_type': 'Policy',
+                  'version_number': '1.0',
+                  'status': 'ACTIVE',
+                  'is_policy': true,
+                },
+              ],
+              initialSelectedIdsForTesting: {'test-doc-1', 'test-doc-2'},
+            ),
           ),
         ),
       );
@@ -407,8 +426,10 @@ void main() {
       addTearDown(() => tester.view.resetPhysicalSize());
 
       await tester.pumpWidget(
-        const MaterialApp(
-          home: HRPoliciesScreen(),
+        _wrapRoot(
+          const MaterialApp(
+            home: HRPoliciesScreen(),
+          ),
         ),
       );
       await tester.pump();
@@ -429,28 +450,30 @@ void main() {
       addTearDown(() => tester.view.resetPhysicalSize());
 
       await tester.pumpWidget(
-        const MaterialApp(
-          home: HRPoliciesScreen(
-            initialItemsForTesting: [
-              {
-                'id': 'test-doc-b',
-                'title': 'Bravo Employee Handbook',
-                'category_name': 'Administration',
-                'document_type': 'Handbook',
-                'version_number': '1.0',
-                'status': 'ACTIVE',
-                'updated_at': '2026-09-20T10:00:00Z',
-              },
-              {
-                'id': 'test-doc-a',
-                'title': 'Alpha Laboratory Protocol',
-                'category_name': 'Health & Safety',
-                'document_type': 'Policy',
-                'version_number': '2.0',
-                'status': 'ACTIVE',
-                'updated_at': '2026-09-24T12:00:00Z',
-              },
-            ],
+        _wrapRoot(
+          const MaterialApp(
+            home: HRPoliciesScreen(
+              initialItemsForTesting: [
+                {
+                  'id': 'test-doc-b',
+                  'title': 'Bravo Employee Handbook',
+                  'category_name': 'Administration',
+                  'document_type': 'Handbook',
+                  'version_number': '1.0',
+                  'status': 'ACTIVE',
+                  'updated_at': '2026-09-20T10:00:00Z',
+                },
+                {
+                  'id': 'test-doc-a',
+                  'title': 'Alpha Laboratory Protocol',
+                  'category_name': 'Health & Safety',
+                  'document_type': 'Policy',
+                  'version_number': '2.0',
+                  'status': 'ACTIVE',
+                  'updated_at': '2026-09-24T12:00:00Z',
+                },
+              ],
+            ),
           ),
         ),
       );

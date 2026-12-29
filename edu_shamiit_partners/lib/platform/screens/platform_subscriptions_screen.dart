@@ -682,8 +682,16 @@ class _PlatformSubscriptionsScreenState
     }
   }
 
+  static const _tabPermKeys = [
+    'platform.subscriptions.screen.main.tab.plans.view',
+    'platform.subscriptions.screen.main.tab.institute_subscriptions.view',
+    'platform.subscriptions.screen.main.tab.billing_invoices.view',
+  ];
+
   @override
   Widget build(BuildContext context) {
+    final pAuth = ref.watch(platformAuthProvider);
+    final canCreate = pAuth.canCreate('platform.subscriptions.screen.main');
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final primary = Theme.of(context).colorScheme.primary;
 
@@ -713,7 +721,40 @@ class _PlatformSubscriptionsScreenState
       }
     }
 
-    return PlatformTabbedScaffold(
+    final visibleIndices = [
+      for (int i = 0; i < _tabPermKeys.length; i++)
+        if (pAuth.canViewTab(_tabPermKeys[i])) i,
+    ];
+    if (visibleIndices.isEmpty) {
+      return const PlatformEmptyState(
+        title: 'Access Restricted',
+        subtitle: 'No Subscriptions & Billing tabs are enabled for your role.',
+        icon: Icons.lock_outline_rounded,
+      );
+    }
+    final activeOrigIdx = visibleIndices.contains(_tabCtrl.index)
+        ? _tabCtrl.index
+        : visibleIndices.first;
+    final initialVisiblePos = visibleIndices.indexOf(activeOrigIdx);
+
+    return DefaultTabController(
+      key: ValueKey('subs_${visibleIndices.join("_")}_$initialVisiblePos'),
+      length: visibleIndices.length,
+      initialIndex: initialVisiblePos >= 0 ? initialVisiblePos : 0,
+      child: Builder(builder: (tabCtx) {
+        final tabController = DefaultTabController.of(tabCtx);
+        const allTabItems = [
+          PlatformTabItem('Subscription Plans'),
+          PlatformTabItem('Institute Subscriptions'),
+          PlatformTabItem('Invoices & Payments'),
+        ];
+        final allTabViews = [
+          _buildPlansTab(isDark, primary),
+          _buildInstituteSubscriptionsTab(filteredSubs, isDark, primary),
+          _buildBillingTab(filteredInvoices, filteredPayments, isDark, primary),
+        ];
+
+        return PlatformTabbedScaffold(
       loading: _loading && _plans.isEmpty && _subs.isEmpty,
       error: (_plans.isEmpty && _subs.isEmpty) ? _error : null,
       onRetry: _load,
@@ -727,25 +768,27 @@ class _PlatformSubscriptionsScreenState
                   isLoading: _loading,
                   onRefresh: _load,
                   actions: [
-                    PlatformPageHeader.secondaryButton(
-                      context: context,
-                      onPressed: () => context.go('/platform/institutes'),
-                      icon: Icons.apartment_rounded,
-                      label: 'Institute Directory',
-                    ),
+                    if (pAuth.canViewScreen('platform.institutes.screen.main.view'))
+                      PlatformPageHeader.secondaryButton(
+                        context: context,
+                        onPressed: () => context.go('/platform/institutes'),
+                        icon: Icons.apartment_rounded,
+                        label: 'Institute Directory',
+                      ),
                     PlatformPageHeader.secondaryButton(
                       context: context,
                       onPressed: _exportBillingCsv,
                       icon: Icons.download_rounded,
                       label: 'Export Billing CSV',
                     ),
-                    PlatformPageHeader.secondaryButton(
-                      context: context,
-                      onPressed: () => _openCreateInvoiceDialog(),
-                      icon: Icons.receipt_long_outlined,
-                      label: 'Issue Invoice',
-                    ),
-                    if (ref.watch(platformAuthProvider).isRootPlatformOwner)
+                    if (canCreate)
+                      PlatformPageHeader.secondaryButton(
+                        context: context,
+                        onPressed: () => _openCreateInvoiceDialog(),
+                        icon: Icons.receipt_long_outlined,
+                        label: 'Issue Invoice',
+                      ),
+                    if (canCreate)
                       PlatformPageHeader.primaryButton(
                         onPressed: () => _openPlanDialog(),
                         icon: Icons.add_rounded,
@@ -797,33 +840,29 @@ class _PlatformSubscriptionsScreenState
                 const SizedBox(height: 12),
       ],
       tabBar: PlatformTabBar(
-        controller: _tabCtrl,
-        onTap: (idx) {
+        controller: tabController,
+        onTap: (pos) {
           const routes = [
             '/platform/subscriptions/plans',
             '/platform/subscriptions',
             '/platform/billing',
           ];
-          if (idx >= 0 && idx < routes.length) {
+          if (pos >= 0 && pos < visibleIndices.length) {
+            final orig = visibleIndices[pos];
+            if (_tabCtrl.index != orig) _tabCtrl.animateTo(orig);
             WidgetsBinding.instance.addPostFrameCallback((_) {
-              if (mounted) context.go(routes[idx]);
+              if (mounted) context.go(routes[orig]);
             });
           }
         },
-        tabs: const [
-          PlatformTabItem('Subscription Plans'),
-          PlatformTabItem('Institute Subscriptions'),
-          PlatformTabItem('Invoices & Payments'),
-        ],
+        tabs: [for (final orig in visibleIndices) allTabItems[orig]],
       ),
       body: TabBarView(
-        controller: _tabCtrl,
-        children: [
-          _buildPlansTab(isDark, primary),
-          _buildInstituteSubscriptionsTab(filteredSubs, isDark, primary),
-          _buildBillingTab(filteredInvoices, filteredPayments, isDark, primary),
-        ],
+        controller: tabController,
+        children: [for (final orig in visibleIndices) allTabViews[orig]],
       ),
+    );
+      }),
     );
   }
 
@@ -1016,28 +1055,34 @@ class _PlatformSubscriptionsScreenState
             );
           }),
           const SizedBox(height: 14),
-          if (ref.watch(platformAuthProvider).isRootPlatformOwner)
+          if (ref.watch(platformAuthProvider).canUpdate('platform.subscriptions.screen.main') ||
+              ref.watch(platformAuthProvider).canCreate('platform.subscriptions.screen.main') ||
+              ref.watch(platformAuthProvider).canDelete('platform.subscriptions.screen.main'))
             Wrap(
               spacing: 8,
               runSpacing: 8,
               children: [
-                PlatformPageHeader.secondaryButton(context: context, onPressed: () => _openPlanDialog(existing: p), icon: Icons.edit_outlined, label: 'Edit'),
-                PlatformPageHeader.secondaryButton(context: context, onPressed: () => _clonePlan(p), icon: Icons.copy_rounded, label: 'Clone'),
-                IconButton(
-                  tooltip: active ? 'Archive / Pause Plan' : 'Activate Plan',
-                  icon: Icon(active ? Icons.pause_circle_outline : Icons.play_circle_outline, size: 20),
-                  onPressed: () => _togglePlanStatus(p),
-                ),
-                IconButton(
-                  tooltip: 'Delete Unused Plan',
-                  icon: const Icon(Icons.delete_outline, size: 20, color: Color(0xFFEF4444)),
-                  onPressed: () => _deletePlan(p),
-                ),
+                if (ref.watch(platformAuthProvider).canUpdate('platform.subscriptions.screen.main'))
+                  PlatformPageHeader.secondaryButton(context: context, onPressed: () => _openPlanDialog(existing: p), icon: Icons.edit_outlined, label: 'Edit'),
+                if (ref.watch(platformAuthProvider).canCreate('platform.subscriptions.screen.main'))
+                  PlatformPageHeader.secondaryButton(context: context, onPressed: () => _clonePlan(p), icon: Icons.copy_rounded, label: 'Clone'),
+                if (ref.watch(platformAuthProvider).canUpdate('platform.subscriptions.screen.main'))
+                  IconButton(
+                    tooltip: active ? 'Archive / Pause Plan' : 'Activate Plan',
+                    icon: Icon(active ? Icons.pause_circle_outline : Icons.play_circle_outline, size: 20),
+                    onPressed: () => _togglePlanStatus(p),
+                  ),
+                if (ref.watch(platformAuthProvider).canDelete('platform.subscriptions.screen.main'))
+                  IconButton(
+                    tooltip: 'Delete Unused Plan',
+                    icon: const Icon(Icons.delete_outline, size: 20, color: Color(0xFFEF4444)),
+                    onPressed: () => _deletePlan(p),
+                  ),
               ],
             )
           else
             Text(
-              'Global catalog plan (read-only for partner)',
+              'Plan details (read-only)',
               style: GoogleFonts.dmSans(fontSize: 11, color: Colors.grey),
             ),
         ],
@@ -1198,35 +1243,38 @@ class _PlatformSubscriptionsScreenState
             runSpacing: 2,
             crossAxisAlignment: WrapCrossAlignment.center,
             children: [
-              TextButton.icon(
-                onPressed: () => _transitionSub(s),
-                style: TextButton.styleFrom(
-                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
-                  minimumSize: const Size(0, 32),
-                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+              if (ref.watch(platformAuthProvider).canUpdate('platform.subscriptions.screen.main')) ...[
+                TextButton.icon(
+                  onPressed: () => _transitionSub(s),
+                  style: TextButton.styleFrom(
+                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+                    minimumSize: const Size(0, 32),
+                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                  ),
+                  icon: const Icon(Icons.sync_alt, size: 15),
+                  label: const Text('Change'),
                 ),
-                icon: const Icon(Icons.sync_alt, size: 15),
-                label: const Text('Change'),
-              ),
-              IconButton(
-                tooltip: 'Extend Trial / Period',
-                icon: const Icon(Icons.more_time_rounded, size: 18),
-                constraints: const BoxConstraints(minWidth: 34, minHeight: 34),
-                padding: const EdgeInsets.all(6),
-                onPressed: () async {
-                  if (await showExtendTrialDialog(context, instituteId: '${s['institute_id']}', instituteName: '${s['institute_name']}')) await _load();
-                },
-              ),
-              IconButton(
-                tooltip: 'View Institute Invoices',
-                icon: const Icon(Icons.receipt_long_outlined, size: 18, color: Color(0xFF3B82F6)),
-                constraints: const BoxConstraints(minWidth: 34, minHeight: 34),
-                padding: const EdgeInsets.all(6),
-                onPressed: () {
-                  setState(() => _instituteFilterId = '${s['institute_id']}');
-                  _tabCtrl.animateTo(2);
-                },
-              ),
+                IconButton(
+                  tooltip: 'Extend Trial / Period',
+                  icon: const Icon(Icons.more_time_rounded, size: 18),
+                  constraints: const BoxConstraints(minWidth: 34, minHeight: 34),
+                  padding: const EdgeInsets.all(6),
+                  onPressed: () async {
+                    if (await showExtendTrialDialog(context, instituteId: '${s['institute_id']}', instituteName: '${s['institute_name']}')) await _load();
+                  },
+                ),
+              ],
+              if (ref.watch(platformAuthProvider).canViewTab('platform.subscriptions.screen.main.tab.billing_invoices.view'))
+                IconButton(
+                  tooltip: 'View Institute Invoices',
+                  icon: const Icon(Icons.receipt_long_outlined, size: 18, color: Color(0xFF3B82F6)),
+                  constraints: const BoxConstraints(minWidth: 34, minHeight: 34),
+                  padding: const EdgeInsets.all(6),
+                  onPressed: () {
+                    setState(() => _instituteFilterId = '${s['institute_id']}');
+                    _tabCtrl.animateTo(2);
+                  },
+                ),
               ShamiitRouteLink(
                 route: '/platform/institutes/${s['institute_id']}',
                 onTapOverride: () => context.go('/platform/institutes/${s['institute_id']}'),
@@ -1350,10 +1398,12 @@ class _PlatformSubscriptionsScreenState
                       width: 280,
                       cellBuilder: (i) {
                         final st = '${i['status']}'.toLowerCase();
+                        final canUpdInv = ref.watch(platformAuthProvider).canUpdate('platform.subscriptions.screen.main');
+                        final canDelInv = ref.watch(platformAuthProvider).canDelete('platform.subscriptions.screen.main');
                         return Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            if (st != 'paid' && st != 'void') ...[
+                            if (canUpdInv && st != 'paid' && st != 'void') ...[
                               FilledButton.tonalIcon(
                                 onPressed: () => _payOnlineWithRazorpay(i),
                                 icon: const Icon(Icons.lock_outline_rounded, size: 14),
@@ -1365,35 +1415,36 @@ class _PlatformSubscriptionsScreenState
                                 child: const Text('Record'),
                               ),
                             ],
-                            if (st == 'issued' || st == 'overdue')
+                            if (canUpdInv && (st == 'issued' || st == 'overdue'))
                               IconButton(
                                 tooltip: 'Send Dunning Reminder',
                                 icon: const Icon(Icons.notifications_active_outlined, size: 18, color: Color(0xFFF59E0B)),
                                 onPressed: () => _sendDunningReminder(i),
                               ),
-                            if (st == 'issued')
+                            if (canUpdInv && st == 'issued')
                               IconButton(
                                 tooltip: 'Mark Overdue',
                                 icon: const Icon(Icons.schedule_outlined, size: 18, color: Color(0xFFEF4444)),
                                 onPressed: () => _setInvoiceStatus(i, 'overdue'),
                               ),
-                            if (st == 'paid')
+                            if (canUpdInv && st == 'paid')
                               IconButton(
                                 tooltip: 'Issue Refund',
                                 icon: const Icon(Icons.replay_circle_filled_outlined, size: 18, color: Color(0xFFEF4444)),
                                 onPressed: () => _refundInvoice(i),
                               ),
-                            if (st != 'void' && st != 'paid')
+                            if (canUpdInv && st != 'void' && st != 'paid')
                               IconButton(
                                 tooltip: 'Void Invoice',
                                 icon: const Icon(Icons.block_rounded, size: 18, color: Colors.grey),
                                 onPressed: () => _setInvoiceStatus(i, 'void'),
                               ),
-                            IconButton(
-                              tooltip: 'Delete Invoice',
-                              icon: const Icon(Icons.delete_outline, size: 18, color: Color(0xFFEF4444)),
-                              onPressed: () => _deleteInvoice(i),
-                            ),
+                            if (canDelInv)
+                              IconButton(
+                                tooltip: 'Delete Invoice',
+                                icon: const Icon(Icons.delete_outline, size: 18, color: Color(0xFFEF4444)),
+                                onPressed: () => _deleteInvoice(i),
+                              ),
                           ],
                         );
                       },

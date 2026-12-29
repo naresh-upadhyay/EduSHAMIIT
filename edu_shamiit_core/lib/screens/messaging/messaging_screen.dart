@@ -13,6 +13,7 @@ import '../../config/app_config.dart';
 import '../../utils/download_helper.dart';
 import '../../constants/app_fonts.dart';
 import '../../providers/messaging_provider.dart';
+import '../../providers/permission_provider.dart';
 import '../../providers/auth_provider.dart';
 import '../../services/api_service.dart';
 import '../../services/call_service.dart';
@@ -559,32 +560,35 @@ class _MessagingScreenState extends ConsumerState<MessagingScreen> {
                           ),
                           const SizedBox(width: 6),
                         ],
-                        ElevatedButton.icon(
-                          onPressed: () => _showNewMessageDialog(context),
-                          icon: Icon(Icons.add_rounded,
-                              size: isMobile ? 17 : 18, color: Colors.white),
-                          label: Text(
-                            isMobile ? 'New' : 'New Message',
-                            style: TextStyle(
-                              fontFamily: AppFonts.heading,
-                              fontSize: isMobile ? 12.5 : 13,
-                              fontWeight: FontWeight.w700,
-                              color: Colors.white,
+                        if (UnifiedRbacAccessor.watch(ref).isPlatformMode
+                            ? UnifiedRbacAccessor.watch(ref).canCreate('platform.messages.screen.main')
+                            : UnifiedRbacAccessor.watch(ref).canCreate('chat_messaging.screen.main'))
+                          ElevatedButton.icon(
+                            onPressed: () => _showNewMessageDialog(context),
+                            icon: Icon(Icons.add_rounded,
+                                size: isMobile ? 17 : 18, color: Colors.white),
+                            label: Text(
+                              isMobile ? 'New' : 'New Message',
+                              style: TextStyle(
+                                fontFamily: AppFonts.heading,
+                                fontSize: isMobile ? 12.5 : 13,
+                                fontWeight: FontWeight.w700,
+                                color: Colors.white,
+                              ),
+                            ),
+                            style: ElevatedButton.styleFrom(
+                              backgroundColor: primaryBlue,
+                              foregroundColor: Colors.white,
+                              elevation: 0,
+                              padding: EdgeInsets.symmetric(
+                                horizontal: isMobile ? 12 : 16,
+                                vertical: isMobile ? 9 : 12,
+                              ),
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(10),
+                              ),
                             ),
                           ),
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: primaryBlue,
-                            foregroundColor: Colors.white,
-                            elevation: 0,
-                            padding: EdgeInsets.symmetric(
-                              horizontal: isMobile ? 12 : 16,
-                              vertical: isMobile ? 9 : 12,
-                            ),
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(10),
-                            ),
-                          ),
-                        ),
                       ],
                     ),
                   ),
@@ -1606,6 +1610,173 @@ class _ChatCenterPaneState extends ConsumerState<_ChatCenterPane> {
     );
   }
 
+  ({
+    String ext,
+    String label,
+    IconData icon,
+    Color color,
+    bool isImage,
+  }) _resolveAttachmentMeta(String? fileName, String? attachmentUrl, String? messageType) {
+    String candidate = (fileName ?? '').trim();
+    if (candidate.isEmpty && attachmentUrl != null && attachmentUrl.trim().isNotEmpty) {
+      final path = Uri.tryParse(attachmentUrl.trim())?.path ?? attachmentUrl.trim();
+      candidate = path.split('/').last;
+    }
+    final dotIdx = candidate.lastIndexOf('.');
+    final ext = (dotIdx != -1 && dotIdx < candidate.length - 1)
+        ? candidate.substring(dotIdx + 1).toLowerCase().trim()
+        : '';
+
+    const imgExts = {'png', 'jpg', 'jpeg', 'webp', 'gif', 'bmp', 'svg', 'heic'};
+    const docExts = {'doc', 'docx', 'rtf', 'odt'};
+    const sheetExts = {'xls', 'xlsx', 'csv', 'ods'};
+    const slideExts = {'ppt', 'pptx', 'odp'};
+    const zipExts = {'zip', 'rar', '7z', 'tar', 'gz'};
+    const audioExts = {'mp3', 'wav', 'm4a', 'ogg', 'aac', 'flac'};
+    const videoExts = {'mp4', 'mov', 'webm', 'avi', 'mkv'};
+
+    if (imgExts.contains(ext) || (ext.isEmpty && messageType == 'image')) {
+      return (
+        ext: ext,
+        label: ext.isNotEmpty ? ext.toUpperCase() : 'IMAGE',
+        icon: Icons.image_rounded,
+        color: const Color(0xFF0284C7),
+        isImage: true,
+      );
+    }
+    if (ext == 'pdf') {
+      return (
+        ext: ext,
+        label: 'PDF',
+        icon: Icons.picture_as_pdf_rounded,
+        color: const Color(0xFFEF4444),
+        isImage: false,
+      );
+    }
+    if (docExts.contains(ext)) {
+      return (
+        ext: ext,
+        label: ext.toUpperCase(),
+        icon: Icons.description_rounded,
+        color: const Color(0xFF2563EB),
+        isImage: false,
+      );
+    }
+    if (sheetExts.contains(ext)) {
+      return (
+        ext: ext,
+        label: ext.toUpperCase(),
+        icon: Icons.table_chart_rounded,
+        color: const Color(0xFF10B981),
+        isImage: false,
+      );
+    }
+    if (slideExts.contains(ext)) {
+      return (
+        ext: ext,
+        label: ext.toUpperCase(),
+        icon: Icons.slideshow_rounded,
+        color: const Color(0xFFEA580C),
+        isImage: false,
+      );
+    }
+    if (zipExts.contains(ext)) {
+      return (
+        ext: ext,
+        label: ext.toUpperCase(),
+        icon: Icons.folder_zip_rounded,
+        color: const Color(0xFFD97706),
+        isImage: false,
+      );
+    }
+    if (audioExts.contains(ext)) {
+      return (
+        ext: ext,
+        label: ext.toUpperCase(),
+        icon: Icons.audio_file_rounded,
+        color: const Color(0xFF0D9488),
+        isImage: false,
+      );
+    }
+    if (videoExts.contains(ext)) {
+      return (
+        ext: ext,
+        label: ext.toUpperCase(),
+        icon: Icons.video_file_rounded,
+        color: const Color(0xFF7C3AED),
+        isImage: false,
+      );
+    }
+    return (
+      ext: ext,
+      label: ext.isNotEmpty ? ext.toUpperCase() : 'FILE',
+      icon: Icons.insert_drive_file_rounded,
+      color: Theme.of(context).colorScheme.primary,
+      isImage: false,
+    );
+  }
+
+  String _formatAttachmentSize(int? bytes) {
+    if (bytes == null || bytes <= 0) return '';
+    if (bytes < 1024) return '$bytes B';
+    if (bytes < 1024 * 1024) return '${(bytes / 1024).toStringAsFixed(1)} KB';
+    return '${(bytes / (1024 * 1024)).toStringAsFixed(2)} MB';
+  }
+
+  void _openImagePreviewDialog(String url, String fileName) {
+    showDialog(
+      context: context,
+      builder: (ctx) => Dialog(
+        backgroundColor: Colors.black87,
+        insetPadding: const EdgeInsets.all(24),
+        child: Stack(
+          children: [
+            InteractiveViewer(
+              child: Center(
+                child: Image.network(
+                  AppConfig.resolveUrl(url),
+                  fit: BoxFit.contain,
+                  errorBuilder: (_, __, ___) => const Padding(
+                    padding: EdgeInsets.all(32),
+                    child: Text('Unable to load image preview', style: TextStyle(color: Colors.white70)),
+                  ),
+                ),
+              ),
+            ),
+            Positioned(
+              top: 12,
+              right: 12,
+              child: Row(
+                children: [
+                  IconButton(
+                    tooltip: 'Download',
+                    style: IconButton.styleFrom(backgroundColor: Colors.black54),
+                    icon: const Icon(Icons.download_rounded, color: Colors.white),
+                    onPressed: () => getDownloadHelper().downloadFile(url, fileName),
+                  ),
+                  const SizedBox(width: 8),
+                  IconButton(
+                    tooltip: 'Close',
+                    style: IconButton.styleFrom(backgroundColor: Colors.black54),
+                    icon: const Icon(Icons.close_rounded, color: Colors.white),
+                    onPressed: () => Navigator.of(ctx).pop(),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  void _showUploadError(String fileName) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text('Failed to upload $fileName. Please try again.')),
+    );
+  }
+
   Future<void> _sendCurrentMessage() async {
     final text = _msgController.text.trim();
     if (text.isEmpty && _pendingAttachments.isEmpty) return;
@@ -1634,20 +1805,30 @@ class _ChatCenterPaneState extends ConsumerState<_ChatCenterPane> {
           );
     } else if (text.isNotEmpty && attachmentsToSend.length == 1) {
       final file = attachmentsToSend.first;
-      final url = await ref.read(messagingProvider.notifier).uploadMessageFile(
-            file.bytes!,
-            file.name,
-          );
-      await ref.read(messagingProvider.notifier).sendMessage(
-            text,
-            receiverId: receiverId,
-            groupId: groupId,
-            attachmentUrl: url,
-            fileName: file.name,
-            fileSize: file.size,
-            messageType: 'file',
-            replyToId: replyId,
-          );
+      final bytes = file.bytes;
+      if (bytes == null) {
+        _showUploadError(file.name);
+      } else {
+        final url = await ref.read(messagingProvider.notifier).uploadMessageFile(
+              bytes,
+              file.name,
+            );
+        if (url == null || url.isEmpty) {
+          _showUploadError(file.name);
+        } else {
+          final meta = _resolveAttachmentMeta(file.name, url, null);
+          await ref.read(messagingProvider.notifier).sendMessage(
+                text,
+                receiverId: receiverId,
+                groupId: groupId,
+                attachmentUrl: url,
+                fileName: file.name,
+                fileSize: file.size,
+                messageType: meta.isImage ? 'image' : 'file',
+                replyToId: replyId,
+              );
+        }
+      }
     } else {
       if (text.isNotEmpty) {
         await ref.read(messagingProvider.notifier).sendMessage(
@@ -1658,11 +1839,21 @@ class _ChatCenterPaneState extends ConsumerState<_ChatCenterPane> {
             );
       }
       for (final file in attachmentsToSend) {
+        final bytes = file.bytes;
+        if (bytes == null) {
+          _showUploadError(file.name);
+          continue;
+        }
         final url =
             await ref.read(messagingProvider.notifier).uploadMessageFile(
-                  file.bytes!,
+                  bytes,
                   file.name,
                 );
+        if (url == null || url.isEmpty) {
+          _showUploadError(file.name);
+          continue;
+        }
+        final meta = _resolveAttachmentMeta(file.name, url, null);
         await ref.read(messagingProvider.notifier).sendMessage(
               file.name,
               receiverId: receiverId,
@@ -1670,7 +1861,7 @@ class _ChatCenterPaneState extends ConsumerState<_ChatCenterPane> {
               attachmentUrl: url,
               fileName: file.name,
               fileSize: file.size,
-              messageType: 'file',
+              messageType: meta.isImage ? 'image' : 'file',
             );
       }
     }
@@ -1699,13 +1890,17 @@ class _ChatCenterPaneState extends ConsumerState<_ChatCenterPane> {
         final members = await ref
             .read(messagingProvider.notifier)
             .fetchGroupMembers(conv.id);
-        final memberIds = members.map((m) => m['id'] as String).toList();
+        final memberIds = members
+            .map((m) => (m['user_id'] ?? m['id'] ?? '').toString())
+            .where((id) => id.isNotEmpty)
+            .toList();
         await CallService.instance.initiateCall(
           calleeId: conv.id,
           calleeName: conv.name,
           calleeAvatarUrl: conv.avatarUrl,
           callType: isVideo ? CallType.video : CallType.audio,
           isGroup: true,
+          groupId: conv.id,
           groupMemberIds: memberIds,
           groupName: conv.name,
         );
@@ -1715,9 +1910,12 @@ class _ChatCenterPaneState extends ConsumerState<_ChatCenterPane> {
       return;
     }
 
-    // 3. Initiate direct WebRTC call with real camera/microphone stream
+    // 3. Initiate direct WebRTC call using peer user ID when conv.id is a thread UUID
+    final targetUserId = (conv.peerId != null && conv.peerId!.isNotEmpty)
+        ? conv.peerId!
+        : conv.id;
     await CallService.instance.initiateCall(
-      calleeId: conv.id,
+      calleeId: targetUserId,
       calleeName: conv.name,
       calleeAvatarUrl: conv.avatarUrl,
       callType: isVideo ? CallType.video : CallType.audio,
@@ -1921,7 +2119,11 @@ class _ChatCenterPaneState extends ConsumerState<_ChatCenterPane> {
   Widget build(BuildContext context) {
     final messagingState = ref.watch(messagingProvider);
     final history = messagingState.chatHistory;
-    final currentUserId = (ApiService.isPlatformMode ? ApiService.platformUser : ref.watch(authProvider).userData)?['id'] as String?;
+    final currentUser = ApiService.isPlatformMode
+        ? (ApiService.platformUser ?? ref.watch(authProvider).userData)
+        : ref.watch(authProvider).userData;
+    final currentUserId = currentUser?['id']?.toString().trim().toLowerCase();
+    final currentUserEmail = currentUser?['email']?.toString().trim().toLowerCase();
 
     final cardBg = widget.isDark ? const Color(0xFF1E293B) : Colors.white;
     final centerBg =
@@ -2221,7 +2423,15 @@ class _ChatCenterPaneState extends ConsumerState<_ChatCenterPane> {
                     )
                   else
                     ...history.map((msg) {
-                      final isMe = msg.senderId == currentUserId;
+                      final msgSenderId = msg.senderId.trim().toLowerCase();
+                      final msgEmail = msg.senderEmail?.trim().toLowerCase();
+                      final isMe = msg.isMe == true ||
+                          (currentUserId != null &&
+                              currentUserId.isNotEmpty &&
+                              msgSenderId == currentUserId) ||
+                          (currentUserEmail != null &&
+                              currentUserEmail.isNotEmpty &&
+                              msgEmail == currentUserEmail);
                       return _buildTimelineMessage(
                         msg,
                         isMe,
@@ -2299,10 +2509,8 @@ class _ChatCenterPaneState extends ConsumerState<_ChatCenterPane> {
                       separatorBuilder: (_, __) => const SizedBox(width: 8),
                       itemBuilder: (context, index) {
                         final file = _pendingAttachments[index];
-                        final ext = file.extension?.toLowerCase() ?? '';
-                        final isPdf = ext == 'pdf';
-                        final isImg =
-                            ['png', 'jpg', 'jpeg', 'webp'].contains(ext);
+                        final meta = _resolveAttachmentMeta(file.name, null, null);
+                        final sizeLabel = _formatAttachmentSize(file.size);
                         return Container(
                           padding: const EdgeInsets.symmetric(
                               horizontal: 10, vertical: 6),
@@ -2317,19 +2525,9 @@ class _ChatCenterPaneState extends ConsumerState<_ChatCenterPane> {
                             mainAxisSize: MainAxisSize.min,
                             children: [
                               Icon(
-                                isPdf
-                                    ? Icons.picture_as_pdf_rounded
-                                    : (isImg
-                                        ? Icons.image_outlined
-                                        : Icons.description_outlined),
+                                meta.icon,
                                 size: 16,
-                                color: isPdf
-                                    ? Colors.red
-                                    : (isImg
-                                        ? Colors.green
-                                        : Theme.of(context)
-                                            .colorScheme
-                                            .primary),
+                                color: meta.color,
                               ),
                               const SizedBox(width: 6),
                               ConstrainedBox(
@@ -2344,12 +2542,29 @@ class _ChatCenterPaneState extends ConsumerState<_ChatCenterPane> {
                                   overflow: TextOverflow.ellipsis,
                                 ),
                               ),
-                              const SizedBox(width: 4),
-                              Text(
-                                '${(file.size / 1024).round()} KB',
-                                style: TextStyle(
-                                    fontSize: 10, color: textSecondary),
+                              const SizedBox(width: 5),
+                              Container(
+                                padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
+                                decoration: BoxDecoration(
+                                  color: meta.color.withValues(alpha: 0.14),
+                                  borderRadius: BorderRadius.circular(4),
+                                ),
+                                child: Text(
+                                  meta.label,
+                                  style: TextStyle(
+                                      fontSize: 9.5,
+                                      fontWeight: FontWeight.w700,
+                                      color: meta.color),
+                                ),
                               ),
+                              if (sizeLabel.isNotEmpty) ...[
+                                const SizedBox(width: 4),
+                                Text(
+                                  sizeLabel,
+                                  style: TextStyle(
+                                      fontSize: 10, color: textSecondary),
+                                ),
+                              ],
                               const SizedBox(width: 6),
                               InkWell(
                                 onTap: () {
@@ -2767,9 +2982,28 @@ class _ChatCenterPaneState extends ConsumerState<_ChatCenterPane> {
     final timeStr =
         '${(msg.createdAt.hour % 12 == 0 ? 12 : msg.createdAt.hour % 12).toString().padLeft(2, '0')}:${msg.createdAt.minute.toString().padLeft(2, '0')} ${msg.createdAt.hour >= 12 ? 'PM' : 'AM'}';
 
-    final isFile = msg.messageType == 'file' ||
-        msg.fileName != null ||
-        (msg.attachmentUrl != null && msg.attachmentUrl!.endsWith('.pdf'));
+    final hasAttachmentUrl =
+        msg.attachmentUrl != null && msg.attachmentUrl!.trim().isNotEmpty;
+    final hasFileName = msg.fileName != null && msg.fileName!.trim().isNotEmpty;
+    final isFile = hasAttachmentUrl ||
+        hasFileName ||
+        msg.messageType == 'file' ||
+        msg.messageType == 'image';
+    final attachMeta = isFile
+        ? _resolveAttachmentMeta(msg.fileName, msg.attachmentUrl, msg.messageType)
+        : null;
+    final displayFileName = hasFileName
+        ? msg.fileName!.trim()
+        : (hasAttachmentUrl
+            ? (Uri.tryParse(msg.attachmentUrl!.trim())?.pathSegments.lastOrNull ?? 'Attachment')
+            : 'Attachment');
+    final formattedSize = _formatAttachmentSize(msg.fileSize);
+    final senderInitial = (msg.senderName?.trim().isNotEmpty == true
+            ? msg.senderName!.trim()[0]
+            : (widget.conversation.name.trim().isNotEmpty
+                ? widget.conversation.name.trim()[0]
+                : 'U'))
+        .toUpperCase();
 
     // Received Bubble vs Sent Bubble colors
     final receivedBubbleBg =
@@ -2793,23 +3027,23 @@ class _ChatCenterPaneState extends ConsumerState<_ChatCenterPane> {
                 color: Theme.of(context).colorScheme.primary,
                 shape: BoxShape.circle,
               ),
-              child: AppConfig.resolveUrl(widget.conversation.avatarUrl).isNotEmpty
+              child: AppConfig.resolveUrl(msg.senderAvatar ?? widget.conversation.avatarUrl).isNotEmpty
                   ? ClipOval(
                       child: Image.network(
-                        AppConfig.resolveUrl(widget.conversation.avatarUrl),
+                        AppConfig.resolveUrl(msg.senderAvatar ?? widget.conversation.avatarUrl),
                         fit: BoxFit.cover,
-                        errorBuilder: (_, __, ___) => const Center(
-                          child: Text('U',
-                              style: TextStyle(
+                        errorBuilder: (_, __, ___) => Center(
+                          child: Text(senderInitial,
+                              style: const TextStyle(
                                   color: Colors.white,
                                   fontSize: 13,
                                   fontWeight: FontWeight.bold)),
                         ),
                       ),
                     )
-                  : const Center(
-                      child: Text('U',
-                          style: TextStyle(
+                  : Center(
+                      child: Text(senderInitial,
+                          style: const TextStyle(
                               color: Colors.white,
                               fontSize: 13,
                               fontWeight: FontWeight.bold)),
@@ -2865,24 +3099,75 @@ class _ChatCenterPaneState extends ConsumerState<_ChatCenterPane> {
                       ],
 
                       // Selectable formatted text with clickable URLs & phone numbers
-                      _buildSelectableMessageText(
-                        msg.content,
-                        isMe,
-                        textPrimary,
-                        textSecondary,
-                        widget.isDark,
-                      ),
+                      if (!(isFile &&
+                          (msg.content.trim().isEmpty ||
+                              msg.content.trim() == displayFileName ||
+                              msg.content.trim() == 'Attachment')))
+                        _buildSelectableMessageText(
+                          msg.content,
+                          isMe,
+                          textPrimary,
+                          textSecondary,
+                          widget.isDark,
+                        ),
 
-                      // ATTACHMENT CARD (MATCHING SCREENSHOT WITH RED PDF ICON, NAME, SIZE)
-                      if (isFile) ...[
-                        const SizedBox(height: 8),
+                      // DYNAMIC FORMAT ATTACHMENT CARD + IMAGE PREVIEW
+                      if (isFile && attachMeta != null) ...[
+                        if (!(msg.content.trim().isEmpty ||
+                            msg.content.trim() == displayFileName ||
+                            msg.content.trim() == 'Attachment'))
+                          const SizedBox(height: 8),
+                        if (attachMeta.isImage && hasAttachmentUrl) ...[
+                          InkWell(
+                            onTap: () => _openImagePreviewDialog(
+                                msg.attachmentUrl!, displayFileName),
+                            child: ClipRRect(
+                              borderRadius: BorderRadius.circular(10),
+                              child: ConstrainedBox(
+                                constraints: const BoxConstraints(
+                                  maxWidth: 320,
+                                  maxHeight: 220,
+                                ),
+                                child: Image.network(
+                                  AppConfig.resolveUrl(msg.attachmentUrl!),
+                                  fit: BoxFit.cover,
+                                  loadingBuilder: (ctx, child, progress) {
+                                    if (progress == null) return child;
+                                    return Container(
+                                      width: 240,
+                                      height: 140,
+                                      color: widget.isDark
+                                          ? const Color(0xFF0F172A)
+                                          : const Color(0xFFF1F5F9),
+                                      child: const Center(
+                                        child: SizedBox(
+                                          width: 20,
+                                          height: 20,
+                                          child: CircularProgressIndicator(
+                                              strokeWidth: 2),
+                                        ),
+                                      ),
+                                    );
+                                  },
+                                  errorBuilder: (_, __, ___) => const SizedBox.shrink(),
+                                ),
+                              ),
+                            ),
+                          ),
+                          const SizedBox(height: 6),
+                        ],
                         InkWell(
                           onTap: () {
-                            if (msg.attachmentUrl != null) {
-                              getDownloadHelper().downloadFile(
-                                msg.attachmentUrl!,
-                                msg.fileName ?? 'Attendance_Report.pdf',
-                              );
+                            if (hasAttachmentUrl) {
+                              if (attachMeta.isImage) {
+                                _openImagePreviewDialog(
+                                    msg.attachmentUrl!, displayFileName);
+                              } else {
+                                getDownloadHelper().downloadFile(
+                                  msg.attachmentUrl!,
+                                  displayFileName,
+                                );
+                              }
                             }
                           },
                           child: Container(
@@ -2897,18 +3182,16 @@ class _ChatCenterPaneState extends ConsumerState<_ChatCenterPane> {
                             child: Row(
                               mainAxisSize: MainAxisSize.min,
                               children: [
-                                // Red PDF Badge
                                 Container(
                                   width: 34,
                                   height: 34,
                                   decoration: BoxDecoration(
-                                    color: const Color(0xFFEF4444)
-                                        .withValues(alpha: 0.15),
+                                    color: attachMeta.color.withValues(alpha: 0.14),
                                     borderRadius: BorderRadius.circular(6),
                                   ),
-                                  child: const Icon(
-                                    Icons.picture_as_pdf_rounded,
-                                    color: Color(0xFFEF4444),
+                                  child: Icon(
+                                    attachMeta.icon,
+                                    color: attachMeta.color,
                                     size: 20,
                                   ),
                                 ),
@@ -2919,8 +3202,7 @@ class _ChatCenterPaneState extends ConsumerState<_ChatCenterPane> {
                                         CrossAxisAlignment.start,
                                     children: [
                                       Text(
-                                        msg.fileName ??
-                                            'Attendance_Report_Oct2025.pdf',
+                                        displayFileName,
                                         style: TextStyle(
                                           fontSize: 12.5,
                                           fontWeight: FontWeight.w700,
@@ -2930,16 +3212,57 @@ class _ChatCenterPaneState extends ConsumerState<_ChatCenterPane> {
                                         overflow: TextOverflow.ellipsis,
                                       ),
                                       const SizedBox(height: 2),
-                                      Text(
-                                        msg.fileSize != null
-                                            ? '${(msg.fileSize! / 1024).round()} KB'
-                                            : '245 KB',
-                                        style: TextStyle(
-                                            fontSize: 11, color: textSecondary),
+                                      Row(
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                          Container(
+                                            padding: const EdgeInsets.symmetric(
+                                                horizontal: 5, vertical: 1),
+                                            decoration: BoxDecoration(
+                                              color: attachMeta.color
+                                                  .withValues(alpha: 0.14),
+                                              borderRadius:
+                                                  BorderRadius.circular(4),
+                                            ),
+                                            child: Text(
+                                              attachMeta.label,
+                                              style: TextStyle(
+                                                fontSize: 9.5,
+                                                fontWeight: FontWeight.w700,
+                                                color: attachMeta.color,
+                                              ),
+                                            ),
+                                          ),
+                                          if (formattedSize.isNotEmpty) ...[
+                                            const SizedBox(width: 6),
+                                            Text(
+                                              formattedSize,
+                                              style: TextStyle(
+                                                  fontSize: 11,
+                                                  color: textSecondary),
+                                            ),
+                                          ],
+                                        ],
                                       ),
                                     ],
                                   ),
                                 ),
+                                if (hasAttachmentUrl) ...[
+                                  const SizedBox(width: 8),
+                                  IconButton(
+                                    tooltip: 'Download',
+                                    padding: EdgeInsets.zero,
+                                    constraints: const BoxConstraints(
+                                        minWidth: 28, minHeight: 28),
+                                    icon: Icon(Icons.download_rounded,
+                                        size: 18, color: textSecondary),
+                                    onPressed: () =>
+                                        getDownloadHelper().downloadFile(
+                                      msg.attachmentUrl!,
+                                      displayFileName,
+                                    ),
+                                  ),
+                                ],
                               ],
                             ),
                           ),
@@ -3740,7 +4063,7 @@ class _ContactDetailsPaneState extends ConsumerState<_ContactDetailsPane> {
 
   Future<void> _startGroupCall({required bool isVideo}) async {
     final memberIds = _members
-        .map((m) => m['id'] as String)
+        .map((m) => (m['user_id'] ?? m['id'] ?? '').toString())
         .where((id) => id.isNotEmpty)
         .toList();
     if (memberIds.isEmpty) {
@@ -3751,10 +4074,11 @@ class _ContactDetailsPaneState extends ConsumerState<_ContactDetailsPane> {
     }
 
     CallService.instance.initiateCall(
-      calleeId: memberIds.first,
+      calleeId: widget.conversation.id,
       calleeName: widget.conversation.name,
       callType: isVideo ? CallType.video : CallType.audio,
       isGroup: true,
+      groupId: widget.conversation.id,
       groupMemberIds: memberIds,
       groupName: widget.conversation.name,
     );
@@ -4103,14 +4427,18 @@ class _ContactDetailsPaneState extends ConsumerState<_ContactDetailsPane> {
               borderColor,
               onTap: () => _showProfileDialog(context, conversation, isDark),
             ),
-            _buildActionItem(
-              Icons.school_outlined,
-              'View Student Record',
-              textPrimary,
-              borderColor,
-              onTap: () =>
-                  _showStudentRecordDialog(context, conversation, isDark),
-            ),
+            if (!ApiService.isPlatformMode &&
+                ((conversation.role ?? '').toLowerCase() == 'student' ||
+                    (conversation.role ?? '').toLowerCase() == 'parent' ||
+                    conversation.studentName != null))
+              _buildActionItem(
+                Icons.school_outlined,
+                'View Student Record',
+                textPrimary,
+                borderColor,
+                onTap: () =>
+                    _showStudentRecordDialog(context, conversation, isDark),
+              ),
             _buildActionItem(
               Icons.campaign_outlined,
               'Send Announcement',
@@ -4153,7 +4481,7 @@ class _ContactDetailsPaneState extends ConsumerState<_ContactDetailsPane> {
                 const SizedBox(width: 8),
                 Expanded(
                   child: Text(
-                    'Last message: Today, 10:24 AM',
+                    'Last message: ${(conversation.lastMessageTime.hour % 12 == 0 ? 12 : conversation.lastMessageTime.hour % 12).toString().padLeft(2, '0')}:${conversation.lastMessageTime.minute.toString().padLeft(2, '0')} ${conversation.lastMessageTime.hour >= 12 ? 'PM' : 'AM'}',
                     style: TextStyle(fontSize: 12, color: textSecondary),
                   ),
                 ),
@@ -4785,13 +5113,17 @@ class _ContactDetailsPaneState extends ConsumerState<_ContactDetailsPane> {
         final members = await ref
             .read(messagingProvider.notifier)
             .fetchGroupMembers(conversation.id);
-        final memberIds = members.map((m) => m['id'] as String).toList();
+        final memberIds = members
+            .map((m) => (m['user_id'] ?? m['id'] ?? '').toString())
+            .where((id) => id.isNotEmpty)
+            .toList();
         await CallService.instance.initiateCall(
           calleeId: conversation.id,
           calleeName: conversation.name,
           calleeAvatarUrl: conversation.avatarUrl,
           callType: isVideo ? CallType.video : CallType.audio,
           isGroup: true,
+          groupId: conversation.id,
           groupMemberIds: memberIds,
           groupName: conversation.name,
         );
@@ -4801,9 +5133,12 @@ class _ContactDetailsPaneState extends ConsumerState<_ContactDetailsPane> {
       return;
     }
 
-    // 3. Initiate real WebRTC direct call
+    // 3. Initiate real WebRTC direct call using peer user ID when conversation.id is a thread UUID
+    final targetUserId = (conversation.peerId != null && conversation.peerId!.isNotEmpty)
+        ? conversation.peerId!
+        : conversation.id;
     await CallService.instance.initiateCall(
-      calleeId: conversation.id,
+      calleeId: targetUserId,
       calleeName: conversation.name,
       calleeAvatarUrl: conversation.avatarUrl,
       callType: isVideo ? CallType.video : CallType.audio,
@@ -5853,7 +6188,7 @@ class _ContactDetailsPaneState extends ConsumerState<_ContactDetailsPane> {
                       onPressed: () {
                         Navigator.pop(ctx);
                         CallService.instance.initiateCall(
-                          calleeId: member['id'] as String? ?? '',
+                          calleeId: (member['user_id'] ?? member['id'] ?? '').toString(),
                           calleeName: mName,
                           calleeAvatarUrl: avatarUrl,
                           callType: CallType.audio,

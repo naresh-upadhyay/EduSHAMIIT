@@ -141,13 +141,41 @@ class _RbacMatrixEditorState extends ConsumerState<RbacMatrixEditor> {
   bool get _isRootRole => widget.role['is_system_root'] == true;
 
   bool get _isLockedTemplate {
-    if (ApiService.isPlatformMode) return false;
-    final perm = ref.read(permissionProvider);
+    final rbac = UnifiedRbacAccessor.read(ref);
+    if (ApiService.isPlatformMode) {
+      final isGlobal = widget.role['partner_id'] == null;
+      return isGlobal && !rbac.platform.isRootPlatformOwner;
+    }
     final isGlobalTemplate = widget.role['institute_id'] == null;
-    return isGlobalTemplate && !perm.hasCrossInstitutionAccess;
+    return isGlobalTemplate && !rbac.admin.hasCrossInstitutionAccess;
   }
 
-  bool get _isReadOnly => _isRootRole || _isLockedTemplate;
+  bool get _canEditMatrix {
+    final rbac = UnifiedRbacAccessor.read(ref);
+    if (rbac.isSystemRoot) return true;
+    return ApiService.isPlatformMode
+        ? rbac.platform.hasAnyPermission(const [
+            'platform.roles.screen.main.update',
+            'platform.roles.manage',
+          ])
+        : rbac.admin.hasPermission('roles_permissions.screen.main.update');
+  }
+
+  bool get _canPublishMatrix {
+    final rbac = UnifiedRbacAccessor.read(ref);
+    if (rbac.isSystemRoot) return true;
+    return ApiService.isPlatformMode
+        ? rbac.platform.hasAnyPermission(const [
+            'platform.roles.feature.publish',
+            'platform.roles.manage',
+          ])
+        : rbac.admin.hasAnyPermission(const [
+            'roles_permissions.feature.publish',
+            'roles_permissions.screen.main.update',
+          ]);
+  }
+
+  bool get _isReadOnly => _isRootRole || _isLockedTemplate || !_canEditMatrix;
 
   String _effectiveEffect(Map<String, dynamic> item) {
     final key = item['permission_key'].toString();
@@ -1177,20 +1205,21 @@ class _RbacMatrixEditorState extends ConsumerState<RbacMatrixEditor> {
                           label: const Text('Save Draft',
                               style: TextStyle(fontSize: 12)),
                         ),
-                        ElevatedButton.icon(
-                          onPressed: _isSaving ? null : _publishWithNote,
-                          icon: const Icon(Icons.publish_rounded, size: 15),
-                          label: Text(
-                            _isSaving ? 'Saving...' : 'Save & Publish Live',
-                            style: const TextStyle(
-                                fontSize: 12, fontWeight: FontWeight.bold),
+                        if (_canPublishMatrix)
+                          ElevatedButton.icon(
+                            onPressed: _isSaving ? null : _publishWithNote,
+                            icon: const Icon(Icons.publish_rounded, size: 15),
+                            label: Text(
+                              _isSaving ? 'Saving...' : 'Save & Publish Live',
+                              style: const TextStyle(
+                                  fontSize: 12, fontWeight: FontWeight.bold),
+                            ),
+                            style: ElevatedButton.styleFrom(
+                              backgroundColor:
+                                  Theme.of(context).colorScheme.primary,
+                              foregroundColor: Colors.white,
+                            ),
                           ),
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor:
-                                Theme.of(context).colorScheme.primary,
-                            foregroundColor: Colors.white,
-                          ),
-                        ),
                       ],
                     ],
                   ),
@@ -1761,7 +1790,10 @@ class _RbacMatrixEditorState extends ConsumerState<RbacMatrixEditor> {
 
   Widget _scopeDropdown(Map<String, dynamic> item) {
     final current = _directScope(item);
-    final rawAvail = item['available_scopes'] as List<dynamic>? ?? _scopeOptions;
+    final defaultList = ApiService.isPlatformMode
+        ? const ['PLATFORM', 'PARTNER', 'OWN']
+        : _scopeOptions;
+    final rawAvail = item['available_scopes'] as List<dynamic>? ?? defaultList;
     final options = rawAvail.map((e) => e.toString()).toSet().toList();
     if (!options.contains(current)) options.add(current);
 

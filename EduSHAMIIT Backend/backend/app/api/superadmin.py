@@ -304,26 +304,20 @@ async def upsert_rbac_user_override(
 @router.delete("/roles/user-overrides/{override_id}")
 async def delete_rbac_user_override(
     override_id: str,
-    user=Depends(require_permission("roles_permissions.feature.manage_overrides")),
+    user=Depends(require_permission("roles_permissions.feature.manage_overrides", "roles_permissions.screen.main.delete")),
 ):
-    """Remove a per-user permission override (tenant-scoped)."""
-    from app.services.db_pool import exec_sql
+    """Remove a per-user permission override (tenant-scoped via SP)."""
+    from app.services.db_pool import call_sp
     from app.services.rbac_service import invalidate_rbac_cache
-    if is_cross_institution_caller(user):
-        await exec_sql("DELETE FROM public.rbac_user_overrides WHERE id = %s::UUID;", (override_id,), fetch=False)
-    else:
-        inst_id = resolve_institute_id(user)
-        deleted = await exec_sql(
-            """
-            DELETE FROM public.rbac_user_overrides uo
-            USING public.profiles p
-            WHERE uo.id = %s::UUID AND p.id = uo.user_id AND p.institute_id = %s::UUID
-            RETURNING uo.id::TEXT;
-            """,
-            (override_id, inst_id),
-        )
-        if not deleted:
-            raise HTTPException(status_code=404, detail="User override not found in your institute")
+    is_cross = is_cross_institution_caller(user)
+    inst_id = None if is_cross else resolve_institute_id(user)
+    res = await call_sp(
+        "fn_rbac_delete_user_override",
+        "%s::UUID, %s::UUID, %s::BOOLEAN",
+        (override_id, inst_id, is_cross),
+    )
+    if isinstance(res, dict) and not res.get("success", True):
+        raise HTTPException(status_code=404, detail=res.get("error") or "User override not found in your institute")
     await invalidate_rbac_cache()
     return {"success": True, "message": "User override removed"}
 
@@ -1221,20 +1215,9 @@ async def list_role_versions(
     user=Depends(require_permission("roles_permissions.screen.main.view")),
 ):
     """List historical published permission snapshots for rollback."""
-    from app.services.db_pool import exec_sql
-    rows = await exec_sql(
-        """
-        SELECT v.id, v.version_num, v.note, v.created_at, p.full_name AS published_by_name,
-               jsonb_array_length(v.snapshot) AS permissions_count
-        FROM public.rbac_role_versions v
-        LEFT JOIN public.profiles p ON p.id = v.published_by
-        WHERE v.role_id = %s::UUID
-        ORDER BY v.version_num DESC
-        LIMIT 25;
-        """,
-        (role_id,),
-    )
-    return {"success": True, "data": rows}
+    from app.services.db_pool import call_sp
+    rows = await call_sp("fn_rbac_list_role_versions", "%s::UUID", (role_id,))
+    return {"success": True, "data": rows if isinstance(rows, list) else []}
 
 
 @router.post("/roles/{role_id}/rollback/{version_id}")

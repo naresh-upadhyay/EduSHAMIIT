@@ -329,10 +329,21 @@ class _PlatformConfigScreenState extends ConsumerState<PlatformConfigScreen>
     return fallback;
   }
 
+  static const _tabPermKeys = [
+    'platform.configuration.screen.main.tab.general_branding.view',
+    'platform.configuration.screen.main.tab.security_api.view',
+    'platform.configuration.screen.main.tab.providers_gateways.view',
+    'platform.configuration.screen.main.tab.operations_flags.view',
+    'platform.configuration.screen.main.tab.version_history.view',
+    'platform.configuration.screen.main.tab.lookups.view',
+  ];
+
   @override
   Widget build(BuildContext context) {
     final primary = Theme.of(context).colorScheme.primary;
     final lookups = ref.watch(platformLookupsProvider);
+    final pAuth = ref.watch(platformAuthProvider);
+    final canUpdate = pAuth.canUpdate('platform.configuration.screen.main');
 
     final nsCount = _summary['total_namespaces'] ?? _settings.length;
     final revCount = _summary['total_versions'] ?? _versions.length;
@@ -343,7 +354,46 @@ class _PlatformConfigScreenState extends ConsumerState<PlatformConfigScreen>
     final ffEnabled = _summary['feature_flags_enabled'] ?? 0;
     final ffTotal = _summary['feature_flags_total'] ?? 0;
 
-    return PlatformTabbedScaffold(
+    final visibleIndices = [
+      for (int i = 0; i < _tabPermKeys.length; i++)
+        if (pAuth.canViewTab(_tabPermKeys[i])) i,
+    ];
+    if (visibleIndices.isEmpty) {
+      return const PlatformEmptyState(
+        title: 'Access Restricted',
+        subtitle: 'No Global Configuration tabs are enabled for your role.',
+        icon: Icons.lock_outline_rounded,
+      );
+    }
+    final activeOrigIdx = visibleIndices.contains(_tabCtrl.index)
+        ? _tabCtrl.index
+        : visibleIndices.first;
+    final initialVisiblePos = visibleIndices.indexOf(activeOrigIdx);
+
+    return DefaultTabController(
+      key: ValueKey('config_${visibleIndices.join("_")}_$initialVisiblePos'),
+      length: visibleIndices.length,
+      initialIndex: initialVisiblePos >= 0 ? initialVisiblePos : 0,
+      child: Builder(builder: (tabCtx) {
+        final tabController = DefaultTabController.of(tabCtx);
+        const allTabItems = [
+          PlatformTabItem('General & Branding', icon: Icons.palette_outlined),
+          PlatformTabItem('Security & API', icon: Icons.shield_outlined),
+          PlatformTabItem('Providers & Gateways', icon: Icons.hub_outlined),
+          PlatformTabItem('Operations & Flags', icon: Icons.toggle_on_outlined),
+          PlatformTabItem('Version History', icon: Icons.history_rounded),
+          PlatformTabItem('Lookups', icon: Icons.list_alt_rounded),
+        ];
+        final allTabViews = [
+          _buildBrandingAndDefaultsTab(primary),
+          _buildSecurityAndApiTab(primary),
+          _buildProvidersTab(primary),
+          _buildOperationsAndFlagsTab(primary),
+          _buildVersionsTab(primary),
+          _buildLookupsTab(lookups),
+        ];
+
+        return PlatformTabbedScaffold(
       loading: _loading && _summary.isEmpty,
       error: _summary.isEmpty ? _error : null,
       onRetry: _load,
@@ -363,11 +413,15 @@ class _PlatformConfigScreenState extends ConsumerState<PlatformConfigScreen>
                       icon: Icons.download_rounded,
                       label: 'Export JSON',
                     ),
-                    PlatformPageHeader.primaryButton(
-                      onPressed: () => _tabCtrl.animateTo(4),
-                      icon: Icons.history_rounded,
-                      label: 'Audit & Rollback',
-                    ),
+                    if (visibleIndices.contains(4))
+                      PlatformPageHeader.primaryButton(
+                        onPressed: () {
+                          final pos = visibleIndices.indexOf(4);
+                          if (pos >= 0) tabController.animateTo(pos);
+                        },
+                        icon: Icons.history_rounded,
+                        label: 'Audit & Rollback',
+                      ),
                   ],
                 ),
                 const SizedBox(height: 12),
@@ -447,29 +501,23 @@ class _PlatformConfigScreenState extends ConsumerState<PlatformConfigScreen>
                 const SizedBox(height: 12),
       ],
       tabBar: PlatformTabBar(
-        controller: _tabCtrl,
-        tabs: const [
-          PlatformTabItem('General & Branding', icon: Icons.palette_outlined),
-          PlatformTabItem('Security & API', icon: Icons.shield_outlined),
-          PlatformTabItem('Providers & Gateways', icon: Icons.hub_outlined),
-          PlatformTabItem('Operations & Flags', icon: Icons.toggle_on_outlined),
-          PlatformTabItem('Version History', icon: Icons.history_rounded),
-          PlatformTabItem('Lookups', icon: Icons.list_alt_rounded),
-        ],
+        controller: tabController,
+        onTap: (pos) {
+          if (pos >= 0 && pos < visibleIndices.length) {
+            final orig = visibleIndices[pos];
+            if (_tabCtrl.index != orig) _tabCtrl.animateTo(orig);
+            syncAdminTabUrl('/platform/config', orig);
+            context.go('/platform/config?tab=$orig');
+          }
+        },
+        tabs: [for (final orig in visibleIndices) allTabItems[orig]],
       ),
       body: Builder(
         builder: (ctx) {
           final showRail = MediaQuery.sizeOf(ctx).width >= 1220;
           final tabView = TabBarView(
-            controller: _tabCtrl,
-            children: [
-              _buildBrandingAndDefaultsTab(primary),
-              _buildSecurityAndApiTab(primary),
-              _buildProvidersTab(primary),
-              _buildOperationsAndFlagsTab(primary),
-              _buildVersionsTab(primary),
-              _buildLookupsTab(lookups),
-            ],
+            controller: tabController,
+            children: [for (final orig in visibleIndices) allTabViews[orig]],
           );
           if (!showRail) {
             return tabView;
@@ -482,13 +530,15 @@ class _PlatformConfigScreenState extends ConsumerState<PlatformConfigScreen>
               SizedBox(
                 width: 330,
                 child: SingleChildScrollView(
-                  child: _buildControlPlaneSideRail(primary),
+                  child: _buildControlPlaneSideRail(primary, canUpdate: canUpdate),
                 ),
               ),
             ],
           );
         },
       ),
+    );
+      }),
     );
   }
 
@@ -646,11 +696,12 @@ class _PlatformConfigScreenState extends ConsumerState<PlatformConfigScreen>
             subtitle:
                 'Version v${_settingMeta('branding')?['version'] ?? 1} • Applied across Cloud Console, Email headers, and Onboarding portals',
             trailing: [
-              PlatformPageHeader.primaryButton(
-                onPressed: _saving ? null : () => _saveNamespace('branding'),
-                icon: Icons.save_rounded,
-                label: 'Save Branding',
-              ),
+              if (ref.watch(platformAuthProvider).canUpdate('platform.configuration.screen.main'))
+                PlatformPageHeader.primaryButton(
+                  onPressed: _saving ? null : () => _saveNamespace('branding'),
+                  icon: Icons.save_rounded,
+                  label: 'Save Branding',
+                ),
             ],
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -725,12 +776,13 @@ class _PlatformConfigScreenState extends ConsumerState<PlatformConfigScreen>
             subtitle:
                 'Version v${_settingMeta('academic_defaults')?['version'] ?? 1} • Default settings provisioned to newly onboarded institutes',
             trailing: [
-              PlatformPageHeader.primaryButton(
-                onPressed:
-                    _saving ? null : () => _saveNamespace('academic_defaults'),
-                icon: Icons.save_rounded,
-                label: 'Save Defaults',
-              ),
+              if (ref.watch(platformAuthProvider).canUpdate('platform.configuration.screen.main'))
+                PlatformPageHeader.primaryButton(
+                  onPressed:
+                      _saving ? null : () => _saveNamespace('academic_defaults'),
+                  icon: Icons.save_rounded,
+                  label: 'Save Defaults',
+                ),
             ],
             child: Wrap(
               spacing: 12,
@@ -818,12 +870,13 @@ class _PlatformConfigScreenState extends ConsumerState<PlatformConfigScreen>
             subtitle:
                 'Version v${_settingMeta('security_defaults')?['version'] ?? 1} • Enforced across all Platform Owners, Admins & Support Engineers',
             trailing: [
-              PlatformPageHeader.primaryButton(
-                onPressed:
-                    _saving ? null : () => _saveNamespace('security_defaults'),
-                icon: Icons.save_rounded,
-                label: 'Save Security Policy',
-              ),
+              if (ref.watch(platformAuthProvider).canUpdate('platform.configuration.screen.main'))
+                PlatformPageHeader.primaryButton(
+                  onPressed:
+                      _saving ? null : () => _saveNamespace('security_defaults'),
+                  icon: Icons.save_rounded,
+                  label: 'Save Security Policy',
+                ),
             ],
             child: Column(
               children: [
@@ -903,11 +956,12 @@ class _PlatformConfigScreenState extends ConsumerState<PlatformConfigScreen>
             subtitle:
                 'Version v${_settingMeta('api_settings')?['version'] ?? 1} • CORS rules, webhook retries & telemetry log retention',
             trailing: [
-              PlatformPageHeader.primaryButton(
-                onPressed: _saving ? null : () => _saveNamespace('api_settings'),
-                icon: Icons.save_rounded,
-                label: 'Save API Policy',
-              ),
+              if (ref.watch(platformAuthProvider).canUpdate('platform.configuration.screen.main'))
+                PlatformPageHeader.primaryButton(
+                  onPressed: _saving ? null : () => _saveNamespace('api_settings'),
+                  icon: Icons.save_rounded,
+                  label: 'Save API Policy',
+                ),
             ],
             child: Column(
               children: [
@@ -970,18 +1024,20 @@ class _PlatformConfigScreenState extends ConsumerState<PlatformConfigScreen>
             subtitle:
                 'Version v${_settingMeta('payment_gateway')?['version'] ?? 1} • SaaS invoice checkout, UPI AutoPay & GST configuration',
             trailing: [
-              PlatformPageHeader.secondaryButton(
-                context: context,
-                onPressed: _saving ? null : () => _testProvider('payment_gateway'),
-                icon: Icons.bolt_rounded,
-                label: 'Test Connection',
-              ),
-              PlatformPageHeader.primaryButton(
-                onPressed:
-                    _saving ? null : () => _saveNamespace('payment_gateway'),
-                icon: Icons.save_rounded,
-                label: 'Save Gateway',
-              ),
+              if (ref.watch(platformAuthProvider).canUpdate('platform.configuration.screen.main')) ...[
+                PlatformPageHeader.secondaryButton(
+                  context: context,
+                  onPressed: _saving ? null : () => _testProvider('payment_gateway'),
+                  icon: Icons.bolt_rounded,
+                  label: 'Test Connection',
+                ),
+                PlatformPageHeader.primaryButton(
+                  onPressed:
+                      _saving ? null : () => _saveNamespace('payment_gateway'),
+                  icon: Icons.save_rounded,
+                  label: 'Save Gateway',
+                ),
+              ],
             ],
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -1051,18 +1107,20 @@ class _PlatformConfigScreenState extends ConsumerState<PlatformConfigScreen>
             subtitle:
                 'Version v${_settingMeta('email_provider')?['version'] ?? 1} • Institute invitations, DPDP alerts & invoice dunning dispatch',
             trailing: [
-              PlatformPageHeader.secondaryButton(
-                context: context,
-                onPressed: _saving ? null : () => _testProvider('email_provider'),
-                icon: Icons.bolt_rounded,
-                label: 'Test Relay',
-              ),
-              PlatformPageHeader.primaryButton(
-                onPressed:
-                    _saving ? null : () => _saveNamespace('email_provider'),
-                icon: Icons.save_rounded,
-                label: 'Save Email',
-              ),
+              if (ref.watch(platformAuthProvider).canUpdate('platform.configuration.screen.main')) ...[
+                PlatformPageHeader.secondaryButton(
+                  context: context,
+                  onPressed: _saving ? null : () => _testProvider('email_provider'),
+                  icon: Icons.bolt_rounded,
+                  label: 'Test Relay',
+                ),
+                PlatformPageHeader.primaryButton(
+                  onPressed:
+                      _saving ? null : () => _saveNamespace('email_provider'),
+                  icon: Icons.save_rounded,
+                  label: 'Save Email',
+                ),
+              ],
             ],
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -1110,22 +1168,24 @@ class _PlatformConfigScreenState extends ConsumerState<PlatformConfigScreen>
             subtitle:
                 'DLT SMS Gateway routing + Gemini / Vertex AI model configuration',
             trailing: [
-              PlatformPageHeader.secondaryButton(
-                context: context,
-                onPressed: _saving ? null : () => _testProvider('ai_provider'),
-                icon: Icons.psychology_rounded,
-                label: 'Test Shami AI',
-              ),
-              PlatformPageHeader.primaryButton(
-                onPressed: _saving
-                    ? null
-                    : () async {
-                        await _saveNamespace('sms_provider');
-                        await _saveNamespace('ai_provider');
-                      },
-                icon: Icons.save_rounded,
-                label: 'Save SMS & AI',
-              ),
+              if (ref.watch(platformAuthProvider).canUpdate('platform.configuration.screen.main')) ...[
+                PlatformPageHeader.secondaryButton(
+                  context: context,
+                  onPressed: _saving ? null : () => _testProvider('ai_provider'),
+                  icon: Icons.psychology_rounded,
+                  label: 'Test Shami AI',
+                ),
+                PlatformPageHeader.primaryButton(
+                  onPressed: _saving
+                      ? null
+                      : () async {
+                          await _saveNamespace('sms_provider');
+                          await _saveNamespace('ai_provider');
+                        },
+                  icon: Icons.save_rounded,
+                  label: 'Save SMS & AI',
+                ),
+              ],
             ],
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -1236,12 +1296,13 @@ class _PlatformConfigScreenState extends ConsumerState<PlatformConfigScreen>
                 'Safely gate institute tenant traffic during planned database migrations or emergency maintenance',
             trailing: [
               PlatformStatusBadge(maintOn ? 'maintenance' : 'healthy'),
-              PlatformPageHeader.primaryButton(
-                onPressed:
-                    _saving ? null : () => _saveNamespace('maintenance_mode'),
-                icon: Icons.save_rounded,
-                label: 'Apply Maintenance',
-              ),
+              if (ref.watch(platformAuthProvider).canUpdate('platform.configuration.screen.main'))
+                PlatformPageHeader.primaryButton(
+                  onPressed:
+                      _saving ? null : () => _saveNamespace('maintenance_mode'),
+                  icon: Icons.save_rounded,
+                  label: 'Apply Maintenance',
+                ),
             ],
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -1297,12 +1358,13 @@ class _PlatformConfigScreenState extends ConsumerState<PlatformConfigScreen>
             subtitle:
                 'Instant fleet-wide capability toggles across all EduSHAMIIT tenant instances',
             trailing: [
-              PlatformPageHeader.primaryButton(
-                onPressed:
-                    _saving ? null : () => _saveNamespace('feature_flags'),
-                icon: Icons.save_rounded,
-                label: 'Save Feature Flags',
-              ),
+              if (ref.watch(platformAuthProvider).canUpdate('platform.configuration.screen.main'))
+                PlatformPageHeader.primaryButton(
+                  onPressed:
+                      _saving ? null : () => _saveNamespace('feature_flags'),
+                  icon: Icons.save_rounded,
+                  label: 'Save Feature Flags',
+                ),
             ],
             child: Column(
               children: flagLabels.entries.map((e) {
@@ -1390,10 +1452,11 @@ class _PlatformConfigScreenState extends ConsumerState<PlatformConfigScreen>
                       }
                     },
                   ),
-                  TextButton(
-                    onPressed: () => _rollbackVersion(v),
-                    child: const Text('Rollback'),
-                  ),
+                  if (ref.watch(platformAuthProvider).canUpdate('platform.configuration.screen.main'))
+                    TextButton(
+                      onPressed: () => _rollbackVersion(v),
+                      child: const Text('Rollback'),
+                    ),
                 ],
                 child: const SizedBox.shrink(),
               );
@@ -1478,7 +1541,7 @@ class _PlatformConfigScreenState extends ConsumerState<PlatformConfigScreen>
     );
   }
 
-  Widget _buildControlPlaneSideRail(Color primary) {
+  Widget _buildControlPlaneSideRail(Color primary, {bool canUpdate = true}) {
     final maintOn = _summary['maintenance_enabled'] == true;
     return Column(
       children: [
@@ -1514,7 +1577,7 @@ class _PlatformConfigScreenState extends ConsumerState<PlatformConfigScreen>
                 Padding(
                   padding: const EdgeInsets.only(bottom: 8),
                   child: OutlinedButton.icon(
-                    onPressed: _saving ? null : () => _testProvider(p.$1),
+                    onPressed: (!canUpdate || _saving) ? null : () => _testProvider(p.$1),
                     icon: Icon(p.$3, size: 16),
                     label: Align(
                       alignment: Alignment.centerLeft,

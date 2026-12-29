@@ -2,7 +2,9 @@ import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../providers/permission_provider.dart';
 import '../services/api_service.dart';
+import '../widgets/permission_gate.dart';
 
 /// Advanced Multi-Tenant Institute Website CMS & Admissions Console (`/admin/website`).
 class InstituteWebsiteCmsScreen extends ConsumerStatefulWidget {
@@ -12,8 +14,9 @@ class InstituteWebsiteCmsScreen extends ConsumerStatefulWidget {
   ConsumerState<InstituteWebsiteCmsScreen> createState() => _InstituteWebsiteCmsScreenState();
 }
 
-class _InstituteWebsiteCmsScreenState extends ConsumerState<InstituteWebsiteCmsScreen> with SingleTickerProviderStateMixin {
-  late TabController _tabs;
+class _InstituteWebsiteCmsScreenState extends ConsumerState<InstituteWebsiteCmsScreen> with TickerProviderStateMixin {
+  TabController? _tabs;
+  String _tabSignature = '';
   final ApiService _api = ApiService();
   bool _loading = true;
   String? _statusMsg;
@@ -33,21 +36,41 @@ class _InstituteWebsiteCmsScreenState extends ConsumerState<InstituteWebsiteCmsS
   final _ctaLabelCtrl = TextEditingController(text: 'Apply Now');
   final _ctaRouteCtrl = TextEditingController(text: '/admissions/apply');
 
+  static const List<({String label, String perm})> _allCmsTabs = [
+    (label: 'Dashboard', perm: 'website_cms.screen.main.tab.cms_dashboard.view'),
+    (label: 'Pages & Builder', perm: 'website_cms.screen.main.tab.pages.view'),
+    (label: 'Theme & Brand', perm: 'website_cms.screen.main.tab.theme_branding.view'),
+    (label: 'Navigation', perm: 'website_cms.screen.main.tab.navigation_menus.view'),
+    (label: 'Content', perm: 'website_cms.screen.main.tab.content_management.view'),
+    (label: 'Media Library', perm: 'website_cms.screen.main.tab.media_library.view'),
+    (label: 'Admissions', perm: 'website_cms.screen.main.tab.forms_enquiries.view'),
+  ];
+
   @override
   void initState() {
     super.initState();
-    _tabs = TabController(length: 7, vsync: this);
     _loadAll();
   }
 
   @override
   void dispose() {
-    _tabs.dispose();
+    _tabs?.dispose();
     _primaryColorCtrl.dispose();
     _darkColorCtrl.dispose();
     _ctaLabelCtrl.dispose();
     _ctaRouteCtrl.dispose();
     super.dispose();
+  }
+
+  void _syncTabs(List<int> visibleIndices) {
+    final sig = visibleIndices.join(',');
+    if (_tabs != null && _tabSignature == sig) return;
+    _tabs?.dispose();
+    _tabSignature = sig;
+    _tabs = TabController(
+      length: visibleIndices.isEmpty ? 1 : visibleIndices.length,
+      vsync: this,
+    );
   }
 
   Future<void> _loadAll() async {
@@ -97,6 +120,15 @@ class _InstituteWebsiteCmsScreenState extends ConsumerState<InstituteWebsiteCmsS
 
   @override
   Widget build(BuildContext context) {
+    final perm = ref.watch(permissionProvider);
+    final visibleTabIndices = <int>[
+      for (int i = 0; i < _allCmsTabs.length; i++)
+        if (perm.canViewTab(_allCmsTabs[i].perm) ||
+            (i == 1 && perm.canViewTab('website_cms.screen.main.tab.page_builder.view')))
+          i,
+    ];
+    _syncTabs(visibleTabIndices);
+
     return Scaffold(
       backgroundColor: const Color(0xFFF4F7FC),
       body: Column(
@@ -125,39 +157,39 @@ class _InstituteWebsiteCmsScreenState extends ConsumerState<InstituteWebsiteCmsS
                   ],
                 ),
                 const SizedBox(height: 10),
-                TabBar(
-                  controller: _tabs,
-                  isScrollable: true,
-                  labelColor: const Color(0xFF1D63DC),
-                  indicatorColor: const Color(0xFF1D63DC),
-                  tabs: const [
-                    Tab(text: 'Dashboard'),
-                    Tab(text: 'Pages & Builder'),
-                    Tab(text: 'Theme & Brand'),
-                    Tab(text: 'Navigation'),
-                    Tab(text: 'Content'),
-                    Tab(text: 'Media Library'),
-                    Tab(text: 'Admissions'),
-                  ],
-                ),
+                if (visibleTabIndices.isNotEmpty)
+                  TabBar(
+                    controller: _tabs,
+                    isScrollable: true,
+                    labelColor: const Color(0xFF1D63DC),
+                    indicatorColor: const Color(0xFF1D63DC),
+                    tabs: [
+                      for (final idx in visibleTabIndices) Tab(text: _allCmsTabs[idx].label),
+                    ],
+                  ),
               ],
             ),
           ),
           Expanded(
             child: _loading
                 ? const Center(child: CircularProgressIndicator())
-                : TabBarView(
-                    controller: _tabs,
-                    children: [
-                      _buildDashboardTab(),
-                      _buildPagesTab(),
-                      _buildThemeTab(),
-                      _buildNavTab(),
-                      _buildContentTab(),
-                      _buildMediaTab(),
-                      _buildAdmissionsTab(),
-                    ],
-                  ),
+                : visibleTabIndices.isEmpty
+                    ? const Center(child: Text('No Website CMS sections are permitted for your role.'))
+                    : TabBarView(
+                        controller: _tabs,
+                        children: [
+                          for (final idx in visibleTabIndices)
+                            switch (idx) {
+                              0 => _buildDashboardTab(),
+                              1 => _buildPagesTab(),
+                              2 => _buildThemeTab(),
+                              3 => _buildNavTab(),
+                              4 => _buildContentTab(),
+                              5 => _buildMediaTab(),
+                              _ => _buildAdmissionsTab(),
+                            },
+                        ],
+                      ),
           ),
         ],
       ),
@@ -244,16 +276,20 @@ class _InstituteWebsiteCmsScreenState extends ConsumerState<InstituteWebsiteCmsS
   }
 
   Widget _buildPagesTab() {
+    final canUpdate = ref.watch(permissionProvider).canUpdate('website_cms.screen.main');
     return ListView(
       padding: const EdgeInsets.all(20),
       children: [
-        Align(
-          alignment: Alignment.centerRight,
-          child: ElevatedButton.icon(
-            onPressed: _createPageDialog,
-            icon: const Icon(Icons.add, size: 17),
-            label: const Text('New Custom Page'),
-            style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF1D63DC), foregroundColor: Colors.white),
+        PermissionGate(
+          permissionKey: 'website_cms.screen.main.create',
+          child: Align(
+            alignment: Alignment.centerRight,
+            child: ElevatedButton.icon(
+              onPressed: _createPageDialog,
+              icon: const Icon(Icons.add, size: 17),
+              label: const Text('New Custom Page'),
+              style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF1D63DC), foregroundColor: Colors.white),
+            ),
           ),
         ),
         const SizedBox(height: 14),
@@ -262,27 +298,29 @@ class _InstituteWebsiteCmsScreenState extends ConsumerState<InstituteWebsiteCmsS
               child: ListTile(
                 title: Text('${p['title']} (/${p['slug']})', style: const TextStyle(fontWeight: FontWeight.w700)),
                 subtitle: Text('Status: ${p['workflow_status']} • Sections: ${p['section_count'] ?? 0}'),
-                trailing: Wrap(
-                  spacing: 6,
-                  children: [
-                    PopupMenuButton<String>(
-                      tooltip: 'Change workflow status',
-                      onSelected: (st) async {
-                        await _api.put('/v1/admin/website/pages/${p['id']}/workflow', {'workflow_status': st});
-                        _snack('Page status updated to $st');
-                        await _loadAll();
-                      },
-                      itemBuilder: (_) => const [
-                        PopupMenuItem(value: 'draft', child: Text('Mark Draft')),
-                        PopupMenuItem(value: 'in_review', child: Text('Send for Review')),
-                        PopupMenuItem(value: 'approved', child: Text('Approve')),
-                        PopupMenuItem(value: 'published', child: Text('Publish Live')),
-                        PopupMenuItem(value: 'archived', child: Text('Archive')),
-                      ],
-                      child: Chip(label: Text((p['workflow_status'] ?? 'draft').toString().toUpperCase(), style: const TextStyle(fontSize: 11))),
-                    ),
-                  ],
-                ),
+                trailing: canUpdate
+                    ? Wrap(
+                        spacing: 6,
+                        children: [
+                          PopupMenuButton<String>(
+                            tooltip: 'Change workflow status',
+                            onSelected: (st) async {
+                              await _api.put('/v1/admin/website/pages/${p['id']}/workflow', {'workflow_status': st});
+                              _snack('Page status updated to $st');
+                              await _loadAll();
+                            },
+                            itemBuilder: (_) => const [
+                              PopupMenuItem(value: 'draft', child: Text('Mark Draft')),
+                              PopupMenuItem(value: 'in_review', child: Text('Send for Review')),
+                              PopupMenuItem(value: 'approved', child: Text('Approve')),
+                              PopupMenuItem(value: 'published', child: Text('Publish Live')),
+                              PopupMenuItem(value: 'archived', child: Text('Archive')),
+                            ],
+                            child: Chip(label: Text((p['workflow_status'] ?? 'draft').toString().toUpperCase(), style: const TextStyle(fontSize: 11))),
+                          ),
+                        ],
+                      )
+                    : Chip(label: Text((p['workflow_status'] ?? 'draft').toString().toUpperCase(), style: const TextStyle(fontSize: 11))),
               ),
             )),
       ],
@@ -336,19 +374,23 @@ class _InstituteWebsiteCmsScreenState extends ConsumerState<InstituteWebsiteCmsS
               const SizedBox(height: 12),
               TextField(controller: _ctaRouteCtrl, decoration: const InputDecoration(labelText: 'Navbar CTA Route', border: OutlineInputBorder())),
               const SizedBox(height: 16),
-              ElevatedButton.icon(
-                onPressed: () async {
-                  await _api.put('/v1/admin/website/theme', {
-                    'primary_color': _primaryColorCtrl.text.trim(),
-                    'primary_dark_color': _darkColorCtrl.text.trim(),
-                    'header_cta_label': _ctaLabelCtrl.text.trim(),
-                    'header_cta_route': _ctaRouteCtrl.text.trim(),
-                  });
-                  _snack('Theme saved and published.');
-                },
-                icon: const Icon(Icons.save_outlined, size: 17),
-                label: const Text('Save Theme'),
-                style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF1D63DC), foregroundColor: Colors.white),
+              PermissionGate(
+                permissionKey: 'website_cms.screen.main.update',
+                anyOf: const ['website_cms.screen.main.create'],
+                child: ElevatedButton.icon(
+                  onPressed: () async {
+                    await _api.put('/v1/admin/website/theme', {
+                      'primary_color': _primaryColorCtrl.text.trim(),
+                      'primary_dark_color': _darkColorCtrl.text.trim(),
+                      'header_cta_label': _ctaLabelCtrl.text.trim(),
+                      'header_cta_route': _ctaRouteCtrl.text.trim(),
+                    });
+                    _snack('Theme saved and published.');
+                  },
+                  icon: const Icon(Icons.save_outlined, size: 17),
+                  label: const Text('Save Theme'),
+                  style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF1D63DC), foregroundColor: Colors.white),
+                ),
               ),
             ],
           ),
@@ -358,6 +400,7 @@ class _InstituteWebsiteCmsScreenState extends ConsumerState<InstituteWebsiteCmsS
   }
 
   Widget _buildNavTab() {
+    final canDelete = ref.watch(permissionProvider).canDelete('website_cms.screen.main');
     return ListView(
       padding: const EdgeInsets.all(20),
       children: _nav
@@ -367,13 +410,15 @@ class _InstituteWebsiteCmsScreenState extends ConsumerState<InstituteWebsiteCmsS
                   leading: Icon(n['parent_id'] == null ? Icons.folder_outlined : Icons.subdirectory_arrow_right, color: const Color(0xFF1D63DC)),
                   title: Text((n['label'] ?? '').toString(), style: const TextStyle(fontWeight: FontWeight.w700)),
                   subtitle: Text('${n['target_url']} • visible: ${n['is_visible']}'),
-                  trailing: IconButton(
-                    icon: const Icon(Icons.delete_outline, color: Colors.red),
-                    onPressed: () async {
-                      await _api.delete('/v1/admin/website/navigation/${n['id']}');
-                      await _loadAll();
-                    },
-                  ),
+                  trailing: canDelete
+                      ? IconButton(
+                          icon: const Icon(Icons.delete_outline, color: Colors.red),
+                          onPressed: () async {
+                            await _api.delete('/v1/admin/website/navigation/${n['id']}');
+                            await _loadAll();
+                          },
+                        )
+                      : null,
                 ),
               ))
           .toList(),
@@ -382,6 +427,7 @@ class _InstituteWebsiteCmsScreenState extends ConsumerState<InstituteWebsiteCmsS
 
   Widget _buildContentTab() {
     const types = ['news', 'announcement', 'achievement', 'testimonial', 'leadership', 'principal_message', 'timeline', 'accreditation', 'policy', 'faq', 'download', 'important_date'];
+    final canDelete = ref.watch(permissionProvider).canDelete('website_cms.screen.main');
     return ListView(
       padding: const EdgeInsets.all(20),
       children: [
@@ -399,11 +445,14 @@ class _InstituteWebsiteCmsScreenState extends ConsumerState<InstituteWebsiteCmsS
                 await _reloadContent();
               },
             ),
-            ElevatedButton.icon(
-              onPressed: _createContentDialog,
-              icon: const Icon(Icons.add, size: 17),
-              label: Text('Add ${_contentType.replaceAll('_', ' ')}'),
-              style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF1D63DC), foregroundColor: Colors.white),
+            PermissionGate(
+              permissionKey: 'website_cms.screen.main.create',
+              child: ElevatedButton.icon(
+                onPressed: _createContentDialog,
+                icon: const Icon(Icons.add, size: 17),
+                label: Text('Add ${_contentType.replaceAll('_', ' ')}'),
+                style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF1D63DC), foregroundColor: Colors.white),
+              ),
             ),
           ],
         ),
@@ -416,13 +465,15 @@ class _InstituteWebsiteCmsScreenState extends ConsumerState<InstituteWebsiteCmsS
                 child: ListTile(
                   title: Text((it['title'] ?? '').toString(), style: const TextStyle(fontWeight: FontWeight.w700)),
                   subtitle: Text('${it['category'] ?? 'General'} • ${it['workflow_status']}'),
-                  trailing: IconButton(
-                    icon: const Icon(Icons.delete_outline, color: Colors.red),
-                    onPressed: () async {
-                      await _api.delete('/v1/admin/website/content/$_contentType/${it['id']}');
-                      await _reloadContent();
-                    },
-                  ),
+                  trailing: canDelete
+                      ? IconButton(
+                          icon: const Icon(Icons.delete_outline, color: Colors.red),
+                          onPressed: () async {
+                            await _api.delete('/v1/admin/website/content/$_contentType/${it['id']}');
+                            await _reloadContent();
+                          },
+                        )
+                      : null,
                 ),
               )),
       ],
@@ -465,23 +516,27 @@ class _InstituteWebsiteCmsScreenState extends ConsumerState<InstituteWebsiteCmsS
   }
 
   Widget _buildMediaTab() {
+    final canDelete = ref.watch(permissionProvider).canDelete('website_cms.screen.main');
     return ListView(
       padding: const EdgeInsets.all(20),
       children: [
-        Align(
-          alignment: Alignment.centerRight,
-          child: ElevatedButton.icon(
-            onPressed: () async {
-              final p = await FilePicker.platform.pickFiles(withData: true);
-              if (p == null || p.files.isEmpty || p.files.first.bytes == null) return;
-              final f = p.files.first;
-              await _api.multipartPostBytes('/v1/admin/website/media/upload', f.bytes!, f.name, 'file');
-              _snack('Media uploaded');
-              await _loadAll();
-            },
-            icon: const Icon(Icons.upload_file),
-            label: const Text('Upload Media'),
-            style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF1D63DC), foregroundColor: Colors.white),
+        PermissionGate(
+          permissionKey: 'website_cms.screen.main.create',
+          child: Align(
+            alignment: Alignment.centerRight,
+            child: ElevatedButton.icon(
+              onPressed: () async {
+                final p = await FilePicker.platform.pickFiles(withData: true);
+                if (p == null || p.files.isEmpty || p.files.first.bytes == null) return;
+                final f = p.files.first;
+                await _api.multipartPostBytes('/v1/admin/website/media/upload', f.bytes!, f.name, 'file');
+                _snack('Media uploaded');
+                await _loadAll();
+              },
+              icon: const Icon(Icons.upload_file),
+              label: const Text('Upload Media'),
+              style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF1D63DC), foregroundColor: Colors.white),
+            ),
           ),
         ),
         const SizedBox(height: 14),
@@ -497,20 +552,21 @@ class _InstituteWebsiteCmsScreenState extends ConsumerState<InstituteWebsiteCmsS
                   children: [
                     Text((m['file_name'] ?? '').toString(), maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w700)),
                     Text('Used in ${m['usage_count'] ?? 0} place(s)', style: const TextStyle(fontSize: 12, color: Colors.blueGrey)),
-                    Align(
-                      alignment: Alignment.centerRight,
-                      child: IconButton(
-                        icon: const Icon(Icons.delete_outline, color: Colors.red, size: 18),
-                        onPressed: () async {
-                          try {
-                            await _api.delete('/v1/admin/website/media/${m['id']}');
-                            await _loadAll();
-                          } catch (e) {
-                            _snack('$e');
-                          }
-                        },
+                    if (canDelete)
+                      Align(
+                        alignment: Alignment.centerRight,
+                        child: IconButton(
+                          icon: const Icon(Icons.delete_outline, color: Colors.red, size: 18),
+                          onPressed: () async {
+                            try {
+                              await _api.delete('/v1/admin/website/media/${m['id']}');
+                              await _loadAll();
+                            } catch (e) {
+                              _snack('$e');
+                            }
+                          },
+                        ),
                       ),
-                    ),
                   ],
                 ),
               )).toList(),
@@ -520,6 +576,7 @@ class _InstituteWebsiteCmsScreenState extends ConsumerState<InstituteWebsiteCmsS
   }
 
   Widget _buildAdmissionsTab() {
+    final canUpdate = ref.watch(permissionProvider).canUpdate('website_cms.screen.main');
     return ListView(
       padding: const EdgeInsets.all(20),
       children: _admissions.isEmpty
@@ -530,18 +587,20 @@ class _InstituteWebsiteCmsScreenState extends ConsumerState<InstituteWebsiteCmsS
                   title: Text('${a['applicant_full_name'] ?? 'Applicant'} • ${a['application_number']}', style: const TextStyle(fontWeight: FontWeight.w700)),
                   subtitle: Text('Grade: ${a['applying_grade'] ?? '—'} • Status: ${a['status']} • Enroll Ref: ${a['enrollment_reference'] ?? '—'}'),
                   trailing: a['status'] != 'enrolled'
-                      ? ElevatedButton(
-                          onPressed: () async {
-                            try {
-                              await _api.post('/v1/admin/website/admissions/${a['id']}/enroll', {});
-                              _snack('Applicant enrolled cleanly.');
-                              await _loadAll();
-                            } catch (e) {
-                              _snack('$e');
-                            }
-                          },
-                          child: const Text('Enroll'),
-                        )
+                      ? (canUpdate
+                          ? ElevatedButton(
+                              onPressed: () async {
+                                try {
+                                  await _api.post('/v1/admin/website/admissions/${a['id']}/enroll', {});
+                                  _snack('Applicant enrolled cleanly.');
+                                  await _loadAll();
+                                } catch (e) {
+                                  _snack('$e');
+                                }
+                              },
+                              child: const Text('Enroll'),
+                            )
+                          : const SizedBox.shrink())
                       : const Chip(label: Text('ENROLLED')),
                 ),
               )).toList(),
