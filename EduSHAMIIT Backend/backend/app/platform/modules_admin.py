@@ -20,6 +20,7 @@ from app.core.platform_security import (
     require_root_platform_owner,
 )
 from app.services.db_pool import call_sp
+from app.services.rbac_service import invalidate_rbac_cache
 
 router = APIRouter(prefix="/modules", tags=["Platform Modules Management"])
 
@@ -53,6 +54,7 @@ async def update_institute_module_toggles(
     ) or {}
     if not res.get("success"):
         raise HTTPException(status_code=404, detail=res.get("error") or "Institute not found")
+    await invalidate_rbac_cache()
     await record_platform_audit(
         actor,
         "INSTITUTE_MODULES_UPDATED",
@@ -89,6 +91,7 @@ async def create_catalog_module(
     ) or {}
     if not res.get("success"):
         raise HTTPException(status_code=400, detail=res.get("error") or "Failed to create module")
+    await invalidate_rbac_cache()
     await record_platform_audit(
         actor,
         "PLATFORM_MODULE_CREATED",
@@ -114,6 +117,7 @@ async def update_catalog_module(
     if not res.get("success"):
         code = int(res.get("status_code") or (404 if "not found" in str(res.get("error", "")).lower() else 400))
         raise HTTPException(status_code=code, detail=res.get("error") or "Failed to update module")
+    await invalidate_rbac_cache()
     await record_platform_audit(
         actor,
         "PLATFORM_MODULE_UPDATED",
@@ -138,6 +142,7 @@ async def delete_catalog_module(
     if not res.get("success"):
         code = int(res.get("status_code") or 400)
         raise HTTPException(status_code=code, detail=res.get("error") or "Failed to delete module")
+    await invalidate_rbac_cache()
     await record_platform_audit(
         actor,
         "PLATFORM_MODULE_DELETED",

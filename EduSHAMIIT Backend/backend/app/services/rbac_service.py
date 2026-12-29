@@ -111,6 +111,7 @@ async def _get_generation() -> int:
             val = await rc.get(_GEN_KEY)
             if val is not None:
                 return int(val)
+            await rc.set(_GEN_KEY, str(_LOCAL_GEN), nx=True)
     except Exception:
         pass
     return _LOCAL_GEN
@@ -124,7 +125,9 @@ async def invalidate_rbac_cache() -> None:
     try:
         rc = get_redis()
         if rc:
-            await rc.incr(_GEN_KEY)
+            await rc.set(_GEN_KEY, "1", nx=True)
+            new_gen = await rc.incr(_GEN_KEY)
+            _LOCAL_GEN = max(_LOCAL_GEN, int(new_gen))
     except Exception:
         pass
 

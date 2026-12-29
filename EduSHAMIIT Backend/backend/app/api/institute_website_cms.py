@@ -36,7 +36,7 @@ from app.services.seo_ssr_service import invalidate_seo_ssr_cache, ping_indexnow
 
 router = APIRouter(prefix="/admin/website", tags=["Institute Website CMS Admin"])
 
-CMS_ADMIN_ROLES = {"admin", "super_admin", "director", "principal", "student_admin", "platform_admin", "platform_owner", "approver", "editor", "content_manager", "admissions_officer"}
+CMS_ADMIN_ROLES = {"admin", "institute_admin", "institution_admin", "school_admin", "academic_admin", "super_admin", "director", "principal", "student_admin", "owner", "platform_admin", "platform_owner", "approver", "editor", "content_manager", "admissions_officer"}
 
 
 def _require_cms_role(user: dict) -> None:
