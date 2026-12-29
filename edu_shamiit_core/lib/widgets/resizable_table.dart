@@ -4,6 +4,7 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import '../theme/app_scroll_behavior.dart';
 
 /// Drop-in replacement for Flutter's [Table] that adds drag-to-resize column
 /// dividers with persistence, double-click reset, and a live vertical resize
@@ -1068,7 +1069,15 @@ class _ResizableFlexTableState extends State<ResizableFlexTable> {
               ),
             Scrollbar(
               controller: _horizCtrl,
-              thumbVisibility: contentW > viewportW,
+              thumbVisibility:
+                  EduShamiitScrollBehavior.showHorizontalScrollbar(context) &&
+                      contentW > viewportW,
+              interactive:
+                  EduShamiitScrollBehavior.showHorizontalScrollbar(context),
+              thickness:
+                  EduShamiitScrollBehavior.showHorizontalScrollbar(context)
+                      ? null
+                      : 0.0,
               child: SingleChildScrollView(
                 controller: _horizCtrl,
                 scrollDirection: Axis.horizontal,

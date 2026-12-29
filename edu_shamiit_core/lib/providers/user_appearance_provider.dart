@@ -12,7 +12,7 @@ class UserAppearanceState {
     this.themeMode,
     this.primaryColorHex,
     this.desktopZoomScale = 1.0,
-    this.hideHorizontalScrollbar = false,
+    this.hideHorizontalScrollbar = true,
   });
 
   UserAppearanceState copyWith({
@@ -44,7 +44,7 @@ double normalizeZoomScale(dynamic raw, {double fallback = 1.0}) {
   return (clamped * 100).roundToDouble() / 100.0;
 }
 
-bool parseBoolPreference(dynamic raw, {bool fallback = false}) {
+bool parseBoolPreference(dynamic raw, {bool fallback = true}) {
   if (raw == null) return fallback;
   if (raw is bool) return raw;
   final s = raw.toString().trim().toLowerCase();
@@ -115,7 +115,7 @@ class UserAppearanceNotifier extends StateNotifier<UserAppearanceState> {
           themeMode: 'Light',
           primaryColorHex: '#10B981',
           desktopZoomScale: 1.0,
-          hideHorizontalScrollbar: false,
+          hideHorizontalScrollbar: true,
         )) {
     initialize();
   }
@@ -139,8 +139,8 @@ class UserAppearanceNotifier extends StateNotifier<UserAppearanceState> {
           ? normalizeZoomScale(prefs.getDouble(zoomKey))
           : 1.0;
       final savedHideHbar = prefs.containsKey(hideKey)
-          ? (prefs.getBool(hideKey) ?? false)
-          : false;
+          ? (prefs.getBool(hideKey) ?? true)
+          : true;
       state = UserAppearanceState(
         themeMode: savedTheme != null ? normalizeVisualMode(savedTheme) : 'Light',
         primaryColorHex: savedColor ?? '#10B981',
@@ -208,7 +208,7 @@ class UserAppearanceNotifier extends StateNotifier<UserAppearanceState> {
       themeMode: 'Light',
       primaryColorHex: '#10B981',
       desktopZoomScale: 1.0,
-      hideHorizontalScrollbar: false,
+      hideHorizontalScrollbar: true,
     );
     try {
       final prefs = await SharedPreferences.getInstance();
@@ -261,7 +261,7 @@ class UserAppearanceNotifier extends StateNotifier<UserAppearanceState> {
     final baseTheme = switchingUser ? 'Light' : (state.themeMode ?? 'Light');
     final baseColor = switchingUser ? '#10B981' : (state.primaryColorHex ?? '#10B981');
     final baseZoom = switchingUser ? 1.0 : state.desktopZoomScale;
-    final baseHideHbar = switchingUser ? false : state.hideHorizontalScrollbar;
+    final baseHideHbar = switchingUser ? true : state.hideHorizontalScrollbar;
 
     final nextTheme = hasTheme ? normalizeVisualMode(rawTheme) : baseTheme;
     final nextColor = parsedColor ?? baseColor;

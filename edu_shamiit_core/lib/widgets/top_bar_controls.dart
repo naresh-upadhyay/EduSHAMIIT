@@ -88,14 +88,14 @@ class TopBarDisplayMenuButton extends ConsumerWidget {
           height: 34,
           padding: EdgeInsets.symmetric(horizontal: compact ? 8 : 10),
           decoration: BoxDecoration(
-            color: zoomPct != 100 || appearance.hideHorizontalScrollbar
+            color: zoomPct != 100 || !appearance.hideHorizontalScrollbar
                 ? primary.withValues(alpha: isDark ? 0.22 : 0.11)
                 : (isDark
                     ? Colors.white.withValues(alpha: 0.05)
                     : const Color(0xFFF1F5F9)),
             borderRadius: BorderRadius.circular(10),
             border: Border.all(
-              color: zoomPct != 100 || appearance.hideHorizontalScrollbar
+              color: zoomPct != 100 || !appearance.hideHorizontalScrollbar
                   ? primary.withValues(alpha: 0.45)
                   : (isDark
                       ? const Color(0xFF334155)
@@ -406,7 +406,7 @@ class _DisplayPopoverDialog extends ConsumerWidget {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            'Hide Horizontal Scrollbars',
+                            'Show Horizontal Scrollbars',
                             style: GoogleFonts.dmSans(
                               fontSize: 12.5,
                               fontWeight: FontWeight.w700,
@@ -417,7 +417,7 @@ class _DisplayPopoverDialog extends ConsumerWidget {
                           ),
                           const SizedBox(height: 2),
                           Text(
-                            'Keeps mouse drag & Shift+Wheel scrolling active.',
+                            'Hidden by default. Drag & Shift+Wheel scrolling always work.',
                             style: GoogleFonts.dmSans(
                               fontSize: 11,
                               color: isDark
@@ -429,7 +429,7 @@ class _DisplayPopoverDialog extends ConsumerWidget {
                       ),
                     ),
                     Switch.adaptive(
-                      value: appearance.hideHorizontalScrollbar,
+                      value: !appearance.hideHorizontalScrollbar,
                       activeThumbColor: Colors.white,
                       activeTrackColor: primary,
                       inactiveThumbColor: isDark
@@ -460,11 +460,12 @@ class _DisplayPopoverDialog extends ConsumerWidget {
                               : const Color(0xFF94A3B8),
                         );
                       }),
-                      onChanged: (val) {
+                      onChanged: (show) {
+                        final hide = !show;
                         ref
                             .read(userAppearanceProvider.notifier)
-                            .setHideHorizontalScrollbar(val);
-                        onSavePreferences(hideHorizontalScrollbar: val);
+                            .setHideHorizontalScrollbar(hide);
+                        onSavePreferences(hideHorizontalScrollbar: hide);
                       },
                     ),
                   ],

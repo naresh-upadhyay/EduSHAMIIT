@@ -10,11 +10,11 @@ void main() {
     SharedPreferences.setMockInitialValues({});
   });
 
-  test('UserAppearanceNotifier supports zoom 50%-150% (default 100%) and hideHorizontalScrollbar with logout reset', () async {
+  test('UserAppearanceNotifier supports zoom 50%-150% (default 100%) and hideHorizontalScrollbar (default true) with logout reset', () async {
     final notifier = UserAppearanceNotifier();
     await notifier.initialize();
     expect(notifier.state.desktopZoomScale, 1.0);
-    expect(notifier.state.hideHorizontalScrollbar, false);
+    expect(notifier.state.hideHorizontalScrollbar, true);
 
     await notifier.setDesktopZoomScale(0.75);
     expect(notifier.state.desktopZoomScale, 0.75);
@@ -22,21 +22,21 @@ void main() {
     await notifier.setDesktopZoomScale(1.25);
     expect(notifier.state.desktopZoomScale, 1.25);
 
-    await notifier.setHideHorizontalScrollbar(true);
-    expect(notifier.state.hideHorizontalScrollbar, true);
+    await notifier.setHideHorizontalScrollbar(false);
+    expect(notifier.state.hideHorizontalScrollbar, false);
 
     await notifier.syncFromProfile({
       'preferred_theme': 'Dark',
       'preferred_zoom_scale': 0.85,
-      'preferred_hide_horizontal_scrollbar': true,
+      'preferred_hide_horizontal_scrollbar': false,
     });
     expect(notifier.state.themeMode, 'Dark');
     expect(notifier.state.desktopZoomScale, 0.85);
-    expect(notifier.state.hideHorizontalScrollbar, true);
+    expect(notifier.state.hideHorizontalScrollbar, false);
 
     await notifier.resetSessionPreferences();
     expect(notifier.state.desktopZoomScale, 1.0);
-    expect(notifier.state.hideHorizontalScrollbar, false);
+    expect(notifier.state.hideHorizontalScrollbar, true);
   });
 
   testWidgets('TopBarDisplayMenuButton opens popover and updates zoom + scrollbar state', (tester) async {
@@ -89,8 +89,8 @@ void main() {
 
     await tester.tap(find.byType(Switch));
     await tester.pumpAndSettle();
-    expect(savedHideHbar, true);
-    expect(container.read(userAppearanceProvider).hideHorizontalScrollbar, true);
+    expect(savedHideHbar, false);
+    expect(container.read(userAppearanceProvider).hideHorizontalScrollbar, false);
 
     await tester.tap(find.text('Dark'));
     await tester.pumpAndSettle();

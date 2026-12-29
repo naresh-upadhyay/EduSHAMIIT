@@ -17,7 +17,7 @@ class HorizontalScrollbarPreferenceScope extends InheritedWidget {
   static bool isHidden(BuildContext context) {
     final scope = context
         .dependOnInheritedWidgetOfExactType<HorizontalScrollbarPreferenceScope>();
-    return scope?.hideHorizontalScrollbar ?? false;
+    return scope?.hideHorizontalScrollbar ?? true;
   }
 
   @override
@@ -31,10 +31,12 @@ class HorizontalScrollbarPreferenceScope extends InheritedWidget {
 /// 2. Users can hide horizontal scrollbars globally via [HorizontalScrollbarPreferenceScope]
 ///    while keeping horizontal drag, wheel, and trackpad scrolling functional.
 class EduShamiitScrollBehavior extends MaterialScrollBehavior {
-  final bool hideHorizontalScrollbar;
+  /// Optional explicit override. When `null` (default), visibility follows
+  /// [HorizontalScrollbarPreferenceScope], which defaults to hidden (`true`).
+  final bool? hideHorizontalScrollbar;
 
   const EduShamiitScrollBehavior({
-    this.hideHorizontalScrollbar = false,
+    this.hideHorizontalScrollbar,
   });
 
   /// Returns true only on non-touch desktop platforms (Windows/macOS/Linux native
@@ -54,13 +56,12 @@ class EduShamiitScrollBehavior extends MaterialScrollBehavior {
   /// while keeping horizontal drag, wheel, and trackpad scrolling enabled.
   static bool showHorizontalScrollbar(BuildContext context) {
     if (!isDesktopScreen(context)) return false;
-    if (HorizontalScrollbarPreferenceScope.isHidden(context)) return false;
     final behavior = ScrollConfiguration.of(context);
     if (behavior is EduShamiitScrollBehavior &&
-        behavior.hideHorizontalScrollbar) {
-      return false;
+        behavior.hideHorizontalScrollbar != null) {
+      return !behavior.hideHorizontalScrollbar!;
     }
-    return true;
+    return !HorizontalScrollbarPreferenceScope.isHidden(context);
   }
 
   @override
@@ -83,7 +84,7 @@ class EduShamiitScrollBehavior extends MaterialScrollBehavior {
         // Keep the Scrollbar wrapper stable in the Element tree on desktop so
         // toggling visibility updates thickness/visibility in-place instead of
         // reparenting scrollable TabBar children.
-        final hidden = hideHorizontalScrollbar ||
+        final hidden = hideHorizontalScrollbar ??
             HorizontalScrollbarPreferenceScope.isHidden(context);
         return Scrollbar(
           controller: details.controller,

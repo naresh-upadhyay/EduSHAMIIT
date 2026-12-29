@@ -69,16 +69,16 @@ void main() {
     await notifier.resetSessionPreferences();
     expect(notifier.state.desktopZoomScale, 1.0);
     expect(notifier.state.themeMode, 'Light');
-    expect(notifier.state.hideHorizontalScrollbar, isFalse);
+    expect(notifier.state.hideHorizontalScrollbar, isTrue);
 
-    // User B without zoom preference must get default 1.0, never User A's 0.80
+    // User B without scrollbar preference must get default true (hidden), never User A's value
     await notifier.syncFromProfile({
       'id': 'user-b',
       'preferred_theme': 'Light',
     });
     expect(notifier.state.desktopZoomScale, 1.0);
     expect(notifier.state.themeMode, 'Light');
-    expect(notifier.state.hideHorizontalScrollbar, isFalse);
+    expect(notifier.state.hideHorizontalScrollbar, isTrue);
 
     // Switching straight to User A with saved zoom restores 0.80 strictly
     await notifier.syncFromProfile({
