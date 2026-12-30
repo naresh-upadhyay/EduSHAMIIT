@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'package:edu_shamiit_core/utils/date_formatter.dart';
 import 'package:edu_shamiit_core/widgets/dropdowns/dropdowns.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -273,6 +274,13 @@ class _WebsiteCmsFormsScreenState extends ConsumerState<WebsiteCmsFormsScreen> {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   Text('${enq['full_name']} • ${enq['email']} • ${enq['phone'] ?? ''}', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13, color: ct.heading)),
+                  if ((enq['created_at'] ?? '').toString().trim().isNotEmpty) ...[
+                    const SizedBox(height: 4),
+                    Text(
+                      'Received: ${DateFormatter.formatDateTime(enq['created_at'])} (${DateFormatter.utcOffsetLabel})',
+                      style: TextStyle(fontSize: 11.5, color: ct.textMuted),
+                    ),
+                  ],
                   const SizedBox(height: 8),
                   Container(
                     padding: const EdgeInsets.all(12),
@@ -471,7 +479,10 @@ class _WebsiteCmsFormsScreenState extends ConsumerState<WebsiteCmsFormsScreen> {
                               child: Text((e['full_name'] ?? 'E').toString().substring(0, 1).toUpperCase(), style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: ct.primary)),
                             ),
                             title: Text('${e['full_name']} • ${e['subject'] ?? 'Enquiry'}', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: ct.heading)),
-                            subtitle: Text('${e['reference_number']} • ${e['email'] ?? ''}', style: TextStyle(fontSize: 11, color: ct.textMuted)),
+                            subtitle: Text(
+                              '${e['reference_number']} • ${e['email'] ?? ''}${(e['created_at'] ?? '').toString().trim().isNotEmpty ? ' • ${DateFormatter.formatDateTime(e['created_at'])}' : ''}',
+                              style: TextStyle(fontSize: 11, color: ct.textMuted),
+                            ),
                             trailing: CMSStatusBadge(status: (e['status'] ?? 'new').toString()),
                             onTap: () => _openEnquiryDetail(e),
                           )).toList(),
@@ -622,7 +633,7 @@ class _WebsiteCmsFormsScreenState extends ConsumerState<WebsiteCmsFormsScreen> {
           const CMSEmptyState(icon: Icons.inbox_outlined, title: 'No matching enquiries', message: 'Public website form submissions will populate this inbox automatically.')
         else
           CMSDataTable(
-            columns: const ['Ref #', 'Name', 'Subject', 'Department', 'Status', 'Action'],
+            columns: const ['Ref #', 'Name', 'Subject', 'Department', 'Received At', 'Status', 'Action'],
             totalCount: _enquiries.length,
             page: _enqPage,
             pageSize: _enqPageSize,
@@ -639,6 +650,10 @@ class _WebsiteCmsFormsScreenState extends ConsumerState<WebsiteCmsFormsScreen> {
                   ),
                   ConstrainedBox(constraints: const BoxConstraints(maxWidth: 220), child: Text((e['subject'] ?? '').toString(), maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12.5, color: ct.textDark))),
                   Text((e['assigned_team'] ?? 'Unassigned').toString(), style: TextStyle(fontSize: 12, color: ct.textDark)),
+                  Text(
+                    DateFormatter.formatDateTime(e['created_at'], fallback: '--'),
+                    style: TextStyle(fontSize: 11.5, color: ct.textMuted),
+                  ),
                   CMSStatusBadge(status: (e['status'] ?? 'new').toString()),
                   ElevatedButton(
                     onPressed: () => _openEnquiryDetail(e),
