@@ -61,7 +61,7 @@ jobs:
       - name: Build immutable edushamiit-api image & run offline unit pytest inside container
         run: |
           docker build -t nehanareshupadhyay/erpshamiit:latest "./EduSHAMIIT Backend/backend"
-          docker run --rm -e TESTING=1 -e PYTHONPATH=/app nehanareshupadhyay/erpshamiit:latest sh -c "python -c 'import app.main; print(\"APP_IMPORT_OK\")' && pip install -q pytest httpx && python -m pytest tests/test_security_hardening_unit.py tests/test_module_rbac_enforcement_unit.py -v"
+          docker run --rm -e TESTING=1 -e PYTHONPATH=/app nehanareshupadhyay/erpshamiit:latest sh -c "python -c 'import app.main; print(\"APP_IMPORT_OK\")' && pip install -q pytest httpx && python -m pytest tests/test_security_hardening_unit.py tests/test_module_rbac_enforcement_unit.py tests/test_collab_editor_unit.py -v"
           docker save nehanareshupadhyay/erpshamiit:latest | gzip > edushamiit-api-image.tar.gz
           ls -lh edushamiit-api-image.tar.gz
 

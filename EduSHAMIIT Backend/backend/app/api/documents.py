@@ -42,7 +42,7 @@ from pydantic import BaseModel, Field
 from app.config import settings
 from app.middleware.auth import get_current_user, get_current_user_optional, require_institute_id, get_public_supabase_url, require_module_rbac
 from app.services.supabase_client import get_supabase
-from app.api.collab_editor import collab_hub, render_collaborative_editor_html, render_access_denied_html, save_sheets_to_disk, resolve_local_file_path
+from app.api.collab_editor import collab_hub, render_collaborative_editor_html, render_access_denied_html, save_sheets_to_disk, resolve_local_file_path, ensure_local_document_file
 
 logger = logging.getLogger(__name__)
 
@@ -901,6 +901,12 @@ async def resolve_document_user_and_access(
 
             if not payload:
                 try:
+                    from app.services.central_identity_service import decode_central_token
+                    payload = decode_central_token(extracted_token)
+                except Exception:
+                    payload = None
+            if not payload:
+                try:
                     from jose import jwt
                 except ImportError:
                     import jwt
@@ -917,19 +923,33 @@ async def resolve_document_user_and_access(
                 if p_rows:
                     user = dict(p_rows[0])
                     user["id"] = str(user["id"])
+                    if payload.get("is_company_owner"):
+                        user["is_company_owner"] = True
+                    if payload.get("is_platform_owner"):
+                        user["is_platform_owner"] = True
+                    if payload.get("is_partner_owner"):
+                        user["is_partner_owner"] = True
                 else:
                     user = {
                         "id": user_id,
-                        "full_name": payload.get("user_metadata", {}).get("full_name") or payload.get("name") or "Collaborator",
+                        "full_name": payload.get("user_metadata", {}).get("full_name") or payload.get("full_name") or payload.get("name") or "Collaborator",
                         "role": payload.get("role") or "User",
-                        "institute_id": payload.get("institute_id") or "",
-                        "email": payload.get("email") or ""
+                        "institute_id": payload.get("institute_id") or payload.get("org_id") or "",
+                        "email": payload.get("email") or "",
+                        "is_company_owner": bool(payload.get("is_company_owner")),
+                        "is_platform_owner": bool(payload.get("is_platform_owner")),
+                        "is_partner_owner": bool(payload.get("is_partner_owner")),
                     }
         except Exception as e:
             logger.debug(f"Collab token decode: {e}")
 
+    try:
+        doc_id = str(uuid.UUID(str(doc_id)))
+    except (ValueError, TypeError):
+        return (user, None, False, "not_found", "The requested document was not found or has been moved to trash.")
+
     # Fetch document
-    d_res = await exec_sql("SELECT * FROM user_documents WHERE id = %s AND (is_deleted IS NULL OR is_deleted = false);", (doc_id,))
+    d_res = await exec_sql("SELECT * FROM user_documents WHERE id = %s::uuid AND (is_deleted IS NULL OR is_deleted = false);", (doc_id,))
     if not d_res:
         return (user, None, False, "not_found", "The requested document was not found or has been moved to trash.")
     doc = dict(d_res[0])
@@ -1018,11 +1038,21 @@ async def open_collaborative_editor(
         action_details={"title": doc["title"], "access_level": access_level, "can_edit": can_edit},
     )
 
+    effective_token = token or ""
+    if not effective_token:
+        effective_token = request.query_params.get("token") or request.query_params.get("access_token") or ""
+        if not effective_token:
+            ah = request.headers.get("Authorization") or ""
+            if ah.startswith("Bearer "):
+                effective_token = ah[7:].strip()
+        if not effective_token:
+            effective_token = request.cookies.get("access_token") or request.cookies.get("auth_token") or ""
+
     html = render_collaborative_editor_html(
         doc=doc,
         initial_data=room.data,
         current_user=user,
-        token=token or "",
+        token=effective_token,
         can_edit=can_edit,
         access_level=access_level
     )
@@ -2357,6 +2387,8 @@ async def update_document_metadata(
         new_tags, new_expiry, new_approval, user_id, doc_id, institute_id
     ))
 
+    await collab_hub.invalidate_room(doc_id)
+
     await log_document_activity(
         institute_id=institute_id,
         document_id=doc_id,
@@ -2522,93 +2554,120 @@ async def toggle_favorite(
 @router.get("/{doc_id}/download")
 async def download_document(
     doc_id: str,
-    user=Depends(get_current_user),
-    institute_id=Depends(require_institute_id),
+    request: Request,
+    token: Optional[str] = Query(None),
 ):
     """
     Authenticated streaming download (enforces document/folder access + allow_download).
+    Supports bearer header, ?token= query param, and cross-institution callers cleanly.
     """
-    user_id = user["id"]
-    doc, _ = await _require_document_access(institute_id, doc_id, user_id, min_rank=1, require_download=True)
+    user, doc, _, access_level, denial_reason = await resolve_document_user_and_access(
+        doc_id=doc_id, request=request, token=token
+    )
+    if access_level in ("unauthorized", "forbidden_institute", "forbidden_no_access"):
+        raise HTTPException(status_code=401 if access_level == "unauthorized" else 403, detail=denial_reason)
+    if not doc or not user:
+        raise HTTPException(status_code=404, detail="Document not found")
+
+    target_institute = str(doc.get("institute_id") or user.get("effective_institute_id") or user.get("institute_id") or "")
+    user_id = str(user.get("id") or "")
+    if not str(user_id).startswith("guest_"):
+        doc, _ = await _require_document_access(target_institute, doc_id, user_id, min_rank=1, require_download=True)
+    else:
+        share_res = await exec_sql(
+            "SELECT allow_download FROM document_shares WHERE document_id = %s::uuid AND access_token = %s AND (expiry_date IS NULL OR expiry_date > NOW());",
+            (doc_id, token or request.query_params.get("token") or ""),
+        )
+        if share_res and share_res[0].get("allow_download") is False:
+            raise HTTPException(status_code=403, detail="Download permission has been restricted by the owner.")
 
     # Increment download count
     await exec_sql("UPDATE user_documents SET download_count = download_count + 1 WHERE id = %s::uuid;", (doc_id,), fetch=False)
 
-    await log_document_activity(
-        institute_id=institute_id,
-        document_id=doc_id,
-        user_id=user_id,
-        action="download",
-        action_details={"title": doc["title"]},
-    )
+    if not str(user_id).startswith("guest_"):
+        await log_document_activity(
+            institute_id=target_institute,
+            document_id=doc_id,
+            user_id=user_id,
+            action="download",
+            action_details={"title": doc["title"]},
+        )
 
-    storage_path = doc.get("storage_path")
-    if storage_path:
-        local_path = os.path.join(os.getcwd(), storage_path)
-        if os.path.exists(local_path):
-            filename = doc.get("file_name") or f"{doc['title']}.pdf"
-            return FileResponse(
-                local_path,
-                media_type=doc.get("mime_type") or "application/octet-stream",
-                filename=filename,
-            )
+    local_path = await ensure_local_document_file(doc)
+    if local_path and os.path.exists(local_path):
+        filename = doc.get("file_name") or f"{doc['title']}.pdf"
+        return FileResponse(
+            local_path,
+            media_type=doc.get("mime_type") or "application/octet-stream",
+            filename=filename,
+        )
 
-    # Check if public file_url is valid external redirect
-    if doc.get("file_url") and doc["file_url"].startswith("http"):
+    # Check if public file_url is valid external redirect (never redirect back to /download)
+    if doc.get("file_url") and doc["file_url"].startswith("http") and not doc["file_url"].rstrip("/").endswith("/download"):
         return RedirectResponse(url=get_public_supabase_url(doc["file_url"]))
 
-    # Text content fallback
-    content = doc.get("content") or ""
-    filename = f"{doc.get('title', 'document')}.txt".replace('"', "'")
-    return StreamingResponse(
-        iter([content.encode("utf-8")]),
-        media_type="text/plain; charset=utf-8",
-        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
-    )
+    if doc.get("content") is not None:
+        content = doc.get("content") or ""
+        filename = f"{doc.get('title', 'document')}.txt".replace('"', "'")
+        return StreamingResponse(
+            iter([content.encode("utf-8")]),
+            media_type="text/plain; charset=utf-8",
+            headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+        )
+    raise HTTPException(status_code=404, detail="Document file is currently unavailable on storage.")
 
 
 @router.get("/{doc_id}/preview")
 async def preview_document(
     doc_id: str,
-    user=Depends(get_current_user),
-    institute_id=Depends(require_institute_id),
+    request: Request,
+    token: Optional[str] = Query(None),
 ):
     """
     Authenticated preview endpoint (enforces document/folder access).
     Serves the document inline with appropriate Content-Disposition: inline headers.
     """
-    user_id = user["id"]
-    doc, _ = await _require_document_access(institute_id, doc_id, user_id, min_rank=1)
+    user, doc, _, access_level, denial_reason = await resolve_document_user_and_access(
+        doc_id=doc_id, request=request, token=token
+    )
+    if access_level in ("unauthorized", "forbidden_institute", "forbidden_no_access"):
+        raise HTTPException(status_code=401 if access_level == "unauthorized" else 403, detail=denial_reason)
+    if not doc or not user:
+        raise HTTPException(status_code=404, detail="Document not found")
+
+    target_institute = str(doc.get("institute_id") or user.get("effective_institute_id") or user.get("institute_id") or "")
+    user_id = str(user.get("id") or "")
 
     await exec_sql("UPDATE user_documents SET preview_count = preview_count + 1 WHERE id = %s::uuid;", (doc_id,), fetch=False)
 
-    await log_document_activity(
-        institute_id=institute_id,
-        document_id=doc_id,
-        user_id=user_id,
-        action="preview",
-        action_details={"title": doc["title"]},
-    )
+    if not str(user_id).startswith("guest_"):
+        await log_document_activity(
+            institute_id=target_institute,
+            document_id=doc_id,
+            user_id=user_id,
+            action="preview",
+            action_details={"title": doc["title"]},
+        )
 
-    storage_path = doc.get("storage_path")
-    if storage_path:
-        local_path = os.path.join(os.getcwd(), storage_path)
-        if os.path.exists(local_path):
-            return FileResponse(
-                local_path,
-                media_type=doc.get("mime_type") or "application/octet-stream",
-                headers={"Content-Disposition": "inline"},
-            )
+    local_path = await ensure_local_document_file(doc)
+    if local_path and os.path.exists(local_path):
+        return FileResponse(
+            local_path,
+            media_type=doc.get("mime_type") or "application/octet-stream",
+            headers={"Content-Disposition": "inline"},
+        )
 
-    if doc.get("file_url") and doc["file_url"].startswith("http"):
+    if doc.get("file_url") and doc["file_url"].startswith("http") and not doc["file_url"].rstrip("/").endswith("/download"):
         return RedirectResponse(url=get_public_supabase_url(doc["file_url"]))
 
-    content = doc.get("content") or ""
-    return StreamingResponse(
-        iter([content.encode("utf-8")]),
-        media_type="text/plain; charset=utf-8",
-        headers={"Content-Disposition": "inline"},
-    )
+    if doc.get("content") is not None:
+        content = doc.get("content") or ""
+        return StreamingResponse(
+            iter([content.encode("utf-8")]),
+            media_type="text/plain; charset=utf-8",
+            headers={"Content-Disposition": "inline"},
+        )
+    raise HTTPException(status_code=404, detail="Document preview file is currently unavailable on storage.")
 
 
 # ============================================================================
@@ -2776,6 +2835,7 @@ async def create_new_version(
             file_type = %s, mime_type = %s, storage_path = %s, updated_by = %s::uuid, updated_at = NOW()
         WHERE id = %s::uuid AND institute_id = %s;
     """, (new_version_num, version_id, file_size, safe_name, file_type, mime, storage_path, user_id, doc_id, institute_id), fetch=False)
+    await collab_hub.invalidate_room(doc_id)
 
     await log_document_activity(
         institute_id=institute_id,
@@ -2837,6 +2897,7 @@ async def restore_version(
         version_id, target_ver["file_url"], target_ver["file_name"], target_ver["file_size"],
         target_ver["mime_type"], target_ver["storage_path"], user_id, doc_id, institute_id
     ), fetch=False)
+    await collab_hub.invalidate_room(doc_id)
 
     await log_document_activity(
         institute_id=institute_id,

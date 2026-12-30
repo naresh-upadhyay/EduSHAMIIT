@@ -13,14 +13,21 @@ import io
 import re
 import csv
 import json
+import html as _html
+import base64
 import time
 import uuid
 import hashlib
 import asyncio
 import logging
+import zipfile
+import mimetypes
 import urllib.parse
+import xml.etree.ElementTree as ET
 from datetime import datetime, date, timezone
 from typing import Optional, List, Dict, Any, Tuple
+
+import httpx
 
 try:
     import openpyxl
@@ -61,16 +68,133 @@ def resolve_local_file_path(storage_path: Optional[str]) -> Optional[str]:
     """Find the local physical file path across docker volumes and host paths."""
     if not storage_path:
         return None
+    clean_rel = str(storage_path).strip().lstrip("/\\")
     candidates = [
         storage_path,
-        os.path.join(os.getcwd(), storage_path),
-        os.path.join(os.getcwd(), "volumes", storage_path),
-        os.path.join("/app", storage_path),
-        os.path.join("E:/EduSHAMIIT/volumes", storage_path),
+        clean_rel,
+        os.path.join(os.getcwd(), clean_rel),
+        os.path.join(os.getcwd(), "volumes", clean_rel),
+        os.path.join("/app", clean_rel),
+        os.path.join("/app", "volumes", clean_rel),
     ]
     for p in candidates:
-        if os.path.exists(p) and os.path.isfile(p):
+        if p and os.path.exists(p) and os.path.isfile(p) and os.path.getsize(p) > 0:
             return p
+    return None
+
+
+def _extract_supabase_object_candidates(doc_metadata: dict) -> List[str]:
+    """Derive safe Supabase Storage object paths (`bucket/key`) from document metadata."""
+    paths: List[str] = []
+    file_url = str(doc_metadata.get("file_url") or "").strip()
+    if file_url:
+        try:
+            parsed = urllib.parse.urlparse(file_url)
+            url_path = parsed.path or file_url
+            for marker in (
+                "/storage/v1/object/public/",
+                "/storage/v1/object/authenticated/",
+                "/storage/v1/object/sign/",
+                "/storage/v1/object/",
+            ):
+                if marker in url_path:
+                    obj_path = url_path.split(marker, 1)[1].lstrip("/")
+                    if obj_path and obj_path not in paths:
+                        paths.append(obj_path)
+                    break
+        except Exception:
+            pass
+
+    doc_id = str(doc_metadata.get("id") or "").strip()
+    inst_id = str(doc_metadata.get("institute_id") or "").strip()
+    file_name = str(doc_metadata.get("file_name") or "").strip()
+    storage_path = str(doc_metadata.get("storage_path") or "").strip()
+    ext = ""
+    if "." in storage_path:
+        ext = storage_path.rsplit(".", 1)[-1].lower()
+    elif "." in file_name:
+        ext = file_name.rsplit(".", 1)[-1].lower()
+
+    if doc_id and inst_id and ext:
+        for actor_key in ("owner_id", "created_by", "uploaded_by_id"):
+            uid = str(doc_metadata.get(actor_key) or "").strip()
+            if uid:
+                candidate = f"documents/{inst_id}/{uid}/{doc_id}.{ext}"
+                if candidate not in paths:
+                    paths.append(candidate)
+        flat_candidate = f"documents/{inst_id}/{doc_id}.{ext}"
+        if flat_candidate not in paths:
+            paths.append(flat_candidate)
+    return paths
+
+
+async def ensure_local_document_file(doc_metadata: dict) -> Optional[str]:
+    """
+    Resolve document bytes on local disk, or hydrate from configured Supabase Storage
+    when the container filesystem does not have the file cached locally.
+    """
+    storage_path = doc_metadata.get("storage_path")
+    local = resolve_local_file_path(storage_path)
+    if local:
+        return local
+
+    doc_id = str(doc_metadata.get("id") or "").strip()
+    inst_id = str(doc_metadata.get("institute_id") or "").strip()
+    file_name = str(doc_metadata.get("file_name") or "").strip()
+    ft = str(doc_metadata.get("file_type") or "").strip().lower()
+    ext = (
+        storage_path.rsplit(".", 1)[-1].lower()
+        if storage_path and "." in str(storage_path)
+        else (file_name.rsplit(".", 1)[-1].lower() if "." in file_name else (ft or "bin"))
+    )
+
+    if not storage_path and doc_id and inst_id:
+        storage_path = f"assets/documents/{inst_id}/{doc_id}.{ext}"
+
+    object_paths = _extract_supabase_object_candidates(doc_metadata)
+    if not object_paths:
+        return None
+
+    try:
+        try:
+            from app.config import settings
+            supabase_url = (settings.SUPABASE_URL or "").rstrip("/")
+            service_key = settings.SUPABASE_SERVICE_ROLE_KEY or ""
+        except Exception:
+            supabase_url = (os.environ.get("SUPABASE_URL") or "").rstrip("/")
+            service_key = os.environ.get("SUPABASE_SERVICE_ROLE_KEY") or os.environ.get("SERVICE_ROLE_KEY") or ""
+        if not supabase_url or not service_key:
+            return None
+
+        headers = {
+            "apikey": service_key,
+            "Authorization": f"Bearer {service_key}",
+        }
+        async with httpx.AsyncClient(timeout=12.0) as client:
+            for obj_path in object_paths:
+                for endpoint_prefix in (
+                    f"{supabase_url}/storage/v1/object/authenticated",
+                    f"{supabase_url}/storage/v1/object",
+                ):
+                    try:
+                        resp = await client.get(f"{endpoint_prefix}/{obj_path}", headers=headers)
+                        if resp.status_code == 200 and resp.content:
+                            rel_target = str(storage_path).strip().lstrip("/\\")
+                            target_path = (
+                                rel_target
+                                if os.path.isabs(str(storage_path or ""))
+                                else os.path.join(os.getcwd(), rel_target)
+                            )
+                            os.makedirs(os.path.dirname(target_path), exist_ok=True)
+                            tmp_path = f"{target_path}.{uuid.uuid4().hex[:8]}.tmp"
+                            with open(tmp_path, "wb") as f:
+                                f.write(resp.content)
+                            os.replace(tmp_path, target_path)
+                            return target_path
+                    except Exception:
+                        continue
+    except Exception as e:
+        logger.warning(f"Supabase storage hydration failed for doc {doc_id}: {e}")
     return None
 
 
@@ -78,55 +202,352 @@ def resolve_local_file_path(storage_path: Optional[str]) -> Optional[str]:
 # MULTI-FORMAT PARSERS
 # ============================================================================
 
-def parse_docx_file(file_path: Optional[str], fallback_title: str, fallback_content: Optional[str] = None) -> str:
-    """Parse a .docx file or HTML/text fallback into semantic rich HTML for the document editor."""
-    html_paragraphs = []
+_BINARY_SIGNATURES = (
+    b"PK\x03\x04",
+    b"PK\x05\x06",
+    b"\xd0\xcf\x11\xe0",
+    b"%PDF-",
+    b"\x89PNG\r\n\x1a\n",
+    b"\xff\xd8\xff",
+    b"GIF87a",
+    b"GIF89a",
+)
+
+
+def _is_binary_bytes(raw: bytes) -> bool:
+    """Return True if raw file bytes appear binary rather than UTF-8/plain text."""
+    if not raw:
+        return False
+    for sig in _BINARY_SIGNATURES:
+        if raw.startswith(sig):
+            return True
+    sample = raw[:4096]
+    if b"\x00" in sample:
+        return True
+    ctrl_count = sum(1 for b in sample if b < 32 and b not in (9, 10, 13))
+    return (ctrl_count / max(len(sample), 1)) > 0.12
+
+
+def _extract_ole_readable_text(raw_bytes: bytes) -> List[str]:
+    """Safely extract readable text chunks from legacy binary .doc files without garbage."""
+    chunks: List[str] = []
+    # Extract UTF-16LE runs common in Word 97-2003 streams
+    for m in re.finditer(rb"(?:[\x20-\x7e]\x00){6,}", raw_bytes):
+        try:
+            text = m.group(0).decode("utf-16-le", errors="ignore").strip()
+            if len(text) >= 6 and any(c.isalpha() for c in text):
+                chunks.append(text)
+        except Exception:
+            pass
+    # Deduplicate and cap output
+    seen = set()
+    clean_lines: List[str] = []
+    for c in chunks:
+        norm = " ".join(c.split())
+        if norm not in seen and not norm.lower().startswith(("microsoft word", "normal.dot", "root entry")):
+            seen.add(norm)
+            clean_lines.append(norm)
+        if len(clean_lines) >= 200:
+            break
+    return clean_lines
+
+
+def _media_data_uri(raw_bytes: bytes, media_name: str, max_bytes: int = 2 * 1024 * 1024) -> Optional[str]:
+    """Encode an embedded Office image to a safe inline data URI if within size budget."""
+    if not raw_bytes or len(raw_bytes) > max_bytes:
+        return None
+    mime, _ = mimetypes.guess_type(media_name)
+    if not mime or not mime.startswith("image/"):
+        if raw_bytes.startswith(b"\x89PNG"):
+            mime = "image/png"
+        elif raw_bytes.startswith(b"\xff\xd8"):
+            mime = "image/jpeg"
+        elif raw_bytes.startswith(b"GIF8"):
+            mime = "image/gif"
+        else:
+            return None
+    b64 = base64.b64encode(raw_bytes).decode("ascii")
+    return f"data:{mime};base64,{b64}"
+
+
+def _parse_docx_with_stdlib_zip(file_path: str) -> List[str]:
+    """
+    Pure-Python zipfile + XML parser for .docx files.
+    Preserves headings, lists, bold/italic/underline runs, hyperlinks, tables, and embedded images
+    even when python-docx is unavailable or fails to load complex packages.
+    """
+    W_NS = "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}"
+    R_NS = "{http://schemas.openxmlformats.org/officeDocument/2006/relationships}"
+    A_NS = "{http://schemas.openxmlformats.org/drawingml/2006/main}"
+    REL_IMG_NS = "{http://schemas.openxmlformats.org/officeDocument/2006/relationships}embed"
+
+    html_blocks: List[str] = []
+    total_img_bytes = 0
+    max_total_img_bytes = 8 * 1024 * 1024
+
+    with zipfile.ZipFile(file_path, "r") as zf:
+        if "word/document.xml" not in zf.namelist():
+            return []
+
+        rels: Dict[str, Tuple[str, str]] = {}
+        if "word/_rels/document.xml.rels" in zf.namelist():
+            try:
+                rels_root = ET.fromstring(zf.read("word/_rels/document.xml.rels"))
+                for rel in rels_root:
+                    rid = rel.attrib.get("Id", "")
+                    target = rel.attrib.get("Target", "")
+                    rtype = rel.attrib.get("Type", "")
+                    if rid and target:
+                        rels[rid] = (rtype, target)
+            except Exception:
+                pass
+
+        doc_root = ET.fromstring(zf.read("word/document.xml"))
+        body = doc_root.find(f"{W_NS}body")
+        if body is None:
+            return []
+
+        def _render_paragraph(p_el: ET.Element) -> Optional[str]:
+            nonlocal total_img_bytes
+            p_pr = p_el.find(f"{W_NS}pPr")
+            style_val = ""
+            is_list = False
+            if p_pr is not None:
+                ps = p_pr.find(f"{W_NS}pStyle")
+                if ps is not None:
+                    style_val = (ps.attrib.get(f"{W_NS}val") or "").lower()
+                if p_pr.find(f"{W_NS}numPr") is not None:
+                    is_list = True
+
+            parts: List[str] = []
+
+            def _walk_runs(parent_el: ET.Element):
+                nonlocal total_img_bytes
+                for child in parent_el:
+                    if child.tag == f"{W_NS}hyperlink":
+                        rid = child.attrib.get(f"{R_NS}id", "")
+                        href = rels.get(rid, ("", ""))[1] if rid in rels else ""
+                        inner_parts: List[str] = []
+                        for r_child in child.findall(f"{W_NS}r"):
+                            txt = "".join((t.text or "") for t in r_child.iter(f"{W_NS}t"))
+                            if txt:
+                                inner_parts.append(_html.escape(txt))
+                        link_text = "".join(inner_parts)
+                        if link_text:
+                            if href and href.startswith(("http://", "https://", "mailto:")):
+                                parts.append(f'<a href="{_html.escape(href, quote=True)}" target="_blank" rel="noopener">{link_text}</a>')
+                            else:
+                                parts.append(link_text)
+                    elif child.tag == f"{W_NS}r":
+                        # Check embedded drawing / blip images
+                        for blip in child.iter(f"{A_NS}blip"):
+                            embed_rid = blip.attrib.get(REL_IMG_NS) or blip.attrib.get(f"{R_NS}embed")
+                            if embed_rid and embed_rid in rels and total_img_bytes < max_total_img_bytes:
+                                img_target = rels[embed_rid][1].lstrip("/")
+                                if not img_target.startswith("word/"):
+                                    img_target = f"word/{img_target}"
+                                if img_target in zf.namelist():
+                                    raw_img = zf.read(img_target)
+                                    data_uri = _media_data_uri(raw_img, img_target)
+                                    if data_uri:
+                                        total_img_bytes += len(raw_img)
+                                        parts.append(
+                                            f'<img src="{data_uri}" alt="{_html.escape(os.path.basename(img_target))}" '
+                                            'style="max-width:100%;height:auto;border-radius:6px;margin:8px 0;display:block;" />'
+                                        )
+
+                        r_text = "".join((t.text or "") for t in child.iter(f"{W_NS}t"))
+                        if child.find(f"{W_NS}br") is not None and not r_text:
+                            parts.append("<br/>")
+                        if not r_text:
+                            continue
+                        escaped = _html.escape(r_text)
+                        r_pr = child.find(f"{W_NS}rPr")
+                        if r_pr is not None:
+                            if r_pr.find(f"{W_NS}b") is not None:
+                                escaped = f"<b>{escaped}</b>"
+                            if r_pr.find(f"{W_NS}i") is not None:
+                                escaped = f"<i>{escaped}</i>"
+                            if r_pr.find(f"{W_NS}u") is not None:
+                                escaped = f"<u>{escaped}</u>"
+                        parts.append(escaped)
+                    elif child.tag == f"{W_NS}sdt":
+                        sdt_content = child.find(f"{W_NS}sdtContent")
+                        if sdt_content is not None:
+                            _walk_runs(sdt_content)
+
+            _walk_runs(p_el)
+            joined = "".join(parts).strip()
+            if not joined:
+                return None
+
+            if "heading1" in style_val or style_val == "title" or "heading 1" in style_val:
+                return f"<h1>{joined}</h1>"
+            if "heading2" in style_val or style_val == "subtitle" or "heading 2" in style_val:
+                return f"<h2>{joined}</h2>"
+            if "heading3" in style_val or "heading 3" in style_val:
+                return f"<h3>{joined}</h3>"
+            if is_list or "list" in style_val or "bullet" in style_val:
+                return f"<li>{joined}</li>"
+            return f"<p>{joined}</p>"
+
+        def _render_table(tbl_el: ET.Element) -> Optional[str]:
+            rows_html: List[str] = []
+            for row_el in tbl_el.findall(f"{W_NS}tr"):
+                cells_html: List[str] = []
+                for cell_el in row_el.findall(f"{W_NS}tc"):
+                    cell_parts = []
+                    for cp in cell_el.findall(f"{W_NS}p"):
+                        rendered = _render_paragraph(cp)
+                        if rendered:
+                            cell_parts.append(re.sub(r"</?p>", "", rendered))
+                    cells_html.append(f"<td>{'<br/>'.join(cell_parts)}</td>")
+                if cells_html:
+                    rows_html.append(f"<tr>{''.join(cells_html)}</tr>")
+            return f"<table class='doc-table'>{''.join(rows_html)}</table>" if rows_html else None
+
+        def _walk_body(container: ET.Element):
+            for el in container:
+                if el.tag == f"{W_NS}p":
+                    res = _render_paragraph(el)
+                    if res:
+                        html_blocks.append(res)
+                elif el.tag == f"{W_NS}tbl":
+                    res = _render_table(el)
+                    if res:
+                        html_blocks.append(res)
+                elif el.tag == f"{W_NS}sdt":
+                    sdt_content = el.find(f"{W_NS}sdtContent")
+                    if sdt_content is not None:
+                        _walk_body(sdt_content)
+
+        _walk_body(body)
+
+    # Wrap adjacent <li> items in <ul> for clean HTML structure
+    grouped: List[str] = []
+    in_ul = False
+    for block in html_blocks:
+        if block.startswith("<li>"):
+            if not in_ul:
+                grouped.append("<ul>")
+                in_ul = True
+            grouped.append(block)
+        else:
+            if in_ul:
+                grouped.append("</ul>")
+                in_ul = False
+            grouped.append(block)
+    if in_ul:
+        grouped.append("</ul>")
+    return grouped
+
+
+def parse_docx_file_result(
+    file_path: Optional[str],
+    fallback_title: str,
+    fallback_content: Optional[str] = None,
+    storage_expected: bool = False,
+) -> Tuple[str, bool]:
+    """
+    Parse a .docx, .doc, or HTML/text file into semantic rich HTML for the document editor.
+    Returns (html_content, is_placeholder) so missing/corrupted files never render raw binary
+    or masquerade hardcoded dummy text as real content.
+    """
+    html_paragraphs: List[str] = []
     if file_path and os.path.exists(file_path):
         try:
             with open(file_path, "rb") as f:
-                sig = f.read(4)
-            if sig == b'PK\x03\x04' and docx:
-                # Authentic Word Document package
-                d = docx.Document(file_path)
-                for p in d.paragraphs:
-                    text = p.text.strip()
-                    if not text:
-                        continue
-                    s_name = (p.style.name if p.style else "").lower()
-                    if "heading 1" in s_name or "title" in s_name:
-                        html_paragraphs.append(f"<h1>{text}</h1>")
-                    elif "heading 2" in s_name:
-                        html_paragraphs.append(f"<h2>{text}</h2>")
-                    elif "heading 3" in s_name:
-                        html_paragraphs.append(f"<h3>{text}</h3>")
-                    elif "bullet" in s_name or "list" in s_name:
-                        html_paragraphs.append(f"<li>{text}</li>")
-                    else:
-                        run_html = []
-                        for run in p.runs:
-                            r_text = run.text
-                            if not r_text:
-                                continue
-                            if run.bold:
-                                r_text = f"<b>{r_text}</b>"
-                            if run.italic:
-                                r_text = f"<i>{r_text}</i>"
-                            if run.underline:
-                                r_text = f"<u>{r_text}</u>"
-                            run_html.append(r_text)
-                        joined = "".join(run_html) if run_html else text
-                        html_paragraphs.append(f"<p>{joined}</p>")
+                raw_head = f.read(4096)
+            sig = raw_head[:4]
+            if sig in (b"PK\x03\x04", b"PK\x05\x06"):
+                # Authentic OOXML package (.docx): use stdlib XML parser (handles images + links + tables + SDTs cleanly)
+                # and fall back to python-docx if needed.
+                try:
+                    html_paragraphs = _parse_docx_with_stdlib_zip(file_path)
+                except Exception as zip_err:
+                    logger.warning(f"Stdlib DOCX XML parse warning for {file_path}: {zip_err}")
+                    html_paragraphs = []
 
-                # Extract tables
-                for tbl in d.tables:
-                    rows_html = []
-                    for row in tbl.rows:
-                        cells = [f"<td>{c.text.strip()}</td>" for c in row.cells]
-                        rows_html.append(f"<tr>{''.join(cells)}</tr>")
-                    if rows_html:
-                        html_paragraphs.append(f"<table class='doc-table'>{''.join(rows_html)}</table>")
+                if not html_paragraphs and docx:
+                    try:
+                        d = docx.Document(file_path)
+                        for p in d.paragraphs:
+                            text = p.text.strip()
+                            if not text:
+                                continue
+                            s_name = (p.style.name if p.style else "").lower()
+                            if "heading 1" in s_name or "title" in s_name:
+                                html_paragraphs.append(f"<h1>{_html.escape(text)}</h1>")
+                            elif "heading 2" in s_name:
+                                html_paragraphs.append(f"<h2>{_html.escape(text)}</h2>")
+                            elif "heading 3" in s_name:
+                                html_paragraphs.append(f"<h3>{_html.escape(text)}</h3>")
+                            elif "bullet" in s_name or "list" in s_name:
+                                html_paragraphs.append(f"<li>{_html.escape(text)}</li>")
+                            else:
+                                run_html = []
+                                for run in p.runs:
+                                    r_text = run.text
+                                    if not r_text:
+                                        continue
+                                    r_esc = _html.escape(r_text)
+                                    if run.bold:
+                                        r_esc = f"<b>{r_esc}</b>"
+                                    if run.italic:
+                                        r_esc = f"<i>{r_esc}</i>"
+                                    if run.underline:
+                                        r_esc = f"<u>{r_esc}</u>"
+                                    run_html.append(r_esc)
+                                joined = "".join(run_html) if run_html else _html.escape(text)
+                                html_paragraphs.append(f"<p>{joined}</p>")
+                        for tbl in d.tables:
+                            rows_html = []
+                            for row in tbl.rows:
+                                cells = [f"<td>{_html.escape(c.text.strip())}</td>" for c in row.cells]
+                                rows_html.append(f"<tr>{''.join(cells)}</tr>")
+                            if rows_html:
+                                html_paragraphs.append(f"<table class='doc-table'>{''.join(rows_html)}</table>")
+                    except Exception as docx_err:
+                        logger.warning(f"python-docx parse warning for {file_path}: {docx_err}")
+
+                if not html_paragraphs:
+                    # Legitimate empty .docx vs unreadable package check
+                    try:
+                        with zipfile.ZipFile(file_path, "r") as zchk:
+                            if "word/document.xml" in zchk.namelist():
+                                return (f"<h1>{_html.escape(fallback_title or 'Document')}</h1><p></p>", False)
+                    except Exception:
+                        pass
+                    return (
+                        f"<h1>{_html.escape(fallback_title or 'Document')}</h1>"
+                        "<p><strong>Notice:</strong> This Word package could not be rendered inline. "
+                        "Use the <em>Export (.docx)</em> / <em>Download</em> button to open the original file.</p>",
+                        True,
+                    )
+            elif sig == b"\xd0\xcf\x11\xe0":
+                with open(file_path, "rb") as f:
+                    ole_lines = _extract_ole_readable_text(f.read())
+                html_paragraphs.append(
+                    "<blockquote>Legacy Microsoft Word (.doc) binary document preview. "
+                    "Use Download for full original formatting.</blockquote>"
+                )
+                for line in ole_lines:
+                    html_paragraphs.append(f"<p>{_html.escape(line)}</p>")
+                if not ole_lines:
+                    return (
+                        f"<h1>{_html.escape(fallback_title or 'Document')}</h1>"
+                        "<p>This legacy <code>.doc</code> binary file cannot be converted inline. "
+                        "Please click <em>Download</em> to open the original document.</p>",
+                        True,
+                    )
+            elif _is_binary_bytes(raw_head):
+                return (
+                    f"<h1>{_html.escape(fallback_title or 'Document')}</h1>"
+                    "<p><strong>Binary File Notice:</strong> This file format cannot be displayed as plain text. "
+                    "Please click <em>Download</em> to view the original file.</p>",
+                    True,
+                )
             else:
-                # Text or HTML file (e.g. created from text editor)
                 with open(file_path, "r", encoding="utf-8", errors="replace") as f:
                     raw_text = f.read().strip()
                 if raw_text:
@@ -136,7 +557,7 @@ def parse_docx_file(file_path: Optional[str], fallback_title: str, fallback_cont
                         for line in raw_text.splitlines():
                             line_s = line.strip()
                             if line_s:
-                                html_paragraphs.append(f"<p>{line_s}</p>")
+                                html_paragraphs.append(f"<p>{_html.escape(line_s)}</p>")
         except Exception as e:
             logger.warning(f"Error reading docx/text file {file_path}: {e}")
 
@@ -146,180 +567,221 @@ def parse_docx_file(file_path: Optional[str], fallback_title: str, fallback_cont
         else:
             for line in fallback_content.splitlines():
                 if line.strip():
-                    html_paragraphs.append(f"<p>{line.strip()}</p>")
+                    html_paragraphs.append(f"<p>{_html.escape(line.strip())}</p>")
 
     if not html_paragraphs:
-        title = fallback_title or "Institutional Document"
-        html_paragraphs = [
-            f"<h1>{title}</h1>",
-            "<p>This document is ready for real-time collaborative editing by authorized institute members.</p>",
-            "<h2>1. Purpose & Guidelines</h2>",
-            "<p>Please review and update the content below. All changes made by educators, staff, and administrators are synchronized live across the institute.</p>",
-            "<ul>",
-            "<li>Maintain complete accuracy of institutional records, policies, and curriculum standards.</li>",
-            "<li>Format headings, bullet points, and tables using the top formatting toolbar.</li>",
-            "<li>Changes auto-save every 4 seconds with complete version tracking.</li>",
-            "</ul>",
-            "<h2>2. Summary Table</h2>",
-            "<table class='doc-table'>",
-            "<tr><th>Section</th><th>Responsible Authority</th><th>Status</th></tr>",
-            "<tr><td>Academic Review</td><td>Department Head</td><td>Verified</td></tr>",
-            "<tr><td>Administrative Approval</td><td>Principal Office</td><td>Approved</td></tr>",
-            "</table>"
-        ]
+        title_esc = _html.escape(fallback_title or "Document")
+        if storage_expected:
+            return (
+                f"<h1>{title_esc}</h1>"
+                "<blockquote><strong>File Not Found on Storage:</strong> The uploaded file for this document "
+                "could not be located on server storage. Please upload a new version or re-upload the document.</blockquote>",
+                True,
+            )
+        return (f"<h1>{title_esc}</h1><p></p>", False)
 
-    return "\n".join(html_paragraphs)
+    return ("\n".join(html_paragraphs), False)
+
+
+def parse_docx_file(file_path: Optional[str], fallback_title: str, fallback_content: Optional[str] = None) -> str:
+    """Parse a .docx file or HTML/text fallback into semantic rich HTML for the document editor."""
+    html_out, _ = parse_docx_file_result(file_path, fallback_title, fallback_content)
+    return html_out
+
+
+def _parse_pptx_with_stdlib_zip(file_path: str) -> List[Dict[str, Any]]:
+    """Stdlib zipfile + XML fallback for .pptx slide extraction when python-pptx is missing or fails."""
+    A_NS = "{http://schemas.openxmlformats.org/drawingml/2006/main}"
+    slides: List[Dict[str, Any]] = []
+    with zipfile.ZipFile(file_path, "r") as zf:
+        slide_files = [
+            name for name in zf.namelist()
+            if re.match(r"^ppt/slides/slide(\d+)\.xml$", name)
+        ]
+        slide_files.sort(key=lambda n: int(re.search(r"slide(\d+)\.xml$", n).group(1)))
+        for idx, sfile in enumerate(slide_files):
+            root = ET.fromstring(zf.read(sfile))
+            texts: List[str] = []
+            for p_el in root.iter(f"{A_NS}p"):
+                line = "".join((t.text or "") for t in p_el.iter(f"{A_NS}t")).strip()
+                if line:
+                    texts.append(line)
+            title = texts[0] if texts else f"Slide {idx + 1}"
+            subtitle = texts[1] if (idx == 0 and len(texts) > 1) else ""
+            bullets = texts[2:] if (idx == 0 and len(texts) > 2) else (texts[1:] if len(texts) > 1 else [])
+            notes = ""
+            notes_path = f"ppt/notesSlides/notesSlide{idx + 1}.xml"
+            if notes_path in zf.namelist():
+                try:
+                    n_root = ET.fromstring(zf.read(notes_path))
+                    notes = "\n".join(
+                        "".join((t.text or "") for t in p_el.iter(f"{A_NS}t")).strip()
+                        for p_el in n_root.iter(f"{A_NS}p")
+                    ).strip()
+                except Exception:
+                    pass
+            slides.append({
+                "id": idx + 1,
+                "title": title,
+                "subtitle": subtitle,
+                "bullets": bullets,
+                "notes": notes,
+                "layout": "title" if idx == 0 else "bullets",
+            })
+    return slides
+
+
+def parse_pptx_file_result(
+    file_path: Optional[str],
+    fallback_title: str,
+    storage_expected: bool = False,
+) -> Tuple[List[Dict[str, Any]], bool]:
+    """Parse a .pptx presentation file into structured slide objects, returning (slides, is_placeholder)."""
+    slides: List[Dict[str, Any]] = []
+    if file_path and os.path.exists(file_path):
+        try:
+            with open(file_path, "rb") as f:
+                sig = f.read(4)
+            if sig == b"PK\x03\x04":
+                if pptx:
+                    prs = pptx.Presentation(file_path)
+                    for idx, slide in enumerate(prs.slides):
+                        title = ""
+                        subtitle = ""
+                        bullets = []
+                        notes = ""
+
+                        if slide.shapes.title and slide.shapes.title.text:
+                            title = slide.shapes.title.text.strip()
+
+                        for shape in slide.shapes:
+                            if shape == slide.shapes.title:
+                                continue
+                            if shape.has_text_frame:
+                                for p in shape.text_frame.paragraphs:
+                                    text = p.text.strip()
+                                    if text:
+                                        if not subtitle and idx == 0:
+                                            subtitle = text
+                                        else:
+                                            bullets.append(text)
+
+                        if slide.has_notes_slide and slide.notes_slide.notes_text_frame:
+                            notes = slide.notes_slide.notes_text_frame.text.strip()
+
+                        slides.append({
+                            "id": idx + 1,
+                            "title": title or f"Slide {idx + 1}",
+                            "subtitle": subtitle,
+                            "bullets": bullets,
+                            "notes": notes,
+                            "layout": "title" if idx == 0 else "bullets"
+                        })
+                if not slides:
+                    slides = _parse_pptx_with_stdlib_zip(file_path)
+        except Exception as e:
+            logger.warning(f"Error parsing PPTX {file_path}: {e}")
+            try:
+                slides = _parse_pptx_with_stdlib_zip(file_path)
+            except Exception:
+                slides = []
+
+    if not slides:
+        title = fallback_title or "Presentation"
+        if storage_expected:
+            return ([{
+                "id": 1,
+                "title": title,
+                "subtitle": "Presentation file could not be loaded from storage. Please download or re-upload.",
+                "bullets": [],
+                "notes": "",
+                "layout": "title"
+            }], True)
+        return ([{
+            "id": 1,
+            "title": title,
+            "subtitle": "",
+            "bullets": [],
+            "notes": "",
+            "layout": "title"
+        }], False)
+    return (slides, False)
 
 
 def parse_pptx_file(file_path: Optional[str], fallback_title: str) -> List[Dict[str, Any]]:
     """Parse a .pptx presentation file into structured slide objects."""
-    slides = []
-    if file_path and os.path.exists(file_path) and pptx:
-        try:
-            with open(file_path, "rb") as f:
-                sig = f.read(4)
-            if sig == b'PK\x03\x04':
-                prs = pptx.Presentation(file_path)
-                for idx, slide in enumerate(prs.slides):
-                    title = ""
-                    subtitle = ""
-                    bullets = []
-                    notes = ""
-
-                    if slide.shapes.title and slide.shapes.title.text:
-                        title = slide.shapes.title.text.strip()
-
-                    for shape in slide.shapes:
-                        if shape == slide.shapes.title:
-                            continue
-                        if shape.has_text_frame:
-                            for p in shape.text_frame.paragraphs:
-                                text = p.text.strip()
-                                if text:
-                                    if not subtitle and idx == 0:
-                                        subtitle = text
-                                    else:
-                                        bullets.append(text)
-
-                    if slide.has_notes_slide and slide.notes_slide.notes_text_frame:
-                        notes = slide.notes_slide.notes_text_frame.text.strip()
-
-                    slides.append({
-                        "id": idx + 1,
-                        "title": title or f"Slide {idx + 1}",
-                        "subtitle": subtitle,
-                        "bullets": bullets if bullets else ["Key topic discussion", "Progress updates and timeline"],
-                        "notes": notes,
-                        "layout": "title" if idx == 0 else "bullets"
-                    })
-        except Exception as e:
-            logger.warning(f"Error parsing PPTX {file_path}: {e}")
-
-    if not slides:
-        title = fallback_title or "Annual Institute Presentation"
-        slides = [
-            {
-                "id": 1,
-                "title": title,
-                "subtitle": "EduSHAMIIT Institute ERP • Academic & Strategic Overview",
-                "bullets": [],
-                "notes": "Welcome parents, staff, and leadership committee members.",
-                "layout": "title"
-            },
-            {
-                "id": 2,
-                "title": "Agenda & Session Objectives",
-                "subtitle": "Overview of today's key discussion topics",
-                "bullets": [
-                    "Review of academic milestones and student performance accomplishments",
-                    "New pedagogical infrastructure and interactive smart classroom upgrades",
-                    "Extracurricular achievements & upcoming sports tournaments",
-                    "Open forum discussion and interactive parent-teacher Q&A"
-                ],
-                "notes": "Cover each agenda point concisely before moving to performance metrics.",
-                "layout": "bullets"
-            },
-            {
-                "id": 3,
-                "title": "Academic Performance & Curricular Highlights",
-                "subtitle": "Term assessment breakdown & student recognition",
-                "bullets": [
-                    "Overall institute pass percentage increased by 8.4% this semester",
-                    "Advanced STEM laboratories and smart digital classroom deployments",
-                    "Targeted remedial coaching programs for junior cohorts",
-                    "Over 45 distinction awards across national talent searches"
-                ],
-                "notes": "Highlight student growth and teacher commendations.",
-                "layout": "bullets"
-            },
-            {
-                "id": 4,
-                "title": "Strategic Roadmap & Next Steps",
-                "subtitle": "Key milestones for the upcoming semester",
-                "bullets": [
-                    "Parent-Teacher progress reporting portal opens next Monday",
-                    "Final project submissions due by end of month",
-                    "Annual cultural festival scheduled for December 15th",
-                    "Enrollment confirmations for advanced diploma streams"
-                ],
-                "notes": "Thank all participants and open for questions.",
-                "layout": "bullets"
-            }
-        ]
+    slides, _ = parse_pptx_file_result(file_path, fallback_title)
     return slides
 
 
-def parse_file_to_sheets(file_path: Optional[str], file_type: str, fallback_content: Optional[str] = None, fallback_title: str = "Document") -> Dict[str, Any]:
-    """Parse local document, presentation, or spreadsheet into structured editable data."""
+def parse_file_to_sheets(
+    file_path: Optional[str],
+    file_type: str,
+    fallback_content: Optional[str] = None,
+    fallback_title: str = "Document",
+    storage_expected: bool = False,
+) -> Dict[str, Any]:
+    """Parse local document, presentation, spreadsheet, PDF, or image into structured editor data."""
     ft = (file_type or "").upper()
-    
+    lower_path = (file_path or "").lower()
+
     # 1. Presentations (.pptx, .ppt)
-    if "PPT" in ft or (file_path and (file_path.lower().endswith(".pptx") or file_path.lower().endswith(".ppt"))):
-        slides = parse_pptx_file(file_path, fallback_title)
+    if "PPT" in ft or lower_path.endswith((".pptx", ".ppt")):
+        slides, is_ph = parse_pptx_file_result(file_path, fallback_title, storage_expected=storage_expected)
         return {
             "type": "presentation",
             "file_type": "PPTX",
             "title": fallback_title,
-            "slides": slides
+            "slides": slides,
+            "_is_placeholder": is_ph,
         }
 
-    # 2. Documents (.docx, .doc, .rtf, .txt, .md)
-    if "DOC" in ft or "TXT" in ft or "MD" in ft or (file_path and (file_path.lower().endswith((".docx", ".doc", ".txt", ".rtf", ".md")))):
-        content = parse_docx_file(file_path, fallback_title, fallback_content)
+    # 2. Images (.png, .jpg, .jpeg, .webp, .gif)
+    if any(k in ft for k in ("PNG", "JPG", "JPEG", "WEBP", "GIF", "IMAGE")) or lower_path.endswith(
+        (".png", ".jpg", ".jpeg", ".webp", ".gif")
+    ):
         return {
-            "type": "document",
-            "file_type": "DOCX" if "DOC" in ft else "TXT",
+            "type": "image",
+            "file_type": ft or "IMAGE",
             "title": fallback_title,
-            "content": content
+            "file_path": file_path,
         }
 
-    # 3. CSV / TSV handling
-    if "CSV" in ft or (file_path and file_path.lower().endswith(".csv")):
+    # 3. PDF Documents
+    if "PDF" in ft or lower_path.endswith(".pdf"):
+        return {
+            "type": "pdf",
+            "file_type": "PDF",
+            "title": fallback_title,
+            "file_path": file_path,
+        }
+
+    # 4. CSV / TSV handling
+    if "CSV" in ft or lower_path.endswith(".csv"):
         rows: List[List[str]] = []
         if file_path and os.path.exists(file_path):
             try:
-                with open(file_path, "r", encoding="utf-8-sig", errors="replace") as f:
-                    reader = csv.reader(f)
-                    for r in reader:
-                        rows.append(r)
+                with open(file_path, "rb") as fb:
+                    head = fb.read(4096)
+                if not _is_binary_bytes(head):
+                    with open(file_path, "r", encoding="utf-8-sig", errors="replace") as f:
+                        reader = csv.reader(f)
+                        for r in reader:
+                            rows.append(r)
             except Exception as e:
                 logger.warning(f"Error reading CSV {file_path}: {e}")
         elif fallback_content:
             reader = csv.reader(io.StringIO(fallback_content))
             for r in reader:
                 rows.append(r)
-                
+
         if not rows:
-            rows = [
-                ["A", "B", "C", "D", "E"],
-                ["", "", "", "", ""],
-                ["", "", "", "", ""]
-            ]
+            rows = [["", "", "", "", ""], ["", "", "", "", ""], ["", "", "", "", ""]]
         max_cols = max((len(r) for r in rows), default=5)
         for r in rows:
             if len(r) < max_cols:
                 r.extend([""] * (max_cols - len(r)))
-                
+
         return {
             "type": "spreadsheet",
             "file_type": "CSV",
@@ -334,8 +796,8 @@ def parse_file_to_sheets(file_path: Optional[str], file_type: str, fallback_cont
             ]
         }
 
-    # 4. XLSX / XLS handling
-    if "XLS" in ft or "SHEET" in ft or (file_path and (file_path.lower().endswith(".xlsx") or file_path.lower().endswith(".xls"))):
+    # 5. XLSX / XLS handling
+    if "XLS" in ft or "SHEET" in ft or lower_path.endswith((".xlsx", ".xls")):
         sheets_data = []
         if file_path and os.path.exists(file_path) and openpyxl:
             try:
@@ -354,7 +816,7 @@ def parse_file_to_sheets(file_path: Optional[str], file_type: str, fallback_cont
                             else:
                                 r_vals.append(str(val))
                         s_rows.append(r_vals)
-                        
+
                     if not s_rows:
                         s_rows = [[""] * 8 for _ in range(15)]
                     max_cols = max((len(r) for r in s_rows), default=8)
@@ -370,6 +832,7 @@ def parse_file_to_sheets(file_path: Optional[str], file_type: str, fallback_cont
             except Exception as e:
                 logger.warning(f"Error reading XLSX {file_path}: {e}")
 
+        is_ph = bool(storage_expected and not sheets_data)
         if not sheets_data:
             default_grid = [[""] * 10 for _ in range(20)]
             sheets_data = [{
@@ -378,30 +841,28 @@ def parse_file_to_sheets(file_path: Optional[str], file_type: str, fallback_cont
                 "cols_count": 10,
                 "data": default_grid
             }]
-            
+
         return {
             "type": "spreadsheet",
             "file_type": "XLSX",
             "title": fallback_title,
-            "sheets": sheets_data
+            "sheets": sheets_data,
+            "_is_placeholder": is_ph,
         }
 
-    # 5. PDF Documents
-    if "PDF" in ft or (file_path and file_path.lower().endswith(".pdf")):
-        return {
-            "type": "pdf",
-            "file_type": "PDF",
-            "title": fallback_title,
-            "file_path": file_path
-        }
-
-    # 6. Fallback Document
-    content = parse_docx_file(file_path, fallback_title, fallback_content)
+    # 6. Documents (.docx, .doc, .rtf, .txt, .md) and default text/doc fallback
+    content, is_ph = parse_docx_file_result(
+        file_path,
+        fallback_title,
+        fallback_content,
+        storage_expected=storage_expected and not bool(fallback_content),
+    )
     return {
         "type": "document",
-        "file_type": "DOCX",
+        "file_type": "TXT" if ("TXT" in ft or "MD" in ft or lower_path.endswith((".txt", ".md"))) else "DOCX",
         "title": fallback_title,
-        "content": content
+        "content": content,
+        "_is_placeholder": is_ph,
     }
 
 
@@ -922,18 +1383,68 @@ class DocumentCollabHub:
         self.rooms: Dict[str, DocumentCollabRoom] = {}
         self.lock = asyncio.Lock()
 
+    async def invalidate_room(self, doc_id: str) -> None:
+        """Drop any cached in-memory or Redis state for a document after file/version/metadata updates."""
+        async with self.lock:
+            room = self.rooms.pop(doc_id, None)
+            if room and room._sub_task and not room._sub_task.done():
+                room._sub_task.cancel()
+        try:
+            from app.cache.redis_client import get_redis
+            rc = get_redis()
+            if rc:
+                await rc.delete(f"collab:state:{doc_id}")
+        except Exception:
+            pass
+
+    @staticmethod
+    def _is_valid_cached_state(state_dict: Any, expected_doc_type: str) -> bool:
+        if not isinstance(state_dict, dict) or not state_dict:
+            return False
+        if state_dict.get("_is_placeholder"):
+            return False
+        content = str(state_dict.get("content") or "")
+        if "PK\x03\x04" in content or "word/numbering.xml" in content or ("\ufffd" * 3) in content:
+            return False
+        if "This document is ready for real-time collaborative editing by authorized institute members." in content:
+            return False
+        cached_type = str(state_dict.get("type") or "")
+        if expected_doc_type and cached_type and cached_type != expected_doc_type:
+            return False
+        return True
+
     async def get_or_create_room(self, doc_id: str, institute_id: str, doc_metadata: dict) -> DocumentCollabRoom:
         async with self.lock:
+            expected_storage_path = doc_metadata.get("storage_path")
+            expected_version = doc_metadata.get("version_number")
             if doc_id in self.rooms:
-                return self.rooms[doc_id]
+                existing = self.rooms[doc_id]
+                same_storage = existing.doc_metadata.get("_loaded_storage_path") == expected_storage_path
+                same_version = existing.doc_metadata.get("version_number") == expected_version
+                if not existing.data.get("_is_placeholder") and (existing.dirty or (same_storage and same_version)):
+                    existing.doc_metadata.update(doc_metadata)
+                    return existing
+                if existing._sub_task and not existing._sub_task.done():
+                    existing._sub_task.cancel()
+                self.rooms.pop(doc_id, None)
 
-            storage_path = doc_metadata.get("storage_path")
-            file_path = resolve_local_file_path(storage_path)
+            file_path = await ensure_local_document_file(doc_metadata)
             file_type = doc_metadata.get("file_type") or "DOCX"
             title = doc_metadata.get("title") or doc_metadata.get("file_name") or "Document"
-            initial_data = parse_file_to_sheets(file_path, file_type, doc_metadata.get("content"), fallback_title=title)
+            storage_expected = bool(
+                expected_storage_path
+                or (doc_metadata.get("file_url") and not str(doc_metadata.get("file_url")).rstrip("/").endswith("/download"))
+            )
+            initial_data = parse_file_to_sheets(
+                file_path,
+                file_type,
+                doc_metadata.get("content"),
+                fallback_title=title,
+                storage_expected=storage_expected,
+            )
+            expected_doc_type = str(initial_data.get("type") or "")
 
-            # Check if Redis has live state from another worker
+            # Check if Redis has live state from another worker (never use poisoned/placeholder cache)
             try:
                 from app.cache.redis_client import get_redis
                 rc = get_redis()
@@ -941,15 +1452,19 @@ class DocumentCollabHub:
                     cached_state = await rc.get(f"collab:state:{doc_id}")
                     if cached_state:
                         state_dict = json.loads(cached_state)
-                        if isinstance(state_dict, dict) and state_dict:
+                        if self._is_valid_cached_state(state_dict, expected_doc_type):
                             initial_data = state_dict
+                        else:
+                            await rc.delete(f"collab:state:{doc_id}")
             except Exception:
                 pass
 
+            meta_copy = dict(doc_metadata)
+            meta_copy["_loaded_storage_path"] = expected_storage_path
             room = DocumentCollabRoom(
                 doc_id=doc_id,
                 institute_id=institute_id,
-                doc_metadata=doc_metadata,
+                doc_metadata=meta_copy,
                 initial_data=initial_data,
                 file_path=file_path
             )
@@ -1050,7 +1565,7 @@ def render_access_denied_html(title: str, reason: str, error_code: int = 403) ->
     <div class="icon">🔒</div>
     <h1>{title}</h1>
     <p>{reason}</p>
-    <a href="/admin/documents" class="btn">Return to Documents Vault</a>
+    <a href="javascript:if(window.history.length>1){{history.back();}}else{{window.location.href='/';}}" class="btn">Go Back</a>
     <div class="security-note">EduSHAMIIT Unified Security &amp; Access Control Protocol</div>
   </div>
 </body>
@@ -1071,10 +1586,12 @@ def render_collaborative_editor_html(
 
     if doc_type == "presentation" or "PPT" in file_type:
         return render_collaborative_presentation_html(doc, initial_data, current_user, token, can_edit, access_level)
-    elif doc_type == "document" or "DOC" in file_type or "TXT" in file_type or "MD" in file_type:
-        return render_collaborative_document_html(doc, initial_data, current_user, token, can_edit, access_level)
+    elif doc_type == "image" or any(k in file_type for k in ("PNG", "JPG", "JPEG", "WEBP", "GIF", "IMAGE")):
+        return render_collaborative_image_html(doc, initial_data, current_user, token)
     elif doc_type == "pdf" or "PDF" in file_type:
         return render_collaborative_pdf_html(doc, initial_data, current_user, token)
+    elif doc_type == "document" or "DOC" in file_type or "TXT" in file_type or "MD" in file_type or "RTF" in file_type:
+        return render_collaborative_document_html(doc, initial_data, current_user, token, can_edit, access_level)
     else:
         return render_collaborative_spreadsheet_html(doc, initial_data, current_user, token, can_edit, access_level)
 
@@ -1092,11 +1609,13 @@ def render_collaborative_document_html(
     access_level: str = "editor"
 ) -> str:
     doc_id = str(doc.get("id"))
-    doc_title = doc.get("title") or doc.get("file_name") or "Document"
-    file_name = doc.get("file_name") or f"{doc_title}.docx"
+    doc_title = str(doc.get("title") or doc.get("file_name") or "Document")
+    file_name = str(doc.get("file_name") or f"{doc_title}.docx")
+    safe_title = _html.escape(doc_title)
+    safe_file_name = _html.escape(file_name)
     file_type = (doc.get("file_type") or "DOCX").upper()
     version_num = f"v{doc.get('version_number') or 1}.0"
-    content_html = initial_data.get("content") or "<p>Start typing...</p>"
+    content_html = initial_data.get("content") or "<p></p>"
 
     save_btn_html = '<button class="btn btn-primary" onclick="saveDocument()">💾 Save &amp; Version</button>' if can_edit else '<span style="background: rgba(59, 130, 246, 0.15); color: #60A5FA; border: 1px solid rgba(59, 130, 246, 0.3); padding: 6px 14px; border-radius: 8px; font-size: 12px; font-weight: 700; display: inline-flex; align-items: center; gap: 6px;">👁️ View Only</span>'
     toolbar_style = "" if can_edit else 'style="display: none;"'
@@ -1105,8 +1624,10 @@ def render_collaborative_document_html(
     footer_text = 'EduSHAMIIT Unified Collaborative Word Suite • Live Autosave Active' if can_edit else 'EduSHAMIIT Unified Collaborative Word Suite • View Only Mode'
 
     user_json = json.dumps(current_user).replace("</script>", "<\\/script>")
+    token_json = json.dumps(token or "").replace("</script>", "<\\/script>")
     doc_json = json.dumps({
         "id": doc_id,
+        "institute_id": str(doc.get("institute_id") or ""),
         "title": doc_title,
         "file_name": file_name,
         "file_type": file_type,
@@ -1120,7 +1641,7 @@ def render_collaborative_document_html(
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>{doc_title} - EduSHAMIIT Live Document Editor</title>
+  <title>{safe_title} - EduSHAMIIT Live Document Editor</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
@@ -1323,9 +1844,9 @@ def render_collaborative_document_html(
       <div class="brand-icon">E</div>
       <div class="doc-meta">
         <div class="doc-title-row">
-          <span class="doc-title" id="doc-title">{file_name}</span>
-          <span class="badge-type">{file_type}</span>
-          <span class="badge-ver" id="version-badge">{version_num}</span>
+          <span class="doc-title" id="doc-title" title="{safe_file_name}">{safe_title}</span>
+          <span class="badge-type">{_html.escape(file_type)}</span>
+          <span class="badge-ver" id="version-badge">{_html.escape(version_num)}</span>
         </div>
         <div class="save-status">
           <span class="status-dot" id="status-dot"></span>
@@ -1400,7 +1921,12 @@ def render_collaborative_document_html(
     const CAN_EDIT = {"true" if can_edit else "false"};
     const CURRENT_USER = {user_json};
     const DOC_INFO = {doc_json};
-    const AUTH_TOKEN = "{token}";
+    const AUTH_TOKEN = {token_json};
+    const AUTH_QS = AUTH_TOKEN ? `?token=${{encodeURIComponent(AUTH_TOKEN)}}` : '';
+    const BASE_HEADERS = {{
+      ...(AUTH_TOKEN ? {{ 'Authorization': `Bearer ${{AUTH_TOKEN}}` }} : {{}}),
+      ...(DOC_INFO.institute_id ? {{ 'X-Institute-Id': DOC_INFO.institute_id }} : {{}})
+    }};
     let isDirty = false;
     let autoSaveTimer = null;
     let ws = null;
@@ -1429,7 +1955,7 @@ def render_collaborative_document_html(
 
     function updateWordCount() {{
       const text = editor.innerText || '';
-      const words = text.trim() ? text.trim().split(/\s+/).length : 0;
+      const words = text.trim() ? text.trim().split(/\\s+/).length : 0;
       const chars = text.length;
       document.getElementById('stat-words').innerText = `Words: ${{words}} • Chars: ${{chars}}`;
     }}
@@ -1464,19 +1990,21 @@ def render_collaborative_document_html(
       if (autoSaveTimer) clearTimeout(autoSaveTimer);
       document.getElementById('status-text').innerText = 'Saving version...';
       try {{
-        const res = await fetch(`/api/documents/${{DOC_INFO.id}}/collab/save`, {{
+        const res = await fetch(`/api/documents/${{DOC_INFO.id}}/collab/save${{AUTH_QS}}`, {{
           method: 'POST',
-          headers: {{ 'Content-Type': 'application/json', 'Authorization': `Bearer ${{AUTH_TOKEN}}` }},
+          headers: {{ 'Content-Type': 'application/json', ...BASE_HEADERS }},
           body: JSON.stringify({{ content: editor.innerHTML }})
         }});
         const data = await res.json();
-        if (data.success) {{
+        if (res.ok && data.success) {{
           isDirty = false;
           document.getElementById('status-dot').className = 'status-dot';
           document.getElementById('status-text').innerText = `Saved ${{data.version_number || ''}}`;
           if (data.version_number) document.getElementById('version-badge').innerText = data.version_number;
           document.getElementById('footer-save-time').innerText = `Last saved: ${{new Date().toLocaleTimeString()}}`;
           showToast(`Saved version ${{data.version_number || ''}} successfully`);
+        }} else {{
+          document.getElementById('status-text').innerText = data.detail || 'Save error';
         }}
       }} catch (e) {{
         document.getElementById('status-text').innerText = 'Save error';
@@ -1484,7 +2012,7 @@ def render_collaborative_document_html(
     }}
 
     function exportDocx() {{
-      window.location.href = `/api/documents/${{DOC_INFO.id}}/download`;
+      window.location.href = `/api/documents/${{DOC_INFO.id}}/download${{AUTH_QS}}`;
     }}
 
     function copyCollabLink() {{
@@ -1615,7 +2143,10 @@ def render_collaborative_document_html(
     async function pollCollabFallback() {{
       if (ws && ws.readyState === WebSocket.OPEN) return;
       try {{
-        const res = await fetch(`/api/documents/${{DOC_INFO.id}}/collab/poll?since_version=${{lastKnownVersion}}`);
+        const sep = AUTH_QS ? '&' : '?';
+        const res = await fetch(`/api/documents/${{DOC_INFO.id}}/collab/poll${{AUTH_QS}}${{sep}}since_version=${{lastKnownVersion}}`, {{
+          headers: BASE_HEADERS
+        }});
         if (res.ok) {{
           const pollData = await res.json();
           if (pollData.users) updateUsers(pollData.users);
@@ -1675,8 +2206,10 @@ def render_collaborative_presentation_html(
     access_level: str = "editor"
 ) -> str:
     doc_id = str(doc.get("id"))
-    doc_title = doc.get("title") or doc.get("file_name") or "Presentation"
-    file_name = doc.get("file_name") or f"{doc_title}.pptx"
+    doc_title = str(doc.get("title") or doc.get("file_name") or "Presentation")
+    file_name = str(doc.get("file_name") or f"{doc_title}.pptx")
+    safe_title = _html.escape(doc_title)
+    safe_file_name = _html.escape(file_name)
     file_type = (doc.get("file_type") or "PPTX").upper()
     version_num = f"v{doc.get('version_number') or 1}.0"
     slides = initial_data.get("slides") or []
@@ -1690,8 +2223,10 @@ def render_collaborative_presentation_html(
 
     initial_slides_json = json.dumps(slides).replace("</script>", "<\\/script>")
     user_json = json.dumps(current_user).replace("</script>", "<\\/script>")
+    token_json = json.dumps(token or "").replace("</script>", "<\\/script>")
     doc_json = json.dumps({
         "id": doc_id,
+        "institute_id": str(doc.get("institute_id") or ""),
         "title": doc_title,
         "file_name": file_name,
         "file_type": file_type,
@@ -1705,7 +2240,7 @@ def render_collaborative_presentation_html(
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>{doc_title} - EduSHAMIIT Presentation Studio</title>
+  <title>{safe_title} - EduEduSHAMIIT Presentation Studio</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
@@ -1940,9 +2475,9 @@ def render_collaborative_presentation_html(
       <div class="brand-icon">E</div>
       <div class="doc-meta">
         <div class="doc-title-row">
-          <span class="doc-title">{file_name}</span>
-          <span class="badge-type">{file_type}</span>
-          <span class="badge-ver" id="version-badge">{version_num}</span>
+          <span class="doc-title" title="{safe_file_name}">{safe_title}</span>
+          <span class="badge-type">{_html.escape(file_type)}</span>
+          <span class="badge-ver" id="version-badge">{_html.escape(version_num)}</span>
         </div>
         <div class="save-status">
           <span class="status-dot" id="status-dot"></span>
@@ -2016,7 +2551,12 @@ def render_collaborative_presentation_html(
     let slides = {initial_slides_json};
     const CURRENT_USER = {user_json};
     const DOC_INFO = {doc_json};
-    const AUTH_TOKEN = "{token}";
+    const AUTH_TOKEN = {token_json};
+    const AUTH_QS = AUTH_TOKEN ? `?token=${{encodeURIComponent(AUTH_TOKEN)}}` : '';
+    const BASE_HEADERS = {{
+      ...(AUTH_TOKEN ? {{ 'Authorization': `Bearer ${{AUTH_TOKEN}}` }} : {{}}),
+      ...(DOC_INFO.institute_id ? {{ 'X-Institute-Id': DOC_INFO.institute_id }} : {{}})
+    }};
     let activeSlideIdx = 0;
     let isDirty = false;
     let autoSaveTimer = null;
@@ -2149,18 +2689,20 @@ def render_collaborative_presentation_html(
       if (autoSaveTimer) clearTimeout(autoSaveTimer);
       document.getElementById('status-text').innerText = 'Saving version...';
       try {{
-        const res = await fetch(`/api/documents/${{DOC_INFO.id}}/collab/save`, {{
+        const res = await fetch(`/api/documents/${{DOC_INFO.id}}/collab/save${{AUTH_QS}}`, {{
           method: 'POST',
-          headers: {{ 'Content-Type': 'application/json', 'Authorization': `Bearer ${{AUTH_TOKEN}}` }},
+          headers: {{ 'Content-Type': 'application/json', ...BASE_HEADERS }},
           body: JSON.stringify({{ slides: slides }})
         }});
         const data = await res.json();
-        if (data.success) {{
+        if (res.ok && data.success) {{
           isDirty = false;
           document.getElementById('status-dot').className = 'status-dot';
           document.getElementById('status-text').innerText = `Saved ${{data.version_number || ''}}`;
           if (data.version_number) document.getElementById('version-badge').innerText = data.version_number;
           showToast(`Saved version ${{data.version_number || ''}} successfully`);
+        }} else {{
+          document.getElementById('status-text').innerText = data.detail || 'Save error';
         }}
       }} catch (e) {{
         document.getElementById('status-text').innerText = 'Save error';
@@ -2175,7 +2717,7 @@ def render_collaborative_presentation_html(
     }}
 
     function exportPPTX() {{
-      window.location.href = `/api/documents/${{DOC_INFO.id}}/download`;
+      window.location.href = `/api/documents/${{DOC_INFO.id}}/download${{AUTH_QS}}`;
     }}
 
     function copyCollabLink() {{
@@ -2310,8 +2852,87 @@ def render_collaborative_presentation_html(
 
 
 # ────────────────────────────────────────────────────────────────────────────
-# 3. INTERACTIVE PDF VIEWER
+# 3. INTERACTIVE PDF & IMAGE VIEWERS
 # ────────────────────────────────────────────────────────────────────────────
+
+def render_collaborative_image_html(
+    doc: Dict[str, Any],
+    initial_data: Dict[str, Any],
+    current_user: Dict[str, Any],
+    token: str
+) -> str:
+    doc_id = str(doc.get("id"))
+    doc_title = str(doc.get("title") or doc.get("file_name") or "Image")
+    file_name = str(doc.get("file_name") or doc_title)
+    safe_title = _html.escape(doc_title)
+    safe_file_name = _html.escape(file_name)
+    file_type = _html.escape((doc.get("file_type") or "IMAGE").upper())
+    tok_qs = f"?token={urllib.parse.quote(token)}" if token else ""
+    preview_url = f"/api/documents/{doc_id}/preview{tok_qs}"
+    download_url = f"/api/documents/{doc_id}/download{tok_qs}"
+
+    return f"""<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>{safe_title} - EduSHAMIIT Media Viewer</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    * {{ box-sizing: border-box; margin: 0; padding: 0; }}
+    body {{
+      font-family: 'Plus Jakarta Sans', system-ui, sans-serif;
+      background: #0B1120; color: #F8FAFC; height: 100vh; display: flex; flex-direction: column;
+    }}
+    .media-header {{
+      background: #1E293B; border-bottom: 1px solid #334155; padding: 10px 20px;
+      display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-shrink: 0;
+    }}
+    .media-stage {{
+      flex: 1; overflow: auto; display: flex; align-items: center; justify-content: center;
+      padding: 24px; background: radial-gradient(circle at center, #111827 0%, #050811 100%);
+    }}
+    .media-stage img {{
+      max-width: 100%; max-height: calc(100vh - 110px); border-radius: 10px;
+      box-shadow: 0 20px 60px rgba(0, 0, 0, 0.65); transition: transform 0.15s ease;
+    }}
+    .btn {{
+      padding: 6px 12px; border-radius: 8px; font-size: 12px; font-weight: 600;
+      cursor: pointer; border: 1px solid #334155; background: transparent; color: #fff;
+    }}
+    .btn:hover {{ background: rgba(255,255,255,0.06); }}
+    .btn-primary {{ background: #2563EB; border-color: #2563EB; }}
+  </style>
+</head>
+<body>
+  <div class="media-header">
+    <div style="display: flex; align-items: center; gap: 10px; min-width: 0;">
+      <span style="font-size: 18px;">🖼️</span>
+      <span style="font-weight: 800; font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;" title="{safe_file_name}">{safe_title}</span>
+      <span style="background: #2563EB; color: #fff; font-size: 10px; font-weight: 800; padding: 2px 6px; border-radius: 4px;">{file_type}</span>
+    </div>
+    <div style="display: flex; gap: 8px; flex-shrink: 0;">
+      <button class="btn" onclick="zoomImage(-0.15)">🔍-</button>
+      <button class="btn" onclick="zoomImage(0.15)">🔍+</button>
+      <button class="btn btn-primary" onclick="window.open('{preview_url}', '_blank')">↗ Open Original</button>
+      <button class="btn" onclick="window.location.href='{download_url}'">📥 Download</button>
+    </div>
+  </div>
+  <div class="media-stage">
+    <img id="viewer-img" src="{preview_url}" alt="{safe_title}" />
+  </div>
+  <script>
+    let scale = 1.0;
+    function zoomImage(delta) {{
+      scale = Math.max(0.25, Math.min(4.0, scale + delta));
+      document.getElementById('viewer-img').style.transform = `scale(${{scale}})`;
+    }}
+  </script>
+</body>
+</html>"""
+
 
 def render_collaborative_pdf_html(
     doc: Dict[str, Any],
@@ -2320,16 +2941,20 @@ def render_collaborative_pdf_html(
     token: str
 ) -> str:
     doc_id = str(doc.get("id"))
-    doc_title = doc.get("title") or doc.get("file_name") or "Document"
-    file_name = doc.get("file_name") or f"{doc_title}.pdf"
-    preview_url = f"/api/documents/{doc_id}/preview"
+    doc_title = str(doc.get("title") or doc.get("file_name") or "Document")
+    file_name = str(doc.get("file_name") or f"{doc_title}.pdf")
+    safe_title = _html.escape(doc_title)
+    safe_file_name = _html.escape(file_name)
+    tok_qs = f"?token={urllib.parse.quote(token)}" if token else ""
+    preview_url = f"/api/documents/{doc_id}/preview{tok_qs}"
+    download_url = f"/api/documents/{doc_id}/download{tok_qs}"
 
     return f"""<!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>{doc_title} - EduSHAMIIT Document Viewer</title>
+  <title>{safe_title} - EduSHAMIIT Document Viewer</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;700;800&display=swap" rel="stylesheet">
@@ -2355,12 +2980,12 @@ def render_collaborative_pdf_html(
   <div class="pdf-header">
     <div style="display: flex; align-items: center; gap: 10px;">
       <span style="font-size: 18px;">📄</span>
-      <span style="font-weight: 800; font-size: 14px;">{file_name}</span>
+      <span style="font-weight: 800; font-size: 14px;" title="{safe_file_name}">{safe_title}</span>
       <span style="background: #EF4444; color: #fff; font-size: 10px; font-weight: 800; padding: 2px 6px; border-radius: 4px;">PDF</span>
     </div>
     <div style="display: flex; gap: 8px;">
       <button class="btn btn-primary" onclick="window.open('{preview_url}', '_blank')">↗ Open Full Screen</button>
-      <button class="btn" onclick="window.location.href='/api/documents/{doc_id}/download'">📥 Download</button>
+      <button class="btn" onclick="window.location.href='{download_url}'">📥 Download</button>
     </div>
   </div>
   <iframe class="pdf-frame" src="{preview_url}"></iframe>
@@ -2382,8 +3007,10 @@ def render_collaborative_spreadsheet_html(
 ) -> str:
     """Render the full responsive, self-hosted web spreadsheet editor."""
     doc_id = str(doc.get("id"))
-    doc_title = doc.get("title") or doc.get("file_name") or "Document"
-    file_name = doc.get("file_name") or f"{doc_title}.csv"
+    doc_title = str(doc.get("title") or doc.get("file_name") or "Document")
+    file_name = str(doc.get("file_name") or f"{doc_title}.csv")
+    safe_title = _html.escape(doc_title)
+    safe_file_name = _html.escape(file_name)
     file_type = (doc.get("file_type") or "CSV").upper()
     version_num = f"v{doc.get('version_number') or 1}.0"
 
@@ -2400,8 +3027,10 @@ def render_collaborative_spreadsheet_html(
     
     initial_data_json = json.dumps(initial_data).replace("</script>", "<\\/script>")
     user_json = json.dumps(current_user).replace("</script>", "<\\/script>")
+    token_json = json.dumps(token or "").replace("</script>", "<\\/script>")
     doc_json = json.dumps({
         "id": doc_id,
+        "institute_id": str(doc.get("institute_id") or ""),
         "title": doc_title,
         "file_name": file_name,
         "file_type": file_type,
@@ -2415,7 +3044,7 @@ def render_collaborative_spreadsheet_html(
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>{doc_title} - EduSHAMIIT Collaborative Live Editor</title>
+  <title>{safe_title} - EduSHAMIIT Collaborative Live Editor</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
@@ -2602,9 +3231,9 @@ def render_collaborative_spreadsheet_html(
       <div class="brand-icon">E</div>
       <div class="doc-meta">
         <div class="doc-title-row">
-          <span class="doc-title" id="doc-title">{file_name}</span>
-          <span class="badge-type">{file_type}</span>
-          <span class="badge-ver" id="version-badge">{version_num}</span>
+          <span class="doc-title" id="doc-title" title="{safe_file_name}">{safe_title}</span>
+          <span class="badge-type">{_html.escape(file_type)}</span>
+          <span class="badge-ver" id="version-badge">{_html.escape(version_num)}</span>
         </div>
         <div class="save-status">
           <span class="status-dot" id="status-dot"></span>
@@ -2669,7 +3298,12 @@ def render_collaborative_spreadsheet_html(
     const INITIAL_DATA = {initial_data_json};
     const CURRENT_USER = {user_json};
     const DOC_INFO = {doc_json};
-    const AUTH_TOKEN = "{token}";
+    const AUTH_TOKEN = {token_json};
+    const AUTH_QS = AUTH_TOKEN ? `?token=${{encodeURIComponent(AUTH_TOKEN)}}` : '';
+    const BASE_HEADERS = {{
+      ...(AUTH_TOKEN ? {{ 'Authorization': `Bearer ${{AUTH_TOKEN}}` }} : {{}}),
+      ...(DOC_INFO.institute_id ? {{ 'X-Institute-Id': DOC_INFO.institute_id }} : {{}})
+    }};
 
     let activeSheetIdx = 0;
     let selectedRow = 0;
@@ -2867,9 +3501,9 @@ def render_collaborative_spreadsheet_html(
           type: "cell_edit", sheet: activeSheetIdx, row: r, col: c, value: val
         }}));
       }} else {{
-        fetch(`/api/documents/${{DOC_INFO.id}}/collab/edit`, {{
+        fetch(`/api/documents/${{DOC_INFO.id}}/collab/edit${{AUTH_QS}}`, {{
           method: 'POST',
-          headers: {{ 'Content-Type': 'application/json', 'Authorization': `Bearer ${{AUTH_TOKEN}}` }},
+          headers: {{ 'Content-Type': 'application/json', ...BASE_HEADERS }},
           body: JSON.stringify({{ sheet: activeSheetIdx, row: r, col: c, value: val }})
         }}).catch(() => {{}});
       }}
@@ -2889,18 +3523,20 @@ def render_collaborative_spreadsheet_html(
       if (autoSaveTimer) clearTimeout(autoSaveTimer);
       document.getElementById('status-text').innerText = 'Saving version...';
       try {{
-        const res = await fetch(`/api/documents/${{DOC_INFO.id}}/collab/save`, {{
+        const res = await fetch(`/api/documents/${{DOC_INFO.id}}/collab/save${{AUTH_QS}}`, {{
           method: 'POST',
-          headers: {{ 'Content-Type': 'application/json', 'Authorization': `Bearer ${{AUTH_TOKEN}}` }},
+          headers: {{ 'Content-Type': 'application/json', ...BASE_HEADERS }},
           body: JSON.stringify({{ sheets: currentData }})
         }});
         const data = await res.json();
-        if (data.success) {{
+        if (res.ok && data.success) {{
           isDirty = false;
           document.getElementById('status-dot').className = 'status-dot';
           document.getElementById('status-text').innerText = `Saved ${{data.version_number || ''}}`;
           if (data.version_number) document.getElementById('version-badge').innerText = data.version_number;
           showToast(`Saved version ${{data.version_number || ''}} successfully`);
+        }} else {{
+          document.getElementById('status-text').innerText = data.detail || 'Save error';
         }}
       }} catch (e) {{
         document.getElementById('status-text').innerText = 'Save error';

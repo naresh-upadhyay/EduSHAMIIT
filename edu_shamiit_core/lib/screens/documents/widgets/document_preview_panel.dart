@@ -15,6 +15,7 @@ class DocumentPreviewPanel extends StatelessWidget {
   final VoidCallback? onRestore;
   final VoidCallback? onPermanentDelete;
   final void Function(String status, String? comments)? onApprovalAction;
+  final String? authToken;
   final bool isDark;
 
   const DocumentPreviewPanel({
@@ -29,6 +30,7 @@ class DocumentPreviewPanel extends StatelessWidget {
     this.onRestore,
     this.onPermanentDelete,
     this.onApprovalAction,
+    this.authToken,
     this.isDark = false,
   });
 
@@ -777,15 +779,33 @@ class DocumentPreviewPanel extends StatelessWidget {
     );
   }
 
+  String _resolvedImagePreviewUrl(DocumentModel doc) {
+    final token = authToken?.trim() ?? '';
+    final resolved = AppConfig.resolveUrl(doc.fileUrl);
+    if (resolved.isNotEmpty &&
+        !resolved.contains('/api/documents/') &&
+        !resolved.endsWith('/download')) {
+      return resolved;
+    }
+    var url = '${AppConfig.baseUrl}/api/documents/${doc.id}/preview';
+    if (token.isNotEmpty) {
+      url += '?token=${Uri.encodeQueryComponent(token)}';
+    }
+    return url;
+  }
+
   Widget _buildVisualThumbnailCover(DocumentModel doc, Color textPrimary,
       Color textMuted, bool isDark, Color borderCol) {
-    final isImage = (doc.fileType == 'JPG' ||
-            doc.fileType == 'PNG' ||
-            doc.fileType == 'JPEG') &&
-        doc.fileUrl != null &&
-        doc.fileUrl!.isNotEmpty;
+    final ft = doc.fileType.toUpperCase();
+    final isImage = ft == 'JPG' ||
+        ft == 'PNG' ||
+        ft == 'JPEG' ||
+        ft == 'WEBP' ||
+        ft == 'GIF' ||
+        ft == 'IMAGE';
 
     if (isImage) {
+      final imageUrl = _resolvedImagePreviewUrl(doc);
       return Container(
         height: 210,
         decoration: BoxDecoration(
@@ -797,9 +817,9 @@ class DocumentPreviewPanel extends StatelessWidget {
         child: Stack(
           fit: StackFit.expand,
           children: [
-            if (AppConfig.resolveUrl(doc.fileUrl).isNotEmpty)
+            if (imageUrl.isNotEmpty)
               Image.network(
-                AppConfig.resolveUrl(doc.fileUrl),
+                imageUrl,
                 fit: BoxFit.cover,
                 errorBuilder: (_, __, ___) => Center(
                   child: Column(

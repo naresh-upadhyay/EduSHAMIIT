@@ -509,7 +509,7 @@ class DocumentsNotifier extends StateNotifier<DocumentsState> {
       if (folderId != null) fields['folder_id'] = folderId;
       if (expiryDate != null) fields['expiry_date'] = expiryDate;
 
-      await _api.multipartPostBytes(
+      final uploadRes = await _api.multipartPostBytes(
         '/documents/upload',
         bytes,
         filename,
@@ -517,11 +517,24 @@ class DocumentsNotifier extends StateNotifier<DocumentsState> {
         fields: fields,
       );
 
+      final uploadedRaw = (uploadRes['data'] as Map<String, dynamic>?)?['document'];
+      DocumentModel? newlyUploaded;
+      if (uploadedRaw is Map<String, dynamic>) {
+        try {
+          newlyUploaded = DocumentModel.fromJson(uploadedRaw);
+        } catch (_) {}
+      }
+
       state = state.copyWith(
         isUploading: false,
         successMessage: 'Document uploaded successfully!',
+        selectedDocument: newlyUploaded ?? state.selectedDocument,
       );
       await Future.wait([loadStats(), loadFolders(), loadDocuments()]);
+      if (newlyUploaded != null) {
+        final match = state.documents.where((d) => d.id == newlyUploaded!.id).firstOrNull;
+        selectDocument(match ?? newlyUploaded);
+      }
       return true;
     } catch (e) {
       state = state.copyWith(isUploading: false, error: e.toString());
@@ -1022,7 +1035,7 @@ class DocumentsNotifier extends StateNotifier<DocumentsState> {
   /// Get live collaborative editor URL for Word / Excel files.
   Future<Map<String, dynamic>?> getLiveEditorUrl(String docId, {String service = 'google'}) async {
     try {
-      final res = await _api.get('/documents/$docId/live-editor?service=$service');
+      final res = await _api.get('/documents/$docId/live-editor?service=$service', useCache: false);
       return res['data'] as Map<String, dynamic>?;
     } catch (_) {
       return null;
