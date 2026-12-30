@@ -20,14 +20,28 @@ if [ -n "${GITHUB_OUTPUT:-}" ]; then
   } >> "$GITHUB_OUTPUT"
 fi
 
+if [ "$TARGET_HOST" = "187.127.158.6" ]; then
+  echo "187.127.158.6 ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIA9JXaqglmqtpCrsKSePZ53+kqP9shNoramlFVsUd8JL" >> ~/.ssh/known_hosts
+fi
+
+MAX_PROBES=4
+if [ "${IS_FALLBACK:-0}" = "1" ]; then
+  MAX_PROBES=6
+  sleep 10
+fi
+
 TCP_OK=0
-for probe in 1 2 3; do
-  if timeout 12 bash -c "</dev/tcp/$TARGET_HOST/22" 2>/dev/null; then
+for probe in $(seq 1 "$MAX_PROBES"); do
+  if timeout 15 bash -c "</dev/tcp/$TARGET_HOST/22" 2>/dev/null; then
     TCP_OK=1
     break
   fi
-  echo "TCP port 22 pre-flight timed out ($probe/3) from this runner..."
-  sleep 5
+  if [ -s ~/.ssh/known_hosts ] && ssh -4 -o BatchMode=yes -o ConnectTimeout=12 -o StrictHostKeyChecking=yes "root@$TARGET_HOST" true >/dev/null 2>&1; then
+    TCP_OK=1
+    break
+  fi
+  echo "TCP port 22 pre-flight timed out ($probe/$MAX_PROBES) from this runner..."
+  sleep 8
 done
 
 if [ "$TCP_OK" != "1" ]; then
@@ -45,9 +59,7 @@ if [ "$TCP_OK" != "1" ]; then
   exit 0
 fi
 
-if [ "$TARGET_HOST" = "187.127.158.6" ]; then
-  echo "187.127.158.6 ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIA9JXaqglmqtpCrsKSePZ53+kqP9shNoramlFVsUd8JL" >> ~/.ssh/known_hosts
-else
+if [ ! -s ~/.ssh/known_hosts ]; then
   for attempt in 1 2 3; do
     ssh-keyscan -4 -T 5 -t ed25519 -H "$TARGET_HOST" >> ~/.ssh/known_hosts 2>/tmp/keyscan.err || true
     if [ -s ~/.ssh/known_hosts ]; then break; fi

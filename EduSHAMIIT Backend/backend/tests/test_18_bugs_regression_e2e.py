@@ -98,6 +98,11 @@ def test_document_request_targeting_and_trashed_share_rejection(monkeypatch):
         "u1",
     ) is True
     assert docs_mod._is_request_targeted_to_actor(
+        {"target_type": "role", "target_roles": ["Academic Admin"], "requester_id": "other"},
+        {"id": "u1", "role": "academic_admin", "department": "Academics"},
+        "u1",
+    ) is True
+    assert docs_mod._is_request_targeted_to_actor(
         {"target_type": "department", "target_departments": ["Finance"]},
         {"id": "u1", "role": "teacher", "department": "Science"},
         "u1",
