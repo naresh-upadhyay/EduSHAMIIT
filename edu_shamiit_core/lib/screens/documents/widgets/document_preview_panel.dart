@@ -181,9 +181,11 @@ class DocumentPreviewPanel extends StatelessWidget {
           Divider(height: 1, thickness: 1, color: borderCol),
 
           Expanded(
-            child: ListView(
+            child: SingleChildScrollView(
               padding: const EdgeInsets.all(16),
-              children: [
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
                 // ─── Visual Preview Booklet / Card ───
                 _buildVisualThumbnailCover(
                     doc, textPrimary, textMuted, isDark, borderCol),
@@ -746,7 +748,8 @@ class DocumentPreviewPanel extends StatelessWidget {
                   textPrimary: textPrimary,
                   textMuted: textMuted,
                 ),
-              ],
+                ],
+              ),
             ),
           ),
 
