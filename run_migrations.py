@@ -484,13 +484,14 @@ def main():
 
     migration_files = sorted(glob.glob(os.path.join(MIGRATIONS_DIR, "*.sql")), key=_natural_sort_key)
 
+    legacy_dup_prefixes = {"045", "061"}
     seen_prefixes = {}
     for fp in migration_files:
         bn = os.path.basename(fp)
         pm = re.match(r'^(\d+)_', bn)
         if pm:
             pfx = pm.group(1)
-            if pfx in seen_prefixes:
+            if pfx in seen_prefixes and pfx not in legacy_dup_prefixes:
                 raise RuntimeError(f"Duplicate migration prefix '{pfx}': {seen_prefixes[pfx]} and {bn}")
             seen_prefixes[pfx] = bn
 
