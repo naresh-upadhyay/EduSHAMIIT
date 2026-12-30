@@ -1,5 +1,7 @@
+import 'package:edu_shamiit_core/services/api_service.dart';
 import 'package:edu_shamiit_core/widgets/dropdowns/dropdowns.dart';
 import 'package:flutter/material.dart';
+import '../../../classes/services/academic_lookup_helper.dart';
 
 class AddCalendarDialog extends StatefulWidget {
   final Function(String name, String color, String type) onSave;
@@ -13,7 +15,29 @@ class AddCalendarDialog extends StatefulWidget {
 class _AddCalendarDialogState extends State<AddCalendarDialog> {
   final _nameController = TextEditingController();
   Color? _selectedColor;
-  String _selectedType = 'custom';
+  String _selectedType = ApiService.isPlatformMode ? 'operations' : 'custom';
+  List<AcademicLookupItem> _calendarTypes = [];
+
+  @override
+  void initState() {
+    super.initState();
+    _loadCalendarTypes();
+  }
+
+  Future<void> _loadCalendarTypes() async {
+    try {
+      final items = await AcademicLookupHelper.instance
+          .getActiveLookup('CALENDAR_TYPE', forceRefresh: true);
+      if (items.isNotEmpty && mounted) {
+        setState(() {
+          _calendarTypes = items;
+          if (!items.any((e) => e.code.toLowerCase() == _selectedType.toLowerCase())) {
+            _selectedType = items.first.code.toLowerCase();
+          }
+        });
+      }
+    } catch (_) {}
+  }
 
   final List<Color> _colors = [
     const Color(0xFF4F46E5),
@@ -73,7 +97,9 @@ class _AddCalendarDialogState extends State<AddCalendarDialog> {
             ),
             const SizedBox(height: 4),
             Text(
-              'Create a separate calendar for your department, sports team, or custom project',
+              ApiService.isPlatformMode
+                  ? 'Create a separate calendar for operations, onboarding, billing, compliance, or releases'
+                  : 'Create a separate calendar for your department, sports team, or custom project',
               style: TextStyle(
                 fontSize: 12,
                 color:
@@ -99,8 +125,9 @@ class _AddCalendarDialogState extends State<AddCalendarDialog> {
                   fontSize: 13),
               cursorColor: primaryColor,
               decoration: InputDecoration(
-                hintText:
-                    'e.g. Science Department, Fleet Maintenance, Exam Duties',
+                hintText: ApiService.isPlatformMode
+                    ? 'e.g. Partner Onboarding, Cloud Ops, Revenue & Renewals'
+                    : 'e.g. Science Department, Fleet Maintenance, Exam Duties',
                 hintStyle: TextStyle(
                     color: isDark
                         ? const Color(0xFF64748B)
@@ -177,43 +204,18 @@ class _AddCalendarDialogState extends State<AddCalendarDialog> {
                 contentPadding:
                     const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
               ),
-              items: [
-                DropdownMenuItem(
-                    value: 'custom',
-                    child: Text('Custom Calendar',
-                        style: TextStyle(
-                            color: isDark
-                                ? Colors.white
-                                : const Color(0xFF0F172A)))),
-                DropdownMenuItem(
-                    value: 'department',
-                    child: Text('Department Calendar',
-                        style: TextStyle(
-                            color: isDark
-                                ? Colors.white
-                                : const Color(0xFF0F172A)))),
-                DropdownMenuItem(
-                    value: 'academic',
-                    child: Text('Academic / Classes',
-                        style: TextStyle(
-                            color: isDark
-                                ? Colors.white
-                                : const Color(0xFF0F172A)))),
-                DropdownMenuItem(
-                    value: 'transport',
-                    child: Text('Transport / Driver Schedule',
-                        style: TextStyle(
-                            color: isDark
-                                ? Colors.white
-                                : const Color(0xFF0F172A)))),
-                DropdownMenuItem(
-                    value: 'hr',
-                    child: Text('HR / Staff Management',
-                        style: TextStyle(
-                            color: isDark
-                                ? Colors.white
-                                : const Color(0xFF0F172A)))),
-              ],
+              items: (_calendarTypes.isNotEmpty
+                      ? _calendarTypes
+                      : AcademicLookupHelper.instance.getCachedLookup('CALENDAR_TYPE'))
+                  .map((item) => DropdownMenuItem(
+                        value: item.code.toLowerCase(),
+                        child: Text(
+                          item.label,
+                          style: TextStyle(
+                              color: isDark ? Colors.white : const Color(0xFF0F172A)),
+                        ),
+                      ))
+                  .toList(),
               onChanged: (val) {
                 if (val != null) setState(() => _selectedType = val);
               },

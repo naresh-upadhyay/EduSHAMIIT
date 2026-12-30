@@ -1,23 +1,71 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../../services/api_service.dart';
 import '../../../utils/date_formatter.dart';
+import '../providers/calendar_provider.dart';
 
-class CalendarLegendBarWidget extends StatelessWidget {
+class CalendarLegendBarWidget extends ConsumerWidget {
   const CalendarLegendBarWidget({super.key});
 
-  @override
-  Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
+  Color _parseColor(String? hex, Color fallback) {
+    final s = (hex ?? '').replaceAll('#', '').trim();
+    if (s.length == 6) {
+      final parsed = int.tryParse('FF$s', radix: 16);
+      if (parsed != null) return Color(parsed);
+    } else if (s.length == 8) {
+      final parsed = int.tryParse(s, radix: 16);
+      if (parsed != null) return Color(parsed);
+    }
+    return fallback;
+  }
 
-    final badges = [
-      _LegendItem(label: 'Meeting', color: const Color(0xFF8B5CF6)),
-      _LegendItem(label: 'Task', color: const Color(0xFF10B981)),
-      _LegendItem(label: 'Event', color: const Color(0xFFEF4444)),
-      _LegendItem(label: 'Training', color: const Color(0xFFF59E0B)),
-      _LegendItem(label: 'Reminder', color: const Color(0xFF3B82F6)),
-      _LegendItem(label: 'Personal', color: const Color(0xFFA855F7)),
-      _LegendItem(label: 'Holiday', color: const Color(0xFFF43F5E)),
-      _LegendItem(label: 'Leave', color: const Color(0xFF64748B)),
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final cats = ref.watch(calendarProvider).scheduleCategories;
+
+    const palette = [
+      Color(0xFF8B5CF6),
+      Color(0xFF10B981),
+      Color(0xFF0D9488),
+      Color(0xFF6366F1),
+      Color(0xFFF59E0B),
+      Color(0xFF3B82F6),
+      Color(0xFFEC4899),
+      Color(0xFFF43F5E),
     ];
+
+    final List<_LegendItem> badges;
+    if (cats.isNotEmpty) {
+      badges = cats.take(8).toList().asMap().entries.map((entry) {
+        final c = entry.value;
+        final label = (c['label'] ?? c['name'] ?? 'Schedule').toString();
+        final col = _parseColor(c['color']?.toString(), palette[entry.key % palette.length]);
+        return _LegendItem(label: label, color: col);
+      }).toList();
+    } else if (ApiService.isPlatformMode) {
+      badges = [
+        _LegendItem(label: 'Meeting', color: const Color(0xFF8B5CF6)),
+        _LegendItem(label: 'Operations', color: const Color(0xFF0D9488)),
+        _LegendItem(label: 'Onboarding', color: const Color(0xFF10B981)),
+        _LegendItem(label: 'Compliance', color: const Color(0xFFEC4899)),
+        _LegendItem(label: 'Release', color: const Color(0xFF14B8A6)),
+        _LegendItem(label: 'Training', color: const Color(0xFFF59E0B)),
+        _LegendItem(label: 'Reminder', color: const Color(0xFF3B82F6)),
+        _LegendItem(label: 'Holiday', color: const Color(0xFFF43F5E)),
+      ];
+    } else {
+      badges = [
+        _LegendItem(label: 'Meeting', color: const Color(0xFF8B5CF6)),
+        _LegendItem(label: 'Task', color: const Color(0xFF10B981)),
+        _LegendItem(label: 'Event', color: const Color(0xFFEF4444)),
+        _LegendItem(label: 'Training', color: const Color(0xFFF59E0B)),
+        _LegendItem(label: 'Reminder', color: const Color(0xFF3B82F6)),
+        _LegendItem(label: 'Personal', color: const Color(0xFFA855F7)),
+        _LegendItem(label: 'Holiday', color: const Color(0xFFF43F5E)),
+        _LegendItem(label: 'Leave', color: const Color(0xFF64748B)),
+      ];
+    }
 
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),

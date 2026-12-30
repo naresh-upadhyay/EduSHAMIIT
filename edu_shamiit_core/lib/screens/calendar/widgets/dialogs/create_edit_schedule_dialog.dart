@@ -135,31 +135,45 @@ class _CreateEditScheduleDialogState extends State<CreateEditScheduleDialog>
 
     if (mounted) {
       setState(() {
-        _dbRoles = [
-          {'name': 'owner', 'display_name': 'Owner'},
-          {'name': 'super_admin', 'display_name': 'Super Admin'},
-          {'name': 'admin', 'display_name': 'Institution Admin'},
-          {'name': 'director', 'display_name': 'Director'},
-          {'name': 'principal', 'display_name': 'Academic Admin'},
-          {'name': 'exam_ctrl', 'display_name': 'Examination Controller'},
-          {'name': 'teacher', 'display_name': 'Teacher'},
-          {'name': 'student', 'display_name': 'Student'},
-          {'name': 'parent', 'display_name': 'Student (Parent)'},
-          {'name': 'driver', 'display_name': 'Driver'},
-          {'name': 'finance', 'display_name': 'Accountant'},
-          {'name': 'hr', 'display_name': 'HR Manager'},
-          {'name': 'library', 'display_name': 'Librarian'},
-          {'name': 'security', 'display_name': 'Campus Security'},
-          {'name': 'sports', 'display_name': 'Sports Coach'},
-          {'name': 'support', 'display_name': 'Front Office'},
-          {'name': 'transport', 'display_name': 'Transport Manager'}
-        ];
+        _dbRoles = ApiService.isPlatformMode
+            ? [
+                {'name': 'platform_owner', 'display_name': 'Platform Owner'},
+                {'name': 'platform_super_admin', 'display_name': 'Platform Super Admin'},
+                {'name': 'partner_owner', 'display_name': 'Partner Owner'},
+                {'name': 'partner_admin', 'display_name': 'Partner Admin'},
+                {'name': 'operations', 'display_name': 'Operations Manager'},
+                {'name': 'support', 'display_name': 'Support & SLA Lead'},
+                {'name': 'finance', 'display_name': 'Finance & Billing'},
+                {'name': 'compliance', 'display_name': 'Compliance Officer'},
+                {'name': 'engineering', 'display_name': 'Engineering & DevOps'},
+                {'name': 'sales', 'display_name': 'Sales & Onboarding'},
+              ]
+            : [
+                {'name': 'owner', 'display_name': 'Owner'},
+                {'name': 'super_admin', 'display_name': 'Super Admin'},
+                {'name': 'admin', 'display_name': 'Institution Admin'},
+                {'name': 'director', 'display_name': 'Director'},
+                {'name': 'principal', 'display_name': 'Academic Admin'},
+                {'name': 'exam_ctrl', 'display_name': 'Examination Controller'},
+                {'name': 'teacher', 'display_name': 'Teacher'},
+                {'name': 'student', 'display_name': 'Student'},
+                {'name': 'parent', 'display_name': 'Student (Parent)'},
+                {'name': 'driver', 'display_name': 'Driver'},
+                {'name': 'finance', 'display_name': 'Accountant'},
+                {'name': 'hr', 'display_name': 'HR Manager'},
+                {'name': 'library', 'display_name': 'Librarian'},
+                {'name': 'security', 'display_name': 'Campus Security'},
+                {'name': 'sports', 'display_name': 'Sports Coach'},
+                {'name': 'support', 'display_name': 'Front Office'},
+                {'name': 'transport', 'display_name': 'Transport Manager'}
+              ];
         _isLoadingRoles = false;
       });
     }
   }
 
   Future<void> _fetchAssignableClasses() async {
+    if (ApiService.isPlatformMode) return;
     try {
       setState(() => _isLoadingClasses = true);
       final res = await ApiService()
@@ -283,14 +297,27 @@ class _CreateEditScheduleDialogState extends State<CreateEditScheduleDialog>
       final lookupItems = await AcademicLookupHelper.instance
           .getActiveLookup('CALENDAR_CATEGORY', forceRefresh: true);
       if (lookupItems.isNotEmpty && mounted) {
+        final List<Map<String, String>> loaded = lookupItems
+            .map((item) => <String, String>{
+                  'code': item.code,
+                  'name': item.label,
+                  'label': item.label,
+                })
+            .toList();
         setState(() {
-          _dynamicCategories = lookupItems
-              .map((item) => {
-                    'code': item.code,
-                    'name': item.label,
-                    'label': item.label,
-                  })
-              .toList();
+          _dynamicCategories = loaded;
+          final curLower = _selectedType.toLowerCase();
+          final byNameOrCode = loaded.firstWhere(
+            (c) =>
+                (c['name']?.toLowerCase() == curLower) ||
+                (c['code']?.toLowerCase() == curLower),
+            orElse: () => const <String, String>{},
+          );
+          if (byNameOrCode.isNotEmpty) {
+            _selectedType = byNameOrCode['name'] ?? _selectedType;
+          } else if (widget.initialSchedule == null && loaded.isNotEmpty) {
+            _selectedType = loaded.first['name'] ?? _selectedType;
+          }
         });
       }
     } catch (e) {
@@ -299,6 +326,7 @@ class _CreateEditScheduleDialogState extends State<CreateEditScheduleDialog>
   }
 
   Future<void> _fetchTransportRoutes() async {
+    if (ApiService.isPlatformMode) return;
     try {
       setState(() => _isLoadingRoutes = true);
       List<Map<String, dynamic>> routesList = [];
@@ -1401,7 +1429,9 @@ class _CreateEditScheduleDialogState extends State<CreateEditScheduleDialog>
           style: itemStyle,
           decoration: InputDecoration(
             isDense: true,
-            hintText: 'e.g., Team Sprint Review, Mathematics Class 9-A...',
+            hintText: ApiService.isPlatformMode
+                ? 'e.g., Partner Onboarding Sync, QBR Call, Platform Release...'
+                : 'e.g., Team Sprint Review, Mathematics Class 9-A...',
             hintStyle: hintStyle,
             filled: true,
             fillColor:
@@ -1431,23 +1461,42 @@ class _CreateEditScheduleDialogState extends State<CreateEditScheduleDialog>
               final List<Map<String, dynamic>> rawCatList =
                   _dynamicCategories.isNotEmpty
                       ? _dynamicCategories
-                      : [
-                          {'name': 'Academic', 'label': 'Academic'},
-                          {'name': 'Event', 'label': 'Event'},
-                          {'name': 'Holiday', 'label': 'Holiday'},
-                          {'name': 'Meeting', 'label': 'Meeting'},
-                          {'name': 'Examination', 'label': 'Examination'},
-                          {'name': 'Reminder', 'label': 'Reminder'},
-                          {'name': 'Personal', 'label': 'Personal'},
-                          {'name': 'Task', 'label': 'Task'},
-                          {'name': 'Class', 'label': 'Class'},
-                          {'name': 'Training', 'label': 'Training'},
-                          {'name': 'Trip', 'label': 'Trip (Transport)'},
-                          {'name': 'Leave', 'label': 'Leave'},
-                          {'name': 'General', 'label': 'General'},
-                          {'name': 'Sports', 'label': 'Sports'},
-                          {'name': 'Anniversary', 'label': 'Anniversary'},
-                        ];
+                      : (ApiService.isPlatformMode
+                          ? const [
+                              {'code': 'meeting', 'name': 'Partner Meeting', 'label': 'Partner Meeting'},
+                              {'code': 'onboarding', 'name': 'Institute Onboarding', 'label': 'Institute Onboarding'},
+                              {'code': 'operations', 'name': 'Partner Operations', 'label': 'Partner Operations'},
+                              {'code': 'review', 'name': 'Partner Business Review', 'label': 'Partner Business Review'},
+                              {'code': 'billing', 'name': 'Billing & Renewal', 'label': 'Billing & Renewal'},
+                              {'code': 'support', 'name': 'SLA & Support Escalation', 'label': 'SLA & Support Escalation'},
+                              {'code': 'demo', 'name': 'Product Demo / Sales', 'label': 'Product Demo / Sales'},
+                              {'code': 'training', 'name': 'Enablement & Training', 'label': 'Enablement & Training'},
+                              {'code': 'compliance', 'name': 'DPDP & Compliance Audit', 'label': 'DPDP & Compliance Audit'},
+                              {'code': 'release', 'name': 'Platform Release', 'label': 'Platform Release'},
+                              {'code': 'maintenance', 'name': 'Maintenance Window', 'label': 'Maintenance Window'},
+                              {'code': 'task', 'name': 'Action Task', 'label': 'Action Task'},
+                              {'code': 'event', 'name': 'Partner Event', 'label': 'Partner Event'},
+                              {'code': 'reminder', 'name': 'Follow-up Reminder', 'label': 'Follow-up Reminder'},
+                              {'code': 'holiday', 'name': 'Company Holiday', 'label': 'Company Holiday'},
+                              {'code': 'personal', 'name': 'Personal', 'label': 'Personal'},
+                            ]
+                          : const [
+                              {'name': 'Academic', 'label': 'Academic'},
+                              {'name': 'Event', 'label': 'Event'},
+                              {'name': 'Holiday', 'label': 'Holiday'},
+                              {'name': 'Meeting', 'label': 'Meeting'},
+                              {'name': 'Examination', 'label': 'Examination'},
+                              {'name': 'Reminder', 'label': 'Reminder'},
+                              {'name': 'Personal', 'label': 'Personal'},
+                              {'name': 'Task', 'label': 'Task'},
+                              {'name': 'Class', 'label': 'Class'},
+                              {'name': 'Training', 'label': 'Training'},
+                              {'name': 'Trip', 'label': 'Trip (Transport)'},
+                              {'name': 'Leave', 'label': 'Leave'},
+                              {'name': 'General', 'label': 'General'},
+                              {'name': 'Sports', 'label': 'Sports'},
+                              {'name': 'Anniversary', 'label': 'Anniversary'},
+                            ]);
 
               final Map<String, String> dropdownItemsMap = {};
               for (final c in rawCatList) {
@@ -1459,14 +1508,28 @@ class _CreateEditScheduleDialogState extends State<CreateEditScheduleDialog>
                 }
               }
 
-              String currentVal =
-                  _selectedType.isNotEmpty ? _selectedType : 'Event';
-              final matchingKey = dropdownItemsMap.keys.firstWhere(
+              String currentVal = _selectedType.isNotEmpty
+                  ? _selectedType
+                  : (dropdownItemsMap.keys.isNotEmpty
+                      ? dropdownItemsMap.keys.first
+                      : 'Meeting');
+              String matchingKey = dropdownItemsMap.keys.firstWhere(
                 (k) => k.toLowerCase() == currentVal.toLowerCase(),
                 orElse: () => '',
               );
+              if (matchingKey.isEmpty) {
+                for (final c in rawCatList) {
+                  if ((c['code']?.toString() ?? '').toLowerCase() ==
+                      currentVal.toLowerCase()) {
+                    matchingKey = c['name']?.toString() ?? '';
+                    break;
+                  }
+                }
+              }
               if (matchingKey.isNotEmpty) {
                 currentVal = matchingKey;
+              } else if (dropdownItemsMap.isNotEmpty && widget.initialSchedule == null) {
+                currentVal = dropdownItemsMap.keys.first;
               } else {
                 dropdownItemsMap[currentVal] = currentVal;
               }
@@ -3281,11 +3344,12 @@ class _CreateEditScheduleDialogState extends State<CreateEditScheduleDialog>
             },
           ),
 
-        // 3. CLASS-SECTION PRESETS
-        SizedBox(height: isMob ? 6 : 10),
-        Row(
-          children: [
-            Text('Filter by Specific Class / Section', style: labelStyle),
+        // 3. CLASS-SECTION PRESETS (Institute Academic Mode only)
+        if (!ApiService.isPlatformMode) ...[
+          SizedBox(height: isMob ? 6 : 10),
+          Row(
+            children: [
+              Text('Filter by Specific Class / Section', style: labelStyle),
             if (_isLoadingClasses) ...[
               const SizedBox(width: 6),
               const SizedBox(
@@ -3585,6 +3649,7 @@ class _CreateEditScheduleDialogState extends State<CreateEditScheduleDialog>
               ),
             );
           }),
+          ],
         ],
 
         SizedBox(height: isMob ? 6 : 10),
@@ -4237,9 +4302,10 @@ class _CreateEditScheduleDialogState extends State<CreateEditScheduleDialog>
     return ListView(
       padding: EdgeInsets.all(isMob ? 6 : 14),
       children: [
-        // 1. ASSIGN TRANSPORT ROUTE / FLEET RUN
-        Container(
-          padding: EdgeInsets.all(isMob ? 8 : 12),
+        // 1. ASSIGN TRANSPORT ROUTE / FLEET RUN (Institute Academic Mode only)
+        if (!ApiService.isPlatformMode) ...[
+          Container(
+            padding: EdgeInsets.all(isMob ? 8 : 12),
           decoration: BoxDecoration(
             color: isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC),
             borderRadius: BorderRadius.circular(10),
@@ -4475,12 +4541,15 @@ class _CreateEditScheduleDialogState extends State<CreateEditScheduleDialog>
             height: 1,
             color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
         SizedBox(height: isMob ? 8 : 12),
+        ],
 
         // 2. BOOK PHYSICAL RESOURCES
         Text('Book Physical Resources', style: labelStyle),
         const SizedBox(height: 3),
         Text(
-            'Reserve classrooms, labs, auditorium, or facilities with conflict detection',
+            ApiService.isPlatformMode
+                ? 'Reserve conference rooms, studios, or shared equipment with conflict detection'
+                : 'Reserve classrooms, labs, auditorium, or facilities with conflict detection',
             style: TextStyle(
                 fontSize: (10 * ts).roundToDouble(),
                 color: isDark

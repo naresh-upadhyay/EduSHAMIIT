@@ -155,7 +155,21 @@ class _UniversalCalendarScreenState extends ConsumerState<UniversalCalendarScree
                 return res;
               } else {
                 final err = res['error'] ?? 'Failed to update schedule';
-                _handleConflictError(err);
+                _handleConflictError(err, onRetryOverride: () async {
+                  final forcePayload = Map<String, dynamic>.from(payload)
+                    ..['force_override'] = true;
+                  final retry = await notifier.updateSchedule(
+                    editSchedule.id,
+                    forcePayload,
+                    recurrenceScope: recurrenceScope,
+                    targetInstanceDate: targetInstanceDate,
+                  );
+                  if (retry['success'] == true && mounted) {
+                    messenger.showSnackBar(
+                      const SnackBar(content: Text('Schedule updated with override')),
+                    );
+                  }
+                });
                 return {
                   'success': false,
                   'error': err,
@@ -172,7 +186,16 @@ class _UniversalCalendarScreenState extends ConsumerState<UniversalCalendarScree
                 return res;
               } else {
                 final err = res['error'] ?? 'Failed to create schedule';
-                _handleConflictError(err);
+                _handleConflictError(err, onRetryOverride: () async {
+                  final forcePayload = Map<String, dynamic>.from(payload)
+                    ..['force_override'] = true;
+                  final retry = await notifier.createSchedule(forcePayload);
+                  if (retry['success'] == true && mounted) {
+                    messenger.showSnackBar(
+                      const SnackBar(content: Text('Schedule created with override')),
+                    );
+                  }
+                });
                 return {
                   'success': false,
                   'error': err,
@@ -187,7 +210,10 @@ class _UniversalCalendarScreenState extends ConsumerState<UniversalCalendarScree
   }
 
   // Handle Smart Conflict Warning Dialog
-  void _handleConflictError(dynamic errorData) {
+  void _handleConflictError(
+    dynamic errorData, {
+    Future<void> Function()? onRetryOverride,
+  }) {
     if (!mounted) return;
     final messenger = ScaffoldMessenger.of(context);
 
@@ -198,8 +224,13 @@ class _UniversalCalendarScreenState extends ConsumerState<UniversalCalendarScree
         builder: (ctx) {
           return ConflictWarningDialog(
             conflicts: conflicts,
-            onContinueAnyway: () {
-              if (mounted) {
+            onContinueAnyway: () async {
+              if (onRetryOverride != null) {
+                await onRetryOverride();
+                if (mounted && Navigator.of(context).canPop()) {
+                  Navigator.of(context).pop();
+                }
+              } else if (mounted) {
                 messenger.showSnackBar(
                   const SnackBar(content: Text('Override applied.')),
                 );

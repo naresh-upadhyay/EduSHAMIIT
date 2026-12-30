@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'package:edu_shamiit_core/services/api_service.dart';
 import 'package:edu_shamiit_core/theme/responsive_dialog_padding.dart';
 import 'package:edu_shamiit_core/widgets/dropdowns/dropdowns.dart';
 import 'package:flutter/material.dart';
@@ -43,10 +44,18 @@ class _QuickEventCreatePopoverState extends State<QuickEventCreatePopover> {
       final items = await AcademicLookupHelper.instance
           .getActiveLookup('CALENDAR_CATEGORY', forceRefresh: true);
       if (items.isNotEmpty && mounted) {
+        final loaded = items
+            .map((i) => {'code': i.code, 'name': i.label, 'label': i.label})
+            .toList();
         setState(() {
-          _categories = items
-              .map((i) => {'code': i.code, 'name': i.label, 'label': i.label})
-              .toList();
+          _categories = loaded;
+          final curLower = _selectedType.toLowerCase();
+          final hasMatch = loaded.any((c) =>
+              (c['name']?.toString().toLowerCase() == curLower) ||
+              (c['code']?.toString().toLowerCase() == curLower));
+          if (!hasMatch && loaded.isNotEmpty) {
+            _selectedType = loaded.first['name']?.toString() ?? _selectedType;
+          }
         });
       }
     } catch (_) {}
@@ -189,23 +198,42 @@ class _QuickEventCreatePopoverState extends State<QuickEventCreatePopover> {
                 builder: (context) {
                   final List<Map<String, dynamic>> list = _categories.isNotEmpty
                       ? _categories
-                      : [
-                          {'name': 'Academic', 'label': 'Academic'},
-                          {'name': 'Event', 'label': 'Event'},
-                          {'name': 'Holiday', 'label': 'Holiday'},
-                          {'name': 'Meeting', 'label': 'Meeting'},
-                          {'name': 'Examination', 'label': 'Examination'},
-                          {'name': 'Reminder', 'label': 'Reminder'},
-                          {'name': 'Personal', 'label': 'Personal'},
-                          {'name': 'Task', 'label': 'Task'},
-                          {'name': 'Class', 'label': 'Class'},
-                          {'name': 'Training', 'label': 'Training'},
-                          {'name': 'Trip', 'label': 'Trip (Transport)'},
-                          {'name': 'Leave', 'label': 'Leave'},
-                          {'name': 'General', 'label': 'General'},
-                          {'name': 'Sports', 'label': 'Sports'},
-                          {'name': 'Anniversary', 'label': 'Anniversary'},
-                        ];
+                      : (ApiService.isPlatformMode
+                          ? const [
+                              {'code': 'meeting', 'name': 'Partner Meeting', 'label': 'Partner Meeting'},
+                              {'code': 'onboarding', 'name': 'Institute Onboarding', 'label': 'Institute Onboarding'},
+                              {'code': 'operations', 'name': 'Partner Operations', 'label': 'Partner Operations'},
+                              {'code': 'review', 'name': 'Partner Business Review', 'label': 'Partner Business Review'},
+                              {'code': 'billing', 'name': 'Billing & Renewal', 'label': 'Billing & Renewal'},
+                              {'code': 'support', 'name': 'SLA & Support Escalation', 'label': 'SLA & Support Escalation'},
+                              {'code': 'demo', 'name': 'Product Demo / Sales', 'label': 'Product Demo / Sales'},
+                              {'code': 'training', 'name': 'Enablement & Training', 'label': 'Enablement & Training'},
+                              {'code': 'compliance', 'name': 'DPDP & Compliance Audit', 'label': 'DPDP & Compliance Audit'},
+                              {'code': 'release', 'name': 'Platform Release', 'label': 'Platform Release'},
+                              {'code': 'maintenance', 'name': 'Maintenance Window', 'label': 'Maintenance Window'},
+                              {'code': 'task', 'name': 'Action Task', 'label': 'Action Task'},
+                              {'code': 'event', 'name': 'Partner Event', 'label': 'Partner Event'},
+                              {'code': 'reminder', 'name': 'Follow-up Reminder', 'label': 'Follow-up Reminder'},
+                              {'code': 'holiday', 'name': 'Company Holiday', 'label': 'Company Holiday'},
+                              {'code': 'personal', 'name': 'Personal', 'label': 'Personal'},
+                            ]
+                          : const [
+                              {'name': 'Academic', 'label': 'Academic'},
+                              {'name': 'Event', 'label': 'Event'},
+                              {'name': 'Holiday', 'label': 'Holiday'},
+                              {'name': 'Meeting', 'label': 'Meeting'},
+                              {'name': 'Examination', 'label': 'Examination'},
+                              {'name': 'Reminder', 'label': 'Reminder'},
+                              {'name': 'Personal', 'label': 'Personal'},
+                              {'name': 'Task', 'label': 'Task'},
+                              {'name': 'Class', 'label': 'Class'},
+                              {'name': 'Training', 'label': 'Training'},
+                              {'name': 'Trip', 'label': 'Trip (Transport)'},
+                              {'name': 'Leave', 'label': 'Leave'},
+                              {'name': 'General', 'label': 'General'},
+                              {'name': 'Sports', 'label': 'Sports'},
+                              {'name': 'Anniversary', 'label': 'Anniversary'},
+                            ]);
                   final map = <String, String>{};
                   for (final c in list) {
                     final name =
@@ -214,11 +242,22 @@ class _QuickEventCreatePopoverState extends State<QuickEventCreatePopover> {
                     if (name.isNotEmpty) map[name] = label;
                   }
                   String current = _selectedType;
-                  final match = map.keys.firstWhere(
+                  String match = map.keys.firstWhere(
                       (k) => k.toLowerCase() == current.toLowerCase(),
                       orElse: () => '');
+                  if (match.isEmpty) {
+                    for (final c in list) {
+                      if ((c['code']?.toString() ?? '').toLowerCase() ==
+                          current.toLowerCase()) {
+                        match = c['name']?.toString() ?? '';
+                        break;
+                      }
+                    }
+                  }
                   if (match.isNotEmpty) {
                     current = match;
+                  } else if (map.isNotEmpty) {
+                    current = map.keys.first;
                   } else {
                     map[current] = current;
                   }
@@ -344,6 +383,7 @@ class _QuickEventCreatePopoverState extends State<QuickEventCreatePopover> {
                               _errorText = null;
                             });
                             try {
+                              final navigator = Navigator.of(context);
                               final result = await widget.onSave(
                                   title, _selectedType, start, end);
                               if (!mounted) return;
@@ -356,7 +396,7 @@ class _QuickEventCreatePopoverState extends State<QuickEventCreatePopover> {
                                 });
                                 return;
                               }
-                              Navigator.pop(context);
+                              navigator.pop();
                             } catch (e) {
                               if (!mounted) return;
                               setState(() {

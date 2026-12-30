@@ -1,5 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:edu_shamiit_core/screens/calendar/models/calendar_models.dart';
+import 'package:edu_shamiit_core/screens/classes/services/academic_lookup_helper.dart';
+import 'package:edu_shamiit_core/services/api_service.dart';
 
 void main() {
   group('Calendar Model & RSVP/Participant Compatibility Tests', () {
@@ -111,6 +113,55 @@ void main() {
       expect(summary.assignedToMe.first.title, 'Partner Sync');
       expect(summary.assignedToMe.first.status, 'scheduled');
       expect(summary.assignedToMe.first.category, 'Operations');
+    });
+
+    test('AcademicLookupHelper isolates Platform vs School calendar schedule & container types', () {
+      final prevMode = ApiService.isPlatformMode;
+      try {
+        ApiService.isPlatformMode = true;
+        final pltCats = AcademicLookupHelper.instance.getCachedLookup('CALENDAR_CATEGORY');
+        final pltLabels = pltCats.map((e) => e.label.toLowerCase()).toList();
+        expect(pltLabels, contains('partner meeting'));
+        expect(pltLabels, isNot(contains('examination')));
+        expect(pltLabels, isNot(contains('sports')));
+        expect(pltLabels, isNot(contains('class')));
+
+        final pltCalTypes = AcademicLookupHelper.instance.getCachedLookup('CALENDAR_TYPE');
+        final pltTypeCodes = pltCalTypes.map((e) => e.code.toLowerCase()).toList();
+        expect(pltTypeCodes, contains('operations'));
+        expect(pltTypeCodes, isNot(contains('academic')));
+        expect(pltTypeCodes, isNot(contains('transport')));
+
+        ApiService.isPlatformMode = false;
+        final schCats = AcademicLookupHelper.instance.getCachedLookup('CALENDAR_CATEGORY');
+        expect(schCats.map((e) => e.label.toLowerCase()), contains('examination'));
+      } finally {
+        ApiService.isPlatformMode = prevMode;
+      }
+    });
+
+    test('ScheduleModel parses recurring virtual instance and recurrence rule', () {
+      final s = ScheduleModel.fromJson({
+        'id': '11111111-1111-1111-1111-111111111111_inst_2026-12-30',
+        'institute_id': 'inst-1',
+        'calendar_id': 'cal-1',
+        'title': 'Daily Standup',
+        'schedule_type': 'Partner Operations',
+        'start_time': '2026-12-30T10:00:00+05:30',
+        'end_time': '2026-12-30T11:00:00+05:30',
+        'is_recurring': true,
+        'recurrence': {
+          'frequency': 'daily',
+          'interval': 1,
+          'end_type': 'after_count',
+          'end_count': 3,
+        },
+      });
+      expect(s.id, contains('_inst_2026-12-30'));
+      expect(s.isRecurring, isTrue);
+      expect(s.recurrenceRule?.frequency, 'daily');
+      expect(s.recurrenceRule?.endType, 'after_count');
+      expect(s.recurrenceRule?.endCount, 3);
     });
   });
 }
