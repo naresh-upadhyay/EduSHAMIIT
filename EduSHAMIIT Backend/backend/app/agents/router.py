@@ -106,12 +106,25 @@ def get_smart_secret(
 # Provider Keys & Models
 # =========================================================================
 
-def _is_real_key(key: str, placeholders: tuple = ("placeholder", "your-", "changeme")) -> bool:
-    k = (key or "").strip()
+_COMMON_PLACEHOLDERS = (
+    "placeholder",
+    "your-",
+    "your_",
+    "changeme",
+    "example",
+    "replace",
+    "dummy",
+)
+
+
+def _is_real_key(key: str, placeholders: tuple = ()) -> bool:
+    k = (key or "").strip().strip("'\"")
     if not k or len(k) < 8:
         return False
     kl = k.lower()
-    return not any(p in kl for p in placeholders)
+    if kl in {"none", "null", "undefined", "false", "true"}:
+        return False
+    return not any(p in kl for p in (_COMMON_PLACEHOLDERS + placeholders))
 
 
 def get_grok_key(user_id: Optional[str] = None, resolved_secrets: Optional[Dict[str, str]] = None) -> str:
@@ -120,11 +133,11 @@ def get_grok_key(user_id: Optional[str] = None, resolved_secrets: Optional[Dict[
         get_smart_secret("XAI_API_KEY", user_id, resolved_secrets)
         or get_smart_secret("GROK_API_KEY", user_id, resolved_secrets)
     )
-    return key if _is_real_key(key, ("xai-placeholder", "grok-placeholder", "placeholder")) else ""
+    return key if _is_real_key(key, ("xai-placeholder", "grok-placeholder")) else ""
 
 
 def is_grok_key_valid(key: str) -> bool:
-    return _is_real_key(key, ("xai-placeholder", "grok-placeholder", "placeholder"))
+    return _is_real_key(key, ("xai-placeholder", "grok-placeholder"))
 
 
 def get_grok_models(user_id: Optional[str] = None, resolved_secrets: Optional[Dict[str, str]] = None) -> List[str]:
@@ -138,23 +151,26 @@ def get_grok_models(user_id: Optional[str] = None, resolved_secrets: Optional[Di
 
 def get_openai_key(user_id: Optional[str] = None, resolved_secrets: Optional[Dict[str, str]] = None) -> str:
     key = get_smart_secret("OPENAI_API_KEY", user_id, resolved_secrets)
-    return key if _is_real_key(key, ("sk-placeholder", "placeholder")) else ""
+    return key if _is_real_key(key, ("sk-placeholder",)) else ""
 
 
 def is_openai_key_valid(key: str) -> bool:
-    return _is_real_key(key, ("sk-placeholder", "placeholder"))
+    return _is_real_key(key, ("sk-placeholder",))
 
 
 def get_groq_key(user_id: Optional[str] = None, resolved_secrets: Optional[Dict[str, str]] = None) -> str:
-    """Retrieve Groq API key (Individual -> Global -> default)."""
-    key = get_smart_secret("GROQ_API_KEY", user_id, resolved_secrets)
-    if key and not key.startswith("gsk-placeholder"):
-        return key
-    return os.getenv("GROQ_API_KEY", "")
+    """Retrieve Groq API key (Individual -> Global -> env)."""
+    for candidate in (
+        get_smart_secret("GROQ_API_KEY", user_id, resolved_secrets),
+        os.getenv("GROQ_API_KEY", ""),
+    ):
+        if _is_real_key(candidate, ("gsk-placeholder", "gsk_placeholder")):
+            return candidate
+    return ""
 
 
 def is_groq_key_valid(key: str) -> bool:
-    return _is_real_key(key, ("gsk-placeholder", "gsk_placeholder", "placeholder"))
+    return _is_real_key(key, ("gsk-placeholder", "gsk_placeholder"))
 
 
 def get_groq_models(user_id: Optional[str] = None, resolved_secrets: Optional[Dict[str, str]] = None) -> List[str]:
@@ -168,27 +184,32 @@ def get_groq_models(user_id: Optional[str] = None, resolved_secrets: Optional[Di
 
 
 def get_gemini_key(user_id: Optional[str] = None, resolved_secrets: Optional[Dict[str, str]] = None) -> str:
-    """Retrieve Gemini key from Vault (Individual -> Global -> default)."""
-    key = (
-        get_smart_secret("GEMINI_API_KEY", user_id, resolved_secrets)
-        or get_smart_secret("GOOGLE_API_KEY", user_id, resolved_secrets)
-    )
-    if key and not key.startswith("AIza-placeholder"):
-        return key
-    return os.getenv("GEMINI_API_KEY", "") or os.getenv("GOOGLE_API_KEY", "")
+    """Retrieve Gemini key from Vault (Individual -> Global -> env)."""
+    for candidate in (
+        get_smart_secret("GEMINI_API_KEY", user_id, resolved_secrets),
+        get_smart_secret("GOOGLE_API_KEY", user_id, resolved_secrets),
+        os.getenv("GEMINI_API_KEY", ""),
+        os.getenv("GOOGLE_API_KEY", ""),
+    ):
+        if _is_real_key(candidate, ("aiza-placeholder",)):
+            return candidate
+    return ""
 
 
 def is_gemini_key_valid(key: str) -> bool:
     """Check if Gemini key is present and valid."""
-    return _is_real_key(key, ("aiza-placeholder", "placeholder"))
+    return _is_real_key(key, ("aiza-placeholder",))
 
 
 def get_cloudflare_key(user_id: Optional[str] = None, resolved_secrets: Optional[Dict[str, str]] = None) -> str:
     """Retrieve Cloudflare Workers AI token."""
-    key = get_smart_secret("CLOUDFLARE_API_KEY", user_id, resolved_secrets)
-    if key and not key.startswith("cfut-placeholder"):
-        return key
-    return os.getenv("CLOUDFLARE_API_KEY", "")
+    for candidate in (
+        get_smart_secret("CLOUDFLARE_API_KEY", user_id, resolved_secrets),
+        os.getenv("CLOUDFLARE_API_KEY", ""),
+    ):
+        if _is_real_key(candidate, ("cfut-placeholder",)):
+            return candidate
+    return ""
 
 
 def get_cloudflare_account_id(user_id: Optional[str] = None, resolved_secrets: Optional[Dict[str, str]] = None) -> str:
@@ -209,14 +230,17 @@ def get_cloudflare_model(user_id: Optional[str] = None, resolved_secrets: Option
 
 def get_openrouter_key(user_id: Optional[str] = None, resolved_secrets: Optional[Dict[str, str]] = None) -> str:
     """Retrieve OpenRouter key from Vault, environ, or configured fallback."""
-    key = get_smart_secret("OPENROUTER_API_KEY", user_id, resolved_secrets)
-    if key and not key.startswith("sk-or-v1-placeholder"):
-        return key
-    return os.getenv("OPENROUTER_API_KEY", "")
+    for candidate in (
+        get_smart_secret("OPENROUTER_API_KEY", user_id, resolved_secrets),
+        os.getenv("OPENROUTER_API_KEY", ""),
+    ):
+        if _is_real_key(candidate, ("sk-or-v1-placeholder",)):
+            return candidate
+    return ""
 
 
 def is_openrouter_key_valid(key: str) -> bool:
-    return _is_real_key(key, ("sk-or-v1-placeholder", "placeholder"))
+    return _is_real_key(key, ("sk-or-v1-placeholder",))
 
 
 def get_openrouter_models(user_id: Optional[str] = None, resolved_secrets: Optional[Dict[str, str]] = None) -> List[str]:
@@ -305,9 +329,9 @@ def get_gemini_llm(model: Optional[str] = None, user_id: Optional[str] = None, r
         os.environ["GOOGLE_API_USE_CLIENT_CERTIFICATE"] = "false"
     from langchain_google_genai import ChatGoogleGenerativeAI
     key = get_gemini_key(user_id, resolved_secrets)
-    selected_model = model or get_smart_secret("GEMINI_MODEL", user_id, resolved_secrets) or "gemini-1.5-flash"
-    if "3.5" in selected_model or "lite" in selected_model:
-        selected_model = "gemini-1.5-flash"
+    selected_model = (model or get_smart_secret("GEMINI_MODEL", user_id, resolved_secrets) or "gemini-2.5-flash").strip()
+    if "1.5" in selected_model or "3.5" in selected_model:
+        selected_model = "gemini-2.5-flash"
     return ChatGoogleGenerativeAI(
         model=selected_model,
         temperature=0.3,
@@ -459,8 +483,10 @@ def get_candidate_chain(
 
         elif prov == "gemini":
             if is_gemini_key_valid(get_gemini_key(user_id, resolved_secrets)):
-                gem_primary = get_smart_secret("GEMINI_MODEL", user_id, resolved_secrets) or "gemini-2.5-flash"
-                for m in [gem_primary, "gemini-2.0-flash", "gemini-1.5-flash"]:
+                gem_primary = (get_smart_secret("GEMINI_MODEL", user_id, resolved_secrets) or "gemini-2.5-flash").strip()
+                if "1.5" in gem_primary:
+                    gem_primary = "gemini-2.5-flash"
+                for m in [gem_primary, "gemini-2.5-flash", "gemini-2.5-flash-lite", "gemini-2.0-flash"]:
                     if not any(c["model"] == m for c in candidates):
                         try:
                             candidates.append({"provider": "Gemini", "model": m, "llm": get_gemini_llm(m, user_id, resolved_secrets)})

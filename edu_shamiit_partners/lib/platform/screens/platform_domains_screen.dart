@@ -716,6 +716,20 @@ class _PlatformDomainsScreenState extends ConsumerState<PlatformDomainsScreen> {
                   },
                 ),
               ),
+              if (_search.isNotEmpty || _instituteFilter != 'all' || _statusFilter != 'all')
+                TextButton.icon(
+                  onPressed: () {
+                    _searchCtrl.clear();
+                    setState(() {
+                      _search = '';
+                      _instituteFilter = 'all';
+                      _statusFilter = 'all';
+                    });
+                    _load();
+                  },
+                  icon: const Icon(Icons.filter_alt_off_outlined, size: 16),
+                  label: const Text('Clear Filters'),
+                ),
             ],
           ),
           const SizedBox(height: 14),

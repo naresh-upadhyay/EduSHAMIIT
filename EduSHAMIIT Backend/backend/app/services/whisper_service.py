@@ -20,7 +20,7 @@ def _get_gemini_key() -> str:
     return (os.getenv("GOOGLE_API_KEY") or os.getenv("GEMINI_API_KEY") or "").strip()
 
 def _get_gemini_model() -> str:
-    return (os.getenv("GEMINI_MODEL") or "gemini-1.5-flash").strip()
+    return (os.getenv("GEMINI_MODEL") or "gemini-2.5-flash").strip()
 
 # Map common MIME types to the Gemini-supported subset
 _MIME_MAP = {

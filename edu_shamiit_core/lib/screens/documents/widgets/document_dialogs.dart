@@ -839,7 +839,14 @@ class _CreateFolderDialogState extends State<CreateFolderDialog> {
 class ShareDocumentDialog extends StatefulWidget {
   final DocumentModel? document;
   final FolderModel? folder;
+  final List<String>? bulkDocumentIds;
+  final String? bulkTitle;
   final List<DocumentShareModel> currentShares;
+  final List<Map<String, String>> availableRoles;
+  final List<String> availableDepartments;
+  final bool allowClassShare;
+  final bool isCorporate;
+  final String? Function()? onGetLastError;
   final Future<List<DocumentShareModel>> Function()? onLoadShares;
   final Future<List<Map<String, dynamic>>> Function(String query)?
       onSearchUsers;
@@ -860,16 +867,31 @@ class ShareDocumentDialog extends StatefulWidget {
     super.key,
     this.document,
     this.folder,
+    this.bulkDocumentIds,
+    this.bulkTitle,
     required this.currentShares,
+    this.availableRoles = const [],
+    this.availableDepartments = const [],
+    this.allowClassShare = true,
+    this.isCorporate = false,
+    this.onGetLastError,
     this.onLoadShares,
     this.onSearchUsers,
     required this.onShare,
     required this.onRevoke,
-  }) : assert(document != null || folder != null);
+  }) : assert(document != null ||
+            folder != null ||
+            (bulkDocumentIds != null && bulkDocumentIds.length > 0));
 
   bool get isFolder => folder != null;
-  String get targetEntityId => folder?.id ?? document?.id ?? '';
-  String get targetEntityTitle => folder?.name ?? document?.title ?? 'Item';
+  bool get isBulkShare =>
+      bulkDocumentIds != null && bulkDocumentIds!.isNotEmpty;
+  String get targetEntityId => isBulkShare
+      ? bulkDocumentIds!.join(',')
+      : (folder?.id ?? document?.id ?? '');
+  String get targetEntityTitle => isBulkShare
+      ? (bulkTitle ?? '${bulkDocumentIds!.length} Selected Documents')
+      : (folder?.name ?? document?.title ?? 'Item');
 
   @override
   State<ShareDocumentDialog> createState() => _ShareDocumentDialogState();
@@ -878,47 +900,63 @@ class ShareDocumentDialog extends StatefulWidget {
 class _ShareDocumentDialogState extends State<ShareDocumentDialog> {
   final _searchController = TextEditingController();
   final _msgController = TextEditingController();
-  String _shareType = 'user'; // user, role, department, class
+  String _shareType = 'user'; // user, role, department (plus optional class)
   late String _permissionLevel; // Viewer, Commenter, Editor, Manager
   bool _allowDownload = true;
   bool _isSharing = false;
   bool _isSearchingUsers = false;
+  String? _shareError;
 
   Map<String, dynamic>? _selectedUser;
   List<Map<String, dynamic>> _userSearchResults = [];
 
-  String _selectedRole = 'Teacher';
-  String _selectedDepartment = 'Academics';
+  late String _selectedRole;
+  late String _selectedDepartment;
   String _selectedClass = 'Class 10-A';
 
   late List<DocumentShareModel> _sharesList;
 
-  static const _availableRoles = [
-    'Teacher',
-    'Student',
-    'Parent',
-    'Staff',
-    'Admin',
-    'Super Admin',
-    'Accountant',
-    'Principal',
-    'Librarian',
-    'Transport Manager',
-    'Hostel Warden',
-  ];
+  bool get _showClassShare => widget.allowClassShare && !widget.isCorporate;
 
-  static const _availableDepartments = [
-    'Academics',
-    'Administration',
-    'Finance',
-    'Examination',
-    'HR Management',
-    'Hostel',
-    'Transport',
-    'Library',
-    'Science',
-    'Sports',
-  ];
+  List<String> get _roleOptions {
+    if (widget.availableRoles.isNotEmpty) {
+      return widget.availableRoles
+          .map((r) => (r['label'] ?? r['name'] ?? r['code'] ?? '').trim())
+          .where((s) => s.isNotEmpty)
+          .toList();
+    }
+    return const [
+      'Teacher',
+      'Student',
+      'Parent',
+      'Staff',
+      'Admin',
+      'Super Admin',
+      'Accountant',
+      'Principal',
+      'Librarian',
+      'Transport Manager',
+      'Hostel Warden',
+    ];
+  }
+
+  List<String> get _departmentOptions {
+    if (widget.availableDepartments.isNotEmpty) {
+      return widget.availableDepartments;
+    }
+    return const [
+      'Academics',
+      'Administration',
+      'Finance',
+      'Examination',
+      'HR Management',
+      'Hostel',
+      'Transport',
+      'Library',
+      'Science',
+      'Sports',
+    ];
+  }
 
   static const _availableClasses = [
     'Class 1-A',
@@ -943,13 +981,16 @@ class _ShareDocumentDialogState extends State<ShareDocumentDialog> {
   void initState() {
     super.initState();
     _permissionLevel = widget.isFolder ? 'Editor' : 'Viewer';
+    _selectedRole = _roleOptions.isNotEmpty ? _roleOptions.first : 'Teacher';
+    _selectedDepartment =
+        _departmentOptions.isNotEmpty ? _departmentOptions.first : 'Academics';
     _sharesList = List.from(widget.currentShares);
     _performUserSearch('');
     _reloadShares();
   }
 
   Future<void> _reloadShares() async {
-    if (widget.onLoadShares == null) return;
+    if (widget.isBulkShare || widget.onLoadShares == null) return;
     try {
       final loaded = await widget.onLoadShares!();
       if (mounted) {
@@ -990,10 +1031,11 @@ class _ShareDocumentDialogState extends State<ShareDocumentDialog> {
         targetId = _selectedUser!['id']?.toString();
         targetName = _selectedUser!['full_name']?.toString() ??
             _selectedUser!['email']?.toString();
-      } else if (_searchController.text.trim().isNotEmpty) {
-        targetId = _searchController.text.trim();
-        targetName = _searchController.text.trim();
       } else {
+        setState(() {
+          _shareError =
+              'Please select a user from the list above to share with.';
+        });
         return;
       }
     } else if (_shareType == 'role') {
@@ -1002,14 +1044,20 @@ class _ShareDocumentDialogState extends State<ShareDocumentDialog> {
     } else if (_shareType == 'department') {
       targetId = _selectedDepartment;
       targetName = _selectedDepartment;
-    } else if (_shareType == 'class') {
+    } else if (_shareType == 'class' && _showClassShare) {
       targetId = _selectedClass;
       targetName = _selectedClass;
     }
 
-    if (targetId == null || targetId.isEmpty) return;
+    if (targetId == null || targetId.isEmpty) {
+      setState(() => _shareError = 'Please select a recipient before sharing.');
+      return;
+    }
 
-    setState(() => _isSharing = true);
+    setState(() {
+      _isSharing = true;
+      _shareError = null;
+    });
     final success = await widget.onShare(
       docId: widget.targetEntityId,
       shareType: _shareType,
@@ -1028,7 +1076,8 @@ class _ShareDocumentDialogState extends State<ShareDocumentDialog> {
       setState(() {
         _isSharing = false;
         if (success) {
-          if (widget.onLoadShares == null) {
+          _shareError = null;
+          if (widget.onLoadShares == null && !widget.isBulkShare) {
             _sharesList.insert(
               0,
               DocumentShareModel(
@@ -1046,6 +1095,13 @@ class _ShareDocumentDialogState extends State<ShareDocumentDialog> {
           _selectedUser = null;
           _searchController.clear();
           _msgController.clear();
+          if (widget.isBulkShare) {
+            Navigator.of(context).pop(true);
+            return;
+          }
+        } else {
+          _shareError = widget.onGetLastError?.call() ??
+              'Unable to share. Verify you have Manager/Owner access.';
         }
       });
     }
@@ -1096,18 +1152,22 @@ class _ShareDocumentDialogState extends State<ShareDocumentDialog> {
                     child: Row(
                       children: [
                         Icon(
-                          widget.isFolder
-                              ? Icons.folder_shared_rounded
-                              : Icons.share_rounded,
+                          widget.isBulkShare
+                              ? Icons.library_add_check_outlined
+                              : (widget.isFolder
+                                  ? Icons.folder_shared_rounded
+                                  : Icons.share_rounded),
                           color: Theme.of(context).colorScheme.primary,
                           size: 20,
                         ),
                         const SizedBox(width: 8),
                         Expanded(
                           child: Text(
-                            widget.isFolder
-                                ? 'Share Folder "${widget.targetEntityTitle}"'
-                                : 'Share "${widget.targetEntityTitle}"',
+                            widget.isBulkShare
+                                ? 'Share ${widget.targetEntityTitle}'
+                                : (widget.isFolder
+                                    ? 'Share Folder "${widget.targetEntityTitle}"'
+                                    : 'Share "${widget.targetEntityTitle}"'),
                             style: TextStyle(
                               fontFamily: AppFonts.heading,
                               fontSize: 16,
@@ -1170,12 +1230,43 @@ class _ShareDocumentDialogState extends State<ShareDocumentDialog> {
                     const SizedBox(width: 8),
                     _buildTypeChip('department', 'Department',
                         Icons.business_outlined, isDark),
-                    const SizedBox(width: 8),
-                    _buildTypeChip('class', 'Class/Section',
-                        Icons.school_outlined, isDark),
+                    if (_showClassShare) ...[
+                      const SizedBox(width: 8),
+                      _buildTypeChip('class', 'Class/Section',
+                          Icons.school_outlined, isDark),
+                    ],
                   ],
                 ),
               ),
+              if (_shareError != null) ...[
+                const SizedBox(height: 12),
+                Container(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFFEF2F2),
+                    borderRadius: BorderRadius.circular(8),
+                    border: Border.all(
+                        color: const Color(0xFFEF4444).withValues(alpha: 0.4)),
+                  ),
+                  child: Row(
+                    children: [
+                      const Icon(Icons.error_outline_rounded,
+                          size: 16, color: Color(0xFFDC2626)),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          _shareError!,
+                          style: const TextStyle(
+                              fontSize: 12,
+                              color: Color(0xFF991B1B),
+                              fontWeight: FontWeight.w600),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
               const SizedBox(height: 16),
 
               // Target Selector depending on Share Type
@@ -1280,6 +1371,8 @@ class _ShareDocumentDialogState extends State<ShareDocumentDialog> {
                         borderRadius: BorderRadius.circular(8),
                         border: Border.all(color: borderCol),
                       ),
+                    child: Material(
+                      type: MaterialType.transparency,
                       child: ListView.separated(
                         shrinkWrap: true,
                         itemCount: _userSearchResults.length,
@@ -1318,18 +1411,22 @@ class _ShareDocumentDialogState extends State<ShareDocumentDialog> {
                                 _selectedUser = u;
                                 _searchController.text = name;
                                 _userSearchResults = [];
+                                _shareError = null;
                               });
                             },
                           );
                         },
                       ),
                     ),
+                    ),
                   ],
                 ],
               ] else if (_shareType == 'role') ...[
                 AppSearchableDropdownFormField<String>.fromMenuItems(
                   isExpanded: true,
-                  initialValue: _selectedRole,
+                  initialValue: _roleOptions.contains(_selectedRole)
+                      ? _selectedRole
+                      : (_roleOptions.isNotEmpty ? _roleOptions.first : ''),
                   decoration: InputDecoration(
                     labelText: 'Select Role to Share With',
                     border: OutlineInputBorder(
@@ -1340,18 +1437,24 @@ class _ShareDocumentDialogState extends State<ShareDocumentDialog> {
                         borderSide: BorderSide(color: borderCol)),
                   ),
                   dropdownColor: cardBg,
-                  items: _availableRoles
+                  items: _roleOptions
                       .map((r) => DropdownMenuItem(
                           value: r,
                           child: Text(r, style: TextStyle(color: textPrimary))))
                       .toList(),
-                  onChanged: (val) =>
-                      setState(() => _selectedRole = val ?? 'Teacher'),
+                  onChanged: (val) => setState(() {
+                    _selectedRole = val ?? _selectedRole;
+                    _shareError = null;
+                  }),
                 ),
               ] else if (_shareType == 'department') ...[
                 AppSearchableDropdownFormField<String>.fromMenuItems(
                   isExpanded: true,
-                  initialValue: _selectedDepartment,
+                  initialValue: _departmentOptions.contains(_selectedDepartment)
+                      ? _selectedDepartment
+                      : (_departmentOptions.isNotEmpty
+                          ? _departmentOptions.first
+                          : ''),
                   decoration: InputDecoration(
                     labelText: 'Select Department to Share With',
                     border: OutlineInputBorder(
@@ -1362,15 +1465,17 @@ class _ShareDocumentDialogState extends State<ShareDocumentDialog> {
                         borderSide: BorderSide(color: borderCol)),
                   ),
                   dropdownColor: cardBg,
-                  items: _availableDepartments
+                  items: _departmentOptions
                       .map((d) => DropdownMenuItem(
                           value: d,
                           child: Text(d, style: TextStyle(color: textPrimary))))
                       .toList(),
-                  onChanged: (val) =>
-                      setState(() => _selectedDepartment = val ?? 'Academics'),
+                  onChanged: (val) => setState(() {
+                    _selectedDepartment = val ?? _selectedDepartment;
+                    _shareError = null;
+                  }),
                 ),
-              ] else if (_shareType == 'class') ...[
+              ] else if (_shareType == 'class' && _showClassShare) ...[
                 AppSearchableDropdownFormField<String>.fromMenuItems(
                   isExpanded: true,
                   initialValue: _selectedClass,
@@ -1479,15 +1584,18 @@ class _ShareDocumentDialogState extends State<ShareDocumentDialog> {
                     : const Icon(Icons.send_rounded, size: 16),
                 label: Text(_isSharing
                     ? 'Sharing...'
-                    : (widget.isFolder
-                        ? 'Share Folder'
-                        : 'Send Share Invitation')),
+                    : (widget.isBulkShare
+                        ? 'Share ${widget.bulkDocumentIds!.length} Files'
+                        : (widget.isFolder
+                            ? 'Share Folder'
+                            : 'Send Share Invitation'))),
               ),
 
-              const SizedBox(height: 18),
-              Divider(color: borderCol),
-              Text(
-                'Current Shares (${_sharesList.length})',
+              if (!widget.isBulkShare) ...[
+                const SizedBox(height: 18),
+                Divider(color: borderCol),
+                Text(
+                  'Current Shares (${_sharesList.length})',
                 style: TextStyle(
                     fontFamily: AppFonts.heading,
                     fontSize: 13,
@@ -1547,6 +1655,7 @@ class _ShareDocumentDialogState extends State<ShareDocumentDialog> {
                     ),
                   );
                 }),
+              ],
             ],
           ),
         ),
@@ -1762,14 +1871,33 @@ class _VersionHistoryDialogState extends State<VersionHistoryDialog> {
 // ============================================================================
 
 class DocumentRequestDialog extends StatefulWidget {
-  final Future<bool> Function(
-      {required String title,
-      String? description,
-      String category,
-      String priority,
-      String? requiredByDate}) onSubmit;
+  final List<Map<String, String>> availableCategories;
+  final List<Map<String, String>> availableRoles;
+  final List<String> availableDepartments;
+  final bool isCorporate;
+  final Future<List<Map<String, dynamic>>> Function(String query)?
+      onSearchUsers;
+  final Future<bool> Function({
+    required String title,
+    String? description,
+    String category,
+    String priority,
+    String? requiredByDate,
+    String targetType,
+    List<String> targetRoles,
+    List<String> targetDepartments,
+    List<String> targetUserIds,
+  }) onSubmit;
 
-  const DocumentRequestDialog({super.key, required this.onSubmit});
+  const DocumentRequestDialog({
+    super.key,
+    this.availableCategories = const [],
+    this.availableRoles = const [],
+    this.availableDepartments = const [],
+    this.isCorporate = false,
+    this.onSearchUsers,
+    required this.onSubmit,
+  });
 
   @override
   State<DocumentRequestDialog> createState() => _DocumentRequestDialogState();
@@ -1778,16 +1906,83 @@ class DocumentRequestDialog extends StatefulWidget {
 class _DocumentRequestDialogState extends State<DocumentRequestDialog> {
   final _titleController = TextEditingController();
   final _descController = TextEditingController();
+  final _userSearchController = TextEditingController();
   String _category = 'Academic';
   String _priority = 'Medium';
+  String _targetType = 'general'; // general | user | role | department
+  final Set<String> _selectedRoles = {};
+  final Set<String> _selectedDepartments = {};
+  final List<Map<String, dynamic>> _selectedUsers = [];
+  List<Map<String, dynamic>> _userSearchResults = [];
+  bool _isSearchingUsers = false;
   DateTime? _requiredByDate;
   bool _isSubmitting = false;
+
+  List<String> get _roleOptions {
+    if (widget.availableRoles.isNotEmpty) {
+      return widget.availableRoles
+          .map((r) => (r['label'] ?? r['name'] ?? r['code'] ?? '').trim())
+          .where((s) => s.isNotEmpty)
+          .toList();
+    }
+    return const [
+      'Admin',
+      'Super Admin',
+      'Principal',
+      'Teacher',
+      'Accountant',
+      'Librarian',
+      'HR Manager',
+      'Staff',
+    ];
+  }
+
+  List<String> get _departmentOptions {
+    if (widget.availableDepartments.isNotEmpty) {
+      return widget.availableDepartments;
+    }
+    return const [
+      'Academics',
+      'Administration',
+      'Finance',
+      'Examination',
+      'HR Management',
+      'Library',
+      'Transport',
+      'Hostel',
+    ];
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.onSearchUsers != null) {
+      _searchUsers('');
+    }
+  }
 
   @override
   void dispose() {
     _titleController.dispose();
     _descController.dispose();
+    _userSearchController.dispose();
     super.dispose();
+  }
+
+  Future<void> _searchUsers(String q) async {
+    if (widget.onSearchUsers == null) return;
+    setState(() => _isSearchingUsers = true);
+    try {
+      final res = await widget.onSearchUsers!(q);
+      if (mounted) {
+        setState(() {
+          _userSearchResults = res;
+          _isSearchingUsers = false;
+        });
+      }
+    } catch (_) {
+      if (mounted) setState(() => _isSearchingUsers = false);
+    }
   }
 
   Future<void> _submit() async {
@@ -1799,6 +1994,16 @@ class _DocumentRequestDialogState extends State<DocumentRequestDialog> {
       category: _category,
       priority: _priority,
       requiredByDate: _requiredByDate?.toIso8601String().split('T').first,
+      targetType: _targetType,
+      targetRoles: _targetType == 'role' ? _selectedRoles.toList() : const [],
+      targetDepartments:
+          _targetType == 'department' ? _selectedDepartments.toList() : const [],
+      targetUserIds: _targetType == 'user'
+          ? _selectedUsers
+              .map((u) => (u['id'] ?? '').toString())
+              .where((id) => id.isNotEmpty)
+              .toList()
+          : const [],
     );
     if (mounted) {
       setState(() => _isSubmitting = false);
@@ -1810,12 +2015,15 @@ class _DocumentRequestDialogState extends State<DocumentRequestDialog> {
   Widget build(BuildContext context) {
     final kbBottom = MediaQuery.viewInsetsOf(context).bottom;
     final maxH =
-        (MediaQuery.sizeOf(context).height - kbBottom - 40).clamp(260.0, 640.0);
+        (MediaQuery.sizeOf(context).height - kbBottom - 40).clamp(280.0, 680.0);
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final borderCol =
+        isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0);
     return Dialog(
       insetPadding: const ResponsiveInsetPadding(),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
       child: Container(
-        width: math.min(480.0, MediaQuery.sizeOf(context).width - 32),
+        width: math.min(520.0, MediaQuery.sizeOf(context).width - 32),
         constraints: BoxConstraints(
           maxHeight: maxH,
         ),
@@ -1889,6 +2097,188 @@ class _DocumentRequestDialogState extends State<DocumentRequestDialog> {
                 ),
               ],
             ),
+            const SizedBox(height: 14),
+            Text(
+              'Request Target Audience',
+              style: TextStyle(
+                fontFamily: AppFonts.heading,
+                fontSize: 12.5,
+                fontWeight: FontWeight.w700,
+                color: isDark ? Colors.white : const Color(0xFF0F172A),
+              ),
+            ),
+            const SizedBox(height: 6),
+            Wrap(
+              spacing: 8,
+              runSpacing: 6,
+              children: [
+                ChoiceChip(
+                  label: const Text('Any Admin / General',
+                      style: TextStyle(fontSize: 11.5)),
+                  selected: _targetType == 'general',
+                  onSelected: (_) => setState(() => _targetType = 'general'),
+                ),
+                ChoiceChip(
+                  label: const Text('Specific User(s)',
+                      style: TextStyle(fontSize: 11.5)),
+                  selected: _targetType == 'user',
+                  onSelected: (_) {
+                    setState(() => _targetType = 'user');
+                    if (_userSearchResults.isEmpty) _searchUsers('');
+                  },
+                ),
+                ChoiceChip(
+                  label: const Text('By Role', style: TextStyle(fontSize: 11.5)),
+                  selected: _targetType == 'role',
+                  onSelected: (_) => setState(() => _targetType = 'role'),
+                ),
+                ChoiceChip(
+                  label: const Text('By Department',
+                      style: TextStyle(fontSize: 11.5)),
+                  selected: _targetType == 'department',
+                  onSelected: (_) =>
+                      setState(() => _targetType = 'department'),
+                ),
+              ],
+            ),
+            if (_targetType == 'user') ...[
+              const SizedBox(height: 10),
+              if (_selectedUsers.isNotEmpty) ...[
+                Wrap(
+                  spacing: 6,
+                  runSpacing: 6,
+                  children: _selectedUsers.map((u) {
+                    final name = (u['full_name'] ?? u['email'] ?? 'User')
+                        .toString();
+                    return InputChip(
+                      label: Text(name, style: const TextStyle(fontSize: 11.5)),
+                      onDeleted: () => setState(() {
+                        _selectedUsers.removeWhere(
+                            (e) => e['id']?.toString() == u['id']?.toString());
+                      }),
+                    );
+                  }).toList(),
+                ),
+                const SizedBox(height: 8),
+              ],
+              TextField(
+                controller: _userSearchController,
+                onChanged: _searchUsers,
+                decoration: InputDecoration(
+                  labelText: 'Search users to request from',
+                  hintText: 'Type name or email...',
+                  prefixIcon: const Icon(Icons.search_rounded, size: 18),
+                  suffixIcon: _isSearchingUsers
+                      ? const Padding(
+                          padding: EdgeInsets.all(10),
+                          child: SizedBox(
+                              width: 14,
+                              height: 14,
+                              child: CircularProgressIndicator(strokeWidth: 2)),
+                        )
+                      : null,
+                  border: const OutlineInputBorder(),
+                ),
+              ),
+              if (_userSearchResults.isNotEmpty) ...[
+                const SizedBox(height: 6),
+                Container(
+                  constraints: const BoxConstraints(maxHeight: 140),
+                  decoration: BoxDecoration(
+                    color: isDark
+                        ? const Color(0xFF0F172A)
+                        : const Color(0xFFF8FAFC),
+                    borderRadius: BorderRadius.circular(8),
+                    border: Border.all(color: borderCol),
+                  ),
+                  child: Material(
+                    type: MaterialType.transparency,
+                    child: ListView.separated(
+                      shrinkWrap: true,
+                      itemCount: _userSearchResults.length,
+                      separatorBuilder: (_, __) =>
+                          Divider(height: 1, color: borderCol),
+                      itemBuilder: (ctx, idx) {
+                        final u = _userSearchResults[idx];
+                        final uid = (u['id'] ?? '').toString();
+                        final name = (u['full_name'] ?? 'User').toString();
+                        final email = (u['email'] ?? '').toString();
+                        final role = (u['role'] ?? 'User').toString();
+                        final picked = _selectedUsers
+                            .any((s) => (s['id'] ?? '').toString() == uid);
+                        return ListTile(
+                          dense: true,
+                          title: Text(name,
+                              style: const TextStyle(
+                                  fontSize: 12, fontWeight: FontWeight.w700)),
+                          subtitle: Text('$role • $email',
+                              style: const TextStyle(fontSize: 10.5)),
+                          trailing: Icon(
+                            picked
+                                ? Icons.check_circle_rounded
+                                : Icons.add_circle_outline_rounded,
+                            size: 18,
+                            color: picked
+                                ? const Color(0xFF16A34A)
+                                : Theme.of(context).colorScheme.primary,
+                          ),
+                          onTap: () {
+                            setState(() {
+                              if (picked) {
+                                _selectedUsers.removeWhere(
+                                    (s) => (s['id'] ?? '').toString() == uid);
+                              } else {
+                                _selectedUsers.add(u);
+                              }
+                            });
+                          },
+                        );
+                      },
+                    ),
+                  ),
+                ),
+              ],
+            ] else if (_targetType == 'role') ...[
+              const SizedBox(height: 10),
+              Wrap(
+                spacing: 6,
+                runSpacing: 6,
+                children: _roleOptions.map((r) {
+                  final sel = _selectedRoles.contains(r);
+                  return FilterChip(
+                    label: Text(r, style: const TextStyle(fontSize: 11.5)),
+                    selected: sel,
+                    onSelected: (v) => setState(() {
+                      if (v) {
+                        _selectedRoles.add(r);
+                      } else {
+                        _selectedRoles.remove(r);
+                      }
+                    }),
+                  );
+                }).toList(),
+              ),
+            ] else if (_targetType == 'department') ...[
+              const SizedBox(height: 10),
+              Wrap(
+                spacing: 6,
+                runSpacing: 6,
+                children: _departmentOptions.map((d) {
+                  final sel = _selectedDepartments.contains(d);
+                  return FilterChip(
+                    label: Text(d, style: const TextStyle(fontSize: 11.5)),
+                    selected: sel,
+                    onSelected: (v) => setState(() {
+                      if (v) {
+                        _selectedDepartments.add(d);
+                      } else {
+                        _selectedDepartments.remove(d);
+                      }
+                    }),
+                  );
+                }).toList(),
+              ),
+            ],
             const SizedBox(height: 18),
             Row(
               mainAxisAlignment: MainAxisAlignment.end,
@@ -1925,6 +2315,7 @@ class BulkActionBar extends StatelessWidget {
   final VoidCallback onBulkDownload;
   final VoidCallback onBulkTrash;
   final VoidCallback onClear;
+  final VoidCallback? onBulkShare;
   final bool isTrashTab;
   final VoidCallback? onBulkRestore;
 
@@ -1936,6 +2327,7 @@ class BulkActionBar extends StatelessWidget {
     required this.onBulkDownload,
     required this.onBulkTrash,
     required this.onClear,
+    this.onBulkShare,
     this.isTrashTab = false,
     this.onBulkRestore,
   });
@@ -2008,6 +2400,13 @@ class BulkActionBar extends StatelessWidget {
                 onPressed: onBulkTrash,
               ),
             ] else ...[
+              if (onBulkShare != null)
+                TextButton.icon(
+                  style: TextButton.styleFrom(foregroundColor: Colors.white),
+                  icon: const Icon(Icons.share_outlined, size: 16),
+                  label: const Text('Share', style: TextStyle(fontSize: 12)),
+                  onPressed: onBulkShare,
+                ),
               TextButton.icon(
                 style: TextButton.styleFrom(foregroundColor: Colors.white),
                 icon: const Icon(Icons.drive_file_move_outlined, size: 16),
@@ -2069,20 +2468,28 @@ class BulkActionBar extends StatelessWidget {
 class DocumentRequestsManagerDialog extends StatefulWidget {
   final List<DocumentRequestModel> requests;
   final List<DocumentModel> availableDocuments;
+  final List<DocumentRequestModel> Function()? onGetLatestRequests;
+  final List<DocumentModel> Function()? onGetLatestDocuments;
   final Future<void> Function({String? status}) onRefresh;
   final Future<bool> Function(String requestId,
       {required String status, String? responseNotes}) onUpdateStatus;
   final Future<bool> Function(String requestId,
       {required String documentId, String? responseNotes}) onFulfill;
+  final void Function(String documentId)? onPreviewDocument;
+  final void Function(String documentId)? onDownloadDocument;
   final bool isDark;
 
   const DocumentRequestsManagerDialog({
     super.key,
     required this.requests,
     required this.availableDocuments,
+    this.onGetLatestRequests,
+    this.onGetLatestDocuments,
     required this.onRefresh,
     required this.onUpdateStatus,
     required this.onFulfill,
+    this.onPreviewDocument,
+    this.onDownloadDocument,
     this.isDark = false,
   });
 
@@ -2106,7 +2513,9 @@ class _DocumentRequestsManagerDialogState
     setState(() => _isLoading = true);
     await widget.onRefresh(
         status: _selectedStatusFilter == 'All' ? null : _selectedStatusFilter);
-    if (mounted) setState(() => _isLoading = false);
+    if (mounted) {
+      setState(() => _isLoading = false);
+    }
   }
 
   Color _getPriorityColor(String priority) {
@@ -2197,9 +2606,14 @@ class _DocumentRequestsManagerDialogState
   }
 
   void _showFulfillDialog(DocumentRequestModel req) {
-    String? selectedDocId = widget.availableDocuments.isNotEmpty
-        ? widget.availableDocuments.first.id
-        : null;
+    final providerDocs = widget.onGetLatestDocuments?.call() ?? const [];
+    final availableDocs = (providerDocs.isNotEmpty
+            ? providerDocs
+            : widget.availableDocuments)
+        .where((d) => !d.isDeleted)
+        .toList();
+    String? selectedDocId =
+        availableDocs.isNotEmpty ? availableDocs.first.id : null;
     final notesController = TextEditingController();
 
     showDialog(
@@ -2216,7 +2630,7 @@ class _DocumentRequestsManagerDialogState
               Text('Fulfill: ${req.title} for ${req.requesterName ?? "User"}',
                   style: const TextStyle(fontWeight: FontWeight.w600)),
               const SizedBox(height: 12),
-              if (widget.availableDocuments.isEmpty)
+              if (availableDocs.isEmpty)
                 const Text(
                     'No uploaded documents available to link. Please upload the requested file first.',
                     style: TextStyle(color: Colors.red))
@@ -2227,7 +2641,7 @@ class _DocumentRequestsManagerDialogState
                   decoration: const InputDecoration(
                       labelText: 'Select Institutional Document',
                       border: OutlineInputBorder()),
-                  items: widget.availableDocuments.map((doc) {
+                  items: availableDocs.map((doc) {
                     return DropdownMenuItem<String>(
                       value: doc.id,
                       child: Text(
@@ -2284,12 +2698,17 @@ class _DocumentRequestsManagerDialogState
     final textMuted =
         widget.isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B);
 
+    final sourceRequests =
+        widget.onGetLatestRequests?.call() ?? widget.requests;
+
     final filteredRequests = _selectedStatusFilter == 'All'
-        ? widget.requests
-        : widget.requests
-            .where((r) =>
-                r.status.toLowerCase() == _selectedStatusFilter.toLowerCase())
-            .toList();
+        ? sourceRequests
+        : sourceRequests.where((r) {
+            final s = r.status.trim().toLowerCase();
+            final f = _selectedStatusFilter.trim().toLowerCase();
+            if (f == 'pending') return s == 'pending' || s == 'new';
+            return s == f;
+          }).toList();
 
     return Dialog(
       insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
@@ -2506,7 +2925,8 @@ class _DocumentRequestsManagerDialogState
                                         ),
                                         const SizedBox(height: 4),
                                         Text(
-                                          'Requested by: ${req.requesterName ?? "User"} • Category: ${req.category}',
+                                          'Requested by: ${req.requesterName ?? "User"} • Category: ${req.category}'
+                                          '${req.targetSummary.isNotEmpty ? " • For: ${req.targetSummary}" : ""}',
                                           style: TextStyle(
                                               fontFamily: AppFonts.body,
                                               fontSize: 11.5,
@@ -2523,23 +2943,79 @@ class _DocumentRequestsManagerDialogState
                                                 color: textPrimary),
                                           ),
                                         ],
-                                        if (req.fulfilledDocumentId !=
-                                            null) ...[
-                                          const SizedBox(height: 4),
-                                          Row(
+                                        if (req.fulfilledDocumentId != null &&
+                                            req.fulfilledDocumentId!
+                                                .isNotEmpty) ...[
+                                          const SizedBox(height: 6),
+                                          Wrap(
+                                            spacing: 6,
+                                            runSpacing: 4,
+                                            crossAxisAlignment:
+                                                WrapCrossAlignment.center,
                                             children: [
                                               const Icon(
                                                   Icons.check_circle_rounded,
                                                   size: 14,
                                                   color: Color(0xFF16A34A)),
-                                              const SizedBox(width: 4),
                                               Text(
-                                                'Fulfilled with Doc ID: ${req.fulfilledDocumentId}',
+                                                'Fulfilled: ${req.fulfilledDocumentTitle ?? "Document Linked"}',
                                                 style: const TextStyle(
                                                     fontSize: 11,
                                                     fontWeight: FontWeight.w600,
                                                     color: Color(0xFF16A34A)),
                                               ),
+                                              if (widget.onPreviewDocument !=
+                                                  null)
+                                                TextButton.icon(
+                                                  style: TextButton.styleFrom(
+                                                    padding: const EdgeInsets
+                                                        .symmetric(
+                                                        horizontal: 8,
+                                                        vertical: 2),
+                                                    minimumSize: Size.zero,
+                                                    tapTargetSize:
+                                                        MaterialTapTargetSize
+                                                            .shrinkWrap,
+                                                  ),
+                                                  icon: const Icon(
+                                                      Icons.visibility_outlined,
+                                                      size: 14),
+                                                  label: const Text('View File',
+                                                      style: TextStyle(
+                                                          fontSize: 11,
+                                                          fontWeight:
+                                                              FontWeight.w700)),
+                                                  onPressed: () {
+                                                    Navigator.of(context).pop();
+                                                    widget.onPreviewDocument!(
+                                                        req.fulfilledDocumentId!);
+                                                  },
+                                                ),
+                                              if (widget.onDownloadDocument !=
+                                                  null)
+                                                TextButton.icon(
+                                                  style: TextButton.styleFrom(
+                                                    padding: const EdgeInsets
+                                                        .symmetric(
+                                                        horizontal: 8,
+                                                        vertical: 2),
+                                                    minimumSize: Size.zero,
+                                                    tapTargetSize:
+                                                        MaterialTapTargetSize
+                                                            .shrinkWrap,
+                                                  ),
+                                                  icon: const Icon(
+                                                      Icons.download_rounded,
+                                                      size: 14),
+                                                  label: const Text('Download',
+                                                      style: TextStyle(
+                                                          fontSize: 11,
+                                                          fontWeight:
+                                                              FontWeight.w700)),
+                                                  onPressed: () =>
+                                                      widget.onDownloadDocument!(
+                                                          req.fulfilledDocumentId!),
+                                                ),
                                             ],
                                           ),
                                         ],

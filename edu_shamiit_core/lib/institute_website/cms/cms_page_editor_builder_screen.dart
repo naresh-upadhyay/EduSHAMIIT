@@ -51,6 +51,8 @@ class _WebsiteCmsPageBuilderScreenState extends ConsumerState<WebsiteCmsPageBuil
   String _templateSearch = '';
   int _mobilePanelIdx = 1; // 0 = Library, 1 = Canvas, 2 = Settings
   late TabController _inspectorTabs;
+  final ScrollController _canvasScrollCtrl = ScrollController();
+  final Map<int, GlobalKey> _canvasSectionKeys = {};
 
   // Active section quick controllers (synced when selecting section)
   final _secTitleCtrl = TextEditingController();
@@ -95,6 +97,7 @@ class _WebsiteCmsPageBuilderScreenState extends ConsumerState<WebsiteCmsPageBuil
   @override
   void dispose() {
     _inspectorTabs.dispose();
+    _canvasScrollCtrl.dispose();
     _secTitleCtrl.dispose();
     _secEyebrowCtrl.dispose();
     _secSubtitleCtrl.dispose();
@@ -849,8 +852,9 @@ class _WebsiteCmsPageBuilderScreenState extends ConsumerState<WebsiteCmsPageBuil
                     OutlinedButton.icon(onPressed: _openPageSettingsModal, icon: const Icon(Icons.tune_rounded, size: 16), label: const Text('Page Settings')),
                     OutlinedButton.icon(
                       onPressed: () {
-                        final s = (_pageData['slug'] ?? '').toString();
-                        context.go(s == 'home' || s.isEmpty ? '/' : (s.startsWith('/') ? s : '/$s'));
+                        final s = (_pageData['slug'] ?? '').toString().trim();
+                        final path = (s == 'home' || s.isEmpty) ? '/?preview=1' : (s.startsWith('/') ? '$s?preview=1' : '/$s?preview=1');
+                        context.go(path);
                       },
                       icon: const Icon(Icons.open_in_new_rounded, size: 16),
                       label: const Text('Live Preview'),
@@ -1023,6 +1027,17 @@ class _WebsiteCmsPageBuilderScreenState extends ConsumerState<WebsiteCmsPageBuil
                   onTap: () {
                     setState(() => _selectedSectionIdx = idx);
                     _syncInspectorControllers();
+                    WidgetsBinding.instance.addPostFrameCallback((_) {
+                      final secCtx = _canvasSectionKeys[idx]?.currentContext;
+                      if (secCtx != null) {
+                        Scrollable.ensureVisible(
+                          secCtx,
+                          duration: const Duration(milliseconds: 260),
+                          curve: Curves.easeInOut,
+                          alignment: 0.08,
+                        );
+                      }
+                    });
                   },
                   title: Text(
                     '${idx + 1}. ${(s['title'] ?? s['section_type'] ?? '').toString()}',
@@ -1066,124 +1081,134 @@ class _WebsiteCmsPageBuilderScreenState extends ConsumerState<WebsiteCmsPageBuil
                       message: 'Drag sections from the left panel or click + next to any template to start building this page.',
                     ),
                   )
-                : ListView.builder(
+                : SingleChildScrollView(
+                    controller: _canvasScrollCtrl,
                     padding: const EdgeInsets.only(bottom: 32),
-                    itemCount: _sections.length,
-                    itemBuilder: (_, idx) {
-                      final raw = _sections[idx];
-                      final selected = idx == _selectedSectionIdx;
-                      final visible = raw['is_visible'] != false;
-                      final sectionModel = WebsitePageSection.fromJson({...raw, 'sort_order': idx + 1});
-                      return Column(
-                        children: [
-                          if (idx == 0)
-                            Container(
-                              margin: const EdgeInsets.fromLTRB(8, 8, 8, 0),
-                              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
-                              decoration: BoxDecoration(
-                                color: Colors.white,
-                                borderRadius: BorderRadius.circular(10),
-                                border: Border.all(color: const Color(0xFFDDE6F2)),
-                              ),
-                              child: Row(
-                                children: [
-                                  WebsiteMediaImage(
-                                    url: bundle.displayLogoUrl,
-                                    fallbackAsset: 'brand_crest_logo.png',
-                                    width: 28,
-                                    height: 28,
-                                    borderRadius: BorderRadius.circular(6),
-                                  ),
-                                  const SizedBox(width: 8),
-                                  Expanded(
-                                    child: Text(
-                                      bundle.displayBrandName.isNotEmpty ? bundle.displayBrandName : 'Institute Portal',
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800, color: Color(0xFF0B3A82)),
-                                    ),
-                                  ),
-                                  const Text('Home   About Us   Academics   Admissions   Contact', style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w600, color: Color(0xFF475569))),
-                                  const SizedBox(width: 10),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        for (int idx = 0; idx < _sections.length; idx++)
+                          () {
+                            final raw = _sections[idx];
+                            final selected = idx == _selectedSectionIdx;
+                            final visible = raw['is_visible'] != false;
+                            final sectionModel = WebsitePageSection.fromJson({...raw, 'sort_order': idx + 1});
+                            final secKey = _canvasSectionKeys.putIfAbsent(idx, () => GlobalKey());
+                            return Column(
+                              key: secKey,
+                              children: [
+                                if (idx == 0)
                                   Container(
-                                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                                    decoration: BoxDecoration(color: const Color(0xFF1D63DC), borderRadius: BorderRadius.circular(6)),
-                                    child: Text(bundle.theme.headerCtaLabel.isEmpty ? 'Apply Now' : bundle.theme.headerCtaLabel, style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: Colors.white)),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          InkWell(
-                            onTap: () {
-                              setState(() {
-                                _selectedSectionIdx = idx;
-                                _mobilePanelIdx = 2;
-                              });
-                              _syncInspectorControllers();
-                            },
-                            child: Container(
-                              margin: const EdgeInsets.fromLTRB(8, 8, 8, 0),
-                              decoration: BoxDecoration(
-                                border: Border.all(
-                                  color: selected ? ct.primary : const Color(0xFFDDE6F2),
-                                  width: selected ? 2 : 1,
-                                ),
-                                borderRadius: BorderRadius.circular(10),
-                              ),
-                              child: Stack(
-                                children: [
-                                  Opacity(
-                                    opacity: visible ? 1.0 : 0.42,
-                                    child: ClipRRect(
-                                      borderRadius: BorderRadius.circular(8),
-                                      child: InstituteSectionRenderer(bundle: bundle, sections: [sectionModel]),
+                                    margin: const EdgeInsets.fromLTRB(8, 8, 8, 0),
+                                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
+                                    decoration: BoxDecoration(
+                                      color: Colors.white,
+                                      borderRadius: BorderRadius.circular(10),
+                                      border: Border.all(color: const Color(0xFFDDE6F2)),
                                     ),
-                                  ),
-                                  Positioned(
-                                    top: 6,
-                                    left: 8,
-                                    child: Container(
-                                      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
-                                      decoration: BoxDecoration(color: selected ? ct.primary : const Color(0xFF0B3A82).withValues(alpha: 0.85), borderRadius: BorderRadius.circular(7)),
-                                      child: Text(
-                                        '${raw['title'] ?? raw['section_type']}${visible ? '' : ' (Hidden)'}',
-                                        style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w700),
-                                      ),
-                                    ),
-                                  ),
-                                  if (selected)
-                                    Positioned(
-                                      top: 6,
-                                      right: 8,
-                                      child: Container(
-                                        decoration: BoxDecoration(color: ct.primary, borderRadius: BorderRadius.circular(8)),
-                                        child: Row(
-                                          mainAxisSize: MainAxisSize.min,
-                                          children: [
-                                            IconButton(icon: const Icon(Icons.arrow_upward, size: 15, color: Colors.white), onPressed: idx > 0 ? () => _moveSection(idx, idx - 1) : null, visualDensity: VisualDensity.compact, tooltip: 'Move Up'),
-                                            IconButton(icon: const Icon(Icons.arrow_downward, size: 15, color: Colors.white), onPressed: idx < _sections.length - 1 ? () => _moveSection(idx, idx + 1) : null, visualDensity: VisualDensity.compact, tooltip: 'Move Down'),
-                                            IconButton(icon: const Icon(Icons.copy, size: 15, color: Colors.white), onPressed: () => _duplicateSection(idx), visualDensity: VisualDensity.compact, tooltip: 'Duplicate'),
-                                            IconButton(
-                                              icon: Icon(visible ? Icons.visibility : Icons.visibility_off, size: 15, color: Colors.white),
-                                              onPressed: () {
-                                                _pushUndo();
-                                                setState(() => _sections[idx]['is_visible'] = !visible);
-                                              },
-                                              visualDensity: VisualDensity.compact,
-                                              tooltip: visible ? 'Hide' : 'Show',
-                                            ),
-                                            IconButton(icon: const Icon(Icons.delete_outline, size: 15, color: Colors.white), onPressed: () => _deleteSection(idx), visualDensity: VisualDensity.compact, tooltip: 'Delete'),
-                                          ],
+                                    child: Row(
+                                      children: [
+                                        WebsiteMediaImage(
+                                          url: bundle.displayLogoUrl,
+                                          fallbackAsset: 'brand_crest_logo.png',
+                                          width: 28,
+                                          height: 28,
+                                          borderRadius: BorderRadius.circular(6),
                                         ),
-                                      ),
+                                        const SizedBox(width: 8),
+                                        Expanded(
+                                          child: Text(
+                                            bundle.displayBrandName.isNotEmpty ? bundle.displayBrandName : 'Institute Portal',
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800, color: Color(0xFF0B3A82)),
+                                          ),
+                                        ),
+                                        const Text('Home   About Us   Academics   Admissions   Contact', style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w600, color: Color(0xFF475569))),
+                                        const SizedBox(width: 10),
+                                        Container(
+                                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                                          decoration: BoxDecoration(color: const Color(0xFF1D63DC), borderRadius: BorderRadius.circular(6)),
+                                          child: Text(bundle.theme.headerCtaLabel.isEmpty ? 'Apply Now' : bundle.theme.headerCtaLabel, style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: Colors.white)),
+                                        ),
+                                      ],
                                     ),
-                                ],
-                              ),
-                            ),
-                          ),
-                        ],
-                      );
-                    },
+                                  ),
+                                InkWell(
+                                  onTap: () {
+                                    setState(() {
+                                      _selectedSectionIdx = idx;
+                                      _mobilePanelIdx = 2;
+                                    });
+                                    _syncInspectorControllers();
+                                  },
+                                  child: Container(
+                                    margin: const EdgeInsets.fromLTRB(8, 8, 8, 0),
+                                    decoration: BoxDecoration(
+                                      border: Border.all(
+                                        color: selected ? ct.primary : const Color(0xFFDDE6F2),
+                                        width: selected ? 2 : 1,
+                                      ),
+                                      borderRadius: BorderRadius.circular(10),
+                                    ),
+                                    child: Stack(
+                                      children: [
+                                        Opacity(
+                                          opacity: visible ? 1.0 : 0.42,
+                                          child: ClipRRect(
+                                            borderRadius: BorderRadius.circular(8),
+                                            child: IgnorePointer(
+                                              child: InstituteSectionRenderer(bundle: bundle, sections: [sectionModel]),
+                                            ),
+                                          ),
+                                        ),
+                                        Positioned(
+                                          top: 6,
+                                          left: 8,
+                                          child: Container(
+                                            padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
+                                            decoration: BoxDecoration(color: selected ? ct.primary : const Color(0xFF0B3A82).withValues(alpha: 0.85), borderRadius: BorderRadius.circular(7)),
+                                            child: Text(
+                                              '${raw['title'] ?? raw['section_type']}${visible ? '' : ' (Hidden)'}',
+                                              style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w700),
+                                            ),
+                                          ),
+                                        ),
+                                        if (selected)
+                                          Positioned(
+                                            top: 6,
+                                            right: 8,
+                                            child: Container(
+                                              decoration: BoxDecoration(color: ct.primary, borderRadius: BorderRadius.circular(8)),
+                                              child: Row(
+                                                mainAxisSize: MainAxisSize.min,
+                                                children: [
+                                                  IconButton(icon: const Icon(Icons.arrow_upward, size: 15, color: Colors.white), onPressed: idx > 0 ? () => _moveSection(idx, idx - 1) : null, visualDensity: VisualDensity.compact, tooltip: 'Move Up'),
+                                                  IconButton(icon: const Icon(Icons.arrow_downward, size: 15, color: Colors.white), onPressed: idx < _sections.length - 1 ? () => _moveSection(idx, idx + 1) : null, visualDensity: VisualDensity.compact, tooltip: 'Move Down'),
+                                                  IconButton(icon: const Icon(Icons.copy, size: 15, color: Colors.white), onPressed: () => _duplicateSection(idx), visualDensity: VisualDensity.compact, tooltip: 'Duplicate'),
+                                                  IconButton(
+                                                    icon: Icon(visible ? Icons.visibility : Icons.visibility_off, size: 15, color: Colors.white),
+                                                    onPressed: () {
+                                                      _pushUndo();
+                                                      setState(() => _sections[idx]['is_visible'] = !visible);
+                                                    },
+                                                    visualDensity: VisualDensity.compact,
+                                                    tooltip: visible ? 'Hide' : 'Show',
+                                                  ),
+                                                  IconButton(icon: const Icon(Icons.delete_outline, size: 15, color: Colors.white), onPressed: () => _deleteSection(idx), visualDensity: VisualDensity.compact, tooltip: 'Delete'),
+                                                ],
+                                              ),
+                                            ),
+                                          ),
+                                      ],
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            );
+                          }(),
+                      ],
+                    ),
                   ),
           ),
         );
@@ -1240,12 +1265,51 @@ class _WebsiteCmsPageBuilderScreenState extends ConsumerState<WebsiteCmsPageBuil
         }
       }
     }
-    itemsListKey ??= (secType == 'year_at_glance' ||
-            secType == 'stats_counter' ||
-            secType == 'feature_cards' ||
-            secType == 'quick_access_strip' ||
-            secType == 'downloads_list' ||
-            secType == 'faq_accordion')
+    itemsListKey ??= const {
+      'year_at_glance',
+      'stats_counter',
+      'feature_cards',
+      'icon_grid',
+      'vision_mission',
+      'two_col_content',
+      'three_col_content',
+      'quick_access_strip',
+      'downloads_list',
+      'faq_accordion',
+      'testimonial_slider',
+      'testimonials',
+      'programme_cards',
+      'academic_stages',
+      'programmes_5col',
+      'grade_cards',
+      'event_cards',
+      'events',
+      'news_cards',
+      'news',
+      'facilities_showcase',
+      'facilities_grid',
+      'gallery_grid',
+      'gallery_preview',
+      'image_gallery',
+      'leadership_grid',
+      'achievements_grid',
+      'accreditation_grid',
+      'sports_grid',
+      'clubs_grid',
+      'activities_grid',
+      'student_life_grid',
+      'announcements_list',
+      'curriculum_framework',
+      'grade_explorer',
+      'assessment_overview',
+      'teaching_methodology',
+      'student_support_grid',
+      'about_overview',
+      'admission_process',
+      'eligibility_criteria',
+      'important_dates_list',
+      'faq_directory',
+    }.contains(secType)
         ? 'items'
         : null;
     final List<Map<String, dynamic>> listItems = itemsListKey != null
@@ -1312,6 +1376,9 @@ class _WebsiteCmsPageBuilderScreenState extends ConsumerState<WebsiteCmsPageBuil
           ),
           TabBar(
             controller: _inspectorTabs,
+            isScrollable: true,
+            tabAlignment: TabAlignment.start,
+            labelPadding: const EdgeInsets.symmetric(horizontal: 14),
             labelColor: ct.primary,
             unselectedLabelColor: ct.textMuted,
             indicatorColor: ct.primary,
@@ -1572,11 +1639,15 @@ class _WebsiteCmsPageBuilderScreenState extends ConsumerState<WebsiteCmsPageBuil
                                 ),
                                 const SizedBox(height: 6),
                                 TextFormField(
-                                  initialValue: (listItems[li]['title'] ?? listItems[li]['label'] ?? listItems[li]['question'] ?? '').toString(),
-                                  decoration: const InputDecoration(labelText: 'Title / Label', isDense: true, border: OutlineInputBorder()),
+                                  initialValue: (listItems[li]['title'] ?? listItems[li]['author_name'] ?? listItems[li]['name'] ?? listItems[li]['label'] ?? listItems[li]['question'] ?? '').toString(),
+                                  decoration: const InputDecoration(labelText: 'Title / Name / Label', isDense: true, border: OutlineInputBorder()),
                                   onChanged: (v) {
                                     final next = [...listItems];
-                                    final k = next[li].containsKey('question') ? 'question' : (next[li].containsKey('label') && !next[li].containsKey('title') ? 'label' : 'title');
+                                    final k = next[li].containsKey('question')
+                                        ? 'question'
+                                        : (next[li].containsKey('author_name')
+                                            ? 'author_name'
+                                            : (next[li].containsKey('label') && !next[li].containsKey('title') ? 'label' : 'title'));
                                     next[li] = {...next[li], k: v};
                                     _mutateSelectedConfig(resolvedListKey, next);
                                   },
@@ -1585,42 +1656,62 @@ class _WebsiteCmsPageBuilderScreenState extends ConsumerState<WebsiteCmsPageBuil
                                 Row(
                                   children: [
                                     Expanded(
-                                      child: TextFormField(
-                                        initialValue: (listItems[li]['date'] ?? listItems[li]['value'] ?? '').toString(),
-                                        decoration: const InputDecoration(labelText: 'Date / Value / Metric', isDense: true, border: OutlineInputBorder()),
-                                        onChanged: (v) {
-                                          final next = [...listItems];
-                                          final k = next[li].containsKey('value') && !next[li].containsKey('date') ? 'value' : 'date';
-                                          next[li] = {...next[li], k: v};
-                                          _mutateSelectedConfig(resolvedListKey, next);
-                                        },
+                                      child: Tooltip(
+                                        message: 'Date / Value / Metric',
+                                        child: TextFormField(
+                                          initialValue: (listItems[li]['date'] ?? listItems[li]['value'] ?? '').toString(),
+                                          decoration: const InputDecoration(
+                                            labelText: 'Date / Metric',
+                                            hintText: 'Date / Value / Metric',
+                                            isDense: true,
+                                            border: OutlineInputBorder(),
+                                          ),
+                                          onChanged: (v) {
+                                            final next = [...listItems];
+                                            final k = next[li].containsKey('value') && !next[li].containsKey('date') ? 'value' : 'date';
+                                            next[li] = {...next[li], k: v};
+                                            _mutateSelectedConfig(resolvedListKey, next);
+                                          },
+                                        ),
                                       ),
                                     ),
                                     const SizedBox(width: 8),
                                     Expanded(
-                                      child: TextFormField(
-                                        initialValue: (listItems[li]['badge'] ?? listItems[li]['category'] ?? '').toString(),
-                                        decoration: const InputDecoration(labelText: 'Badge / Tag', isDense: true, border: OutlineInputBorder()),
-                                        onChanged: (v) {
-                                          final next = [...listItems];
-                                          final k = next[li].containsKey('category') && !next[li].containsKey('badge') ? 'category' : 'badge';
-                                          next[li] = {...next[li], k: v};
-                                          _mutateSelectedConfig(resolvedListKey, next);
-                                        },
+                                      child: Tooltip(
+                                        message: 'Badge / Category Tag',
+                                        child: TextFormField(
+                                          initialValue: (listItems[li]['badge'] ?? listItems[li]['category'] ?? '').toString(),
+                                          decoration: const InputDecoration(
+                                            labelText: 'Badge / Tag',
+                                            hintText: 'Badge / Category',
+                                            isDense: true,
+                                            border: OutlineInputBorder(),
+                                          ),
+                                          onChanged: (v) {
+                                            final next = [...listItems];
+                                            final k = next[li].containsKey('category') && !next[li].containsKey('badge') ? 'category' : 'badge';
+                                            next[li] = {...next[li], k: v};
+                                            _mutateSelectedConfig(resolvedListKey, next);
+                                          },
+                                        ),
                                       ),
                                     ),
                                   ],
                                 ),
                                 const SizedBox(height: 8),
                                 TextFormField(
-                                  initialValue: (listItems[li]['subtitle'] ?? listItems[li]['description'] ?? listItems[li]['answer'] ?? '').toString(),
+                                  initialValue: (listItems[li]['subtitle'] ?? listItems[li]['summary'] ?? listItems[li]['description'] ?? listItems[li]['quote'] ?? listItems[li]['answer'] ?? '').toString(),
                                   maxLines: 2,
-                                  decoration: const InputDecoration(labelText: 'Subtitle / Description / Answer', isDense: true, border: OutlineInputBorder()),
+                                  decoration: const InputDecoration(labelText: 'Subtitle / Summary / Quote', isDense: true, border: OutlineInputBorder()),
                                   onChanged: (v) {
                                     final next = [...listItems];
                                     final k = next[li].containsKey('answer')
                                         ? 'answer'
-                                        : (next[li].containsKey('description') && !next[li].containsKey('subtitle') ? 'description' : 'subtitle');
+                                        : (next[li].containsKey('quote')
+                                            ? 'quote'
+                                            : (next[li].containsKey('summary')
+                                                ? 'summary'
+                                                : (next[li].containsKey('description') && !next[li].containsKey('subtitle') ? 'description' : 'subtitle')));
                                     next[li] = {...next[li], k: v};
                                     _mutateSelectedConfig(resolvedListKey, next);
                                   },
@@ -1645,14 +1736,22 @@ class _WebsiteCmsPageBuilderScreenState extends ConsumerState<WebsiteCmsPageBuil
                                 Row(
                                   children: [
                                     Expanded(
-                                      child: TextFormField(
-                                        initialValue: (listItems[li]['color'] ?? '').toString(),
-                                        decoration: const InputDecoration(labelText: 'Accent Hex (#10B981)', isDense: true, border: OutlineInputBorder()),
-                                        onChanged: (v) {
-                                          final next = [...listItems];
-                                          next[li] = {...next[li], 'color': v};
-                                          _mutateSelectedConfig(resolvedListKey, next);
-                                        },
+                                      child: Tooltip(
+                                        message: 'Accent Highlight Hex (e.g. #10B981)',
+                                        child: TextFormField(
+                                          initialValue: (listItems[li]['color'] ?? '').toString(),
+                                          decoration: const InputDecoration(
+                                            labelText: 'Accent Hex',
+                                            hintText: '#10B981',
+                                            isDense: true,
+                                            border: OutlineInputBorder(),
+                                          ),
+                                          onChanged: (v) {
+                                            final next = [...listItems];
+                                            next[li] = {...next[li], 'color': v};
+                                            _mutateSelectedConfig(resolvedListKey, next);
+                                          },
+                                        ),
                                       ),
                                     ),
                                     const SizedBox(width: 6),

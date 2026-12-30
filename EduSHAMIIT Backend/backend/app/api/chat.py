@@ -62,7 +62,7 @@ async def _sse_generator(text: str, image_b64: Optional[str], audio_path: Option
         user_id = user.get("id") if user else ""
         prompt_tokens = max(10, len(text) // 4)
         active_provider = "groq" if os.environ.get("GROQ_API_KEY") else ("google" if os.environ.get("GEMINI_API_KEY") else "openai")
-        active_model = "llama-3.3-70b-versatile" if active_provider == "groq" else ("gemini-1.5-flash" if active_provider == "google" else "gpt-4o")
+        active_model = "llama-3.3-70b-versatile" if active_provider == "groq" else ("gemini-2.5-flash" if active_provider == "google" else "gpt-4o")
         await AIUsageService.log_usage(
             institute_id=institute_id,
             user_id=user_id,
@@ -409,7 +409,7 @@ async def create_chat_conversation(
     """Create a new conversation session."""
     title = payload.get("title", "New Chat")
     context_module = payload.get("context_module", "general")
-    model = payload.get("model", "gemini-1.5-flash")
+    model = payload.get("model", "gemini-2.5-flash")
 
     conv = await AIConversationService.create_conversation(
         user_id=user["id"],
@@ -538,7 +538,7 @@ async def get_available_models(user=Depends(get_current_user)):
     sb = get_supabase()
     res = await sb.table("ai_provider_configs").select("id, provider_name, model_name, display_name, is_default, is_enabled").eq("is_enabled", True).aexecute()
     models = res.data or []
-    return {"success": True, "data": {"models": models, "default": "gemini-1.5-flash"}}
+    return {"success": True, "data": {"models": models, "default": "gemini-2.5-flash"}}
 
 
 @router.get("/usage")

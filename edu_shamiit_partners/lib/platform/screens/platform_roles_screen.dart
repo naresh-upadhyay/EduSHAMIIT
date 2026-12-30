@@ -22,6 +22,9 @@ class _PlatformRolesScreenState extends ConsumerState<PlatformRolesScreen>
   Map<String, dynamic>? _selectedRole;
   Set<String> _draftKeys = {};
   bool _savingMatrix = false;
+  final _roleSearchCtrl = TextEditingController();
+  String _roleSearch = '';
+  String _roleTypeFilter = 'ALL';
 
   @override
   void initState() {
@@ -42,6 +45,7 @@ class _PlatformRolesScreenState extends ConsumerState<PlatformRolesScreen>
   @override
   void dispose() {
     _tabCtrl.dispose();
+    _roleSearchCtrl.dispose();
     super.dispose();
   }
 
@@ -246,44 +250,109 @@ class _PlatformRolesScreenState extends ConsumerState<PlatformRolesScreen>
                     controller: _tabCtrl,
                     children: [
                       // Tab 1: Roles
-                      ListView.separated(
-                        itemCount: _roles.length,
-                        separatorBuilder: (_, __) => const SizedBox(height: 10),
-                        itemBuilder: (ctx, i) {
-                          final r = _roles[i];
-                          return PlatformSectionCard(
-                            title: '${r['display_name']} (${r['code']})',
-                            subtitle: '${r['description'] ?? ''} • Level ${r['hierarchy_level']} • ${r['users_count'] ?? 0} staff • ${r['permissions_count'] ?? 0} permissions',
-                            trailing: [
-                              if (r['is_system_owner'] == true) const PlatformStatusBadge('ROOT OWNER'),
-                              PlatformPageHeader.secondaryButton(
-                                context: ctx,
-                                onPressed: () {
-                                  setState(() {
-                                    _selectedRole = r;
-                                    _draftKeys = (r['allowed_keys'] as List<dynamic>? ?? []).map((e) => e.toString()).toSet();
-                                  });
-                                  _tabCtrl.animateTo(1);
-                                },
-                                icon: Icons.grid_on,
-                                label: 'Edit Matrix',
-                              ),
-                              IconButton(
-                                tooltip: 'Edit Role',
-                                icon: const Icon(Icons.edit_outlined),
-                                onPressed: () => _openRoleDialog(existing: r),
-                              ),
-                              if (r['is_system_owner'] != true && r['is_system_role'] != true)
-                                IconButton(
-                                  tooltip: 'Delete Role',
-                                  icon: const Icon(Icons.delete_outline, color: Colors.redAccent),
-                                  onPressed: () => _deleteRole(r),
+                      () {
+                        final q = _roleSearch.trim().toLowerCase();
+                        final filteredRoles = _roles.where((r) {
+                          final code = '${r['code'] ?? ''}'.toLowerCase();
+                          final name = '${r['display_name'] ?? ''}'.toLowerCase();
+                          final desc = '${r['description'] ?? ''}'.toLowerCase();
+                          final isSys = r['is_system_role'] == true || r['is_system_owner'] == true;
+                          final matchesQ = q.isEmpty || code.contains(q) || name.contains(q) || desc.contains(q);
+                          final matchesType = _roleTypeFilter == 'ALL' ||
+                              (_roleTypeFilter == 'SYSTEM' && isSys) ||
+                              (_roleTypeFilter == 'CUSTOM' && !isSys);
+                          return matchesQ && matchesType;
+                        }).toList();
+                        return Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            Wrap(
+                              spacing: 10,
+                              runSpacing: 8,
+                              crossAxisAlignment: WrapCrossAlignment.center,
+                              children: [
+                                SizedBox(
+                                  width: 240,
+                                  child: TextField(
+                                    controller: _roleSearchCtrl,
+                                    onChanged: (v) => setState(() => _roleSearch = v),
+                                    decoration: const InputDecoration(
+                                      hintText: 'Search platform roles...',
+                                      prefixIcon: Icon(Icons.search, size: 16),
+                                      isDense: true,
+                                    ),
+                                  ),
                                 ),
-                            ],
-                            child: const SizedBox.shrink(),
-                          );
-                        },
-                      ),
+                                SizedBox(
+                                  width: 170,
+                                  child: AppSearchableDropdown<String>(
+                                    value: _roleTypeFilter,
+                                    label: 'Role Type',
+                                    items: const ['ALL', 'SYSTEM', 'CUSTOM'],
+                                    itemLabel: (v) => v == 'ALL' ? 'All Types' : (v == 'SYSTEM' ? 'System Roles' : 'Custom Roles'),
+                                    onChanged: (v) {
+                                      if (v != null) setState(() => _roleTypeFilter = v);
+                                    },
+                                  ),
+                                ),
+                                if (_roleSearch.isNotEmpty || _roleTypeFilter != 'ALL')
+                                  TextButton.icon(
+                                    onPressed: () {
+                                      _roleSearchCtrl.clear();
+                                      setState(() {
+                                        _roleSearch = '';
+                                        _roleTypeFilter = 'ALL';
+                                      });
+                                    },
+                                    icon: const Icon(Icons.filter_alt_off_outlined, size: 16),
+                                    label: const Text('Clear Filters'),
+                                  ),
+                              ],
+                            ),
+                            const SizedBox(height: 12),
+                            Expanded(
+                              child: ListView.separated(
+                                itemCount: filteredRoles.length,
+                                separatorBuilder: (_, __) => const SizedBox(height: 10),
+                                itemBuilder: (ctx, i) {
+                                  final r = filteredRoles[i];
+                                  return PlatformSectionCard(
+                                    title: '${r['display_name']} (${r['code']})',
+                                    subtitle: '${r['description'] ?? ''} • Level ${r['hierarchy_level']} • ${r['users_count'] ?? 0} staff • ${r['permissions_count'] ?? 0} permissions',
+                                    trailing: [
+                                      if (r['is_system_owner'] == true) const PlatformStatusBadge('ROOT OWNER'),
+                                      PlatformPageHeader.secondaryButton(
+                                        context: ctx,
+                                        onPressed: () {
+                                          setState(() {
+                                            _selectedRole = r;
+                                            _draftKeys = (r['allowed_keys'] as List<dynamic>? ?? []).map((e) => e.toString()).toSet();
+                                          });
+                                          _tabCtrl.animateTo(1);
+                                        },
+                                        icon: Icons.grid_on,
+                                        label: 'Edit Matrix',
+                                      ),
+                                      IconButton(
+                                        tooltip: 'Edit Role',
+                                        icon: const Icon(Icons.edit_outlined),
+                                        onPressed: () => _openRoleDialog(existing: r),
+                                      ),
+                                      if (r['is_system_owner'] != true && r['is_system_role'] != true)
+                                        IconButton(
+                                          tooltip: 'Delete Role',
+                                          icon: const Icon(Icons.delete_outline, color: Colors.redAccent),
+                                          onPressed: () => _deleteRole(r),
+                                        ),
+                                    ],
+                                    child: const SizedBox.shrink(),
+                                  );
+                                },
+                              ),
+                            ),
+                          ],
+                        );
+                      }(),
                       // Tab 2: Matrix
                       Column(
                         children: [

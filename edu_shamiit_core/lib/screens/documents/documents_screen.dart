@@ -112,12 +112,28 @@ class _DocumentsScreenState extends ConsumerState<DocumentsScreen> {
 
   void _showShareDialog(
       BuildContext context, DocumentModel doc, DocumentsState state) {
+    if (doc.isDeleted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+              'Cannot share a document in Trash. Restore the document first.'),
+        ),
+      );
+      return;
+    }
     ref.read(documentsProvider.notifier).loadDocumentDetails(doc.id);
     showDialog(
       context: context,
       builder: (ctx) => ShareDocumentDialog(
         document: doc,
         currentShares: state.shares,
+        availableRoles: state.availableRoles,
+        availableDepartments: state.availableDepartments,
+        allowClassShare: state.allowClassShare,
+        isCorporate: state.isCorporate,
+        onGetLastError: () =>
+            ref.read(documentsProvider.notifier).lastActionError ??
+            ref.read(documentsProvider).error,
         onLoadShares: () async {
           await ref
               .read(documentsProvider.notifier)
@@ -131,12 +147,142 @@ class _DocumentsScreenState extends ConsumerState<DocumentsScreen> {
     );
   }
 
+  void _showBulkShareDialog(BuildContext context, DocumentsState state) {
+    final activeIds = state.selectedDocumentIds.where((id) {
+      final doc = state.documents.where((d) => d.id == id).firstOrNull;
+      return doc == null || !doc.isDeleted;
+    }).toList();
+    if (activeIds.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+              'Select at least one active (non-trashed) document to share.'),
+        ),
+      );
+      return;
+    }
+    showDialog(
+      context: context,
+      builder: (ctx) => ShareDocumentDialog(
+        bulkDocumentIds: activeIds,
+        bulkTitle: '${activeIds.length} Selected Documents',
+        currentShares: const [],
+        availableRoles: state.availableRoles,
+        availableDepartments: state.availableDepartments,
+        allowClassShare: state.allowClassShare,
+        isCorporate: state.isCorporate,
+        onGetLastError: () =>
+            ref.read(documentsProvider.notifier).lastActionError ??
+            ref.read(documentsProvider).error,
+        onSearchUsers: ref.read(documentsProvider.notifier).searchUsers,
+        onShare: ({
+          required String docId,
+          required String shareType,
+          String? targetId,
+          String? targetName,
+          String permissionLevel = 'Viewer',
+          bool allowDownload = true,
+          bool allowPrint = true,
+          String? expiryDate,
+          String? message,
+        }) =>
+            ref.read(documentsProvider.notifier).bulkShare(
+                  documentIds: activeIds,
+                  shareType: shareType,
+                  targetId: targetId,
+                  targetName: targetName,
+                  permissionLevel: permissionLevel,
+                  allowDownload: allowDownload,
+                  allowPrint: allowPrint,
+                  expiryDate: expiryDate,
+                  message: message,
+                ),
+        onRevoke: (_, __) async => false,
+      ),
+    );
+  }
+
+  void _confirmBulkDelete(BuildContext context, DocumentsState state) {
+    final count = state.selectedDocumentIds.length;
+    if (count == 0) return;
+    final permanent = state.activeTab == 'trash';
+    if (!permanent) {
+      ref.read(documentsProvider.notifier).bulkDelete(permanent: false);
+      return;
+    }
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Permanently Delete Selected Documents?'),
+        content: Text(
+          'Are you sure you want to permanently delete $count selected item${count == 1 ? '' : 's'}? This action cannot be undone.',
+        ),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.of(ctx).pop(),
+              child: const Text('Cancel')),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(
+                backgroundColor: const Color(0xFFDC2626),
+                foregroundColor: Colors.white),
+            onPressed: () {
+              Navigator.of(ctx).pop();
+              ref.read(documentsProvider.notifier).bulkDelete(permanent: true);
+            },
+            child: const Text('Delete Permanently'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _previewFulfilledDocument(
+      BuildContext context, String documentId) async {
+    final docs = ref.read(documentsProvider).documents;
+    var match = docs.where((d) => d.id == documentId).firstOrNull;
+    if (match == null) {
+      await ref.read(documentsProvider.notifier).loadDocumentDetails(documentId);
+      match = ref.read(documentsProvider).selectedDocument;
+    } else {
+      ref.read(documentsProvider.notifier).selectDocument(match);
+    }
+    if (!context.mounted) return;
+    if (match != null) {
+      _openFullscreenPreview(context, match);
+    } else {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+            content: Text('Document loaded or unavailable for preview.')),
+      );
+    }
+  }
+
+  Future<void> _downloadFulfilledDocument(String documentId) async {
+    final docs = ref.read(documentsProvider).documents;
+    var match = docs.where((d) => d.id == documentId).firstOrNull;
+    if (match == null) {
+      await ref.read(documentsProvider.notifier).loadDocumentDetails(documentId);
+      match = ref.read(documentsProvider).selectedDocument;
+    }
+    if (match != null) {
+      await _downloadDocument(match);
+    }
+  }
+
   void _showShareFolderDialog(BuildContext context, FolderModel folder) {
+    final docState = ref.read(documentsProvider);
     showDialog(
       context: context,
       builder: (ctx) => ShareDocumentDialog(
         folder: folder,
         currentShares: const [],
+        availableRoles: docState.availableRoles,
+        availableDepartments: docState.availableDepartments,
+        allowClassShare: docState.allowClassShare,
+        isCorporate: docState.isCorporate,
+        onGetLastError: () =>
+            ref.read(documentsProvider.notifier).lastActionError ??
+            ref.read(documentsProvider).error,
         onLoadShares: () =>
             ref.read(documentsProvider.notifier).listFolderShares(folder.id),
         onSearchUsers: ref.read(documentsProvider.notifier).searchUsers,
@@ -183,9 +329,15 @@ class _DocumentsScreenState extends ConsumerState<DocumentsScreen> {
   }
 
   void _showRequestDialog(BuildContext context) {
+    final docState = ref.read(documentsProvider);
     showDialog(
       context: context,
       builder: (ctx) => DocumentRequestDialog(
+        availableCategories: docState.availableCategories,
+        availableRoles: docState.availableRoles,
+        availableDepartments: docState.availableDepartments,
+        isCorporate: docState.isCorporate,
+        onSearchUsers: ref.read(documentsProvider.notifier).searchUsers,
         onSubmit: ref.read(documentsProvider.notifier).createDocumentRequest,
       ),
     );
@@ -197,6 +349,8 @@ class _DocumentsScreenState extends ConsumerState<DocumentsScreen> {
       builder: (ctx) => DocumentRequestsManagerDialog(
         requests: state.requests,
         availableDocuments: state.documents,
+        onGetLatestRequests: () => ref.read(documentsProvider).requests,
+        onGetLatestDocuments: () => ref.read(documentsProvider).documents,
         onRefresh: ({status}) =>
             ref.read(documentsProvider.notifier).loadRequests(status: status),
         onUpdateStatus: (reqId, {required status, responseNotes}) => ref
@@ -207,6 +361,8 @@ class _DocumentsScreenState extends ConsumerState<DocumentsScreen> {
             .read(documentsProvider.notifier)
             .fulfillRequest(reqId,
                 documentId: documentId, responseNotes: responseNotes),
+        onPreviewDocument: (docId) => _previewFulfilledDocument(context, docId),
+        onDownloadDocument: _downloadFulfilledDocument,
         isDark: Theme.of(context).brightness == Brightness.dark,
       ),
     );
@@ -752,8 +908,22 @@ class _DocumentsScreenState extends ConsumerState<DocumentsScreen> {
                         onPressed: () => _showRequestDialog(context),
                       ),
                       IconButton(
-                        icon: Icon(Icons.inventory_2_outlined,
-                            color: textMuted, size: 20),
+                        icon: Badge.count(
+                          count: state.requests
+                              .where((r) => const {
+                                    'new',
+                                    'pending',
+                                    'in progress'
+                                  }.contains(r.status.trim().toLowerCase()))
+                              .length,
+                          isLabelVisible: state.requests.any((r) => const {
+                                'new',
+                                'pending',
+                                'in progress'
+                              }.contains(r.status.trim().toLowerCase())),
+                          child: Icon(Icons.inventory_2_outlined,
+                              color: textMuted, size: 20),
+                        ),
                         tooltip: 'Review Document Requests',
                         onPressed: () =>
                             _showRequestsManagerDialog(context, state),
@@ -1100,15 +1270,16 @@ class _DocumentsScreenState extends ConsumerState<DocumentsScreen> {
                                 ),
                               );
                             },
+                            onBulkShare: () =>
+                                _showBulkShareDialog(context, state),
                             onBulkStar: () => ref
                                 .read(documentsProvider.notifier)
                                 .bulkStar(star: true),
                             onBulkDownload: () => ref
                                 .read(documentsProvider.notifier)
                                 .downloadBulkZip(),
-                            onBulkTrash: () => ref
-                                .read(documentsProvider.notifier)
-                                .bulkDelete(),
+                            onBulkTrash: () =>
+                                _confirmBulkDelete(context, state),
                             onBulkRestore: () => ref
                                 .read(documentsProvider.notifier)
                                 .bulkRestore(),
@@ -1244,15 +1415,16 @@ class _DocumentsScreenState extends ConsumerState<DocumentsScreen> {
                                         ),
                                       );
                                     },
+                                    onBulkShare: () =>
+                                        _showBulkShareDialog(context, state),
                                     onBulkStar: () => ref
                                         .read(documentsProvider.notifier)
                                         .bulkStar(star: true),
                                     onBulkDownload: () => ref
                                         .read(documentsProvider.notifier)
                                         .downloadBulkZip(),
-                                    onBulkTrash: () => ref
-                                        .read(documentsProvider.notifier)
-                                        .bulkDelete(),
+                                    onBulkTrash: () =>
+                                        _confirmBulkDelete(context, state),
                                     onBulkRestore: () => ref
                                         .read(documentsProvider.notifier)
                                         .bulkRestore(),
@@ -2173,7 +2345,7 @@ class _DocumentsScreenState extends ConsumerState<DocumentsScreen> {
                                     Text('Download')
                                   ]),
                                 ),
-                              if (doc.canShare)
+                              if (doc.canShare && !doc.isDeleted)
                                 const PopupMenuItem(
                                   value: 'share',
                                   child: Row(children: [

@@ -631,7 +631,22 @@ class _PlatformInstituteRegisterScreenState
             ),
             TextFormField(
               controller: _adminEmailCtrl,
-              decoration: complianceInputDecoration(context, 'Primary Admin Official Email *', hint: 'principal@institute.edu.in'),
+              onChanged: (_) {
+                if (_availability != null && _availability!.containsKey('admin_email_available')) {
+                  setState(() {
+                    _availability!.remove('admin_email_available');
+                    _availability!.remove('admin_email_conflict_reason');
+                  });
+                }
+              },
+              onEditingComplete: _checkAvailability,
+              decoration: complianceInputDecoration(context, 'Primary Admin Official Email *', hint: 'principal@institute.edu.in').copyWith(
+                suffixIcon: IconButton(
+                  tooltip: 'Verify Email Availability',
+                  icon: const Icon(Icons.verified_user_outlined, size: 18),
+                  onPressed: _checkAvailability,
+                ),
+              ),
               validator: (v) => (v == null || !v.contains('@')) ? 'Valid admin email required' : null,
             ),
             TextFormField(
@@ -639,6 +654,30 @@ class _PlatformInstituteRegisterScreenState
               decoration: complianceInputDecoration(context, 'Admin Mobile (WhatsApp / SMS OTP)', hint: '+91 98450 11223'),
             ),
           ),
+          if (_availability != null && _availability!['admin_email_available'] == false) ...[
+            const SizedBox(height: 10),
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(10),
+              decoration: BoxDecoration(
+                color: const Color(0xFFEF4444).withValues(alpha: 0.1),
+                borderRadius: BorderRadius.circular(8),
+                border: Border.all(color: const Color(0xFFEF4444).withValues(alpha: 0.4)),
+              ),
+              child: Row(
+                children: [
+                  const Icon(Icons.error_outline_rounded, size: 18, color: Color(0xFFDC2626)),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      '${_availability!['admin_email_conflict_reason'] ?? 'This administrator email is already in use.'}',
+                      style: GoogleFonts.dmSans(fontSize: 12, fontWeight: FontWeight.w600, color: const Color(0xFFB91C1C)),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
           const SizedBox(height: 12),
           _twoCol(
             context,
@@ -995,6 +1034,9 @@ class _PlatformInstituteRegisterScreenState
 
   Widget _buildSuccessLaunchpad(BuildContext context, Color primary, bool isDark) {
     final token = '${_result!['activation_token'] ?? ''}';
+    final activationUrl = '${_result!['activation_url'] ?? ''}';
+    final portalLoginUrl = '${_result!['portal_login_url'] ?? ''}';
+    final emailDispatched = _result!['email_dispatched'] == true;
     final hasInitPw = _result!['initial_password_configured'] == true;
     final probe = _result!['domain_probe'] is Map
         ? Map<String, dynamic>.from(_result!['domain_probe'] as Map)
@@ -1017,6 +1059,14 @@ class _PlatformInstituteRegisterScreenState
               PlatformStatusBadge('${_result!['status'] ?? 'trial'}'),
               Chip(avatar: const Icon(Icons.check_circle, color: Color(0xFF10B981), size: 16), label: Text('Admin: ${_adminEmailCtrl.text.trim()}')),
               Chip(avatar: const Icon(Icons.language, size: 16), label: Text(domUrl.isNotEmpty ? domUrl : _computedSlug)),
+              Chip(
+                avatar: Icon(
+                  emailDispatched ? Icons.mark_email_read_rounded : Icons.mark_email_unread_rounded,
+                  color: emailDispatched ? const Color(0xFF10B981) : const Color(0xFFD97706),
+                  size: 16,
+                ),
+                label: Text(emailDispatched ? 'Activation Email Sent' : 'Email Not Dispatched — Copy Link Below'),
+              ),
               if (tlsSt == 'active')
                 const Chip(
                   avatar: Icon(Icons.lock_rounded, color: Color(0xFF10B981), size: 16),
@@ -1035,6 +1085,34 @@ class _PlatformInstituteRegisterScreenState
             ],
           ),
           const SizedBox(height: 14),
+          if (activationUrl.isNotEmpty) ...[
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(14),
+              decoration: BoxDecoration(
+                color: isDark ? const Color(0xFF111827) : const Color(0xFFF8FAFC),
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(color: primary.withValues(alpha: 0.4)),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  SelectableText(
+                    'Activation Link: $activationUrl',
+                    style: GoogleFonts.jetBrainsMono(fontSize: 12.5, fontWeight: FontWeight.w700, color: primary),
+                  ),
+                  if (portalLoginUrl.isNotEmpty) ...[
+                    const SizedBox(height: 6),
+                    SelectableText(
+                      'Portal Login URL: $portalLoginUrl',
+                      style: GoogleFonts.jetBrainsMono(fontSize: 12, color: Colors.grey),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+            const SizedBox(height: 10),
+          ],
           Container(
             width: double.infinity,
             padding: const EdgeInsets.all(14),
@@ -1053,6 +1131,16 @@ class _PlatformInstituteRegisterScreenState
             spacing: 10,
             runSpacing: 10,
             children: [
+              if (activationUrl.isNotEmpty)
+                PlatformPageHeader.secondaryButton(
+                  context: context,
+                  onPressed: () {
+                    Clipboard.setData(ClipboardData(text: activationUrl));
+                    showPlatformToast(context, 'Activation link copied to clipboard.');
+                  },
+                  icon: Icons.link_rounded,
+                  label: 'Copy Activation Link',
+                ),
               PlatformPageHeader.secondaryButton(
                 context: context,
                 onPressed: () {

@@ -186,6 +186,7 @@ final routerProvider = Provider<GoRouter>((ref) {
       }
 
       final isPublic = path == '/' ||
+          path == '/home' ||
           path == '/login' ||
           path == '/forgot-password' ||
           path == '/otp-verification' ||
@@ -219,7 +220,10 @@ final routerProvider = Provider<GoRouter>((ref) {
         if (redir != null && redir.startsWith('/meet/')) {
           return redir;
         }
-        if (path.startsWith('/careers') ||
+        final previewRequested = state.uri.queryParameters['preview'] == '1';
+        if (path == '/home' ||
+            (path == '/' && previewRequested) ||
+            path.startsWith('/careers') ||
             path == '/contact' ||
             path.startsWith('/news-events') ||
             path == '/privacy-policy' ||
@@ -310,6 +314,10 @@ final routerProvider = Provider<GoRouter>((ref) {
         routes: [
           GoRoute(
             path: '/',
+            pageBuilder: (_, state) => NoTransitionPage(key: state.pageKey, child: const InstituteHomeScreen()),
+          ),
+          GoRoute(
+            path: '/home',
             pageBuilder: (_, state) => NoTransitionPage(key: state.pageKey, child: const InstituteHomeScreen()),
           ),
           // About Us module

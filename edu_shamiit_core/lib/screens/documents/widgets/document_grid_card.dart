@@ -209,7 +209,7 @@ class DocumentGridCard extends StatelessWidget {
                             value: 'download',
                             child: Row(children: [Icon(Icons.download_rounded, size: 16), SizedBox(width: 8), Text('Download')]),
                           ),
-                        if (document.canShare)
+                        if (document.canShare && !document.isDeleted)
                           const PopupMenuItem(
                             value: 'share',
                             child: Row(children: [Icon(Icons.share_outlined, size: 16), SizedBox(width: 8), Text('Share')]),

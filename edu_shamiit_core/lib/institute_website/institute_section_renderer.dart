@@ -771,7 +771,10 @@ class _ProgrammeStagesSection extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final cfg = section.config;
-    final stages = (cfg['stages'] as List? ?? cfg['programmes'] as List? ?? bundle.feedList('programmes'))
+    final customItems = (cfg['items'] as List? ?? const []).whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList();
+    final stages = (customItems.isNotEmpty
+            ? customItems
+            : (cfg['stages'] as List? ?? cfg['programmes'] as List? ?? bundle.feedList('programmes')))
         .whereType<Map>()
         .map((e) => Map<String, dynamic>.from(e))
         .toList();
@@ -872,7 +875,8 @@ class _EventsCardsSection extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final cfg = section.config;
-    final events = bundle.feedList('events');
+    final customItems = (cfg['items'] as List? ?? const []).whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList();
+    final events = customItems.isNotEmpty ? customItems : bundle.feedList('events');
     if (events.isEmpty) return const SizedBox.shrink();
     final w = MediaQuery.of(context).size.width;
 
@@ -977,7 +981,8 @@ class _NewsCardsSection extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final cfg = section.config;
-    final news = bundle.feedList('news');
+    final customItems = (cfg['items'] as List? ?? const []).whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList();
+    final news = customItems.isNotEmpty ? customItems : bundle.feedList('news');
     if (news.isEmpty) return const SizedBox.shrink();
     final w = MediaQuery.of(context).size.width;
 
@@ -1076,7 +1081,8 @@ class _GalleryGridSection extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final cfg = section.config;
-    final albums = bundle.feedList('gallery');
+    final customItems = (cfg['items'] as List? ?? const []).whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList();
+    final albums = customItems.isNotEmpty ? customItems : bundle.feedList('gallery');
     final w = MediaQuery.of(context).size.width;
     if (albums.isEmpty) return const SizedBox.shrink();
 
@@ -1169,7 +1175,8 @@ class _TestimonialsSection extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final cfg = section.config;
-    final items = bundle.feedList('testimonials');
+    final customItems = (cfg['items'] as List? ?? const []).whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList();
+    final items = customItems.isNotEmpty ? customItems : bundle.feedList('testimonials');
     if (items.isEmpty) return const SizedBox.shrink();
     final w = MediaQuery.of(context).size.width;
 
@@ -1361,7 +1368,9 @@ class _FacilitiesShowcaseSection extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final items = bundle.feedList('facilities');
+    final cfg = section.config;
+    final customItems = (cfg['items'] as List? ?? const []).whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList();
+    final items = customItems.isNotEmpty ? customItems : bundle.feedList('facilities');
     if (items.isEmpty) return const SizedBox.shrink();
     final w = MediaQuery.of(context).size.width;
 
@@ -1641,8 +1650,13 @@ class _MediaEmbedSection extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final mediaUrl = (section.config['image_url'] ?? section.config['video_url'] ?? section.config['url'] ?? '').toString();
-    final caption = (section.config['caption'] ?? section.subtitle).toString();
+    final cfg = section.config;
+    final mediaUrl = (cfg['image_url'] ?? cfg['video_url'] ?? cfg['url'] ?? '').toString();
+    final caption = (cfg['caption'] ?? section.subtitle).toString();
+    final primaryLabel = (cfg['primary_label'] ?? '').toString().trim();
+    final primaryRoute = (cfg['primary_route'] ?? '').toString().trim();
+    final secondaryLabel = (cfg['secondary_label'] ?? '').toString().trim();
+    final secondaryRoute = (cfg['secondary_route'] ?? '').toString().trim();
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 24),
       child: Center(
@@ -1666,7 +1680,7 @@ class _MediaEmbedSection extends StatelessWidget {
                     child: Stack(
                       alignment: Alignment.center,
                       children: [
-                        WebsiteMediaImage(url: (section.config['poster_url'] ?? '').toString(), height: 340, width: double.infinity),
+                        WebsiteMediaImage(url: (cfg['poster_url'] ?? '').toString(), height: 340, width: double.infinity),
                         Container(
                           width: 68,
                           height: 68,
@@ -1685,6 +1699,50 @@ class _MediaEmbedSection extends StatelessWidget {
               if (caption.isNotEmpty) ...[
                 const SizedBox(height: 8),
                 Text(caption, style: const TextStyle(fontSize: 13, color: WebsiteColors.textMuted)),
+              ],
+              if (primaryLabel.isNotEmpty || secondaryLabel.isNotEmpty) ...[
+                const SizedBox(height: 14),
+                Wrap(
+                  spacing: 10,
+                  runSpacing: 8,
+                  children: [
+                    if (primaryLabel.isNotEmpty)
+                      ElevatedButton.icon(
+                        onPressed: () {
+                          final r = primaryRoute.isNotEmpty ? primaryRoute : '/admissions/apply';
+                          if (r.startsWith('http://') || r.startsWith('https://')) {
+                            openWebsiteDocumentUrl(context, r);
+                          } else {
+                            context.go(r.startsWith('/') ? r : '/$r');
+                          }
+                        },
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: WebsiteColors.primaryBlue,
+                          foregroundColor: Colors.white,
+                          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                        ),
+                        icon: const Icon(Icons.arrow_forward_rounded, size: 16),
+                        label: Text(primaryLabel, style: const TextStyle(fontWeight: FontWeight.w700)),
+                      ),
+                    if (secondaryLabel.isNotEmpty)
+                      OutlinedButton(
+                        onPressed: () {
+                          final r = secondaryRoute.isNotEmpty ? secondaryRoute : '/contact';
+                          if (r.startsWith('http://') || r.startsWith('https://')) {
+                            openWebsiteDocumentUrl(context, r);
+                          } else {
+                            context.go(r.startsWith('/') ? r : '/$r');
+                          }
+                        },
+                        style: OutlinedButton.styleFrom(
+                          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                        ),
+                        child: Text(secondaryLabel, style: const TextStyle(fontWeight: FontWeight.w600)),
+                      ),
+                  ],
+                ),
               ],
             ],
           ),
@@ -2619,10 +2677,21 @@ class _SubpageModulePreviewCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final cfg = section.config;
     final desc = (cfg['description'] ?? cfg['body'] ?? section.subtitle).toString();
-    final items = (cfg['items'] as List? ?? cfg['cards'] as List? ?? cfg['kpis'] as List? ?? const [])
+    var items = (cfg['items'] as List? ?? cfg['cards'] as List? ?? cfg['kpis'] as List? ?? const [])
         .whereType<Map>()
         .map((e) => Map<String, dynamic>.from(e))
         .toList();
+    if (items.isEmpty) {
+      if (section.sectionType == 'curriculum_framework' || section.sectionType == 'grade_explorer') {
+        items = bundle.feedList('programmes');
+      } else if (section.sectionType == 'facilities_explorer') {
+        items = bundle.feedList('facilities');
+      } else if (section.sectionType == 'news_events_explorer') {
+        items = bundle.feedList('events');
+      } else if (section.sectionType == 'journey_timeline') {
+        items = bundle.feedList('timeline');
+      }
+    }
     return Container(
       margin: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
       padding: const EdgeInsets.all(20),

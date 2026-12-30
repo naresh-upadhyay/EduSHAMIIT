@@ -17,7 +17,8 @@ class WebsiteCmsMediaLibraryScreen extends ConsumerStatefulWidget {
 }
 
 class _WebsiteCmsMediaLibraryScreenState extends ConsumerState<WebsiteCmsMediaLibraryScreen> {
-  bool _loading = true;
+  bool _initialLoading = true;
+  bool _fetching = false;
   bool _uploading = false;
   bool _gridView = true;
   String? _error;
@@ -34,6 +35,7 @@ class _WebsiteCmsMediaLibraryScreenState extends ConsumerState<WebsiteCmsMediaLi
   final Set<String> _selectedIds = {};
   Map<String, dynamic>? _activeAsset;
 
+  final _searchCtrl = TextEditingController();
   final _fileNameCtrl = TextEditingController();
   final _altCtrl = TextEditingController();
   final _captionCtrl = TextEditingController();
@@ -44,11 +46,12 @@ class _WebsiteCmsMediaLibraryScreenState extends ConsumerState<WebsiteCmsMediaLi
   @override
   void initState() {
     super.initState();
-    _loadAll();
+    _loadAll(isInitial: true);
   }
 
   @override
   void dispose() {
+    _searchCtrl.dispose();
     _fileNameCtrl.dispose();
     _altCtrl.dispose();
     _captionCtrl.dispose();
@@ -56,9 +59,13 @@ class _WebsiteCmsMediaLibraryScreenState extends ConsumerState<WebsiteCmsMediaLi
     super.dispose();
   }
 
-  Future<void> _loadAll() async {
+  Future<void> _loadAll({bool isInitial = false}) async {
     setState(() {
-      _loading = true;
+      if (isInitial) {
+        _initialLoading = true;
+      } else {
+        _fetching = true;
+      }
       _error = null;
     });
     try {
@@ -81,6 +88,8 @@ class _WebsiteCmsMediaLibraryScreenState extends ConsumerState<WebsiteCmsMediaLi
           _campuses = res[1] as List<Map<String, dynamic>>;
           _summary = (mediaMap['summary'] as Map?)?.cast<String, dynamic>() ?? {};
           _items = (mediaMap['items'] as List? ?? []).cast<Map<String, dynamic>>();
+          final itemIds = _items.map((e) => e['id']?.toString()).toSet();
+          _selectedIds.removeWhere((id) => !itemIds.contains(id));
           if (_activeAsset == null && _items.isNotEmpty) {
             _selectAsset(_items.first);
           } else if (_activeAsset != null) {
@@ -92,7 +101,12 @@ class _WebsiteCmsMediaLibraryScreenState extends ConsumerState<WebsiteCmsMediaLi
     } catch (e) {
       if (mounted) setState(() => _error = e.toString());
     } finally {
-      if (mounted) setState(() => _loading = false);
+      if (mounted) {
+        setState(() {
+          _initialLoading = false;
+          _fetching = false;
+        });
+      }
     }
   }
 
@@ -282,10 +296,67 @@ class _WebsiteCmsMediaLibraryScreenState extends ConsumerState<WebsiteCmsMediaLi
     }
   }
 
+  Future<void> _bulkDeleteSelected() async {
+    if (_selectedIds.isEmpty) return;
+    final idsToDelete = _selectedIds.toList();
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Delete Selected Media'),
+        content: Text(
+          'Permanently remove ${idsToDelete.length} selected media file(s) from the library? This action cannot be undone.',
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(backgroundColor: CmsColors.rose, foregroundColor: Colors.white),
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Delete Files'),
+          ),
+        ],
+      ),
+    );
+    if (ok != true) return;
+    try {
+      final repo = ref.read(websiteCmsRepositoryProvider);
+      for (final id in idsToDelete) {
+        await repo.deleteMediaAsset(id);
+      }
+      if (!mounted) return;
+      setState(() {
+        _selectedIds.clear();
+        if (_activeAsset != null && idsToDelete.contains(_activeAsset!['id']?.toString())) {
+          _activeAsset = null;
+        }
+      });
+      await _loadAll();
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Deleted ${idsToDelete.length} media file(s).')),
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Delete failed: $e')));
+      }
+    }
+  }
+
+  void _clearAllFilters() {
+    _searchCtrl.clear();
+    setState(() {
+      _search = '';
+      _mediaGroup = 'all';
+      _selectedFolderId = 'all';
+      _campusId = 'all';
+    });
+    _loadAll();
+  }
+
   @override
   Widget build(BuildContext context) {
-    if (_loading) return const CMSLoadingState();
-    if (_error != null) return CMSErrorState(message: _error!, onRetry: _loadAll);
+    if (_initialLoading) return const CMSLoadingState();
+    if (_error != null) return CMSErrorState(message: _error!, onRetry: () => _loadAll(isInitial: true));
 
     final ct = CmsTheme.of(context);
     final usedBytes = (_summary['total_bytes'] as num?)?.toDouble() ?? 0;
@@ -398,6 +469,7 @@ class _WebsiteCmsMediaLibraryScreenState extends ConsumerState<WebsiteCmsMediaLi
                       children: [
                         CMSSearchField(
                           width: 240,
+                          controller: _searchCtrl,
                           hint: 'Search file name, alt text, tags...',
                           onChanged: (q) {
                             _search = q;
@@ -413,15 +485,36 @@ class _WebsiteCmsMediaLibraryScreenState extends ConsumerState<WebsiteCmsMediaLi
                             _loadAll();
                           },
                         ),
-                        if (_selectedIds.isNotEmpty)
+                        if (_search.isNotEmpty || _mediaGroup != 'all' || _selectedFolderId != 'all' || _campusId != 'all')
+                          TextButton.icon(
+                            onPressed: _clearAllFilters,
+                            icon: const Icon(Icons.filter_alt_off_outlined, size: 16),
+                            label: const Text('Clear Filters'),
+                          ),
+                        if (_selectedIds.isNotEmpty) ...[
                           OutlinedButton.icon(
                             onPressed: _bulkMoveSelected,
                             icon: const Icon(Icons.drive_file_move_outlined, size: 16),
                             label: Text('Move (${_selectedIds.length})'),
                           ),
+                          OutlinedButton.icon(
+                            onPressed: _bulkDeleteSelected,
+                            style: OutlinedButton.styleFrom(
+                              foregroundColor: CmsColors.rose,
+                              side: const BorderSide(color: CmsColors.rose),
+                            ),
+                            icon: const Icon(Icons.delete_outline_rounded, size: 16),
+                            label: Text('Delete (${_selectedIds.length})'),
+                          ),
+                        ],
                       ],
                     ),
                   ),
+                  if (_fetching)
+                    const Padding(
+                      padding: EdgeInsets.only(top: 6),
+                      child: LinearProgressIndicator(minHeight: 2),
+                    ),
                   const SizedBox(height: 14),
                   if (_items.isEmpty)
                     CMSEmptyState(

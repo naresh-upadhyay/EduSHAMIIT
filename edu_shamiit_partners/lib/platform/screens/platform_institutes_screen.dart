@@ -23,6 +23,7 @@ class _PlatformInstitutesScreenState extends ConsumerState<PlatformInstitutesScr
   int _page = 1;
   int _pageSize = 20;
   int _gridSelectionReset = 0;
+  final _searchCtrl = TextEditingController();
   String _search = '';
   String _statusFilter = 'All';
   String _planFilter = 'All';
@@ -35,6 +36,12 @@ class _PlatformInstitutesScreenState extends ConsumerState<PlatformInstitutesScr
     super.initState();
     _load();
     _loadPlans();
+  }
+
+  @override
+  void dispose() {
+    _searchCtrl.dispose();
+    super.dispose();
   }
 
   Future<void> _loadPlans() async {
@@ -467,6 +474,7 @@ class _PlatformInstitutesScreenState extends ConsumerState<PlatformInstitutesScr
                 SizedBox(
                   width: 210,
                   child: TextField(
+                    controller: _searchCtrl,
                     decoration: const InputDecoration(
                       hintText: 'Search name, code, email...',
                       prefixIcon: Icon(Icons.search, size: 16),
@@ -515,6 +523,21 @@ class _PlatformInstitutesScreenState extends ConsumerState<PlatformInstitutesScr
                     },
                   ),
                 ),
+                if (_search.isNotEmpty || _statusFilter != 'All' || _planFilter != 'All')
+                  TextButton.icon(
+                    onPressed: () {
+                      _searchCtrl.clear();
+                      setState(() {
+                        _search = '';
+                        _statusFilter = 'All';
+                        _planFilter = 'All';
+                        _page = 1;
+                      });
+                      _load();
+                    },
+                    icon: const Icon(Icons.filter_alt_off_outlined, size: 16),
+                    label: const Text('Clear Filters'),
+                  ),
               ],
               bulkActions: (ctx, selected) {
                 final hasArchived = selected.any((s) => s['is_archived'] == true || '${s['status']}'.toLowerCase() == 'archived');

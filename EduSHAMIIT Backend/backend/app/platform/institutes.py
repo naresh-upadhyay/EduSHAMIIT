@@ -500,10 +500,11 @@ async def register_institute_and_invite(
         validated_domain = await validate_institute_custom_domain_strict(body.custom_domain)
     else:
         validated_domain = ""
-    if initial_pw:
-        email_conflict = await _assert_owner_email_available_for_institute(body.admin_email)
-        if email_conflict:
-            raise HTTPException(status_code=409, detail=email_conflict)
+
+    # Enforce unique institute admin email even when initial password is blank (activation-link flow).
+    email_conflict = await _assert_owner_email_available_for_institute(body.admin_email)
+    if email_conflict:
+        raise HTTPException(status_code=409, detail=email_conflict)
 
     raw_token = secrets.token_urlsafe(32)
     token_hash = hashlib.sha256(raw_token.encode("utf-8")).hexdigest()

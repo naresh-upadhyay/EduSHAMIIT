@@ -43,6 +43,12 @@ class DocumentsState {
   final List<DocumentActivityModel> activities;
   final List<DocumentRequestModel> requests;
 
+  final bool isCorporate;
+  final bool allowClassShare;
+  final List<Map<String, String>> availableRoles;
+  final List<String> availableDepartments;
+  final List<Map<String, String>> availableCategories;
+
   const DocumentsState({
     this.documents = const [],
     this.selectedDocument,
@@ -75,6 +81,11 @@ class DocumentsState {
     this.shares = const [],
     this.activities = const [],
     this.requests = const [],
+    this.isCorporate = false,
+    this.allowClassShare = true,
+    this.availableRoles = const [],
+    this.availableDepartments = const [],
+    this.availableCategories = const [],
   });
 
   DocumentsState copyWith({
@@ -113,6 +124,11 @@ class DocumentsState {
     List<DocumentShareModel>? shares,
     List<DocumentActivityModel>? activities,
     List<DocumentRequestModel>? requests,
+    bool? isCorporate,
+    bool? allowClassShare,
+    List<Map<String, String>>? availableRoles,
+    List<String>? availableDepartments,
+    List<Map<String, String>>? availableCategories,
   }) {
     return DocumentsState(
       documents: documents ?? this.documents,
@@ -146,6 +162,11 @@ class DocumentsState {
       shares: shares ?? this.shares,
       activities: activities ?? this.activities,
       requests: requests ?? this.requests,
+      isCorporate: isCorporate ?? this.isCorporate,
+      allowClassShare: allowClassShare ?? this.allowClassShare,
+      availableRoles: availableRoles ?? this.availableRoles,
+      availableDepartments: availableDepartments ?? this.availableDepartments,
+      availableCategories: availableCategories ?? this.availableCategories,
     );
   }
 
@@ -158,18 +179,79 @@ class DocumentsState {
 
 class DocumentsNotifier extends StateNotifier<DocumentsState> {
   final ApiService _api;
+  String? lastActionError;
 
-  DocumentsNotifier(this._api) : super(const DocumentsState());
+  DocumentsNotifier(this._api)
+      : super(DocumentsState(
+          isCorporate: ApiService.isPlatformMode,
+          allowClassShare: !ApiService.isPlatformMode,
+        ));
 
   /// Initial full synchronization.
   Future<void> init() async {
     await Future.wait([
+      loadMetaOptions(),
       loadStats(),
       loadFolders(),
       loadDocuments(page: 1),
       loadUsers(),
       loadRequests(),
     ]);
+  }
+
+  /// Load DB-driven corporate/tenant metadata options (roles, departments, categories, allow_class_share).
+  Future<void> loadMetaOptions() async {
+    try {
+      final res = await _api.get('/documents/meta-options', useCache: false);
+      final data = res['data'] as Map<String, dynamic>? ?? {};
+      final isCorp = data['is_corporate'] == true || ApiService.isPlatformMode;
+      final allowClass = (data['allow_class_share'] ?? !isCorp) == true && !isCorp;
+
+      final rolesRaw = data['roles'] as List<dynamic>? ?? [];
+      final roles = rolesRaw.map((r) {
+        if (r is Map) {
+          return {
+            'id': (r['id'] ?? '').toString(),
+            'code': (r['code'] ?? r['name'] ?? '').toString(),
+            'name': (r['name'] ?? r['label'] ?? '').toString(),
+            'label': (r['label'] ?? r['name'] ?? '').toString(),
+          };
+        }
+        final s = r.toString();
+        return {'id': s, 'code': s, 'name': s, 'label': s};
+      }).toList();
+
+      final deptsRaw = data['departments'] as List<dynamic>? ?? [];
+      final depts = deptsRaw.map((d) => d.toString()).where((d) => d.trim().isNotEmpty).toList();
+
+      final catsRaw = data['categories'] as List<dynamic>? ?? [];
+      final cats = catsRaw.map((c) {
+        if (c is Map) {
+          return {
+            'value': (c['value'] ?? '').toString(),
+            'label': (c['label'] ?? c['value'] ?? '').toString(),
+            'short_label': (c['short_label'] ?? c['label'] ?? c['value'] ?? '').toString(),
+          };
+        }
+        final s = c.toString();
+        return {'value': s, 'label': s, 'short_label': s};
+      }).where((c) => c['value']!.isNotEmpty).toList();
+
+      state = state.copyWith(
+        isCorporate: isCorp,
+        allowClassShare: allowClass,
+        availableRoles: roles,
+        availableDepartments: depts,
+        availableCategories: cats,
+      );
+    } catch (_) {
+      if (ApiService.isPlatformMode) {
+        state = state.copyWith(
+          isCorporate: true,
+          allowClassShare: false,
+        );
+      }
+    }
   }
 
   /// Load KPI statistics from `/documents/stats`.
@@ -752,6 +834,7 @@ class DocumentsNotifier extends StateNotifier<DocumentsState> {
     String? expiryDate,
     String? message,
   }) async {
+    lastActionError = null;
     try {
       await _api.post('/documents/$docId/share', {
         'share_type': shareType,
@@ -763,11 +846,54 @@ class DocumentsNotifier extends StateNotifier<DocumentsState> {
         'expiry_date': expiryDate,
         'message': message,
       });
-      state = state.copyWith(successMessage: 'Document shared with $targetName');
+      state = state.copyWith(successMessage: 'Document shared with ${targetName ?? "recipient"}');
       await loadDocumentDetails(docId);
       return true;
     } catch (e) {
-      state = state.copyWith(error: e.toString());
+      final msg = e.toString().replaceFirst('Exception: ', '');
+      lastActionError = msg;
+      state = state.copyWith(error: msg);
+      return false;
+    }
+  }
+
+  /// Bulk share all currently selected documents.
+  Future<bool> bulkShare({
+    List<String>? documentIds,
+    required String shareType,
+    String? targetId,
+    String? targetName,
+    String permissionLevel = 'Viewer',
+    bool allowDownload = true,
+    bool allowPrint = true,
+    String? expiryDate,
+    String? message,
+  }) async {
+    final ids = documentIds ?? state.selectedDocumentIds.toList();
+    if (ids.isEmpty) return false;
+    lastActionError = null;
+    try {
+      final res = await _api.post('/documents/bulk/share', {
+        'document_ids': ids,
+        'share_type': shareType,
+        'target_id': targetId,
+        'target_name': targetName,
+        'permission_level': permissionLevel,
+        'allow_download': allowDownload,
+        'allow_print': allowPrint,
+        'expiry_date': expiryDate,
+        'message': message,
+      });
+      state = state.copyWith(
+        selectedDocumentIds: {},
+        successMessage: (res['message'] ?? 'Shared selected documents').toString(),
+      );
+      await loadDocuments();
+      return true;
+    } catch (e) {
+      final msg = e.toString().replaceFirst('Exception: ', '');
+      lastActionError = msg;
+      state = state.copyWith(error: msg);
       return false;
     }
   }
@@ -946,6 +1072,10 @@ class DocumentsNotifier extends StateNotifier<DocumentsState> {
     String category = 'General',
     String priority = 'Medium',
     String? requiredByDate,
+    String targetType = 'general',
+    List<String> targetRoles = const [],
+    List<String> targetDepartments = const [],
+    List<String> targetUserIds = const [],
   }) async {
     try {
       await _api.post('/documents/requests', {
@@ -954,6 +1084,10 @@ class DocumentsNotifier extends StateNotifier<DocumentsState> {
         'category': category,
         'priority': priority,
         'required_by_date': requiredByDate,
+        'target_type': targetType,
+        'target_roles': targetRoles,
+        'target_departments': targetDepartments,
+        'target_user_ids': targetUserIds,
       });
       state = state.copyWith(successMessage: 'Document request submitted successfully');
       await loadRequests();
@@ -967,10 +1101,10 @@ class DocumentsNotifier extends StateNotifier<DocumentsState> {
   /// Fulfill a document request with an uploaded or chosen document.
   Future<bool> fulfillRequest(String requestId, {required String documentId, String? responseNotes}) async {
     try {
-      final endpoint = '/documents/requests/$requestId/fulfill?document_id=$documentId${responseNotes != null ? "&notes=${Uri.encodeComponent(responseNotes)}" : ""}';
+      final endpoint = '/documents/requests/$requestId/fulfill?document_id=$documentId${responseNotes != null && responseNotes.isNotEmpty ? "&notes=${Uri.encodeComponent(responseNotes)}" : ""}';
       await _api.post(endpoint, {});
       state = state.copyWith(successMessage: 'Request fulfilled successfully');
-      await loadRequests();
+      await Future.wait([loadRequests(), loadDocuments(), loadStats()]);
       return true;
     } catch (e) {
       state = state.copyWith(error: e.toString());
@@ -986,7 +1120,7 @@ class DocumentsNotifier extends StateNotifier<DocumentsState> {
         'response_notes': responseNotes,
       });
       state = state.copyWith(successMessage: 'Request status updated to $status');
-      await loadRequests();
+      await Future.wait([loadRequests(), loadDocuments()]);
       return true;
     } catch (e) {
       state = state.copyWith(error: e.toString());

@@ -28,6 +28,7 @@ import mimetypes
 import zipfile
 import logging
 import asyncio
+import re
 import urllib.parse
 from datetime import datetime, date, time, timedelta
 from typing import Optional, List, Dict, Any, Union, Tuple
@@ -2124,6 +2125,113 @@ class DocumentRequestCreate(BaseModel):
     category: str = "General"
     priority: str = "Medium" # Low, Medium, High, Urgent
     required_by_date: Optional[str] = None
+    target_type: str = "general" # general, user, role, department
+    target_roles: List[str] = []
+    target_departments: List[str] = []
+    target_user_ids: List[str] = []
+    assigned_to_id: Optional[str] = None
+
+
+async def _grant_fulfilled_document_access(
+    institute_id: str,
+    doc_id: str,
+    requester_id: str,
+    shared_by_id: str,
+    request_title: str,
+) -> None:
+    """Ensure the requester automatically receives Viewer + Download access to a fulfilled document."""
+    if not doc_id or not requester_id:
+        return
+    try:
+        acc_res = await exec_sql(
+            "SELECT * FROM public.fn_document_user_access(%s, %s::uuid, %s::uuid);",
+            (institute_id, doc_id, requester_id),
+        )
+        acc = acc_res[0] if acc_res else {}
+        if acc.get("can_access") and acc.get("allow_download", False):
+            return
+    except Exception:
+        pass
+    await exec_sql(
+        """
+        INSERT INTO document_shares (
+            id, document_id, institute_id, shared_by_id, share_type, target_id, target_name,
+            permission_level, allow_download, allow_print, message
+        )
+        SELECT %s::uuid, %s::uuid, %s, %s::uuid, 'user', %s, COALESCE(p.full_name, 'Requester'),
+               'Viewer', TRUE, TRUE, %s
+        FROM profiles p
+        WHERE p.id = %s::uuid
+          AND NOT EXISTS (
+              SELECT 1 FROM document_shares s
+              WHERE s.document_id = %s::uuid
+                AND LOWER(s.share_type) = 'user'
+                AND s.target_id = %s
+          );
+        """,
+        (
+            str(uuid.uuid4()),
+            doc_id,
+            institute_id,
+            shared_by_id,
+            str(requester_id),
+            f"Fulfilled document request: {request_title}",
+            str(requester_id),
+            doc_id,
+            str(requester_id),
+        ),
+        fetch=False,
+    )
+
+
+async def _enrich_document_request(req_row: Dict[str, Any]) -> Dict[str, Any]:
+    rows = await exec_sql(
+        """
+        SELECT r.*,
+               p.full_name AS requester_name,
+               p.role AS requester_role,
+               fd.title AS fulfilled_document_title,
+               fd.file_name AS fulfilled_document_file_name,
+               fd.file_type AS fulfilled_document_file_type,
+               fd.file_size AS fulfilled_document_file_size
+        FROM document_requests r
+        LEFT JOIN profiles p ON p.id = r.requester_id
+        LEFT JOIN user_documents fd ON fd.id = r.fulfilled_document_id
+        WHERE r.id = %s::uuid
+        LIMIT 1;
+        """,
+        (str(req_row["id"]),),
+    )
+    return _serialize_datetime(rows[0] if rows else req_row)
+
+
+def _normalize_match_token(val: Any) -> str:
+    return re.sub(r"[\s_-]+", "_", str(val or "").strip().lower()).strip("_")
+
+
+def _is_request_targeted_to_actor(req_row: Dict[str, Any], user: dict, resolved_uid: str) -> bool:
+    raw_uid = str((user or {}).get("id") or "").strip().lower()
+    res_uid = str(resolved_uid or "").strip().lower()
+    if str(req_row.get("requester_id") or "").strip().lower() in (raw_uid, res_uid):
+        return True
+    assigned = str(req_row.get("assigned_to_id") or "").strip().lower()
+    if assigned and assigned in (raw_uid, res_uid):
+        return True
+    t_users = [str(u).strip().lower() for u in (req_row.get("target_user_ids") or []) if u]
+    if any(u in (raw_uid, res_uid) for u in t_users):
+        return True
+    actor_roles = {
+        _normalize_match_token((user or {}).get("role")),
+        _normalize_match_token((user or {}).get("platform_role_code")),
+    } - {""}
+    t_roles = {_normalize_match_token(r) for r in (req_row.get("target_roles") or []) if r} - {""}
+    if actor_roles & t_roles:
+        return True
+    actor_dept = _normalize_match_token((user or {}).get("department"))
+    t_depts = {_normalize_match_token(d) for d in (req_row.get("target_departments") or []) if d} - {""}
+    if actor_dept and actor_dept in t_depts:
+        return True
+    return False
 
 
 @router.post("/requests")
@@ -2132,19 +2240,58 @@ async def create_document_request(
     user=Depends(get_current_user),
     institute_id=Depends(require_institute_id),
 ):
-    """Submit a document request (e.g. transfer certificate, receipt, bonafide)."""
+    """Submit a document request (optionally targeting specific roles, departments, or users)."""
     req_id = str(uuid.uuid4())
+    user_id = str(user["id"])
+    t_roles = [str(r).strip() for r in (body.target_roles or []) if str(r).strip()]
+    t_depts = [str(d).strip() for d in (body.target_departments or []) if str(d).strip()]
+    raw_uids = [str(u).strip() for u in (body.target_user_ids or []) if _clean_uuid_or_none(u, "target_user_id")]
+    if body.assigned_to_id and _clean_uuid_or_none(body.assigned_to_id, "assigned_to_id"):
+        if str(body.assigned_to_id).strip() not in raw_uids:
+            raw_uids.append(str(body.assigned_to_id).strip())
+
+    t_type = (body.target_type or "general").strip().lower()
+    if t_type not in ("general", "user", "role", "department", "mixed"):
+        t_type = "general"
+    if t_type == "general":
+        if raw_uids and not t_roles and not t_depts:
+            t_type = "user"
+        elif t_roles and not raw_uids and not t_depts:
+            t_type = "role"
+        elif t_depts and not raw_uids and not t_roles:
+            t_type = "department"
+        elif raw_uids or t_roles or t_depts:
+            t_type = "mixed"
+
+    first_assigned = None
+    if raw_uids:
+        prof_check = await exec_sql(
+            "SELECT id::text FROM public.profiles WHERE id = %s::uuid LIMIT 1;",
+            (raw_uids[0],),
+        )
+        if prof_check:
+            first_assigned = raw_uids[0]
+
     sql = """
-        INSERT INTO document_requests (id, institute_id, requester_id, title, description, category, priority, required_by_date, status)
-        VALUES (%s, %s, %s::uuid, %s, %s, %s, %s, %s, 'New')
+        INSERT INTO document_requests (
+            id, institute_id, requester_id, assigned_to_id,
+            title, description, category, priority, required_by_date, status,
+            target_type, target_roles, target_departments, target_user_ids
+        )
+        VALUES (
+            %s, %s, %s::uuid, %s::uuid,
+            %s, %s, %s, %s, %s, 'New',
+            %s, %s::text[], %s::text[], %s::uuid[]
+        )
         RETURNING *;
     """
     res = await exec_sql(sql, (
-        req_id, institute_id, user["id"], body.title, body.description or "",
-        body.category, body.priority, body.required_by_date or None
+        req_id, institute_id, user_id, first_assigned,
+        body.title, body.description or "", body.category, body.priority, body.required_by_date or None,
+        t_type, t_roles, t_depts, raw_uids
     ))
 
-    return {"success": True, "message": "Document request submitted successfully", "data": {"request": _serialize_datetime(res[0])}}
+    return {"success": True, "message": "Document request submitted successfully", "data": {"request": await _enrich_document_request(res[0])}}
 
 
 @router.get("/requests")
@@ -2153,14 +2300,32 @@ async def list_document_requests(
     user=Depends(get_current_user),
     institute_id=Depends(require_institute_id),
 ):
-    """List document requests (users see their own requests; admins/document managers see institute queue)."""
-    user_id = user["id"]
+    """List document requests (users see own + targeted requests; admins/staff see institute queue)."""
+    user_id = str(user["id"])
     role = (user.get("role") or "").lower()
+    dept = (user.get("department") or "").strip()
+    is_manager = role in ("admin", "super_admin", "superadmin", "principal", "staff", "hr", "accountant", "front_office")
     where_sql = "r.institute_id = %s"
-    params = [institute_id]
-    if role not in ("admin", "super_admin", "superadmin", "principal"):
-        where_sql += " AND r.requester_id = %s::uuid"
-        params.append(user_id)
+    params: list = [institute_id]
+    if not is_manager:
+        target_clauses = ["r.requester_id = %s::uuid", "r.assigned_to_id = %s::uuid"]
+        params.extend([user_id, user_id])
+        if _clean_uuid_or_none(user_id, "uid"):
+            target_clauses.append("r.target_user_ids && ARRAY[%s::uuid]")
+            params.append(user_id)
+        norm_role = _normalize_match_token(role)
+        if norm_role:
+            target_clauses.append(
+                "EXISTS (SELECT 1 FROM unnest(r.target_roles) tr WHERE REGEXP_REPLACE(LOWER(BTRIM(tr)), '[\\s_-]+', '_', 'g') = %s)"
+            )
+            params.append(norm_role)
+        norm_dept = _normalize_match_token(dept)
+        if norm_dept:
+            target_clauses.append(
+                "EXISTS (SELECT 1 FROM unnest(r.target_departments) td WHERE REGEXP_REPLACE(LOWER(BTRIM(td)), '[\\s_-]+', '_', 'g') = %s)"
+            )
+            params.append(norm_dept)
+        where_sql += f" AND ({' OR '.join(target_clauses)})"
     if status and status.lower() != "all":
         if status.lower() in ("pending", "new"):
             where_sql += " AND LOWER(r.status) IN ('pending', 'new')"
@@ -2169,9 +2334,16 @@ async def list_document_requests(
             params.append(status)
 
     sql = f"""
-        SELECT r.*, p.full_name AS requester_name, p.role AS requester_role
+        SELECT r.*,
+               p.full_name AS requester_name,
+               p.role AS requester_role,
+               fd.title AS fulfilled_document_title,
+               fd.file_name AS fulfilled_document_file_name,
+               fd.file_type AS fulfilled_document_file_type,
+               fd.file_size AS fulfilled_document_file_size
         FROM document_requests r
         LEFT JOIN profiles p ON p.id = r.requester_id
+        LEFT JOIN user_documents fd ON fd.id = r.fulfilled_document_id
         WHERE {where_sql}
         ORDER BY r.created_at DESC;
     """
@@ -2187,14 +2359,14 @@ async def fulfill_document_request(
     user=Depends(get_current_user),
     institute_id=Depends(require_institute_id),
 ):
-    """Fulfill a document request by associating an accessible document."""
-    user_id = user["id"]
+    """Fulfill a document request and automatically share the document with the requester."""
+    user_id = str(user["id"])
     await _require_document_access(institute_id, document_id, user_id, min_rank=1)
     r_res = await exec_sql("SELECT * FROM document_requests WHERE id = %s AND institute_id = %s;", (request_id, institute_id))
     if not r_res:
         raise HTTPException(status_code=404, detail="Request not found")
     role = (user.get("role") or "").lower()
-    if str(r_res[0].get("requester_id")) != str(user_id) and role not in ("admin", "super_admin", "superadmin", "principal", "staff"):
+    if not _is_request_targeted_to_actor(r_res[0], user, user_id) and role not in ("admin", "super_admin", "superadmin", "principal", "staff"):
         raise HTTPException(status_code=403, detail="Not authorized to fulfill this request")
 
     sql = """
@@ -2204,7 +2376,14 @@ async def fulfill_document_request(
         RETURNING *;
     """
     res = await exec_sql(sql, (document_id, notes or "Fulfilled", request_id, institute_id))
-    return {"success": True, "message": "Request fulfilled successfully", "data": {"request": _serialize_datetime(res[0])}}
+    await _grant_fulfilled_document_access(
+        institute_id=institute_id,
+        doc_id=document_id,
+        requester_id=str(r_res[0]["requester_id"]),
+        shared_by_id=user_id,
+        request_title=str(r_res[0].get("title") or "Document Request"),
+    )
+    return {"success": True, "message": "Request fulfilled successfully", "data": {"request": await _enrich_document_request(res[0])}}
 
 
 class DocumentRequestUpdate(BaseModel):
@@ -2221,12 +2400,12 @@ async def update_document_request(
     institute_id=Depends(require_institute_id),
 ):
     """Update status and remarks for a document request."""
-    user_id = user["id"]
+    user_id = str(user["id"])
     r_res = await exec_sql("SELECT * FROM document_requests WHERE id = %s AND institute_id = %s;", (request_id, institute_id))
     if not r_res:
         raise HTTPException(status_code=404, detail="Request not found")
     role = (user.get("role") or "").lower()
-    if str(r_res[0].get("requester_id")) != str(user_id) and role not in ("admin", "super_admin", "superadmin", "principal", "staff"):
+    if not _is_request_targeted_to_actor(r_res[0], user, user_id) and role not in ("admin", "super_admin", "superadmin", "principal", "staff"):
         raise HTTPException(status_code=403, detail="Not authorized to modify this request")
 
     updates = []
@@ -2256,13 +2435,21 @@ async def update_document_request(
         params.append(body.fulfilled_document_id)
 
     if not updates:
-        return {"success": True, "message": "No changes requested", "data": {"request": _serialize_datetime(r_res[0])}}
+        return {"success": True, "message": "No changes requested", "data": {"request": await _enrich_document_request(r_res[0])}}
 
     updates.append("updated_at = NOW()")
     params.extend([request_id, institute_id])
     up_sql = f"UPDATE document_requests SET {', '.join(updates)} WHERE id = %s AND institute_id = %s RETURNING *;"
     res = await exec_sql(up_sql, tuple(params))
-    return {"success": True, "message": "Request updated successfully", "data": {"request": _serialize_datetime(res[0])}}
+    if body.fulfilled_document_id:
+        await _grant_fulfilled_document_access(
+            institute_id=institute_id,
+            doc_id=body.fulfilled_document_id,
+            requester_id=str(r_res[0]["requester_id"]),
+            shared_by_id=user_id,
+            request_title=str(r_res[0].get("title") or "Document Request"),
+        )
+    return {"success": True, "message": "Request updated successfully", "data": {"request": await _enrich_document_request(res[0])}}
 
 
 @router.delete("/requests/{request_id}")
@@ -2359,13 +2546,110 @@ async def bulk_delete_documents(
         sql = """
             DELETE FROM user_documents
             WHERE id = ANY(%s::uuid[]) AND institute_id = %s
-              AND (owner_id = %s::uuid OR created_by = %s::uuid OR deleted_by_id = %s::uuid)
+              AND (
+                  owner_id = %s::uuid
+                  OR created_by = %s::uuid
+                  OR deleted_by_id = %s::uuid
+                  OR id IN (
+                      SELECT acc.document_id
+                      FROM public.fn_user_accessible_documents(%s, %s::uuid, TRUE) acc
+                      WHERE acc.is_owner = TRUE OR public.fn_doc_perm_rank(acc.permission_level) >= 4
+                  )
+              )
             RETURNING id;
         """
-        deleted = await exec_sql(sql, (body.document_ids, institute_id, user_id, user_id, user_id))
+        deleted = await exec_sql(sql, (body.document_ids, institute_id, user_id, user_id, user_id, institute_id, user_id))
         if not deleted:
-            raise HTTPException(status_code=403, detail="Only owners can permanently delete documents.")
+            raise HTTPException(status_code=403, detail="Only owners or managers can permanently delete documents.")
         return {"success": True, "message": f"Permanently deleted {len(deleted)} documents"}
+
+
+class BulkShareRequest(BaseModel):
+    document_ids: List[str]
+    share_type: str = "user"
+    target_id: Optional[str] = None
+    target_name: Optional[str] = None
+    permission_level: str = "Viewer"
+    allow_download: bool = True
+    allow_print: bool = True
+    expiry_date: Optional[str] = None
+    message: Optional[str] = None
+
+
+@router.post("/bulk/share")
+async def bulk_share_documents(
+    body: BulkShareRequest,
+    user=Depends(get_current_user),
+    institute_id=Depends(require_institute_id),
+):
+    """Bulk share multiple active documents with a user, role, department, class, or public link."""
+    if not body.document_ids:
+        raise HTTPException(status_code=400, detail="No document IDs provided")
+    norm_share_type = body.share_type.lower().strip() if body.share_type else "user"
+    if norm_share_type not in ("user", "role", "department", "class", "public"):
+        raise HTTPException(status_code=400, detail="Invalid share_type")
+    if _perm_rank(body.permission_level) == 0:
+        raise HTTPException(status_code=400, detail="Invalid permission_level")
+
+    user_id = str(user["id"])
+    eligible = await exec_sql(
+        """
+        SELECT d.id::text AS id
+        FROM public.user_documents d
+        WHERE d.id = ANY(%s::uuid[])
+          AND d.institute_id = %s
+          AND COALESCE(d.is_deleted, FALSE) = FALSE
+          AND d.id IN (
+              SELECT acc.document_id
+              FROM public.fn_user_accessible_documents(%s, %s::uuid, FALSE) acc
+              WHERE acc.is_owner = TRUE OR public.fn_doc_perm_rank(acc.permission_level) >= 4
+          );
+        """,
+        (body.document_ids, institute_id, institute_id, user_id),
+    )
+    eligible_ids = [r["id"] for r in (eligible or [])]
+    if not eligible_ids:
+        raise HTTPException(
+            status_code=400,
+            detail="None of the selected documents are eligible to share (verify Manager/Owner access and that none are in Trash).",
+        )
+
+    shared_count = 0
+    for did in eligible_ids:
+        share_id = str(uuid.uuid4())
+        access_token = str(uuid.uuid4()) if norm_share_type == "public" else None
+        await exec_sql(
+            """
+            INSERT INTO document_shares (
+                id, document_id, institute_id, shared_by_id, share_type, target_id, target_name,
+                permission_level, allow_download, allow_print, expiry_date, access_token, message
+            ) VALUES (
+                %s, %s::uuid, %s, %s::uuid, %s, %s, %s,
+                %s, %s, %s, %s, %s, %s
+            );
+            """,
+            (
+                share_id, did, institute_id, user_id, norm_share_type, body.target_id, body.target_name,
+                body.permission_level, body.allow_download, body.allow_print, body.expiry_date or None,
+                access_token, body.message or "",
+            ),
+            fetch=False,
+        )
+        await log_document_activity(
+            institute_id=institute_id,
+            document_id=did,
+            user_id=user_id,
+            action="share",
+            action_details={"share_type": norm_share_type, "target": body.target_name or body.target_id, "level": body.permission_level, "bulk": True},
+        )
+        shared_count += 1
+
+    skipped = max(0, len(body.document_ids) - shared_count)
+    return {
+        "success": True,
+        "message": f"Shared {shared_count} document(s) successfully" + (f" ({skipped} skipped)" if skipped else ""),
+        "data": {"shared_count": shared_count, "skipped_count": skipped},
+    }
 
 
 @router.post("/bulk/restore")
@@ -2963,7 +3247,9 @@ async def share_document(
 ):
     """Share document with a user, role, department, or class (requires Manager/owner permission)."""
     user_id = user["id"]
-    await _require_document_access(institute_id, doc_id, user_id, min_rank=4)
+    doc_check, _ = await _require_document_access(institute_id, doc_id, user_id, min_rank=4, include_deleted=True)
+    if doc_check.get("is_deleted"):
+        raise HTTPException(status_code=400, detail="Cannot share a document that is in Trash. Restore it first.")
 
     share_id = str(uuid.uuid4())
     norm_share_type = body.share_type.lower().strip() if body.share_type else "user"
@@ -3008,7 +3294,9 @@ async def list_document_shares(
 ):
     """List all current shares for a document (requires Manager/owner permission)."""
     user_id = user["id"]
-    await _require_document_access(institute_id, doc_id, user_id, min_rank=4)
+    doc_check, _ = await _require_document_access(institute_id, doc_id, user_id, min_rank=4, include_deleted=True)
+    if doc_check.get("is_deleted"):
+        raise HTTPException(status_code=400, detail="Cannot share a document that is in Trash. Restore it first.")
 
     sql = """
         SELECT s.*, p.full_name AS shared_by_name
@@ -3270,7 +3558,9 @@ async def approve_document(
 ):
     """Approve a pending document (requires Manager permission)."""
     user_id = user["id"]
-    await _require_document_access(institute_id, doc_id, user_id, min_rank=4)
+    doc_check, _ = await _require_document_access(institute_id, doc_id, user_id, min_rank=4, include_deleted=True)
+    if doc_check.get("is_deleted"):
+        raise HTTPException(status_code=400, detail="Cannot share a document that is in Trash. Restore it first.")
 
     pending = await exec_sql(
         """
@@ -3340,7 +3630,9 @@ async def reject_document(
 ):
     """Reject a pending document with mandatory reason (requires Manager permission)."""
     user_id = user["id"]
-    await _require_document_access(institute_id, doc_id, user_id, min_rank=4)
+    doc_check, _ = await _require_document_access(institute_id, doc_id, user_id, min_rank=4, include_deleted=True)
+    if doc_check.get("is_deleted"):
+        raise HTTPException(status_code=400, detail="Cannot share a document that is in Trash. Restore it first.")
 
     reason = (body.reason or body.comments or "").strip()
     if not reason:

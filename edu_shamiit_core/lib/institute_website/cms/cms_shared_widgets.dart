@@ -497,6 +497,7 @@ class CMSStatusBadge extends StatelessWidget {
 class CMSSearchField extends StatefulWidget {
   final String hint;
   final String initialValue;
+  final TextEditingController? controller;
   final ValueChanged<String> onChanged;
   final double? width;
 
@@ -504,6 +505,7 @@ class CMSSearchField extends StatefulWidget {
     super.key,
     this.hint = 'Search...',
     this.initialValue = '',
+    this.controller,
     required this.onChanged,
     this.width,
   });
@@ -514,18 +516,32 @@ class CMSSearchField extends StatefulWidget {
 
 class _CMSSearchFieldState extends State<CMSSearchField> {
   late final TextEditingController _ctrl;
+  late final bool _ownsController;
   Timer? _debounce;
 
   @override
   void initState() {
     super.initState();
-    _ctrl = TextEditingController(text: widget.initialValue);
+    _ownsController = widget.controller == null;
+    _ctrl = widget.controller ?? TextEditingController(text: widget.initialValue);
+  }
+
+  @override
+  void didUpdateWidget(covariant CMSSearchField oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.controller == null &&
+        widget.initialValue != oldWidget.initialValue &&
+        widget.initialValue != _ctrl.text) {
+      _ctrl.text = widget.initialValue;
+    }
   }
 
   @override
   void dispose() {
     _debounce?.cancel();
-    _ctrl.dispose();
+    if (_ownsController) {
+      _ctrl.dispose();
+    }
     super.dispose();
   }
 
@@ -537,6 +553,7 @@ class _CMSSearchFieldState extends State<CMSSearchField> {
       child: TextField(
         controller: _ctrl,
         onChanged: (val) {
+          setState(() {});
           _debounce?.cancel();
           _debounce = Timer(const Duration(milliseconds: 260), () => widget.onChanged(val));
         },

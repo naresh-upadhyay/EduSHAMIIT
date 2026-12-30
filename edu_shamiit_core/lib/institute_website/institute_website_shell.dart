@@ -364,12 +364,30 @@ class _InstituteWebsiteShellState extends ConsumerState<InstituteWebsiteShell> {
     } catch (_) {}
   }
 
+  Uri? _safeRouterUri(BuildContext context) {
+    try {
+      return GoRouterState.of(context).uri;
+    } catch (_) {
+      return null;
+    }
+  }
+
   void _navigate(String routePath) {
     if (routePath.startsWith('http://') || routePath.startsWith('https://')) {
       openWebsiteDocumentUrl(context, routePath);
       return;
     }
-    context.go(routePath.startsWith('/') ? routePath : '/$routePath');
+    var normalized = routePath.startsWith('/') ? routePath : '/$routePath';
+    if (normalized == '/') {
+      final routerUri = _safeRouterUri(context);
+      final inPreview = routerUri?.queryParameters['preview'] == '1' ||
+          Uri.base.queryParameters['preview'] == '1' ||
+          (widget.currentPath.isNotEmpty && widget.currentPath != '/');
+      if (inPreview) {
+        normalized = '/?preview=1';
+      }
+    }
+    context.go(normalized);
   }
 
   @override
@@ -1286,6 +1304,18 @@ class InstituteSubpageFrame extends ConsumerWidget {
     final isTablet = w >= 780 && w < 1060;
 
     final visibleSections = (meta?.sections ?? const <WebsitePageSection>[]).where((s) => s.isVisible).toList();
+    const builtInPrimarySubpageTypes = <String>{
+      'curriculum_framework',
+      'about_overview',
+      'admission_overview',
+      'campus_life_explorer',
+      'facilities_explorer',
+      'news_events_explorer',
+      'contact_map_section',
+    };
+    final extraSubpageSections = visibleSections
+        .where((s) => !builtInPrimarySubpageTypes.contains(s.sectionType))
+        .toList();
     Widget resolvedBody = child;
     if (meta != null && meta.sections.isNotEmpty && visibleSections.isEmpty) {
       resolvedBody = const SizedBox.shrink();
@@ -1307,6 +1337,15 @@ class InstituteSubpageFrame extends ConsumerWidget {
               }),
               if (si < visibleSections.length - 1) const SizedBox(height: 16),
             ],
+          ],
+        );
+      } else if (extraSubpageSections.isNotEmpty) {
+        resolvedBody = Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            child,
+            const SizedBox(height: 16),
+            InstituteSectionRenderer(bundle: bundle, sections: extraSubpageSections),
           ],
         );
       } else if (visibleSections.length > 1) {
@@ -1653,7 +1692,20 @@ class _BreadcrumbStrip extends StatelessWidget {
                   if (i > 0) const Icon(Icons.chevron_right_rounded, size: 15, color: WebsiteColors.textMuted),
                   if (breadcrumbs[i].routePath != null && i < breadcrumbs.length - 1)
                     InkWell(
-                      onTap: () => context.go(breadcrumbs[i].routePath!),
+                      onTap: () {
+                        var dest = breadcrumbs[i].routePath!;
+                        if (dest == '/') {
+                          Uri? routerUri;
+                          try {
+                            routerUri = GoRouterState.of(context).uri;
+                          } catch (_) {}
+                          final inPreview = routerUri?.queryParameters['preview'] == '1' ||
+                              Uri.base.queryParameters['preview'] == '1' ||
+                              breadcrumbs.length > 1;
+                          if (inPreview) dest = '/?preview=1';
+                        }
+                        context.go(dest);
+                      },
                       child: Text(
                         breadcrumbs[i].label,
                         style: const TextStyle(fontSize: 12.5, color: WebsiteColors.primaryBlue, fontWeight: FontWeight.w600),

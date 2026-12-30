@@ -60,29 +60,21 @@ def generate_smart_title(content: str) -> str:
     return title
 
 
-def get_gemini_fallbacks(primary_model: str) -> list:
-    """Return the list of top available free-tier Gemini models as fallbacks."""
+def get_gemini_fallbacks(primary_model: str, user_id: str = None) -> list:
+    """Return the list of active Gemini models as fallbacks (vault + env key aware)."""
     from langchain_google_genai import ChatGoogleGenerativeAI
-    import os
-    
+    from app.agents.router import get_gemini_key, is_gemini_key_valid
+
     all_gemini = [
-        "gemini-2.0-flash",
-        "gemini-1.5-flash",
-        "gemini-1.5-flash-8b",
         "gemini-2.5-flash",
-        "gemini-1.5-pro"
+        "gemini-2.5-flash-lite",
+        "gemini-2.0-flash",
     ]
     fallbacks = []
-    
-    google_key = (
-        os.getenv("GEMINI_API_KEY") 
-        or os.getenv("GOOGLE_API_KEY") 
-        or ""
-    ).strip().strip("'\"")
-
-    if not google_key or google_key.startswith("AIza-placeholder"):
+    google_key = get_gemini_key(user_id)
+    if not is_gemini_key_valid(google_key):
         return []
-        
+
     for m in all_gemini:
         if m != primary_model:
             fallbacks.append(
@@ -91,7 +83,7 @@ def get_gemini_fallbacks(primary_model: str) -> list:
                     temperature=0.3,
                     max_tokens=8192,
                     streaming=True,
-                    google_api_key=google_key
+                    google_api_key=google_key,
                 )
             )
     return fallbacks[:4]
@@ -273,7 +265,7 @@ def build_agent(
         llm = get_llm(task_type, force_openrouter=force_openrouter, preferred_model=preferred_model, user_id=user_id)
         fallbacks = get_fallback_llms(user_id=user_id)
         if not force_openrouter and "gemini" in str(type(llm)).lower():
-            gemini_fallbacks = get_gemini_fallbacks(getattr(llm, "model", ""))
+            gemini_fallbacks = get_gemini_fallbacks(getattr(llm, "model", ""), user_id=user_id)
             fallbacks = gemini_fallbacks + fallbacks
 
     all_tools = get_all_tools(institute_id)

@@ -190,7 +190,7 @@ class _WebsiteCmsDashboardScreenState extends ConsumerState<WebsiteCmsDashboardS
                                 children: [
                                   CMSStatusBadge(status: (overview['status'] ?? 'Published').toString()),
                                   TextButton.icon(
-                                    onPressed: () => context.go('/'),
+                                    onPressed: () => context.go('/?preview=1'),
                                     icon: const Icon(Icons.visibility_rounded, size: 14, color: Colors.white),
                                     label: const Text('Live Preview', style: TextStyle(color: Colors.white, fontSize: 11.5)),
                                   ),

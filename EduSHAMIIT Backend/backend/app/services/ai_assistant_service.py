@@ -151,7 +151,7 @@ class AIConversationService:
         institute_id: str,
         title: Optional[str] = None,
         context_module: str = "general",
-        model: str = "gemini-1.5-flash"
+        model: str = "gemini-2.5-flash"
     ) -> Dict[str, Any]:
         sb = get_supabase()
         conv_id = str(uuid.uuid4())

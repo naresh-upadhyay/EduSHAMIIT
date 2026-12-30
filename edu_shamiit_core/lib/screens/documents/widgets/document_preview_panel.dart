@@ -761,7 +761,7 @@ class DocumentPreviewPanel extends StatelessWidget {
             child: Row(
               children: [
                 // Share Document (Outlined)
-                if (doc.canShare) ...[
+                if (doc.canShare && !doc.isDeleted) ...[
                   Expanded(
                     child: OutlinedButton.icon(
                       style: OutlinedButton.styleFrom(

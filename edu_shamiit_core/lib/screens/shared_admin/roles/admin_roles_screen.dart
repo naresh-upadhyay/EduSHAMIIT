@@ -130,6 +130,7 @@ class _AdminRolesScreenState extends ConsumerState<AdminRolesScreen> {
   Map<String, dynamic>? _selectedModule;
 
   // Search & Filter state for Roles tab
+  final TextEditingController _rolesSearchCtrl = TextEditingController();
   String _searchQuery = "";
   String _statusFilter = "All Status"; // "All Status", "Active", "Inactive"
   String _roleTypeFilter = "ALL"; // "ALL", "SYSTEM", "CUSTOM"
@@ -272,6 +273,7 @@ class _AdminRolesScreenState extends ConsumerState<AdminRolesScreen> {
   @override
   void dispose() {
     _tabSyncSub?.cancel();
+    _rolesSearchCtrl.dispose();
     _leftScrollController.dispose();
     _rightScrollController.dispose();
     _horizScrollController.dispose();
@@ -1221,6 +1223,7 @@ class _AdminRolesScreenState extends ConsumerState<AdminRolesScreen> {
                 width: 210,
                 height: 32,
                 child: TextField(
+                  controller: _rolesSearchCtrl,
                   textAlignVertical: TextAlignVertical.center,
                   style: TextStyle(color: _textPrimary, fontSize: 12),
                   onChanged: (val) {
@@ -1318,6 +1321,28 @@ class _AdminRolesScreenState extends ConsumerState<AdminRolesScreen> {
                   ),
                 ),
               ),
+              if (_searchQuery.isNotEmpty ||
+                  _statusFilter != "All Status" ||
+                  _roleTypeFilter != "ALL")
+                TextButton.icon(
+                  onPressed: () {
+                    _rolesSearchCtrl.clear();
+                    setState(() {
+                      _searchQuery = "";
+                      _statusFilter = "All Status";
+                      _roleTypeFilter = "ALL";
+                      _currentPage = 1;
+                    });
+                  },
+                  icon: const Icon(Icons.filter_alt_off_rounded, size: 15),
+                  label: const Text('Clear Filters',
+                      style: TextStyle(fontSize: 11.5)),
+                  style: TextButton.styleFrom(
+                    foregroundColor: Theme.of(context).colorScheme.primary,
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                  ),
+                ),
             ],
           ),
           OutlinedButton.icon(

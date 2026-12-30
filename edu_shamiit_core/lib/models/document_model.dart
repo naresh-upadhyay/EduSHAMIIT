@@ -201,9 +201,10 @@ class DocumentModel {
       isStarred: json['is_starred'] as bool? ?? false,
       isDeleted: json['is_deleted'] as bool? ?? false,
       allowDownload: json['allow_download'] as bool? ?? true,
-      canShare: json['can_share'] as bool? ??
-          ((json['is_owner'] as bool? ?? false) ||
-              (json['current_user_permission']?.toString().toLowerCase() == 'manager')),
+      canShare: !(json['is_deleted'] as bool? ?? false) &&
+          (json['can_share'] as bool? ??
+              ((json['is_owner'] as bool? ?? false) ||
+                  (json['current_user_permission']?.toString().toLowerCase() == 'manager'))),
       canDelete: json['can_delete'] as bool? ??
           ((json['is_owner'] as bool? ?? false) ||
               (json['current_user_permission']?.toString().toLowerCase() == 'manager')),
@@ -660,6 +661,7 @@ class DocumentRequestModel {
   final String id;
   final String? requesterName;
   final String? requesterId;
+  final String? requesterRole;
   final String title;
   final String category;
   final String priority;
@@ -667,12 +669,20 @@ class DocumentRequestModel {
   final String? description;
   final String? responseNotes;
   final String? fulfilledDocumentId;
+  final String? fulfilledDocumentTitle;
+  final String? fulfilledDocumentFileName;
+  final String? fulfilledDocumentFileType;
+  final String targetType;
+  final List<String> targetRoles;
+  final List<String> targetDepartments;
+  final List<String> targetUserIds;
   final DateTime createdAt;
 
   const DocumentRequestModel({
     required this.id,
     this.requesterName,
     this.requesterId,
+    this.requesterRole,
     required this.title,
     this.category = 'General',
     this.priority = 'Medium',
@@ -680,14 +690,42 @@ class DocumentRequestModel {
     this.description,
     this.responseNotes,
     this.fulfilledDocumentId,
+    this.fulfilledDocumentTitle,
+    this.fulfilledDocumentFileName,
+    this.fulfilledDocumentFileType,
+    this.targetType = 'general',
+    this.targetRoles = const [],
+    this.targetDepartments = const [],
+    this.targetUserIds = const [],
     required this.createdAt,
   });
 
+  String get targetSummary {
+    if (targetType == 'role' && targetRoles.isNotEmpty) {
+      return 'Roles: ${targetRoles.join(', ')}';
+    }
+    if (targetType == 'department' && targetDepartments.isNotEmpty) {
+      return 'Depts: ${targetDepartments.join(', ')}';
+    }
+    if (targetType == 'user' && targetUserIds.isNotEmpty) {
+      return '${targetUserIds.length} Specific User(s)';
+    }
+    return '';
+  }
+
   factory DocumentRequestModel.fromJson(Map<String, dynamic> json) {
+    List<String> strList(dynamic raw) {
+      if (raw is Iterable) {
+        return raw.map((e) => e.toString().trim()).where((s) => s.isNotEmpty).toList();
+      }
+      return const [];
+    }
+
     return DocumentRequestModel(
       id: json['id']?.toString() ?? '',
       requesterName: json['requester_name']?.toString(),
       requesterId: json['requester_id']?.toString(),
+      requesterRole: json['requester_role']?.toString(),
       title: json['title']?.toString() ?? 'Untitled Request',
       category: json['category']?.toString() ?? 'General',
       priority: json['priority']?.toString() ?? 'Medium',
@@ -695,6 +733,13 @@ class DocumentRequestModel {
       description: json['description']?.toString(),
       responseNotes: json['response_notes']?.toString(),
       fulfilledDocumentId: json['fulfilled_document_id']?.toString(),
+      fulfilledDocumentTitle: json['fulfilled_document_title']?.toString(),
+      fulfilledDocumentFileName: json['fulfilled_document_file_name']?.toString(),
+      fulfilledDocumentFileType: json['fulfilled_document_file_type']?.toString(),
+      targetType: json['target_type']?.toString() ?? 'general',
+      targetRoles: strList(json['target_roles']),
+      targetDepartments: strList(json['target_departments']),
+      targetUserIds: strList(json['target_user_ids']),
       createdAt: json['created_at'] != null
           ? DateTime.tryParse(json['created_at'].toString()) ?? DateTime.now()
           : DateTime.now(),

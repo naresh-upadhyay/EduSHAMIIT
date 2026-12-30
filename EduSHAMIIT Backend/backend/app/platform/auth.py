@@ -1178,17 +1178,53 @@ async def accept_institute_admin_invitation(body: AcceptInvitationRequest, reque
         if exp_dt < datetime.now(timezone.utc):
             raise HTTPException(status_code=400, detail="Invitation token has expired. Request a fresh invite.")
 
+    from app.platform.institutes import _assert_owner_email_available_for_institute
+    email_conflict = await _assert_owner_email_available_for_institute(
+        inv["email"],
+        target_institute_id=str(inv["institute_id"]),
+    )
+    if email_conflict:
+        raise HTTPException(status_code=409, detail=email_conflict)
+
     sb = get_supabase()
+    clean_inv_email = str(inv["email"]).strip().lower()
+    existing_au = await exec_sql(
+        "SELECT id::text AS id, COALESCE(raw_app_meta_data, '{}'::jsonb) AS app_meta "
+        "FROM auth.users WHERE LOWER(email) = LOWER(%s) AND deleted_at IS NULL LIMIT 1;",
+        (clean_inv_email,),
+    )
     try:
-        auth_resp = await sb.auth().admin_create_user(
-            {
-                "email": inv["email"],
-                "password": body.password,
-                "email_confirm": True,
-                "app_metadata": {"role": "admin", "institute_id": str(inv["institute_id"])},
-            }
-        )
-        auth_uid = str(auth_resp.user.id)
+        if existing_au:
+            auth_uid = str(existing_au[0]["id"])
+            app_meta = dict(existing_au[0].get("app_meta") or {})
+            app_meta["role"] = "admin"
+            app_meta["institute_id"] = str(inv["institute_id"])
+            await sb.auth().admin_update_user(
+                auth_uid,
+                {
+                    "password": body.password,
+                    "email_confirm": True,
+                    "user_metadata": {
+                        "full_name": body.full_name or inv["full_name"],
+                        "email_verified": True,
+                    },
+                    "app_metadata": app_meta,
+                },
+            )
+        else:
+            auth_resp = await sb.auth().admin_create_user(
+                {
+                    "email": clean_inv_email,
+                    "password": body.password,
+                    "email_confirm": True,
+                    "user_metadata": {
+                        "full_name": body.full_name or inv["full_name"],
+                        "email_verified": True,
+                    },
+                    "app_metadata": {"role": "admin", "institute_id": str(inv["institute_id"])},
+                }
+            )
+            auth_uid = str(auth_resp.user.id)
     except Exception as exc:
         raise HTTPException(status_code=400, detail=f"Failed to provision auth account: {exc}")
 
