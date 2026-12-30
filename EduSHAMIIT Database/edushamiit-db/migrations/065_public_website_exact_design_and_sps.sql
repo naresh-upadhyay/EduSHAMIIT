@@ -39,15 +39,30 @@ ALTER TABLE public.admission_offers
     ADD COLUMN IF NOT EXISTS offer_valid_until DATE NULL;
 
 -- Ensure public storage bucket for website media assets
-INSERT INTO storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
-VALUES (
-    'website-media',
-    'website-media',
-    TRUE,
-    10485760,
-    ARRAY['image/png', 'image/jpeg', 'image/webp', 'image/svg+xml', 'application/pdf']
-)
-ON CONFLICT (id) DO UPDATE SET public = TRUE;
+DO $$
+BEGIN
+    IF to_regclass('storage.buckets') IS NOT NULL THEN
+        IF EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='storage' AND table_name='buckets' AND column_name='allowed_mime_types') THEN
+            INSERT INTO storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+            VALUES (
+                'website-media',
+                'website-media',
+                TRUE,
+                10485760,
+                ARRAY['image/png', 'image/jpeg', 'image/webp', 'image/svg+xml', 'application/pdf']
+            )
+            ON CONFLICT (id) DO UPDATE SET public = TRUE;
+        ELSIF EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='storage' AND table_name='buckets' AND column_name='public') THEN
+            INSERT INTO storage.buckets (id, name, public)
+            VALUES ('website-media', 'website-media', TRUE)
+            ON CONFLICT (id) DO UPDATE SET public = TRUE;
+        ELSE
+            INSERT INTO storage.buckets (id, name)
+            VALUES ('website-media', 'website-media')
+            ON CONFLICT (id) DO NOTHING;
+        END IF;
+    END IF;
+END $$;
 
 -- Ensure public.events has time_label / banner_url / category / is_registration_open if missing
 ALTER TABLE public.events

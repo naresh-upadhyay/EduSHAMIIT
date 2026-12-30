@@ -6,24 +6,40 @@
 BEGIN;
 
 -- 1. Create private storage bucket for sensitive admission applicant documents
-INSERT INTO storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
-VALUES (
-    'admission-documents',
-    'admission-documents',
-    FALSE,
-    10485760,
-    ARRAY['application/pdf', 'image/jpeg', 'image/png', 'image/webp']
-)
-ON CONFLICT (id) DO UPDATE
-SET public = FALSE,
-    file_size_limit = EXCLUDED.file_size_limit,
-    allowed_mime_types = EXCLUDED.allowed_mime_types;
+DO $$
+BEGIN
+    IF to_regclass('storage.buckets') IS NOT NULL THEN
+        IF EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='storage' AND table_name='buckets' AND column_name='allowed_mime_types') THEN
+            INSERT INTO storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+            VALUES (
+                'admission-documents',
+                'admission-documents',
+                FALSE,
+                10485760,
+                ARRAY['application/pdf', 'image/jpeg', 'image/png', 'image/webp']
+            )
+            ON CONFLICT (id) DO UPDATE
+            SET public = FALSE,
+                file_size_limit = EXCLUDED.file_size_limit,
+                allowed_mime_types = EXCLUDED.allowed_mime_types;
 
--- Also allow videos and Office/CSV documents in the website-media bucket
-UPDATE storage.buckets
-SET public = TRUE,
-    file_size_limit = 52428800
-WHERE id = 'website-media';
+            -- Also allow videos and Office/CSV documents in the website-media bucket
+            UPDATE storage.buckets
+            SET public = TRUE,
+                file_size_limit = 52428800
+            WHERE id = 'website-media';
+        ELSIF EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='storage' AND table_name='buckets' AND column_name='public') THEN
+            INSERT INTO storage.buckets (id, name, public)
+            VALUES ('admission-documents', 'admission-documents', FALSE)
+            ON CONFLICT (id) DO UPDATE SET public = FALSE;
+            UPDATE storage.buckets SET public = TRUE WHERE id = 'website-media';
+        ELSE
+            INSERT INTO storage.buckets (id, name)
+            VALUES ('admission-documents', 'admission-documents')
+            ON CONFLICT (id) DO NOTHING;
+        END IF;
+    END IF;
+END $$;
 
 -- 2. Enable PostgreSQL Row-Level Security (RLS) across ALL website, media &
 --    admission tables (defense-in-depth alongside SECURITY DEFINER SPs)

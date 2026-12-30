@@ -879,6 +879,243 @@ async def initiate_call(payload: dict, request: Request):
 # ---------------------------------------------------------------------------
 # PUT /calls/{session_id}/status — Update call status
 # ---------------------------------------------------------------------------
+def _format_call_duration(seconds: Optional[int]) -> str:
+    if seconds is None or seconds < 0:
+        return "0s"
+    s = int(seconds)
+    if s < 60:
+        return f"{s}s"
+    m, rem = divmod(s, 60)
+    if m < 60:
+        return f"{m}m {rem:02d}s"
+    h, m = divmod(m, 60)
+    return f"{h}h {m:02d}m {rem:02d}s"
+
+
+async def _record_call_log_and_missed_notification(
+    *,
+    mode: str,
+    session_id: str,
+    caller_id: str,
+    callee_id: Optional[str],
+    group_id: Optional[str],
+    is_group: bool,
+    call_type: str,
+    final_status: str,
+    duration_seconds: Optional[int],
+    institute_id: Optional[str] = None,
+    caller_name: str = "EduSHAMIIT User",
+) -> None:
+    """Idempotently record a WhatsApp-style call log message in chat and notify callee(s) on missed call."""
+    if not _is_uuid(session_id) or not _is_uuid(caller_id):
+        return
+    is_video = (call_type or "audio").lower() == "video"
+    call_label = "Video call" if is_video else "Voice call"
+    dur_text = _format_call_duration(duration_seconds) if (duration_seconds and duration_seconds > 0) else ""
+    if final_status == "missed":
+        summary = f"Missed {call_label.lower()}"
+    elif final_status == "rejected":
+        summary = f"{call_label} • Declined"
+    elif dur_text:
+        summary = f"{call_label} • {dur_text}"
+    else:
+        summary = f"{call_label} • Ended"
+
+    meta = {
+        "session_id": session_id,
+        "call_type": "video" if is_video else "audio",
+        "status": final_status,
+        "duration_seconds": int(duration_seconds) if duration_seconds is not None else 0,
+        "duration_label": dur_text,
+        "caller_id": caller_id,
+        "callee_id": callee_id,
+        "is_group": bool(is_group),
+    }
+
+    if mode == "platform":
+        try:
+            thread_id = group_id if (is_group and _is_uuid(group_id)) else None
+            if not thread_id and _is_uuid(callee_id):
+                existing_t = await exec_one(
+                    """
+                    SELECT t.id::text AS id
+                    FROM public.platform_message_threads t
+                    JOIN public.platform_message_participants p1 ON p1.thread_id = t.id AND p1.platform_user_id = %s::uuid
+                    JOIN public.platform_message_participants p2 ON p2.thread_id = t.id AND p2.platform_user_id = %s::uuid
+                    WHERE t.is_group = FALSE AND t.deleted_at IS NULL
+                    LIMIT 1;
+                    """,
+                    (caller_id, callee_id),
+                )
+                if existing_t and existing_t.get("id"):
+                    thread_id = str(existing_t["id"])
+                else:
+                    created_t = await exec_one(
+                        """
+                        INSERT INTO public.platform_message_threads (is_group, created_by, last_message_at)
+                        VALUES (FALSE, %s::uuid, NOW())
+                        RETURNING id::text AS id;
+                        """,
+                        (caller_id,),
+                    )
+                    if created_t and created_t.get("id"):
+                        thread_id = str(created_t["id"])
+                        await exec_sql(
+                            """
+                            INSERT INTO public.platform_message_participants (thread_id, platform_user_id)
+                            VALUES (%s::uuid, %s::uuid), (%s::uuid, %s::uuid)
+                            ON CONFLICT DO NOTHING;
+                            """,
+                            (thread_id, caller_id, thread_id, callee_id),
+                            fetch=False,
+                        )
+            if thread_id:
+                dup = await exec_one(
+                    """
+                    SELECT id::text AS id
+                    FROM public.platform_messages
+                    WHERE thread_id = %s::uuid
+                      AND message_type = 'call_log'
+                      AND attachments::text LIKE %s
+                    LIMIT 1;
+                    """,
+                    (thread_id, f"%{session_id}%"),
+                )
+                if not dup:
+                    await exec_sql(
+                        """
+                        INSERT INTO public.platform_messages (thread_id, sender_id, content, message_type, attachments)
+                        VALUES (%s::uuid, %s::uuid, %s, 'call_log', %s::jsonb);
+                        """,
+                        (thread_id, caller_id, summary, json.dumps([meta])),
+                        fetch=False,
+                    )
+                    await exec_sql(
+                        "UPDATE public.platform_message_threads SET last_message_at = NOW() WHERE id = %s::uuid;",
+                        (thread_id,),
+                        fetch=False,
+                    )
+        except Exception as e:
+            logger.warning("[Calls] Failed to insert platform call_log message: %s", e)
+
+        if final_status == "missed":
+            target_uids: List[str] = []
+            if is_group and _is_uuid(group_id):
+                try:
+                    mrows = await exec_sql(
+                        "SELECT platform_user_id::text AS uid FROM public.platform_message_participants WHERE thread_id = %s::uuid AND platform_user_id <> %s::uuid;",
+                        (group_id, caller_id),
+                    ) or []
+                    target_uids = [str(r["uid"]) for r in mrows if r.get("uid")]
+                except Exception:
+                    pass
+            elif _is_uuid(callee_id):
+                target_uids = [str(callee_id)]
+
+            for tuid in target_uids:
+                try:
+                    notif_uid = str(tuid)
+                    title = f"Missed {call_label} from {caller_name}"
+                    body = f"You missed a {call_label.lower()} from {caller_name}. Tap to return the call."
+                    await exec_sql(
+                        """
+                        INSERT INTO public.notifications (
+                            user_id, title, body, message, type, category, priority,
+                            reference_id, reference_type, action_url, actor_id, actor_name,
+                            portal_scope, dedupe_key, metadata
+                        )
+                        SELECT %s::uuid, %s, %s, %s, 'missed_call', 'call', 'high',
+                               %s::uuid, 'call_session', '/platform/messages', %s::uuid, %s,
+                               'platform', %s, %s::jsonb
+                        WHERE NOT EXISTS (
+                            SELECT 1 FROM public.notifications
+                            WHERE user_id = %s::uuid AND dedupe_key = %s
+                        );
+                        """,
+                        (
+                            notif_uid, title, body, body,
+                            session_id, caller_id, caller_name,
+                            f"missed_call:{session_id}:{notif_uid}", json.dumps(meta),
+                            notif_uid, f"missed_call:{session_id}:{notif_uid}",
+                        ),
+                        fetch=False,
+                    )
+                    await _call_hub._deliver_local(
+                        await _expand_user_aliases(tuid, mode="platform"),
+                        {
+                            "type": "missed_call",
+                            "session_id": session_id,
+                            "caller_id": caller_id,
+                            "caller_name": caller_name,
+                            "call_type": meta["call_type"],
+                            "title": title,
+                            "body": body,
+                        },
+                    )
+                except Exception as ne:
+                    logger.warning("[Calls] Missed call notification error for %s: %s", tuid, ne)
+    else:
+        if not institute_id:
+            return
+        try:
+            dup = await exec_one(
+                """
+                SELECT id::text AS id FROM public.messages
+                WHERE institute_id = %s::uuid AND message_type = 'call_log' AND file_name = %s
+                LIMIT 1;
+                """,
+                (institute_id, f"call:{session_id}"),
+            )
+            if not dup:
+                await exec_sql(
+                    """
+                    INSERT INTO public.messages (institute_id, sender_id, receiver_id, group_id, content, message_type, file_name)
+                    VALUES (%s::uuid, %s::uuid, %s::uuid, %s::uuid, %s, 'call_log', %s);
+                    """,
+                    (
+                        institute_id,
+                        caller_id,
+                        callee_id if (not is_group and _is_uuid(callee_id)) else None,
+                        group_id if (is_group and _is_uuid(group_id)) else None,
+                        summary,
+                        f"call:{session_id}",
+                    ),
+                    fetch=False,
+                )
+        except Exception as e:
+            logger.warning("[Calls] Failed to insert institute call_log message: %s", e)
+
+        if final_status == "missed" and _is_uuid(callee_id):
+            try:
+                title = f"Missed {call_label} from {caller_name}"
+                body = f"You missed a {call_label.lower()} from {caller_name}. Tap to return the call."
+                await exec_sql(
+                    """
+                    INSERT INTO public.notifications (
+                        institute_id, user_id, title, body, message, type, category, priority,
+                        reference_id, reference_type, action_url, actor_id, actor_name,
+                        portal_scope, dedupe_key, metadata
+                    )
+                    SELECT %s::uuid, %s::uuid, %s, %s, %s, 'missed_call', 'call', 'high',
+                           %s::uuid, 'call_session', '/messages', %s::uuid, %s,
+                           'institute', %s, %s::jsonb
+                    WHERE NOT EXISTS (
+                        SELECT 1 FROM public.notifications
+                        WHERE user_id = %s::uuid AND dedupe_key = %s
+                    );
+                    """,
+                    (
+                        institute_id, callee_id, title, body, body,
+                        session_id, caller_id, caller_name,
+                        f"missed_call:{session_id}:{callee_id}", json.dumps(meta),
+                        callee_id, f"missed_call:{session_id}:{callee_id}",
+                    ),
+                    fetch=False,
+                )
+            except Exception as ne:
+                logger.warning("[Calls] Institute missed call notification error: %s", ne)
+
+
 @router.put("/calls/{session_id}/status")
 async def update_call_status(session_id: str, payload: dict, request: Request):
     actor = await _resolve_call_actor(request)
@@ -903,6 +1140,47 @@ async def update_call_status(session_id: str, payload: dict, request: Request):
                 status_code=404 if code == "NOT_FOUND" else (403 if code == "FORBIDDEN" else 400),
                 detail=res.get("error") or "Call session not found",
             )
+        final_status = str(res.get("status") or new_status).lower()
+        if final_status in ("ended", "rejected", "missed"):
+            try:
+                cs = await exec_one(
+                    """
+                    SELECT cs.caller_id::text, cs.callee_id::text, cs.group_id::text,
+                           cs.is_group, cs.call_type, cs.answered_at, cs.ended_at,
+                           cs.duration_seconds, COALESCE(cu.full_name, 'EduSHAMIIT User') AS caller_name
+                    FROM public.platform_call_sessions cs
+                    LEFT JOIN public.platform_users cu ON cu.id = cs.caller_id
+                    WHERE cs.id = %s::uuid LIMIT 1;
+                    """,
+                    (session_id,),
+                )
+                if cs:
+                    if final_status == "ended" and cs.get("answered_at") is None:
+                        final_status = "missed"
+                        await exec_sql(
+                            "UPDATE public.platform_call_sessions SET status = 'missed', updated_at = NOW() WHERE id = %s::uuid;",
+                            (session_id,),
+                            fetch=False,
+                        )
+                    dur = cs.get("duration_seconds")
+                    if dur is None and payload.get("duration_seconds") is not None:
+                        dur = int(payload["duration_seconds"])
+                    await _record_call_log_and_missed_notification(
+                        mode="platform",
+                        session_id=session_id,
+                        caller_id=str(cs.get("caller_id") or ""),
+                        callee_id=str(cs.get("callee_id") or "") or None,
+                        group_id=str(cs.get("group_id") or "") or None,
+                        is_group=bool(cs.get("is_group")),
+                        call_type=str(cs.get("call_type") or "audio"),
+                        final_status=final_status,
+                        duration_seconds=dur,
+                        caller_name=str(cs.get("caller_name") or actor.get("name") or "EduSHAMIIT User"),
+                    )
+                    res["status"] = final_status
+                    res["duration_seconds"] = dur
+            except Exception as e:
+                logger.warning("[Calls] post-status call log error: %s", e)
         return res
 
     institute_id = actor["institute_id"]
@@ -917,16 +1195,41 @@ async def update_call_status(session_id: str, payload: dict, request: Request):
 
     from datetime import datetime, timezone
     patch: dict = {"status": new_status}
-    now_iso = datetime.now(timezone.utc).isoformat()
+    now_dt = datetime.now(timezone.utc)
+    now_iso = now_dt.isoformat()
+    duration_seconds = session.get("duration_seconds")
     if new_status == "answered":
         patch["answered_at"] = now_iso
     elif new_status in ("ended", "rejected", "missed"):
         patch["ended_at"] = now_iso
         if new_status == "ended" and session.get("answered_at") is None:
             patch["status"] = "missed"
+        elif session.get("answered_at"):
+            try:
+                ans_dt = datetime.fromisoformat(str(session["answered_at"]).replace("Z", "+00:00"))
+                duration_seconds = max(0, int((now_dt - ans_dt).total_seconds()))
+            except Exception:
+                pass
+        if duration_seconds is None and payload.get("duration_seconds") is not None:
+            duration_seconds = int(payload["duration_seconds"])
 
     await sb.table("call_sessions").update(patch).eq("id", session_id).aexecute()
-    return {"success": True, "session_id": session_id, "status": new_status}
+    final_status = str(patch["status"])
+    if final_status in ("ended", "rejected", "missed"):
+        await _record_call_log_and_missed_notification(
+            mode="institute",
+            session_id=session_id,
+            caller_id=str(session.get("caller_id") or ""),
+            callee_id=str(session.get("callee_id") or "") or None,
+            group_id=None,
+            is_group=False,
+            call_type=str(session.get("call_type") or "audio"),
+            final_status=final_status,
+            duration_seconds=duration_seconds,
+            institute_id=institute_id,
+            caller_name=str(actor.get("name") or "EduSHAMIIT User"),
+        )
+    return {"success": True, "session_id": session_id, "status": final_status, "duration_seconds": duration_seconds}
 
 
 # ---------------------------------------------------------------------------

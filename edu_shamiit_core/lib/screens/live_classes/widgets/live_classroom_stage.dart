@@ -80,6 +80,7 @@ class _LiveClassroomStageState extends ConsumerState<LiveClassroomStage>
 
   bool _isScreenSharing = false;
   bool _lastHasRemoteScreenShare = false;
+  StreamSubscription<Map<String, dynamic>>? _stageShareSub;
   bool _isRecording = false;
   bool _isRecordingPaused = false;
   bool _isRecordingTransitioning = false;
@@ -140,6 +141,36 @@ class _LiveClassroomStageState extends ConsumerState<LiveClassroomStage>
     )..repeat(reverse: true);
 
     WidgetsBinding.instance.addPostFrameCallback((_) {
+      _stageShareSub?.cancel();
+      _stageShareSub = ref.read(liveRoomServiceProvider).pollStream.listen((evt) {
+        if (!mounted) return;
+        final type = evt['type']?.toString();
+        if (type == 'whiteboard_share_changed') {
+          final isShared = evt['isShared'] == true;
+          final senderId = evt['userId']?.toString() ?? '';
+          final myId = ref.read(liveRoomServiceProvider).currentUserId;
+          if (senderId.isNotEmpty && senderId == myId) return;
+          setState(() {
+            if (isShared) {
+              _stageMode = StageMode.interactiveWhiteboard;
+            } else if (_stageMode == StageMode.interactiveWhiteboard) {
+              _stageMode = StageMode.teacherPresentation;
+            }
+          });
+        } else if (type == 'screen_share_changed') {
+          final isSharing = evt['isSharing'] == true;
+          final senderId = evt['userId']?.toString() ?? '';
+          final myId = ref.read(liveRoomServiceProvider).currentUserId;
+          if (senderId.isNotEmpty && senderId == myId) return;
+          setState(() {
+            if (isSharing) {
+              _stageMode = StageMode.screenShare;
+            } else if (_stageMode == StageMode.screenShare && !_isScreenSharing) {
+              _stageMode = StageMode.teacherPresentation;
+            }
+          });
+        }
+      });
       _autoConnectLiveRoom();
       _keyboardFocusNode.requestFocus();
     });
@@ -279,7 +310,7 @@ class _LiveClassroomStageState extends ConsumerState<LiveClassroomStage>
         currentUserRole: currentUserRole,
       );
       await roomService.initializeRoom().timeout(
-        const Duration(seconds: 4),
+        const Duration(seconds: 15),
         onTimeout: () {
           debugPrint(
               '[LiveClassroomStage] auto-connect timeout (smooth fallback active).');
@@ -362,6 +393,7 @@ class _LiveClassroomStageState extends ConsumerState<LiveClassroomStage>
   @override
   void dispose() {
     LiveClassBrowserRecorder.instance.registerStageFrameProvider(null);
+    _stageShareSub?.cancel();
     _recordingTimer?.cancel();
     _equalizerController.dispose();
     _keyboardFocusNode.dispose();
@@ -3046,12 +3078,16 @@ class _LiveClassroomStageState extends ConsumerState<LiveClassroomStage>
                                 activeColor:
                                     Theme.of(context).colorScheme.primary,
                                 onTap: () {
+                                  final next = _stageMode ==
+                                          StageMode.interactiveWhiteboard
+                                      ? StageMode.teacherPresentation
+                                      : StageMode.interactiveWhiteboard;
                                   setState(() {
-                                    _stageMode = _stageMode ==
-                                            StageMode.interactiveWhiteboard
-                                        ? StageMode.teacherPresentation
-                                        : StageMode.interactiveWhiteboard;
+                                    _stageMode = next;
                                   });
+                                  unawaited(roomService.setWhiteboardShared(
+                                    next == StageMode.interactiveWhiteboard,
+                                  ));
                                 },
                               ),
                               const SizedBox(width: 4),

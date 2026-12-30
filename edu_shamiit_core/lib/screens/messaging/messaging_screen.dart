@@ -2983,6 +2983,88 @@ class _ChatCenterPaneState extends ConsumerState<_ChatCenterPane> {
     final timeStr =
         '${(msg.createdAt.hour % 12 == 0 ? 12 : msg.createdAt.hour % 12).toString().padLeft(2, '0')}:${msg.createdAt.minute.toString().padLeft(2, '0')} ${msg.createdAt.hour >= 12 ? 'PM' : 'AM'}';
 
+    // WhatsApp-style Call History Bubble
+    if (msg.messageType == 'call_log') {
+      final lower = msg.content.toLowerCase();
+      final isVideo = lower.contains('video');
+      final isMissed = lower.contains('missed');
+      final isDeclined = lower.contains('declined');
+      final accent = isMissed
+          ? const Color(0xFFEF4444)
+          : (isDeclined ? const Color(0xFFF59E0B) : const Color(0xFF10B981));
+      final bg = widget.isDark
+          ? accent.withValues(alpha: 0.14)
+          : accent.withValues(alpha: 0.08);
+      final callTime = timeStr;
+      return Padding(
+        padding: const EdgeInsets.only(bottom: 14),
+        child: Center(
+          child: Container(
+            constraints: const BoxConstraints(maxWidth: 360),
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+            decoration: BoxDecoration(
+              color: bg,
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(color: accent.withValues(alpha: 0.35)),
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Container(
+                  width: 34,
+                  height: 34,
+                  decoration: BoxDecoration(
+                    color: accent.withValues(alpha: 0.18),
+                    shape: BoxShape.circle,
+                  ),
+                  child: Icon(
+                    isMissed
+                        ? Icons.call_missed_rounded
+                        : (isVideo ? Icons.videocam_rounded : Icons.call_rounded),
+                    color: accent,
+                    size: 18,
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Flexible(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        msg.content,
+                        style: TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w700,
+                          color: isMissed ? accent : textPrimary,
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        callTime,
+                        style: TextStyle(fontSize: 11, color: textSecondary),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 8),
+                IconButton(
+                  tooltip: 'Call back',
+                  visualDensity: VisualDensity.compact,
+                  onPressed: () => _startCall(isVideo: isVideo),
+                  icon: Icon(
+                    isVideo ? Icons.videocam_rounded : Icons.call_rounded,
+                    size: 18,
+                    color: accent,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+    }
+
     final hasAttachmentUrl =
         msg.attachmentUrl != null && msg.attachmentUrl!.trim().isNotEmpty;
     final hasFileName = msg.fileName != null && msg.fileName!.trim().isNotEmpty;

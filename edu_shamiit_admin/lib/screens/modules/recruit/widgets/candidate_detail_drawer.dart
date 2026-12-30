@@ -269,9 +269,18 @@ class _CandidateDetailDrawerState extends State<CandidateDetailDrawer>
     return '.pdf';
   }
 
+  String _appendDownloadFlag(String url) {
+    if (!url.contains('/resumes/')) return url;
+    final uri = Uri.tryParse(url);
+    if (uri == null) return url;
+    final q = Map<String, String>.from(uri.queryParameters);
+    q['download'] = '1';
+    return uri.replace(queryParameters: q).toString();
+  }
+
   Future<void> _downloadDocument(String? fileUrl, {String? filename}) async {
-    final fullUrl = _resolveFileUrl(fileUrl);
-    if (fullUrl.isEmpty) {
+    final rawFull = _resolveFileUrl(fileUrl);
+    if (rawFull.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
             content: Text('Document URL is not available.'),
@@ -279,6 +288,7 @@ class _CandidateDetailDrawerState extends State<CandidateDetailDrawer>
       );
       return;
     }
+    final fullUrl = _appendDownloadFlag(rawFull);
 
     final safeFilename = _generateSafeFilename(filename, fullUrl);
 

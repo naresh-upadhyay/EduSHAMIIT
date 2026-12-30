@@ -9,18 +9,23 @@ Enterprise Message Queue Background Scheduler, Worker & Channel Adapters
 """
 
 import asyncio
+import base64
 import json
 import logging
+import mimetypes
 import os
 import smtplib
 import socket
 import uuid
 from datetime import datetime, timezone
+from email import encoders
 from email.header import Header
 from email.mime.application import MIMEApplication
+from email.mime.base import MIMEBase
 from email.mime.multipart import MIMEMultipart
 from email.mime.text import MIMEText
 from email.utils import formataddr, formatdate
+from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
 import httpx
@@ -160,11 +165,77 @@ def _dispatch_email_sync(job: Dict[str, Any]) -> Dict[str, Any]:
     alt.attach(MIMEText(html_body, "html", "utf-8"))
     msg.attach(alt)
 
+    def _load_attachment_bytes(att: Dict[str, Any]) -> Tuple[Optional[bytes], str, str]:
+        filename = str(att.get("filename") or att.get("original_filename") or "attachment.bin").strip() or "attachment.bin"
+        mime_type = str(att.get("mime_type") or "").strip().lower()
+        if not mime_type or "/" not in mime_type:
+            guessed, _ = mimetypes.guess_type(filename)
+            mime_type = (guessed or "application/octet-stream").lower()
+        subtype = str(att.get("subtype") or "").strip().lower()
+        if subtype and "/" not in mime_type:
+            mime_type = f"application/{subtype}"
+
+        raw_bytes = att.get("content_bytes") or att.get("content")
+        if isinstance(raw_bytes, (bytes, bytearray)):
+            return bytes(raw_bytes), filename, mime_type
+
+        b64 = att.get("content_base64")
+        if isinstance(b64, str) and b64.strip():
+            try:
+                return base64.b64decode(b64.strip()), filename, mime_type
+            except Exception as e:
+                logger.warning("[MQ Email] Failed to decode base64 attachment %s: %s", filename, e)
+
+        allowed_roots = [
+            Path(os.environ.get("CONTACT_UPLOAD_DIR", "/app/volumes/uploads/contact_attachments")).resolve(),
+            Path("/app/storage/contact_attachments").resolve(),
+            Path("/app/volumes/uploads").resolve(),
+        ]
+
+        storage_path = str(att.get("storage_path") or "").strip()
+        att_id = str(att.get("id") or "").strip()
+        if not storage_path and att_id:
+            try:
+                with psycopg2.connect(settings.DATABASE_URL, cursor_factory=RealDictCursor) as conn:
+                    with conn.cursor() as cur:
+                        cur.execute(
+                            "SELECT original_filename, mime_type, storage_path FROM public.contact_enquiry_attachments WHERE id = %s::UUID LIMIT 1;",
+                            (att_id,),
+                        )
+                        row = cur.fetchone()
+                if row:
+                    storage_path = str(row.get("storage_path") or "").strip()
+                    filename = str(row.get("original_filename") or filename).strip() or filename
+                    if row.get("mime_type"):
+                        mime_type = str(row["mime_type"]).strip().lower()
+            except Exception as e:
+                logger.warning("[MQ Email] DB lookup failed for attachment %s: %s", att_id, e)
+
+        if storage_path:
+            try:
+                candidate = Path(storage_path).resolve()
+                if any(root == candidate or root in candidate.parents for root in allowed_roots) and candidate.is_file():
+                    data = candidate.read_bytes()
+                    return data, filename, mime_type
+                logger.warning("[MQ Email] Attachment path rejected or missing: %s", storage_path)
+            except Exception as e:
+                logger.warning("[MQ Email] Failed reading attachment %s: %s", storage_path, e)
+        return None, filename, mime_type
+
     for att in (job.get("attachments") or []):
-        if isinstance(att, dict) and att.get("content_bytes"):
-            part = MIMEApplication(att["content_bytes"], _subtype=att.get("subtype", "octet-stream"))
-            part.add_header("Content-Disposition", "attachment", filename=att.get("filename", "attachment.bin"))
-            msg.attach(part)
+        if not isinstance(att, dict):
+            continue
+        data, filename, mime_type = _load_attachment_bytes(att)
+        if not data:
+            continue
+        maintype, _, subtype = mime_type.partition("/")
+        maintype = maintype or "application"
+        subtype = subtype or "octet-stream"
+        part = MIMEBase(maintype, subtype)
+        part.set_payload(data)
+        encoders.encode_base64(part)
+        part.add_header("Content-Disposition", "attachment", filename=("utf-8", "", filename))
+        msg.attach(part)
 
     msg_id = f"<mq-{job['queue_code']}-{uuid.uuid4().hex[:10]}@{msg_domain}>"
     msg["Message-ID"] = msg_id

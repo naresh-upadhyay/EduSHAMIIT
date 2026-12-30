@@ -288,8 +288,9 @@ class _CallNotificationOverlayState extends State<CallNotificationOverlay>
               ),
             ),
             const SizedBox(width: 10),
-            Tooltip(
-              message: 'Decline',
+            Semantics(
+              label: 'Decline call',
+              button: true,
               child: InkWell(
                 key: const Key('call_overlay_decline_btn'),
                 onTap: _reject,
@@ -306,8 +307,9 @@ class _CallNotificationOverlayState extends State<CallNotificationOverlay>
               ),
             ),
             const SizedBox(width: 10),
-            Tooltip(
-              message: 'Answer',
+            Semantics(
+              label: 'Answer call',
+              button: true,
               child: InkWell(
                 key: const Key('call_overlay_accept_btn'),
                 onTap: _accept,

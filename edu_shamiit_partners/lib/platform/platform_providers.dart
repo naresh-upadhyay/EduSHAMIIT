@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:edu_shamiit_core/edu_shamiit_core.dart';
+import 'package:edu_shamiit_core/utils/storage_quota_guard.dart';
 
 /// Holds authenticated Platform Owner / Internal SaaS Staff state,
 /// completely isolated from Institute Admin ERP RBAC.
@@ -122,7 +123,11 @@ class PlatformAuthNotifier extends StateNotifier<PlatformAuthState> {
             .timeout(const Duration(seconds: 5));
         if (res['success'] == true && res['data'] is Map<String, dynamic>) {
           final fresh = Map<String, dynamic>.from(res['data'] as Map);
-          await prefs.setString('platform_user_json', jsonEncode(fresh));
+          await StorageQuotaGuard.safeSetString(
+            prefs,
+            'platform_user_json',
+            StorageQuotaGuard.encodeUserCompact(fresh),
+          );
           await _applyUser(token, prefs.getString('platform_session_id'), fresh);
         }
       } catch (e) {
@@ -143,9 +148,13 @@ class PlatformAuthNotifier extends StateNotifier<PlatformAuthState> {
     }
     try {
       final prefs = await SharedPreferences.getInstance();
-      await prefs.setString('auth_token', token);
-      await prefs.setString('user_data', jsonEncode(user));
-      await prefs.setString('user_role', (user['role'] ?? '').toString());
+      await StorageQuotaGuard.safeSetString(prefs, 'auth_token', token);
+      await StorageQuotaGuard.safeSetString(
+        prefs,
+        'user_data',
+        StorageQuotaGuard.encodeUserCompact(user),
+      );
+      await StorageQuotaGuard.safeSetString(prefs, 'user_role', (user['role'] ?? '').toString());
     } catch (_) {}
     final perms = (user['permissions'] as List<dynamic>? ?? [])
         .map((e) => e.toString())
@@ -218,8 +227,9 @@ class PlatformAuthNotifier extends StateNotifier<PlatformAuthState> {
     );
     try {
       final prefs = await SharedPreferences.getInstance();
-      await prefs.setString('platform_user_json', jsonEncode(updatedUser));
-      await prefs.setString('user_data', jsonEncode(updatedUser));
+      final compact = StorageQuotaGuard.encodeUserCompact(updatedUser);
+      await StorageQuotaGuard.safeSetString(prefs, 'platform_user_json', compact);
+      await StorageQuotaGuard.safeSetString(prefs, 'user_data', compact);
     } catch (_) {}
     final uid = currentUser['id'] ?? currentUser['user_id'] ?? currentUser['userId'];
     await _ref?.read(userAppearanceProvider.notifier).syncFromProfile({
@@ -369,18 +379,19 @@ class PlatformAuthNotifier extends StateNotifier<PlatformAuthState> {
     final sessionId = data['session_id']?.toString();
     final user = Map<String, dynamic>.from(data['user'] as Map);
     final prefs = await SharedPreferences.getInstance();
-    await prefs.setString('platform_auth_token', token);
-    if (sessionId != null) await prefs.setString('platform_session_id', sessionId);
-    await prefs.setString('platform_user_json', jsonEncode(user));
-    // Mirror into shared edu_shamiit_core keys so shared widgets/dialogs stay authenticated
-    await prefs.setString('auth_token', token);
-    await prefs.setString('user_data', jsonEncode(user));
-    await prefs.setString('user_role', (user['role'] ?? '').toString());
-    // Also clear any stale institute session so platform context is crisp
-    await prefs.remove('selected_institute_id');
-    await prefs.remove('active_support_session_id');
-    await prefs.remove('active_support_session_json');
+    // Flush old browser stored data whenever a new user logs in
+    await StorageQuotaGuard.flushOldStorageOnLogin(prefs);
     ApiService().clearCache();
+    final compactUser = StorageQuotaGuard.encodeUserCompact(user);
+    await StorageQuotaGuard.safeSetString(prefs, 'platform_auth_token', token);
+    if (sessionId != null) {
+      await StorageQuotaGuard.safeSetString(prefs, 'platform_session_id', sessionId);
+    }
+    await StorageQuotaGuard.safeSetString(prefs, 'platform_user_json', compactUser);
+    // Mirror into shared edu_shamiit_core keys so shared widgets/dialogs stay authenticated
+    await StorageQuotaGuard.safeSetString(prefs, 'auth_token', token);
+    await StorageQuotaGuard.safeSetString(prefs, 'user_data', compactUser);
+    await StorageQuotaGuard.safeSetString(prefs, 'user_role', (user['role'] ?? '').toString());
     await _applyUser(token, sessionId, user);
   }
 
@@ -390,7 +401,11 @@ class PlatformAuthNotifier extends StateNotifier<PlatformAuthState> {
       if (res['success'] == true && res['data'] is Map<String, dynamic>) {
         final prefs = await SharedPreferences.getInstance();
         final fresh = Map<String, dynamic>.from(res['data'] as Map);
-        await prefs.setString('platform_user_json', jsonEncode(fresh));
+        await StorageQuotaGuard.safeSetString(
+          prefs,
+          'platform_user_json',
+          StorageQuotaGuard.encodeUserCompact(fresh),
+        );
         if (state.token != null) {
           _applyUser(state.token!, state.sessionId, fresh);
         }

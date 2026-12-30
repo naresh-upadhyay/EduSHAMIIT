@@ -72,12 +72,13 @@ void main() {
       );
     });
 
-    testWidgets('CallNotificationOverlay pops up on group call & Decline dismisses', (tester) async {
+    testWidgets('CallNotificationOverlay pops up on group call inside MaterialApp.builder & Decline dismisses', (tester) async {
       await tester.pumpWidget(
-        const MaterialApp(
-          home: CallNotificationOverlay(
-            child: Scaffold(body: Center(child: Text('Edu Home'))),
+        MaterialApp(
+          builder: (context, child) => CallNotificationOverlay(
+            child: child ?? const SizedBox.shrink(),
           ),
+          home: const Scaffold(body: Center(child: Text('Edu Home'))),
         ),
       );
       expect(find.byKey(const Key('call_overlay_accept_btn')), findsNothing);

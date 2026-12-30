@@ -256,8 +256,13 @@ WHERE id IN (SELECT id FROM _tmp_edu_synth_platform_users);
 DELETE FROM public.federated_partners
 WHERE id IN (SELECT id FROM _tmp_edu_synth_partners);
 
-DELETE FROM auth.identities
-WHERE user_id IN (SELECT id FROM _tmp_edu_synth_auth_users);
+DO $$
+BEGIN
+    IF to_regclass('auth.identities') IS NOT NULL THEN
+        DELETE FROM auth.identities
+        WHERE user_id IN (SELECT id FROM _tmp_edu_synth_auth_users);
+    END IF;
+END $$;
 
 DELETE FROM auth.users
 WHERE id IN (SELECT id FROM _tmp_edu_synth_auth_users);

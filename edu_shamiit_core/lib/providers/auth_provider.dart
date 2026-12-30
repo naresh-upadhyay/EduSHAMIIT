@@ -13,6 +13,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:edu_shamiit_core/services/api_service.dart';
 import 'package:edu_shamiit_core/services/cache_service.dart';
 import 'package:edu_shamiit_core/services/tenant_domain_service.dart';
+import 'package:edu_shamiit_core/utils/storage_quota_guard.dart';
 import 'package:edu_shamiit_core/screens/lms/widgets/lms_palette.dart';
 
 /// Auth provider state — no longer holds a Supabase User object,
@@ -461,7 +462,11 @@ class AuthNotifier extends StateNotifier<AuthState> {
     state = state.copyWith(userData: current);
     // Persist updated user_data so it survives hot restart / page refresh
     final prefs = await SharedPreferences.getInstance();
-    await prefs.setString('user_data', jsonEncode(current));
+    await StorageQuotaGuard.safeSetString(
+      prefs,
+      'user_data',
+      StorageQuotaGuard.encodeUserCompact(current),
+    );
   }
 
   /// Sign out — clears local session.
@@ -528,11 +533,21 @@ class AuthNotifier extends StateNotifier<AuthState> {
     String? supabaseRefreshToken,
   }) async {
     final prefs = await SharedPreferences.getInstance();
-    await prefs.remove('selected_institute_id');
-    await prefs.setString('auth_token', token);
-    await prefs.setString('user_role', role.value);
-    await prefs.setString('user_data', jsonEncode(userData));
-    await prefs.setString('user_name', userData['full_name'] as String? ?? '');
+    await StorageQuotaGuard.flushOldStorageOnLogin(prefs);
+    ApiService().clearCache();
+    await CacheService().clear();
+    await StorageQuotaGuard.safeSetString(prefs, 'auth_token', token);
+    await StorageQuotaGuard.safeSetString(prefs, 'user_role', role.value);
+    await StorageQuotaGuard.safeSetString(
+      prefs,
+      'user_data',
+      StorageQuotaGuard.encodeUserCompact(userData),
+    );
+    await StorageQuotaGuard.safeSetString(
+      prefs,
+      'user_name',
+      userData['full_name'] as String? ?? '',
+    );
     if (userData.containsKey('preferred_theme') ||
         userData.containsKey('preferred_primary_color') ||
         userData.containsKey('preferred_zoom_scale') ||
@@ -559,15 +574,7 @@ class AuthNotifier extends StateNotifier<AuthState> {
 
   Future<void> _clearSession() async {
     final prefs = await SharedPreferences.getInstance();
-    await prefs.remove('auth_token');
-    await prefs.remove('user_role');
-    await prefs.remove('user_data');
-    await prefs.remove('user_name');
-    await prefs.remove('institute_id');
-    await prefs.remove('selected_institute_id');
-    await prefs.remove('current_institute_id');
-    await prefs.remove('supabase_access_token');
-    await prefs.remove('supabase_refresh_token');
+    await StorageQuotaGuard.flushOldStorageOnLogin(prefs);
   }
 
   /// Get stored role (static helper for splash screen).

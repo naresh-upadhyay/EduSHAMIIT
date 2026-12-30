@@ -111,6 +111,9 @@ class CallService {
   final ValueNotifier<RemoteMediaState> remoteMediaState =
       ValueNotifier(const RemoteMediaState());
   final ValueNotifier<String?> statusHint = ValueNotifier(null);
+  final ValueNotifier<Map<String, dynamic>?> missedCallEvent = ValueNotifier(null);
+  DateTime? _callConnectedAt;
+  VoidCallback? onCallHistoryUpdated;
 
   // WebRTC objects
   RTCPeerConnection? _peerConnection;
@@ -431,6 +434,15 @@ class CallService {
         case 'call_rejected':
         case 'call_busy':
           _onCallRejected(payload);
+          break;
+        case 'missed_call':
+          missedCallEvent.value = payload;
+          onCallHistoryUpdated?.call();
+          if (kIsWeb) {
+            final title = (payload['title'] ?? 'Missed Call').toString();
+            final isVideo = (payload['call_type'] ?? '').toString() == 'video';
+            showWebCallNotification(title, isVideo: isVideo);
+          }
           break;
       }
     } catch (e) {
@@ -827,6 +839,19 @@ class CallService {
     final call = activeCall.value;
     if (call == null) return;
 
+    String effectiveStatus = statusOverride;
+    if (effectiveStatus == 'ended' &&
+        call.isOutgoing &&
+        _callConnectedAt == null &&
+        call.state != CallState.active) {
+      effectiveStatus = 'missed';
+    }
+    int? durationSeconds;
+    if (_callConnectedAt != null) {
+      durationSeconds = DateTime.now().difference(_callConnectedAt!).inSeconds;
+      if (durationSeconds < 0) durationSeconds = 0;
+    }
+
     final targets = _sessionPeers[call.sessionId] ??
         (call.peerId.isNotEmpty ? [call.peerId] : const <String>[]);
 
@@ -834,18 +859,23 @@ class CallService {
       'type': 'call_hangup',
       'session_id': call.sessionId,
       'sender_id': _currentUserId,
-      'reason': statusOverride,
+      'reason': effectiveStatus,
       'to': targets,
     });
 
     if (!call.sessionId.startsWith('call_') && !call.sessionId.startsWith('incoming_')) {
       try {
-        await _updateCallStatus(call.sessionId, statusOverride);
+        await _updateCallStatus(
+          call.sessionId,
+          effectiveStatus,
+          durationSeconds: durationSeconds,
+        );
       } catch (e) {
         debugPrint('[CallService] Error updating call status: $e');
       }
     }
 
+    onCallHistoryUpdated?.call();
     await _endCallLocally();
   }
 
@@ -1269,10 +1299,29 @@ class CallService {
 
   void _onRemoteHangup(Map<String, dynamic> payload) {
     final sid = (payload['session_id'] ?? '').toString();
-    final activeSid = activeCall.value?.sessionId ?? incomingCall.value?.sessionId ?? '';
+    final pendingIncoming = incomingCall.value;
+    final activeSid = activeCall.value?.sessionId ?? pendingIncoming?.sessionId ?? '';
     if (sid.isNotEmpty && activeSid.isNotEmpty && sid != activeSid) return;
     debugPrint('[CallService] _onRemoteHangup received');
+    if (pendingIncoming != null && activeCall.value == null) {
+      final isVideo = pendingIncoming.callType == CallType.video;
+      missedCallEvent.value = {
+        'type': 'missed_call',
+        'session_id': pendingIncoming.sessionId,
+        'caller_id': pendingIncoming.callerId,
+        'caller_name': pendingIncoming.callerName,
+        'call_type': isVideo ? 'video' : 'audio',
+        'title': 'Missed ${isVideo ? "Video" : "Voice"} Call from ${pendingIncoming.callerName}',
+      };
+      if (kIsWeb) {
+        showWebCallNotification(
+          'Missed ${isVideo ? "Video" : "Voice"} Call: ${pendingIncoming.callerName}',
+          isVideo: isVideo,
+        );
+      }
+    }
     incomingCall.value = null;
+    onCallHistoryUpdated?.call();
     _endCallLocally();
   }
 
@@ -1325,6 +1374,7 @@ class CallService {
         _stopAllTones();
         if (activeCall.value != null) {
           activeCall.value!.state = CallState.active;
+          _callConnectedAt ??= DateTime.now();
           statusHint.value = null;
           _notifyCallChanged();
         }
@@ -1462,6 +1512,7 @@ class CallService {
       _isScreenSharing = false;
       _isMuted = false;
       _isCameraOff = false;
+      _callConnectedAt = null;
       statusHint.value = null;
       remoteMediaState.value = const RemoteMediaState();
 
@@ -1535,12 +1586,19 @@ class CallService {
     throw Exception('Failed to initiate call session (${resp.statusCode}): ${resp.body}');
   }
 
-  Future<void> _updateCallStatus(String sessionId, String status) async {
+  Future<void> _updateCallStatus(
+    String sessionId,
+    String status, {
+    int? durationSeconds,
+  }) async {
     final headers = await _buildAuthHeaders();
     await http.put(
       Uri.parse('$_fastApiBaseUrl/api/calls/$sessionId/status'),
       headers: headers,
-      body: jsonEncode({'status': status}),
+      body: jsonEncode({
+        'status': status,
+        if (durationSeconds != null) 'duration_seconds': durationSeconds,
+      }),
     );
   }
 

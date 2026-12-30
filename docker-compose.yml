@@ -548,6 +548,8 @@ services:
       - SMTP_PASS=${SMTP_PASS:-}
       - EMAIL_FROM=${EMAIL_FROM:-support@shamiit.com}
       - SMTP_SENDER_NAME=${SMTP_SENDER_NAME:-EduSHAMIIT}
+      - CONTACT_UPLOAD_DIR=/app/volumes/uploads/contact_attachments
+      - RESUME_UPLOAD_DIR=/app/volumes/uploads/resumes
     extra_hosts:
       - "host.docker.internal:host-gateway"
     deploy:
@@ -567,6 +569,7 @@ services:
         condition: service_started
     volumes:
       - "./volumes/assets:/app/assets"
+      - "./volumes/uploads:/app/volumes/uploads"
     networks:
       - edushamiit-net
 

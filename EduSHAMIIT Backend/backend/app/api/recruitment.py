@@ -56,6 +56,16 @@ public_router = APIRouter(
                 create_keys=("hr_suite.screen.recruitment.create",),
                 update_keys=("hr_suite.screen.recruitment.update",),
                 delete_keys=("hr_suite.screen.recruitment.delete",),
+                public_path_prefixes=(
+                    "/api/public/careers/resumes/",
+                    "/api/v1/public/careers/resumes/",
+                    "/api/recruitment/public/resumes/",
+                    "/api/v1/recruitment/public/resumes/",
+                    "/api/public/careers/upload-resume",
+                    "/api/v1/public/careers/upload-resume",
+                    "/api/recruitment/public/upload-resume",
+                    "/api/v1/recruitment/public/upload-resume",
+                ),
                 block_non_staff_writes=True,
             )
         )
@@ -3283,11 +3293,11 @@ async def upload_public_resume(file: UploadFile = File(...)):
         )
 
     unique_filename = f"resume_{uuid.uuid4().hex[:12]}{ext}"
-    
-    upload_dir = os.path.join(os.getcwd(), "static", "uploads", "resumes")
+
+    upload_dir = os.environ.get("RESUME_UPLOAD_DIR", "/app/volumes/uploads/resumes")
     os.makedirs(upload_dir, exist_ok=True)
     file_path = os.path.join(upload_dir, unique_filename)
-    
+
     with open(file_path, "wb") as f:
         f.write(file_bytes)
 
@@ -3304,25 +3314,50 @@ async def upload_public_resume(file: UploadFile = File(...)):
 
 
 @public_router.get("/resumes/{filename}")
-async def get_public_resume(filename: str):
-    """Serve uploaded resume file safely with proper content-type."""
-    if not re.match(r"^[a-zA-Z0-9_\-\.]+$", filename):
+async def get_public_resume(filename: str, download: int = Query(0, description="Set 1 to force download")):
+    """Serve uploaded resume file safely with proper content-type and inline/attachment disposition."""
+    if not re.match(r"^[a-zA-Z0-9_\-\.]+$", filename) or ".." in filename or os.path.basename(filename) != filename:
         raise HTTPException(status_code=400, detail="Invalid filename.")
-    upload_dir = os.path.join(os.getcwd(), "static", "uploads", "resumes")
-    file_path = os.path.join(upload_dir, filename)
-    if not os.path.exists(file_path):
+
+    candidate_dirs = [
+        os.environ.get("RESUME_UPLOAD_DIR", "/app/volumes/uploads/resumes"),
+        os.path.join(os.getcwd(), "static", "uploads", "resumes"),
+        "/app/volumes/uploads/resumes",
+    ]
+    file_path = None
+    for d in candidate_dirs:
+        p = os.path.realpath(os.path.join(d, filename))
+        base = os.path.realpath(d)
+        if p.startswith(base + os.sep) and os.path.isfile(p):
+            file_path = p
+            break
+
+    if not file_path:
         raise HTTPException(status_code=404, detail="Resume file not found.")
 
     ext = os.path.splitext(filename)[1].lower()
-    media_type = "application/pdf"
-    if ext in (".doc", ".docx"):
+    if ext == ".docx":
+        media_type = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+    elif ext == ".doc":
         media_type = "application/msword"
+    else:
+        media_type = "application/pdf"
+
+    disposition = "attachment" if download == 1 else "inline"
 
     def iterfile():
         with open(file_path, mode="rb") as file_like:
             yield from file_like
 
-    return StreamingResponse(iterfile(), media_type=media_type)
+    return StreamingResponse(
+        iterfile(),
+        media_type=media_type,
+        headers={
+            "Content-Disposition": f'{disposition}; filename="{filename}"',
+            "X-Content-Type-Options": "nosniff",
+            "Access-Control-Expose-Headers": "Content-Disposition",
+        },
+    )
 
 
 @public_router.post("/apply")

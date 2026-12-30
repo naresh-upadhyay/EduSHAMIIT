@@ -10,9 +10,12 @@ import time
 import uuid
 import urllib.parse
 from datetime import datetime, date, timedelta, timezone
+from email import encoders
+from email.mime.base import MIMEBase
 from email.mime.text import MIMEText
 from email.mime.multipart import MIMEMultipart
 from email.mime.application import MIMEApplication
+import mimetypes
 from email.header import Header
 from email.utils import formataddr, formatdate, make_msgid
 from typing import Optional, Dict, Any, List
@@ -274,8 +277,22 @@ class EmailService:
 
             if attachments:
                 for att in attachments:
-                    part = MIMEApplication(att['content'], _subtype=att.get('subtype', 'pdf'))
-                    part.add_header('Content-Disposition', 'attachment', filename=att['filename'])
+                    raw = att.get('content') or att.get('content_bytes')
+                    if not raw:
+                        continue
+                    fname = str(att.get('filename') or 'attachment.bin')
+                    mime_type = str(att.get('mime_type') or '').strip().lower()
+                    if not mime_type or '/' not in mime_type:
+                        if att.get('subtype'):
+                            mime_type = f"application/{att['subtype']}"
+                        else:
+                            guessed, _ = mimetypes.guess_type(fname)
+                            mime_type = (guessed or 'application/octet-stream').lower()
+                    maintype, _, subtype = mime_type.partition('/')
+                    part = MIMEBase(maintype or 'application', subtype or 'octet-stream')
+                    part.set_payload(raw)
+                    encoders.encode_base64(part)
+                    part.add_header('Content-Disposition', 'attachment', filename=('utf-8', '', fname))
                     msg.attach(part)
 
             return msg

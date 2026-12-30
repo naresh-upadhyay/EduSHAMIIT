@@ -4,9 +4,20 @@
 SET search_path TO public, auth, extensions, storage;
 
 -- 1. Ensure campus-attachments bucket exists alongside documents/avatars
-INSERT INTO storage.buckets (id, name, public)
-VALUES ('campus-attachments', 'campus-attachments', TRUE)
-ON CONFLICT (id) DO NOTHING;
+DO $$
+BEGIN
+    IF to_regclass('storage.buckets') IS NOT NULL THEN
+        IF EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='storage' AND table_name='buckets' AND column_name='public') THEN
+            INSERT INTO storage.buckets (id, name, public)
+            VALUES ('campus-attachments', 'campus-attachments', TRUE)
+            ON CONFLICT (id) DO NOTHING;
+        ELSE
+            INSERT INTO storage.buckets (id, name)
+            VALUES ('campus-attachments', 'campus-attachments')
+            ON CONFLICT (id) DO NOTHING;
+        END IF;
+    END IF;
+END $$;
 
 -- 2. True-upsert behavior for Compliance / DPDP SPs when an explicit UUID is passed
 CREATE OR REPLACE FUNCTION public.fn_platform_upsert_agreement(

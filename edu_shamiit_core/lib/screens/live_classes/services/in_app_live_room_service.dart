@@ -98,6 +98,42 @@ class InAppLiveRoomService extends ChangeNotifier {
   bool _isMicMuted = true;
   bool _isCamOff = true;
   bool _isRecording = false;
+  bool _isWhiteboardShared = false;
+  bool get isWhiteboardShared => _isWhiteboardShared;
+
+  Future<void> setWhiteboardShared(bool shared) async {
+    _isWhiteboardShared = shared;
+    final payload = {
+      'type': 'whiteboard_share_changed',
+      'isShared': shared,
+      'userId': currentUserId,
+      'userName': currentUserName,
+    };
+    await _broadcastData(payload);
+    try {
+      _wsChannel?.sink.add(json.encode(payload));
+    } catch (_) {}
+    _pollStreamController.add(payload);
+    _safeNotify();
+    _safeRoomUpdate();
+  }
+
+  void _syncLocalTrackStatesFromRoom() {
+    final lp = _room?.localParticipant;
+    if (lp == null) return;
+    final hasActiveMic = lp.audioTrackPublications.any(
+      (p) => p.source == TrackSource.microphone && p.track != null && !p.muted,
+    );
+    final hasActiveCam = lp.videoTrackPublications.any(
+      (p) => p.source == TrackSource.camera && p.track != null && !p.muted,
+    );
+    final hasActiveScreen = lp.videoTrackPublications.any(
+      (p) => p.source == TrackSource.screenShareVideo && p.track != null && !p.muted,
+    );
+    if (hasActiveMic) _isMicMuted = false;
+    if (hasActiveCam) _isCamOff = false;
+    if (hasActiveScreen) _isScreenSharing = true;
+  }
 
   LocalAudioTrack? _localAudioTrack;
   LocalVideoTrack? _localCameraTrack;
@@ -267,6 +303,13 @@ class InAppLiveRoomService extends ChangeNotifier {
               _safeRoomUpdate();
             } else if (type == 'participant_control') {
               unawaited(_applyParticipantControl(data));
+            } else if (type == 'whiteboard_share_changed' || type == 'screen_share_changed') {
+              if (type == 'whiteboard_share_changed') {
+                _isWhiteboardShared = data['isShared'] == true;
+              }
+              _pollStreamController.add(data);
+              _safeNotify();
+              _safeRoomUpdate();
             } else if (type == 'reaction') {
               _reactionStreamController.add({
                 'userId': data['userId'] ?? '',
@@ -840,8 +883,11 @@ class InAppLiveRoomService extends ChangeNotifier {
 
         final localParticipant = _room?.localParticipant;
         if (localParticipant != null) {
-          for (final pub in localParticipant.audioTrackPublications) {
+          for (final pub in List.from(localParticipant.audioTrackPublications)) {
             if (pub.source == TrackSource.microphone) {
+              try {
+                await localParticipant.removePublishedTrack(pub.sid, notify: true);
+              } catch (_) {}
               try {
                 await pub.track?.mediaStreamTrack.stop();
                 await pub.track?.stop();
@@ -941,8 +987,11 @@ class InAppLiveRoomService extends ChangeNotifier {
 
         final localParticipant = _room?.localParticipant;
         if (localParticipant != null) {
-          for (final pub in localParticipant.videoTrackPublications) {
+          for (final pub in List.from(localParticipant.videoTrackPublications)) {
             if (pub.source == TrackSource.camera) {
+              try {
+                await localParticipant.removePublishedTrack(pub.sid, notify: true);
+              } catch (_) {}
               try {
                 await pub.track?.mediaStreamTrack.stop();
                 await pub.track?.stop();
@@ -1027,16 +1076,43 @@ class InAppLiveRoomService extends ChangeNotifier {
           _roomUpdateController.add(null);
         };
         _isScreenSharing = true;
+        final sharePayload = {
+          'type': 'screen_share_changed',
+          'isSharing': true,
+          'userId': currentUserId,
+          'userName': currentUserName,
+        };
+        unawaited(_broadcastData(sharePayload));
+        try {
+          _wsChannel?.sink.add(json.encode(sharePayload));
+        } catch (_) {}
       } else {
-        // Stopping screen sharing
+        // Stopping screen sharing -> cleanly unpublish and stop hardware capture
         try {
           if (_room != null && _room!.connectionState == ConnectionState.connected) {
             await _room?.localParticipant?.setScreenShareEnabled(false);
           }
         } catch (_) {}
 
+        final localParticipant = _room?.localParticipant;
+        if (localParticipant != null) {
+          for (final pub in List.from(localParticipant.videoTrackPublications)) {
+            if (pub.source == TrackSource.screenShareVideo) {
+              try {
+                await localParticipant.removePublishedTrack(pub.sid, notify: true);
+              } catch (_) {}
+              try {
+                await pub.track?.mediaStreamTrack.stop();
+                await pub.track?.stop();
+                await pub.track?.dispose();
+              } catch (_) {}
+            }
+          }
+        }
+
         if (_localScreenShareTrack != null) {
           try {
+            await _localScreenShareTrack!.mediaStreamTrack.stop();
             await _localScreenShareTrack!.stop();
             await _localScreenShareTrack!.dispose();
           } catch (_) {}
@@ -1044,6 +1120,16 @@ class InAppLiveRoomService extends ChangeNotifier {
         }
         await ScreenShareService.stopService();
         _isScreenSharing = false;
+        final stopPayload = {
+          'type': 'screen_share_changed',
+          'isSharing': false,
+          'userId': currentUserId,
+          'userName': currentUserName,
+        };
+        unawaited(_broadcastData(stopPayload));
+        try {
+          _wsChannel?.sink.add(json.encode(stopPayload));
+        } catch (_) {}
       }
       notifyListeners();
       _roomUpdateController.add(null);
@@ -1162,6 +1248,12 @@ class InAppLiveRoomService extends ChangeNotifier {
         _isScreenSharing = false;
         unawaited(ScreenShareService.stopService());
       }
+      if (event is LocalTrackPublishedEvent ||
+          event is LocalTrackUnpublishedEvent ||
+          event is TrackMutedEvent ||
+          event is TrackUnmutedEvent) {
+        _syncLocalTrackStatesFromRoom();
+      }
       if (event is ParticipantConnectedEvent) {
         _addSystemMessage("${event.participant.name} Joined");
         playWebParticipantChime();
@@ -1195,6 +1287,12 @@ class InAppLiveRoomService extends ChangeNotifier {
           _dispatchSessionEnded(decoded['reason']?.toString() ?? 'ended_by_host');
           return;
         } else if (type == 'screen_share_changed') {
+          _pollStreamController.add(Map<String, dynamic>.from(decoded));
+          _safeNotify();
+          _safeRoomUpdate();
+        } else if (type == 'whiteboard_share_changed') {
+          _isWhiteboardShared = decoded['isShared'] == true;
+          _pollStreamController.add(Map<String, dynamic>.from(decoded));
           _safeNotify();
           _safeRoomUpdate();
         } else if (type == 'chat') {

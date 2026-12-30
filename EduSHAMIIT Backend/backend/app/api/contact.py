@@ -50,7 +50,7 @@ router = APIRouter(dependencies=[Depends(require_module_rbac(
         public_path_prefixes=("/api/contact/public/", "/api/contact/track/"),
         public_path_suffixes=("/submit", "/download"),
     ))])
-ATTACHMENT_ROOT = Path(os.environ.get("CONTACT_UPLOAD_DIR", "/app/storage/contact_attachments"))
+ATTACHMENT_ROOT = Path(os.environ.get("CONTACT_UPLOAD_DIR", "/app/volumes/uploads/contact_attachments"))
 ATTACHMENT_ROOT.mkdir(parents=True, exist_ok=True)
 
 
@@ -241,7 +241,38 @@ async def _enqueue_contact_email(
             from app.services.email_service import EmailService
             svc = EmailService()
             html_out = body_html or f"<div style='font-family:sans-serif;line-height:1.6'><p>{(body_text or subject).replace(chr(10), '<br>')}</p></div>"
-            ok = await asyncio.to_thread(svc.send_email, recipient_email, subject, html_out)
+            smtp_attachments: List[Dict[str, Any]] = []
+            for a in (attachments or []):
+                if not isinstance(a, dict):
+                    continue
+                sp = str(a.get("storage_path") or "").strip()
+                if not sp and a.get("id"):
+                    try:
+                        arows = await exec_sql(
+                            "SELECT original_filename, mime_type, storage_path FROM public.contact_enquiry_attachments WHERE id = %s::UUID LIMIT 1;",
+                            (str(a["id"]),),
+                        )
+                        if arows:
+                            sp = str(arows[0].get("storage_path") or "").strip()
+                    except Exception:
+                        pass
+                if sp:
+                    p = Path(sp)
+                    if p.is_file():
+                        smtp_attachments.append({
+                            "filename": a.get("filename") or p.name,
+                            "mime_type": a.get("mime_type"),
+                            "content": await asyncio.to_thread(p.read_bytes),
+                        })
+            ok = await asyncio.to_thread(
+                svc.send_email,
+                recipient_email,
+                subject,
+                html_out,
+                None,
+                "interview_invite.ics",
+                smtp_attachments or None,
+            )
             if ok:
                 return f"direct-smtp-{uuid.uuid4()}"
         except Exception as fallback_err:
