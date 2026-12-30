@@ -158,11 +158,17 @@ async def ensure_local_document_file(doc_metadata: dict) -> Optional[str]:
     try:
         try:
             from app.config import settings
-            supabase_url = (settings.SUPABASE_URL or "").rstrip("/")
-            service_key = settings.SUPABASE_SERVICE_ROLE_KEY or ""
+            cfg_url = getattr(settings, "SUPABASE_URL", "") or ""
+            cfg_key = getattr(settings, "SUPABASE_SERVICE_ROLE_KEY", "") or ""
         except Exception:
-            supabase_url = (os.environ.get("SUPABASE_URL") or "").rstrip("/")
-            service_key = os.environ.get("SUPABASE_SERVICE_ROLE_KEY") or os.environ.get("SERVICE_ROLE_KEY") or ""
+            cfg_url, cfg_key = "", ""
+        supabase_url = (os.environ.get("SUPABASE_URL") or cfg_url or "").rstrip("/")
+        service_key = (
+            os.environ.get("SUPABASE_SERVICE_ROLE_KEY")
+            or os.environ.get("SERVICE_ROLE_KEY")
+            or cfg_key
+            or ""
+        )
         if not supabase_url or not service_key:
             return None
 
