@@ -56,6 +56,7 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
   bool _isFinanceExpanded = false;
   bool _isSidebarCollapsed = false;
   String? _lastNavPath;
+  String? _lastFullUri;
 
   List<dynamic> _modules = [];
   Map<String, dynamic> _instituteToggles = {};
@@ -921,10 +922,22 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
     final isFinanceRoute = routePath.startsWith('/admin/finance');
 
     // Only auto-expand active sections when the route actually changes (Accordion style: only 1 section open)
+    final locUri = Uri.tryParse(location);
     final currentRoutePath = location.split('?').first;
+    if (_lastFullUri != location) {
+      _lastFullUri = location;
+      final qTab = int.tryParse(locUri?.queryParameters['tab'] ?? '');
+      if (qTab != null && getLastSyncedTab(currentRoutePath) != qTab) {
+        updateTabUrl(currentRoutePath, qTab);
+      }
+    }
     if (_lastNavPath != currentRoutePath) {
       _lastNavPath = currentRoutePath;
       clearSyncedTabsExcept(currentRoutePath);
+      final initTab = int.tryParse(locUri?.queryParameters['tab'] ?? '');
+      if (initTab != null) {
+        updateTabUrl(currentRoutePath, initTab);
+      }
       if (isWorkRoute) {
         _expandOnlySection('work');
       } else if (isFleetRoute) {

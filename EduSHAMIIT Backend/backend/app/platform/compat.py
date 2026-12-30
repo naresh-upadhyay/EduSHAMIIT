@@ -3164,6 +3164,30 @@ async def compat_roles_matrix(
     return {"success": True, "data": res}
 
 
+async def _resolve_editable_partner_role(role_id: str, actor: dict) -> tuple[str, Optional[str], bool]:
+    pid, is_root = actor_partner_scope(actor)
+    if is_root and not pid:
+        cur = await call_sp("fn_platform_rbac_get_role_matrix", "%s::UUID", (role_id,))
+        if isinstance(cur, dict) and cur.get("error"):
+            raise HTTPException(status_code=404, detail=cur["error"])
+        r_meta = (cur or {}).get("role") or {}
+        if r_meta.get("is_system_root") or str(r_meta.get("code") or "").upper() == "PLATFORM_OWNER":
+            raise HTTPException(status_code=400, detail="PLATFORM_OWNER retains unconditional wildcard access and cannot be restricted")
+        return role_id, None, True
+
+    cow = await call_sp(
+        "fn_platform_rbac_ensure_partner_editable_role",
+        "%s::UUID, %s::UUID, %s::UUID",
+        (role_id, pid, actor["id"]),
+    )
+    if not isinstance(cow, dict) or not cow.get("success"):
+        err = str((cow or {}).get("error") or "Role cannot be edited")
+        low = err.lower()
+        code = 404 if "not found" in low else (403 if "access denied" in low else 400)
+        raise HTTPException(status_code=code, detail=err)
+    return str(cow["resolved_role_id"]), pid, False
+
+
 @router.put("/admin-institutes/roles/{role_id}/matrix")
 async def compat_roles_save_matrix(
     role_id: str,
@@ -3171,22 +3195,17 @@ async def compat_roles_save_matrix(
     request: Request,
     actor: dict = Depends(require_platform_permission("platform.roles.screen.main.update", "platform.roles.manage")),
 ):
-    pid, is_root = actor_partner_scope(actor)
-    cur = await call_sp("fn_platform_rbac_get_role_matrix", "%s::UUID", (role_id,))
-    if isinstance(cur, dict) and cur.get("error"):
-        raise HTTPException(status_code=404, detail=cur["error"])
-    r_meta = (cur or {}).get("role") or {}
-    if not is_root and (not r_meta.get("partner_id") or str(r_meta.get("partner_id")).lower() != str(pid or "").lower()):
-        raise HTTPException(status_code=403, detail="Partner admins can only edit custom roles owned by their partner organization; clone global templates first.")
+    target_role_id, _, _ = await _resolve_editable_partner_role(role_id, actor)
     entries = payload.get("entries") or []
     res = await call_sp(
         "fn_platform_rbac_save_role_draft",
         "%s::UUID, %s::JSONB, %s::UUID",
-        (role_id, json.dumps(entries), actor["id"]),
+        (target_role_id, json.dumps(entries), actor["id"]),
     ) or {}
     if not res.get("success"):
         raise HTTPException(status_code=400, detail=res.get("error") or "Failed to save role matrix draft")
-    await record_platform_audit(actor, "PLATFORM_ROLE_DRAFT_SAVED", "platform_roles", role_id, request=request)
+    res["resolved_role_id"] = target_role_id
+    await record_platform_audit(actor, "PLATFORM_ROLE_DRAFT_SAVED", "platform_roles", target_role_id, request=request)
     return {"success": True, "data": res}
 
 
@@ -3195,13 +3214,10 @@ async def compat_roles_discard_draft(
     role_id: str,
     actor: dict = Depends(require_platform_permission("platform.roles.screen.main.update", "platform.roles.manage")),
 ):
-    pid, is_root = actor_partner_scope(actor)
-    cur = await call_sp("fn_platform_rbac_get_role_matrix", "%s::UUID", (role_id,))
-    r_meta = (cur or {}).get("role") or {}
-    if not is_root and (not r_meta.get("partner_id") or str(r_meta.get("partner_id")).lower() != str(pid or "").lower()):
-        raise HTTPException(status_code=403, detail="Partner admins can only discard drafts on their own partner custom roles")
-    res = await call_sp("fn_platform_rbac_discard_draft", "%s::UUID, %s::UUID", (role_id, actor["id"]))
-    return {"success": True, "data": res or {}}
+    target_role_id, _, _ = await _resolve_editable_partner_role(role_id, actor)
+    res = await call_sp("fn_platform_rbac_discard_draft", "%s::UUID, %s::UUID", (target_role_id, actor["id"])) or {}
+    res["resolved_role_id"] = target_role_id
+    return {"success": True, "data": res}
 
 
 @router.post("/admin-institutes/roles/{role_id}/publish")
@@ -3209,20 +3225,15 @@ async def compat_roles_publish(
     role_id: str,
     request: Request,
     payload: Optional[dict] = None,
-    actor: dict = Depends(require_platform_permission("platform.roles.feature.publish", "platform.roles.manage")),
+    actor: dict = Depends(require_platform_permission("platform.roles.feature.publish", "platform.roles.screen.main.update", "platform.roles.manage")),
 ):
-    pid, is_root = actor_partner_scope(actor)
-    cur = await call_sp("fn_platform_rbac_get_role_matrix", "%s::UUID", (role_id,))
-    if isinstance(cur, dict) and cur.get("error"):
-        raise HTTPException(status_code=404, detail=cur["error"])
-    r_meta = (cur or {}).get("role") or {}
-    if not is_root and (not r_meta.get("partner_id") or str(r_meta.get("partner_id")).lower() != str(pid or "").lower()):
-        raise HTTPException(status_code=403, detail="Partner admins can only publish custom roles owned by their partner organization")
+    target_role_id, _, _ = await _resolve_editable_partner_role(role_id, actor)
     note = (payload or {}).get("note") if isinstance(payload, dict) else None
-    res = await call_sp("fn_platform_rbac_publish_role", "%s::UUID, %s::UUID, %s", (role_id, actor["id"], note)) or {}
+    res = await call_sp("fn_platform_rbac_publish_role", "%s::UUID, %s::UUID, %s", (target_role_id, actor["id"], note)) or {}
     if not res.get("success"):
         raise HTTPException(status_code=400, detail=res.get("error") or "Failed to publish role matrix")
-    await record_platform_audit(actor, "PLATFORM_ROLE_PUBLISHED", "platform_roles", role_id, request=request)
+    res["resolved_role_id"] = target_role_id
+    await record_platform_audit(actor, "PLATFORM_ROLE_PUBLISHED", "platform_roles", target_role_id, request=request)
     return {"success": True, "data": res}
 
 
@@ -3286,15 +3297,12 @@ async def compat_roles_rollback(
     request: Request,
     actor: dict = Depends(require_platform_permission("platform.roles.feature.rollback", "platform.roles.feature.publish", "platform.roles.manage")),
 ):
-    pid, is_root = actor_partner_scope(actor)
-    cur = await call_sp("fn_platform_rbac_get_role_matrix", "%s::UUID", (role_id,))
-    r_meta = (cur or {}).get("role") or {}
-    if not is_root and (not r_meta.get("partner_id") or str(r_meta.get("partner_id")).lower() != str(pid or "").lower()):
-        raise HTTPException(status_code=403, detail="Partner admins can only rollback custom roles owned by their partner organization")
-    res = await call_sp("fn_platform_rbac_rollback_version", "%s::UUID, %s::UUID, %s::UUID", (role_id, version_id, actor["id"])) or {}
+    target_role_id, _, _ = await _resolve_editable_partner_role(role_id, actor)
+    res = await call_sp("fn_platform_rbac_rollback_version", "%s::UUID, %s::UUID, %s::UUID", (target_role_id, version_id, actor["id"])) or {}
     if not res.get("success"):
         raise HTTPException(status_code=400, detail=res.get("error") or "Rollback failed")
-    await record_platform_audit(actor, "PLATFORM_ROLE_ROLLBACK", "platform_roles", role_id, request=request)
+    res["resolved_role_id"] = target_role_id
+    await record_platform_audit(actor, "PLATFORM_ROLE_ROLLBACK", "platform_roles", target_role_id, request=request)
     return {"success": True, "data": res}
 
 

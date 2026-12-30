@@ -603,10 +603,11 @@ final partnersRouterProvider = Provider<GoRouter>((ref) {
           GoRoute(
             path: '/platform/roles',
             pageBuilder: (_, state) {
-              final tab =
-                  int.tryParse(state.uri.queryParameters['tab'] ?? '0') ?? 0;
+              final tab = int.tryParse(state.uri.queryParameters['tab'] ?? '') ??
+                  getLastSyncedTab('/platform/roles') ??
+                  0;
               return NoTransitionPage(
-                key: ValueKey('plat_roles_$tab'),
+                key: const ValueKey('plat_roles'),
                 child: AdminRolesScreen(initialTab: tab),
               );
             },

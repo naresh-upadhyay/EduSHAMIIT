@@ -8,6 +8,9 @@ import 'package:edu_shamiit_core/edu_shamiit_core.dart';
 class RbacMatrixEditor extends ConsumerStatefulWidget {
   final Map<String, dynamic> role;
   final String? selectedInstituteId;
+  final List<Map<String, dynamic>> availableRoles;
+  final ValueChanged<Map<String, dynamic>>? onRoleSelected;
+  final ValueChanged<String>? onRoleResolved;
   final VoidCallback onSavedOrPublished;
   final VoidCallback onBack;
   final VoidCallback onCloneRequested;
@@ -18,6 +21,9 @@ class RbacMatrixEditor extends ConsumerStatefulWidget {
     super.key,
     required this.role,
     this.selectedInstituteId,
+    this.availableRoles = const [],
+    this.onRoleSelected,
+    this.onRoleResolved,
     required this.onSavedOrPublished,
     required this.onBack,
     required this.onCloneRequested,
@@ -55,6 +61,7 @@ class _RbacMatrixEditorState extends ConsumerState<RbacMatrixEditor> {
   bool _isLoading = true;
   bool _isSaving = false;
   String? _error;
+  String? _resolvedRoleIdOverride;
 
   List<Map<String, dynamic>> _matrixItems = [];
   int _pendingDraftCount = 0;
@@ -67,6 +74,9 @@ class _RbacMatrixEditorState extends ConsumerState<RbacMatrixEditor> {
   String? _selectedModuleId;
   final Set<String> _expandedScreens = {};
 
+  String get _currentRoleId =>
+      _resolvedRoleIdOverride ?? widget.role['id'].toString();
+
   @override
   void initState() {
     super.initState();
@@ -77,6 +87,7 @@ class _RbacMatrixEditorState extends ConsumerState<RbacMatrixEditor> {
   void didUpdateWidget(covariant RbacMatrixEditor oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.role['id']?.toString() != widget.role['id']?.toString()) {
+      _resolvedRoleIdOverride = null;
       _localEdits.clear();
       _selectedModuleId = null;
       _expandedScreens.clear();
@@ -90,7 +101,7 @@ class _RbacMatrixEditorState extends ConsumerState<RbacMatrixEditor> {
       _error = null;
     });
     try {
-      final roleId = widget.role['id'].toString();
+      final roleId = _currentRoleId;
       final res = await ApiService()
           .get('/admin/institutes/roles/$roleId/matrix', useCache: false);
       if (res['success'] == true && res['data'] is Map) {
@@ -138,16 +149,21 @@ class _RbacMatrixEditorState extends ConsumerState<RbacMatrixEditor> {
     }
   }
 
-  bool get _isRootRole => widget.role['is_system_root'] == true;
+  bool get _isRootRole =>
+      widget.role['is_system_root'] == true ||
+      (widget.role['name'] ?? '').toString().toLowerCase() == 'super_admin' ||
+      (widget.role['code'] ?? '').toString().toUpperCase() == 'PLATFORM_OWNER';
 
-  bool get _isLockedTemplate {
+  bool get _isSharedTemplate {
+    if (_isRootRole) return false;
     final rbac = UnifiedRbacAccessor.read(ref);
     if (ApiService.isPlatformMode) {
-      final isGlobal = widget.role['partner_id'] == null;
-      return isGlobal && !rbac.platform.isRootPlatformOwner;
+      return widget.role['partner_id'] == null &&
+          widget.role['institute_id'] == null &&
+          !rbac.platform.isRootPlatformOwner;
     }
-    final isGlobalTemplate = widget.role['institute_id'] == null;
-    return isGlobalTemplate && !rbac.admin.hasCrossInstitutionAccess;
+    return widget.role['institute_id'] == null &&
+        !rbac.admin.hasCrossInstitutionAccess;
   }
 
   bool get _canEditMatrix {
@@ -167,6 +183,7 @@ class _RbacMatrixEditorState extends ConsumerState<RbacMatrixEditor> {
     return ApiService.isPlatformMode
         ? rbac.platform.hasAnyPermission(const [
             'platform.roles.feature.publish',
+            'platform.roles.screen.main.update',
             'platform.roles.manage',
           ])
         : rbac.admin.hasAnyPermission(const [
@@ -175,7 +192,7 @@ class _RbacMatrixEditorState extends ConsumerState<RbacMatrixEditor> {
           ]);
   }
 
-  bool get _isReadOnly => _isRootRole || _isLockedTemplate || !_canEditMatrix;
+  bool get _isReadOnly => _isRootRole || !_canEditMatrix;
 
   String _effectiveEffect(Map<String, dynamic> item) {
     final key = item['permission_key'].toString();
@@ -281,12 +298,19 @@ class _RbacMatrixEditorState extends ConsumerState<RbacMatrixEditor> {
         }
       }
 
-      final roleId = widget.role['id'].toString();
+      final roleId = _currentRoleId;
       final res = await ApiService().put(
         '/admin/institutes/roles/$roleId/matrix',
         {'entries': entries},
       );
       if (res['success'] == true) {
+        final resolvedId = res['data'] is Map
+            ? res['data']['resolved_role_id']?.toString()
+            : null;
+        if (resolvedId != null && resolvedId.isNotEmpty) {
+          _resolvedRoleIdOverride = resolvedId;
+          widget.onRoleResolved?.call(resolvedId);
+        }
         _localEdits.clear();
         if (!silentSuccess && mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
@@ -392,12 +416,21 @@ class _RbacMatrixEditorState extends ConsumerState<RbacMatrixEditor> {
 
     setState(() => _isSaving = true);
     try {
-      final roleId = widget.role['id'].toString();
+      final roleId = _currentRoleId;
       final res = await ApiService().post(
         '/admin/institutes/roles/$roleId/publish',
         {'note': noteCtrl.text.trim().isEmpty ? 'Matrix update' : noteCtrl.text.trim()},
       );
       if (res['success'] == true) {
+        final resolvedId = res['publish_meta'] is Map
+            ? res['publish_meta']['resolved_role_id']?.toString()
+            : (res['data'] is Map
+                ? (res['data']['resolved_role_id'] ?? res['data']['id'])?.toString()
+                : null);
+        if (resolvedId != null && resolvedId.isNotEmpty) {
+          _resolvedRoleIdOverride = resolvedId;
+          widget.onRoleResolved?.call(resolvedId);
+        }
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
             const SnackBar(
@@ -440,10 +473,17 @@ class _RbacMatrixEditorState extends ConsumerState<RbacMatrixEditor> {
     if (_isReadOnly) return;
     setState(() => _isSaving = true);
     try {
-      final roleId = widget.role['id'].toString();
+      final roleId = _currentRoleId;
       final res = await ApiService()
           .post('/admin/institutes/roles/$roleId/discard-draft', {});
       if (res['success'] == true) {
+        final resolvedId = res['data'] is Map
+            ? res['data']['resolved_role_id']?.toString()
+            : null;
+        if (resolvedId != null && resolvedId.isNotEmpty) {
+          _resolvedRoleIdOverride = resolvedId;
+          widget.onRoleResolved?.call(resolvedId);
+        }
         _localEdits.clear();
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
@@ -607,14 +647,55 @@ class _RbacMatrixEditorState extends ConsumerState<RbacMatrixEditor> {
                               Text('5-Dimension Access Matrix:',
                                   style: TextStyle(
                                       color: _textSecondary, fontSize: 12)),
-                              Text(
-                                '$roleName ($roleCode)',
-                                style: GoogleFonts.outfit(
-                                  color: _textPrimary,
-                                  fontSize: 13.5,
-                                  fontWeight: FontWeight.bold,
+                              if (widget.availableRoles.isNotEmpty &&
+                                  widget.onRoleSelected != null)
+                                SizedBox(
+                                  width: 240,
+                                  height: 32,
+                                  child: AppSearchableDropdown<String>(
+                                    value: widget.availableRoles.any((r) =>
+                                            r['id']?.toString() ==
+                                            widget.role['id']?.toString())
+                                        ? widget.role['id'].toString()
+                                        : null,
+                                    items: widget.availableRoles
+                                        .map((r) => r['id'].toString())
+                                        .toList(),
+                                    compact: true,
+                                    isDense: true,
+                                    itemLabel: (id) {
+                                      final match = widget.availableRoles
+                                          .firstWhere(
+                                              (r) => r['id']?.toString() == id,
+                                              orElse: () => <String, dynamic>{});
+                                      final dn = (match['display_name'] ??
+                                              match['name'] ??
+                                              id)
+                                          .toString();
+                                      final cd = (match['code'] ?? '').toString();
+                                      return cd.isEmpty ? dn : '$dn ($cd)';
+                                    },
+                                    onChanged: (val) {
+                                      if (val == null) return;
+                                      final match = widget.availableRoles
+                                          .firstWhere(
+                                              (r) => r['id']?.toString() == val,
+                                              orElse: () => <String, dynamic>{});
+                                      if (match.isNotEmpty) {
+                                        widget.onRoleSelected!(match);
+                                      }
+                                    },
+                                  ),
+                                )
+                              else
+                                Text(
+                                  '$roleName ($roleCode)',
+                                  style: GoogleFonts.outfit(
+                                    color: _textPrimary,
+                                    fontSize: 13.5,
+                                    fontWeight: FontWeight.bold,
+                                  ),
                                 ),
-                              ),
                               Container(
                                 padding: const EdgeInsets.symmetric(
                                     horizontal: 9, vertical: 3.5),
@@ -677,22 +758,27 @@ class _RbacMatrixEditorState extends ConsumerState<RbacMatrixEditor> {
                     ),
             ),
 
-            // Read-only protection banner if Root or Locked Global Template
+            // Protection / Mode Info Banners
             if (_isRootRole)
               _buildBanner(
                 color: Theme.of(context).colorScheme.primary,
                 icon: Icons.verified_user_rounded,
                 text:
-                    'System Root (Super Admin) retains unconditional wildcard access across every portal, screen, tab, feature, and CRUD action.',
+                    'System Root retains unconditional wildcard access across every portal, screen, tab, feature, and CRUD action.',
               )
-            else if (_isLockedTemplate)
+            else if (!_canEditMatrix)
               _buildBanner(
                 color: const Color(0xFFF59E0B),
-                icon: Icons.lock_outline_rounded,
+                icon: Icons.visibility_outlined,
                 text:
-                    'Global template roles are view-only for institute admins. Clone this role to customize permissions strictly for your institute.',
-                actionLabel: 'Clone Role',
-                onAction: widget.onCloneRequested,
+                    'Read-Only View: Your role can inspect this permission matrix, but saving or publishing changes requires Role Update permission.',
+              )
+            else if (_isSharedTemplate)
+              _buildBanner(
+                color: const Color(0xFF0EA5E9),
+                icon: Icons.auto_awesome_outlined,
+                text:
+                    'Shared Role Template: Any permission changes you save or publish here automatically apply to your organization without affecting other tenants.',
               ),
 
             // Full-width Filter Toolbar aligned flush from the left edge
@@ -1027,24 +1113,29 @@ class _RbacMatrixEditorState extends ConsumerState<RbacMatrixEditor> {
                                             _localEdits.containsKey(
                                                 it['permission_key']));
 
-                                        return Container(
-                                          margin:
+                                        return Padding(
+                                          padding:
                                               const EdgeInsets.only(bottom: 3),
-                                          decoration: BoxDecoration(
+                                          child: Material(
                                             color: isSel
-                                                ? Theme.of(context).colorScheme.primary
+                                                ? Theme.of(context)
+                                                    .colorScheme
+                                                    .primary
                                                     .withValues(alpha: 0.14)
                                                 : Colors.transparent,
-                                            borderRadius:
-                                                BorderRadius.circular(8),
-                                            border: Border.all(
-                                              color: isSel
-                                                  ? Theme.of(context).colorScheme.primary
-                                                      .withValues(alpha: 0.35)
-                                                  : Colors.transparent,
+                                            shape: RoundedRectangleBorder(
+                                              borderRadius:
+                                                  BorderRadius.circular(8),
+                                              side: BorderSide(
+                                                color: isSel
+                                                    ? Theme.of(context)
+                                                        .colorScheme
+                                                        .primary
+                                                        .withValues(alpha: 0.35)
+                                                    : Colors.transparent,
+                                              ),
                                             ),
-                                          ),
-                                          child: ListTile(
+                                            child: ListTile(
                                             dense: true,
                                             shape: RoundedRectangleBorder(
                                                 borderRadius:
@@ -1138,6 +1229,7 @@ class _RbacMatrixEditorState extends ConsumerState<RbacMatrixEditor> {
                                               ],
                                             ),
                                           ),
+                                        ),
                                         );
                                       },
                                     ),

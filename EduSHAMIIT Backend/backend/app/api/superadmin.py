@@ -810,33 +810,78 @@ async def recalculate_descendant_levels(sb, parent_id: str, parent_level: int, r
             roles_by_id[child_id]["level"] = new_child_level
             await recalculate_descendant_levels(sb, child_id, new_child_level, roles_by_id)
 
+async def _resolve_editable_institute_role(
+    role_id: str,
+    user: Any,
+    *,
+    allow_root: bool = False,
+) -> tuple[str, dict]:
+    """
+    Resolve an editable role ID in the caller's tenant scope.
+    For institute admins/owners editing non-root global templates, atomically
+    creates or reuses their institute's copy-on-write role fork via SP.
+    """
+    from app.services.db_pool import call_sp
+
+    sb = get_supabase()
+    can_cross = is_cross_institution_caller(user)
+    if can_cross:
+        role_res = await sb.table("app_roles").select("*").eq("id", role_id).maybe_single().aexecute()
+        if not role_res.data:
+            raise HTTPException(status_code=404, detail="Role not found")
+        curr_role = role_res.data
+        if not allow_root and (curr_role.get("is_system_root") or str(curr_role.get("name") or "").lower() == "super_admin"):
+            raise HTTPException(status_code=400, detail="Platform root role retains full wildcard access and cannot be restricted")
+        return str(curr_role["id"]), curr_role
+
+    eff_inst = resolve_institute_id(user)
+    cow = await call_sp(
+        "fn_rbac_ensure_institute_editable_role",
+        "%s::UUID, %s::UUID, %s::UUID",
+        (role_id, eff_inst, user.get("id")),
+    )
+    if not isinstance(cow, dict) or not cow.get("success"):
+        err = str((cow or {}).get("error") or "Role cannot be edited")
+        low = err.lower()
+        code = 404 if "not found" in low else (403 if "access denied" in low else 400)
+        raise HTTPException(status_code=code, detail=err)
+
+    resolved_id = str(cow["resolved_role_id"])
+    role_res = await sb.table("app_roles").select("*").eq("id", resolved_id).maybe_single().aexecute()
+    if not role_res.data:
+        raise HTTPException(status_code=404, detail="Resolved role not found")
+    return resolved_id, role_res.data
+
+
 @router.put("/roles/{role_id}")
 async def update_role(
     role_id: str,
     req: RoleUpdateRequest,
     user=Depends(require_permission("roles_permissions.screen.main.update")),
 ):
-    """Update custom or system role details with hierarchy circular checks."""
+    """Update custom or system role details with hierarchy circular checks & tenant CoW isolation."""
     sb = get_supabase()
-    
-    # 1. Fetch all roles to evaluate circular dependencies and levels
+    target_role_id, curr_role = await _resolve_editable_institute_role(
+        role_id,
+        user,
+        allow_root=is_cross_institution_caller(user),
+    )
+
     all_roles_res = await sb.table("app_roles").select("*").aexecute()
     all_roles = all_roles_res.data or []
     roles_by_id = {str(r["id"]): r for r in all_roles}
-    
-    curr_role = roles_by_id.get(str(role_id))
-    if not curr_role:
-        raise HTTPException(status_code=404, detail="Role not found")
-        
+    curr_role = roles_by_id.get(target_role_id, curr_role)
+    curr_inst = curr_role.get("institute_id")
+
     payload = {}
     old_values = {}
-    
+
     if req.display_name is not None:
         payload["display_name"] = req.display_name.strip()
         old_values["display_name"] = curr_role.get("display_name")
 
-    # Prevent changing name or code of core system roles (is_custom = False)
-    if not curr_role.get("is_custom"):
+    # Prevent changing name or code of built-in or template-forked roles
+    if not curr_role.get("is_custom") or curr_role.get("source_template_role_id"):
         if req.name and req.name.strip().lower().replace(" ", "_") != curr_role["name"]:
             raise HTTPException(status_code=400, detail="Cannot rename built-in system roles")
         if req.code and req.code.strip().upper() != curr_role["code"]:
@@ -845,16 +890,26 @@ async def update_role(
         if req.name:
             new_name = req.name.strip().lower().replace(" ", "_")
             if new_name != curr_role["name"]:
-                exists = await sb.table("app_roles").select("id").ilike("name", new_name).aexecute()
-                if exists.data and str(exists.data[0]["id"]) != str(role_id):
+                dup = [
+                    r for r in all_roles
+                    if str(r["id"]) != target_role_id
+                    and str(r.get("institute_id") or "") == str(curr_inst or "")
+                    and (r.get("name") or "").strip().lower() == new_name
+                ]
+                if dup:
                     raise HTTPException(status_code=400, detail=f"Role with name '{req.name.strip()}' already exists")
                 payload["name"] = new_name
                 old_values["name"] = curr_role["name"]
         if req.code:
             new_code = req.code.strip().upper()
             if new_code != curr_role["code"]:
-                exists = await sb.table("app_roles").select("id").eq("code", new_code).aexecute()
-                if exists.data and str(exists.data[0]["id"]) != str(role_id):
+                dup = [
+                    r for r in all_roles
+                    if str(r["id"]) != target_role_id
+                    and str(r.get("institute_id") or "") == str(curr_inst or "")
+                    and (r.get("code") or "").strip().upper() == new_code
+                ]
+                if dup:
                     raise HTTPException(status_code=400, detail=f"Role with code '{new_code}' already exists")
                 payload["code"] = new_code
                 old_values["code"] = curr_role["code"]
@@ -863,17 +918,15 @@ async def update_role(
     if req.parent_role_id is not None:
         new_parent_id = req.parent_role_id if req.parent_role_id != "" else None
         if str(new_parent_id or "") != str(curr_role.get("parent_role_id") or ""):
-            # Check circular dependency!
-            if detect_circular_parent(role_id, new_parent_id, roles_by_id):
+            if detect_circular_parent(target_role_id, new_parent_id, roles_by_id):
                 raise HTTPException(
                     status_code=400,
                     detail="Cannot assign this parent role as it would create a circular hierarchy loop (a role cannot be its own ancestor)"
                 )
-            
+
             payload["parent_role_id"] = new_parent_id
             old_values["parent_role_id"] = curr_role.get("parent_role_id")
-            
-            # Recalculate level
+
             if new_parent_id and new_parent_id in roles_by_id:
                 new_level = (roles_by_id[new_parent_id].get("level") or 1) + 1
             else:
@@ -899,9 +952,11 @@ async def update_role(
         payload["default_scope"] = req.default_scope
 
     if not payload:
-        return {"success": True, "data": augment_role_metadata(curr_role, roles_by_id)}
+        res_data = augment_role_metadata(curr_role, roles_by_id)
+        res_data["resolved_role_id"] = target_role_id
+        return {"success": True, "data": res_data}
 
-    res = await sb.table("app_roles").update(payload).eq("id", role_id).aexecute()
+    res = await sb.table("app_roles").update(payload).eq("id", target_role_id).aexecute()
     if not res.data:
         raise HTTPException(status_code=500, detail="Failed to update role")
 
@@ -910,20 +965,21 @@ async def update_role(
     await invalidate_rbac_cache()
 
     if "level" in payload:
-        roles_by_id[str(role_id)]["level"] = payload["level"]
-        roles_by_id[str(role_id)]["parent_role_id"] = payload.get("parent_role_id", curr_role.get("parent_role_id"))
-        await recalculate_descendant_levels(sb, role_id, payload["level"], roles_by_id)
+        roles_by_id[target_role_id]["level"] = payload["level"]
+        roles_by_id[target_role_id]["parent_role_id"] = payload.get("parent_role_id", curr_role.get("parent_role_id"))
+        await recalculate_descendant_levels(sb, target_role_id, payload["level"], roles_by_id)
 
     await log_role_audit_event(
         sb=sb,
         user=user,
         action="ROLE_UPDATED",
         role_name=curr_role["name"],
-        role_id=role_id,
+        role_id=target_role_id,
         changes={"old": old_values, "new": payload}
     )
 
     res_data = augment_role_metadata(updated_role, roles_by_id)
+    res_data["resolved_role_id"] = target_role_id
     return {"success": True, "data": res_data}
 
 @router.patch("/roles/{role_id}/parent")
@@ -934,44 +990,46 @@ async def update_role_parent(
 ):
     """Quick re-parenting endpoint with strict circular hierarchy detection."""
     sb = get_supabase()
+    target_role_id, curr_role = await _resolve_editable_institute_role(
+        role_id,
+        user,
+        allow_root=is_cross_institution_caller(user),
+    )
     all_roles_res = await sb.table("app_roles").select("*").aexecute()
     all_roles = all_roles_res.data or []
     roles_by_id = {str(r["id"]): r for r in all_roles}
-    
-    curr_role = roles_by_id.get(str(role_id))
-    if not curr_role:
-        raise HTTPException(status_code=404, detail="Role not found")
-        
+    curr_role = roles_by_id.get(target_role_id, curr_role)
+
     new_pid = req.new_parent_role_id if req.new_parent_role_id != "" else None
-    
-    if detect_circular_parent(role_id, new_pid, roles_by_id):
+
+    if detect_circular_parent(target_role_id, new_pid, roles_by_id):
         raise HTTPException(
             status_code=400,
             detail="Cannot assign this parent role as it would create a circular hierarchy loop"
         )
-        
+
     new_level = 1
     if new_pid and new_pid in roles_by_id:
         new_level = (roles_by_id[new_pid].get("level") or 1) + 1
-        
+
     res = await sb.table("app_roles").update({
         "parent_role_id": new_pid,
         "level": new_level
-    }).eq("id", role_id).aexecute()
-    
+    }).eq("id", target_role_id).aexecute()
+
     if not res.data:
         raise HTTPException(status_code=500, detail="Failed to update role parent")
-        
-    roles_by_id[str(role_id)]["level"] = new_level
-    roles_by_id[str(role_id)]["parent_role_id"] = new_pid
-    await recalculate_descendant_levels(sb, role_id, new_level, roles_by_id)
-    
+
+    roles_by_id[target_role_id]["level"] = new_level
+    roles_by_id[target_role_id]["parent_role_id"] = new_pid
+    await recalculate_descendant_levels(sb, target_role_id, new_level, roles_by_id)
+
     await log_role_audit_event(
         sb=sb,
         user=user,
         action="ROLE_REPARENTED",
         role_name=curr_role["name"],
-        role_id=role_id,
+        role_id=target_role_id,
         changes={
             "old_parent_id": curr_role.get("parent_role_id"),
             "new_parent_id": new_pid,
@@ -979,11 +1037,13 @@ async def update_role_parent(
             "new_level": new_level
         }
     )
-    
+
+    out = augment_role_metadata(res.data[0], roles_by_id)
+    out["resolved_role_id"] = target_role_id
     return {
         "success": True,
         "message": "Role re-parented successfully",
-        "data": augment_role_metadata(res.data[0], roles_by_id)
+        "data": out
     }
 
 @router.get("/roles/{role_id}/users")
@@ -1088,32 +1148,29 @@ async def save_role_draft_matrix(
     """Save draft screen/tab/feature/CRUD/scope permission entries for a role."""
     import json as _json
     from app.services.db_pool import call_sp
-    from app.services.rbac_service import has_permission, invalidate_rbac_cache
+    from app.services.rbac_service import invalidate_rbac_cache
 
     sb = get_supabase()
-    role_res = await sb.table("app_roles").select("id, name, institute_id, is_system_root").eq("id", role_id).maybe_single().aexecute()
-    if not role_res.data:
-        raise HTTPException(status_code=404, detail="Role not found")
-    target_role = role_res.data
-    if target_role.get("is_system_root"):
-        raise HTTPException(status_code=400, detail="Platform root role retains full wildcard access and cannot be restricted")
-    if target_role.get("institute_id") is None and not is_cross_institution_caller(user):
-        raise HTTPException(status_code=403, detail="Only platform admins can edit global system templates; clone the role for your institute instead.")
+    target_role_id, target_role = await _resolve_editable_institute_role(role_id, user, allow_root=False)
 
     entries_payload = _json.dumps([e.model_dump() for e in req.entries])
     res = await call_sp(
         "fn_rbac_save_role_draft",
         "%s::UUID, %s::JSONB, %s::UUID",
-        (role_id, entries_payload, user.get("id")),
+        (target_role_id, entries_payload, user.get("id")),
     )
+    if isinstance(res, dict):
+        res["resolved_role_id"] = target_role_id
+    else:
+        res = {"success": True, "resolved_role_id": target_role_id}
     await invalidate_rbac_cache()
     await log_role_audit_event(
         sb=sb,
         user=user,
         action="ROLE_DRAFT_SAVED",
         role_name=target_role["name"],
-        role_id=role_id,
-        changes={"entries_count": len(req.entries)},
+        role_id=target_role_id,
+        changes={"entries_count": len(req.entries), "source_role_id": role_id},
     )
     return {"success": True, "data": res}
 
@@ -1126,7 +1183,11 @@ async def discard_role_draft(
     """Discard unpublished draft changes and revert to published permissions."""
     from app.services.db_pool import call_sp
     from app.services.rbac_service import invalidate_rbac_cache
-    res = await call_sp("fn_rbac_discard_draft", "%s::UUID, %s::UUID", (role_id, user.get("id")))
+
+    target_role_id, _ = await _resolve_editable_institute_role(role_id, user, allow_root=False)
+    res = await call_sp("fn_rbac_discard_draft", "%s::UUID, %s::UUID", (target_role_id, user.get("id")))
+    if isinstance(res, dict):
+        res["resolved_role_id"] = target_role_id
     await invalidate_rbac_cache()
     return {"success": True, "data": res}
 
@@ -1139,21 +1200,18 @@ async def publish_role_permissions(
 ):
     """Publish draft permissions to active permissions, snapshot version, and bump perm_version."""
     from app.services.db_pool import call_sp
-    from app.services.rbac_service import has_permission, invalidate_rbac_cache
+    from app.services.rbac_service import invalidate_rbac_cache
 
     sb = get_supabase()
-    role_res = await sb.table("app_roles").select("*").eq("id", role_id).aexecute()
-    if not role_res.data:
-        raise HTTPException(status_code=404, detail="Role not found")
-    curr_role = role_res.data[0]
-    if curr_role.get("institute_id") is None and not is_cross_institution_caller(user):
-        raise HTTPException(status_code=403, detail="Only platform admins can publish global templates; clone the role for your institute.")
+    target_role_id, curr_role = await _resolve_editable_institute_role(role_id, user, allow_root=False)
 
     pub_res = await call_sp(
         "fn_rbac_publish_role",
         "%s::UUID, %s::UUID, %s",
-        (role_id, user.get("id"), req.note if req else None),
+        (target_role_id, user.get("id"), req.note if req else None),
     )
+    if isinstance(pub_res, dict):
+        pub_res["resolved_role_id"] = target_role_id
     await invalidate_rbac_cache()
 
     await log_role_audit_event(
@@ -1161,11 +1219,13 @@ async def publish_role_permissions(
         user=user,
         action="PERMISSIONS_PUBLISHED",
         role_name=curr_role["name"],
-        role_id=role_id,
+        role_id=target_role_id,
         changes=pub_res or {},
     )
-    refreshed = await sb.table("app_roles").select("*").eq("id", role_id).maybe_single().aexecute()
-    return {"success": True, "data": augment_role_metadata(refreshed.data or curr_role), "publish_meta": pub_res}
+    refreshed = await sb.table("app_roles").select("*").eq("id", target_role_id).maybe_single().aexecute()
+    out = augment_role_metadata(refreshed.data or curr_role)
+    out["resolved_role_id"] = target_role_id
+    return {"success": True, "data": out, "publish_meta": pub_res}
 
 
 @router.post("/roles/{role_id}/clone")
@@ -1229,9 +1289,13 @@ async def rollback_role_version(
     """Rollback a role's published & draft permissions to a historical snapshot."""
     from app.services.db_pool import call_sp
     from app.services.rbac_service import invalidate_rbac_cache
-    res = await call_sp("fn_rbac_rollback_role_version", "%s::UUID, %s::UUID, %s::UUID", (role_id, version_id, user.get("id")))
+
+    target_role_id, _ = await _resolve_editable_institute_role(role_id, user, allow_root=False)
+    res = await call_sp("fn_rbac_rollback_role_version", "%s::UUID, %s::UUID, %s::UUID", (target_role_id, version_id, user.get("id")))
     if isinstance(res, dict) and not res.get("success", True):
         raise HTTPException(status_code=400, detail=res.get("error", "Rollback failed"))
+    if isinstance(res, dict):
+        res["resolved_role_id"] = target_role_id
     await invalidate_rbac_cache()
     return {"success": True, "data": res}
 
@@ -1241,30 +1305,38 @@ async def delete_role(
     role_id: str,
     user=Depends(require_permission("roles_permissions.screen.main.delete")),
 ):
-    """Delete a custom user role with safety dependency checks."""
+    """Delete a custom user role with safety dependency and tenant isolation checks."""
     sb = get_supabase()
-    
-    # 1. Fetch current role
+    can_cross = is_cross_institution_caller(user)
+
     role_res = await sb.table("app_roles").select("*").eq("id", role_id).aexecute()
     if not role_res.data:
         raise HTTPException(status_code=404, detail="Role not found")
-        
+
     curr_role = role_res.data[0]
-    
-    # Block deleting built-in system roles
-    if not curr_role.get("is_custom", True) or (curr_role.get("role_type") == "SYSTEM" and curr_role.get("level") == 1):
+    role_inst = curr_role.get("institute_id")
+
+    if not can_cross:
+        caller_inst = resolve_institute_id(user)
+        if not role_inst or str(role_inst) != str(caller_inst):
+            raise HTTPException(status_code=403, detail="You can only delete custom roles created for your institute")
+
+    # Block deleting built-in or root roles
+    if curr_role.get("is_system_root") or not curr_role.get("is_custom", True) or (curr_role.get("role_type") == "SYSTEM" and curr_role.get("level") == 1):
         raise HTTPException(status_code=400, detail="Cannot delete core system built-in roles")
-        
-    # Check if any user is currently assigned this role
-    users_with_role = await sb.table("profiles").select("id").eq("role", curr_role["name"]).aexecute()
+
+    # Check if any user in this role's tenant is currently assigned this role
+    uq = sb.table("profiles").select("id").eq("role", curr_role["name"])
+    if role_inst:
+        uq = uq.eq("institute_id", str(role_inst))
+    users_with_role = await uq.aexecute()
     user_count = len(users_with_role.data or [])
     if user_count > 0:
         raise HTTPException(
             status_code=400,
             detail=f"Cannot delete role '{curr_role['name']}' as it has {user_count} active assigned users. Reassign users first."
         )
-        
-    # Check if this role has child roles depending on it
+
     children_res = await sb.table("app_roles").select("id, name").eq("parent_role_id", role_id).aexecute()
     child_count = len(children_res.data or [])
     if child_count > 0:
@@ -1272,9 +1344,9 @@ async def delete_role(
             status_code=400,
             detail=f"Cannot delete role '{curr_role['name']}' as it has {child_count} sub-roles depending on it. Re-parent child roles first."
         )
-        
+
     await sb.table("app_roles").delete().eq("id", role_id).aexecute()
-    
+
     await log_role_audit_event(
         sb=sb,
         user=user,
@@ -1283,7 +1355,7 @@ async def delete_role(
         role_id=role_id,
         changes={"deleted_role": curr_role}
     )
-    
+
     return {"success": True, "message": f"Role '{curr_role['name']}' deleted successfully"}
 
 # ===========================================================

@@ -822,6 +822,7 @@ class _PlatformShellScreenState extends ConsumerState<PlatformShellScreen> {
     if (route.contains('?tab=')) {
       final u = Uri.parse(route);
       final tIdx = int.tryParse(u.queryParameters['tab'] ?? '0') ?? 0;
+      updateTabUrl(u.path, tIdx);
       syncAdminTabUrl(u.path, tIdx);
     }
     context.go(route);
@@ -862,6 +863,10 @@ class _PlatformShellScreenState extends ConsumerState<PlatformShellScreen> {
     }
     if (_lastFullUri != fullUri) {
       _lastFullUri = fullUri;
+      final qTab = int.tryParse(uri.queryParameters['tab'] ?? '');
+      if (qTab != null && getLastSyncedTab(location) != qTab) {
+        updateTabUrl(location, qTab);
+      }
       for (final it in _items) {
         if (it.children.isNotEmpty && _groupHasMatch(it, fullUri, location)) {
           _manuallyCollapsedGroups.remove(it.label);
