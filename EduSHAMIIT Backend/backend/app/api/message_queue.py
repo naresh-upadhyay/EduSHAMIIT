@@ -22,13 +22,17 @@ from psycopg2.extras import RealDictCursor
 from pydantic import BaseModel, Field
 
 from app.config import settings
-from app.middleware.auth import get_current_user, get_current_user_optional, require_institute_id
+from app.middleware.auth import get_current_user, get_current_user_optional, require_institute_id, require_module_rbac
 from app.services.message_queue_worker import notify_worker_wakeup, process_queue_batch_once
 
 logger = logging.getLogger(__name__)
-router = APIRouter()
-
-
+router = APIRouter(dependencies=[Depends(require_module_rbac(
+        read_keys=("notices.screen.main.tab.message_queue.view", "notices.screen.main.view"),
+        create_keys=("notices.screen.main.create", "notices.feature.send_mq"),
+        update_keys=("notices.screen.main.update", "notices.feature.manage_mq_config"),
+        delete_keys=("notices.screen.main.delete", "notices.feature.send_mq"),
+        block_non_staff_writes=True,
+    ))])
 # ============================================================================
 # INSTITUTION-SCOPED WEBSOCKET MANAGER
 # ============================================================================

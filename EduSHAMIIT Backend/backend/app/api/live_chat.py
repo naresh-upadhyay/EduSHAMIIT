@@ -34,7 +34,7 @@ from pydantic import BaseModel, Field
 
 from app.api.contact import _check_rate_limit, _detect_verified_mime, _enqueue_contact_email, _sanitize_html, _strip_html
 from app.config import settings
-from app.middleware.auth import get_current_user, get_current_user_optional
+from app.middleware.auth import get_current_user, get_current_user_optional, require_module_rbac
 from app.services.langchain_agent import (
     generate_agent_reply_suggestion,
     generate_public_support_summary,
@@ -43,7 +43,14 @@ from app.services.langchain_agent import (
 from app.services.live_chat_ws import live_chat_ws_manager
 
 logger = logging.getLogger(__name__)
-router = APIRouter()
+router = APIRouter(dependencies=[Depends(require_module_rbac(
+        read_keys=("live_chat.screen.main.view", "live_chat.screen.main.read"),
+        create_keys=("live_chat.screen.main.create", "live_chat.feature.reply"),
+        update_keys=("live_chat.screen.main.update", "live_chat.feature.reply", "live_chat.feature.assign_agent"),
+        delete_keys=("live_chat.screen.main.delete",),
+        public_path_prefixes=("/api/live-chat/public/",),
+        public_path_suffixes=("/download",),
+    ))])
 ws_router = APIRouter()
 
 LC_ATTACHMENT_ROOT = Path(os.environ.get("LIVE_CHAT_UPLOAD_DIR", "/app/storage/live_chat_attachments"))

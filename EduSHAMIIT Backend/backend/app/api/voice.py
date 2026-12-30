@@ -10,11 +10,13 @@ This keeps voice and chat completely separate, reusing the
 battle-tested text message flow for AI responses.
 """
 from fastapi import APIRouter, Depends, HTTPException, UploadFile, File, Form
-from app.middleware.auth import get_current_user
+from app.middleware.auth import get_current_user, require_module_rbac
 from app.services.whisper_service import transcribe
 
-router = APIRouter()
-
+router = APIRouter(dependencies=[Depends(require_module_rbac(
+        read_keys=("ai_chat.screen.main.view", "ai_chat.feature.voice_input", "academic_teacher_portal.screen.ai_chat.view", "academic_student_portal.screen.ai_chat.view"),
+        create_keys=("ai_chat.screen.main.create", "ai_chat.feature.voice_input", "academic_teacher_portal.screen.ai_chat.view", "academic_student_portal.screen.ai_chat.view"),
+    ))])
 SUPPORTED_AUDIO_TYPES = [
     "audio/mpeg", "audio/mp3", "audio/mp4", "audio/m4a",
     "audio/wav", "audio/webm", "audio/ogg", "audio/flac",

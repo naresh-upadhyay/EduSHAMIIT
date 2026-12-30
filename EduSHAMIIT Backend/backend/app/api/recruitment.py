@@ -23,12 +23,44 @@ from psycopg2.extras import RealDictCursor
 import threading
 
 from app.config import settings
-from app.middleware.auth import get_current_user, require_institute_id
+from app.middleware.auth import get_current_user, require_institute_id, require_module_rbac
 from app.services.email_service import get_email_service
 
 logger = logging.getLogger(__name__)
-router = APIRouter()
-public_router = APIRouter()
+router = APIRouter(
+    dependencies=[
+        Depends(
+            require_module_rbac(
+                read_keys=(
+                    "hr_suite.screen.recruitment.view",
+                    "hr_suite.screen.recruitment.read",
+                    "hr_suite.screen.overview.view",
+                ),
+                create_keys=("hr_suite.screen.recruitment.create",),
+                update_keys=("hr_suite.screen.recruitment.update",),
+                delete_keys=("hr_suite.screen.recruitment.delete",),
+                block_non_staff_writes=True,
+            )
+        )
+    ]
+)
+public_router = APIRouter(
+    dependencies=[
+        Depends(
+            require_module_rbac(
+                read_keys=(
+                    "hr_suite.screen.recruitment.view",
+                    "hr_suite.screen.recruitment.read",
+                    "hr_suite.screen.overview.view",
+                ),
+                create_keys=("hr_suite.screen.recruitment.create",),
+                update_keys=("hr_suite.screen.recruitment.update",),
+                delete_keys=("hr_suite.screen.recruitment.delete",),
+                block_non_staff_writes=True,
+            )
+        )
+    ]
+)
 
 # ============================================================================
 # DATABASE EXECUTION HELPER

@@ -14,7 +14,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel
 
-from app.middleware.auth import get_current_user, require_exam_access, require_institute_id
+from app.middleware.auth import get_current_user, require_exam_access, require_institute_id, require_module_rbac
 from app.services.exam_review_service import (
     _normalize_option_list,
     _resolve_option_display,
@@ -28,7 +28,38 @@ from app.services.exam_review_service import (
 )
 from app.services.xp_engine import award_xp_event, exec_sql
 
-router = APIRouter()
+router = APIRouter(
+    dependencies=[
+        Depends(
+            require_module_rbac(
+                read_keys=(
+                    "exam_system.screen.review.view",
+                    "exam_system.screen.list.view",
+                    "academic_teacher_portal.screen.exams.view",
+                    "academic_student_portal.screen.exams.view",
+                ),
+                create_keys=(
+                    "exam_system.screen.review.view",
+                    "exam_system.screen.evaluate.create",
+                    "academic_teacher_portal.screen.exams.create",
+                    "academic_student_portal.screen.exams.view",
+                ),
+                update_keys=(
+                    "exam_system.screen.review.view",
+                    "exam_system.screen.evaluate.update",
+                    "academic_teacher_portal.screen.exams.update",
+                    "academic_student_portal.screen.exams.view",
+                ),
+                delete_keys=(
+                    "exam_system.screen.review.view",
+                    "exam_system.screen.evaluate.delete",
+                    "academic_teacher_portal.screen.exams.delete",
+                    "academic_student_portal.screen.exams.view",
+                ),
+            )
+        )
+    ]
+)
 
 
 def _validate_uuid(val: str, label: str = "ID") -> str:

@@ -33,12 +33,17 @@ from psycopg2.extras import RealDictCursor, register_uuid
 register_uuid()
 
 from app.config import settings
-from app.middleware.auth import get_current_user, require_bulk_admin, resolve_institute_id, require_non_student_admin
+from app.middleware.auth import get_current_user, require_bulk_admin, resolve_institute_id, require_non_student_admin, require_module_rbac
 
 logger = logging.getLogger(__name__)
-router = APIRouter()
-
-
+router = APIRouter(dependencies=[Depends(require_module_rbac(
+        read_keys=("campus.screen.main.view", "campus.screen.main.read"),
+        create_keys=("campus.screen.main.create",),
+        update_keys=("campus.screen.main.update",),
+        delete_keys=("campus.screen.main.delete",),
+        block_non_staff_writes=True,
+        public_path_prefixes=("/api/campus/images/", "/api/v1/campus/images/", "/api/campus/documents/", "/api/v1/campus/documents/"),
+    ))])
 # ============================================================================
 # DATABASE EXECUTION & UTILITY HELPERS
 # ============================================================================

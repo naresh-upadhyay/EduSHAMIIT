@@ -20,7 +20,7 @@ from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, Respon
 from fastapi.responses import FileResponse, RedirectResponse
 from pydantic import BaseModel, Field
 
-from app.middleware.auth import get_current_user, require_institute_id
+from app.middleware.auth import get_current_user, require_institute_id, require_module_rbac
 from app.services.badge_rules import evaluate_and_update_student_badges
 from app.services.bulk_spreadsheet import build_csv_bytes, build_xlsx_bytes, parse_tabular_bytes
 from app.services.exam_monitoring_ws import authenticate_ws_jwt
@@ -33,8 +33,15 @@ from app.services.lms_media_service import (
 from app.services.xp_engine import award_xp_event, exec_sql
 
 logger = logging.getLogger("edushamiit.lms")
-router = APIRouter()
-
+router = APIRouter(dependencies=[Depends(require_module_rbac(
+        read_keys=("lms.screen.home.view", "lms.screen.home.read", "lms.screen.course_detail.view", "lms.screen.studio.view", "academic_teacher_portal.screen.lms.view", "academic_student_portal.screen.lms.view", "academic_student_portal.screen.courses.view"),
+        create_keys=("lms.screen.home.create", "lms.screen.studio.create", "lms.screen.course_detail.create", "academic_teacher_portal.screen.lms.create"),
+        update_keys=("lms.screen.home.update", "lms.screen.studio.update", "lms.screen.course_detail.update", "academic_teacher_portal.screen.lms.update"),
+        delete_keys=("lms.screen.home.delete", "lms.screen.studio.delete", "lms.screen.course_detail.delete", "academic_teacher_portal.screen.lms.delete"),
+        public_path_prefixes=("/api/lms/assets/", "/api/v1/lms/assets/"),
+        block_non_staff_writes=True,
+        student_allowed_post_suffixes=("/progress", "/quiz/submit", "/bookmarks/toggle", "/notes", "/discussions", "/react", "/rating"),
+    ))])
 _LMS_TEACHING_ROLES: Set[str] = {
     "super_admin",
     "admin",

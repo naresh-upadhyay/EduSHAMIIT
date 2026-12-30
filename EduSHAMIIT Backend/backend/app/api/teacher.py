@@ -5,15 +5,19 @@ import asyncio
 import httpx
 import uuid
 
-from app.middleware.auth import get_current_user, require_institute_id, require_exam_access
+from app.middleware.auth import get_current_user, require_institute_id, require_exam_access, require_module_rbac
 from app.services.supabase_client import get_supabase
 from app.cache.redis_client import get_cached, set_cached, invalidate_cache
 from app.config import settings
 from app.models import QuestionType
 
-router = APIRouter()
-
-
+router = APIRouter(dependencies=[Depends(require_module_rbac(
+        read_keys=("academic_teacher_portal.screen.dashboard.view", "academic_teacher_portal.screen.classes.view", "users.screen.main.view", "staff_payroll.screen.staff_registry.view"),
+        create_keys=("academic_teacher_portal.screen.homework.create", "academic_teacher_portal.screen.attendance.create", "academic_teacher_portal.screen.exams.create", "academic_teacher_portal.screen.lms.create", "academic_teacher_portal.screen.notices.create", "academic_teacher_portal.screen.gradebook.create", "academic_teacher_portal.screen.achievements.create"),
+        update_keys=("academic_teacher_portal.screen.homework.update", "academic_teacher_portal.screen.attendance.update", "academic_teacher_portal.screen.exams.update", "academic_teacher_portal.screen.lms.update", "academic_teacher_portal.screen.profile.update", "academic_teacher_portal.screen.gradebook.update"),
+        delete_keys=("academic_teacher_portal.screen.homework.delete", "academic_teacher_portal.screen.exams.delete", "academic_teacher_portal.screen.lms.delete"),
+        block_non_staff_writes=True,
+    ))])
 @router.get("/profile")
 async def teacher_get_profile(user=Depends(get_current_user), institute_id=Depends(require_institute_id)):
     sb = get_supabase()

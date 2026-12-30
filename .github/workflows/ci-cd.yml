@@ -61,7 +61,7 @@ jobs:
       - name: Build immutable edushamiit-api image & run offline unit pytest inside container
         run: |
           docker build -t nehanareshupadhyay/erpshamiit:latest "./EduSHAMIIT Backend/backend"
-          docker run --rm -e TESTING=1 -e PYTHONPATH=/app nehanareshupadhyay/erpshamiit:latest sh -c "python -c 'import app.main; print(\"APP_IMPORT_OK\")' && pip install -q pytest httpx && python -m pytest tests/test_security_hardening_unit.py -v"
+          docker run --rm -e TESTING=1 -e PYTHONPATH=/app nehanareshupadhyay/erpshamiit:latest sh -c "python -c 'import app.main; print(\"APP_IMPORT_OK\")' && pip install -q pytest httpx && python -m pytest tests/test_security_hardening_unit.py tests/test_module_rbac_enforcement_unit.py -v"
           docker save nehanareshupadhyay/erpshamiit:latest | gzip > edushamiit-api-image.tar.gz
           ls -lh edushamiit-api-image.tar.gz
 
@@ -115,19 +115,20 @@ jobs:
         run: |
           flutter pub get || (sleep 5 && flutter pub get) || (sleep 10 && flutter pub get)
           flutter analyze --no-pub --no-fatal-infos --no-fatal-warnings lib
-          flutter test --no-pub test/app_config_test.dart test/shared_login_screen_test.dart test/meeting_link_helper_test.dart
+          flutter test --no-pub test/app_config_test.dart test/shared_login_screen_test.dart test/meeting_link_helper_test.dart test/api_401_refresh_test.dart
 
       - name: Analyze & build edu_shamiit_admin Web release
         working-directory: edu_shamiit_admin
         run: |
           flutter pub get || (sleep 5 && flutter pub get) || (sleep 10 && flutter pub get)
           flutter analyze --no-pub --no-fatal-infos --no-fatal-warnings
-          flutter test --no-pub test/widget_test.dart
+          flutter test --no-pub test/widget_test.dart test/admin_rbac_092_test.dart test/student/unified_role_routing_test.dart test/admin_mobile_ux_regression_test.dart test/public_portal_routes_test.dart
           flutter build web --release --base-href=/ --no-tree-shake-icons
           test -s build/web/index.html
           test -s build/web/main.dart.js
           test -s build/web/flutter_bootstrap.js
           python3 -c 'import os; v=os.environ.get("GITHUB_SHA","v2")[:10]; fb="build/web/flutter_bootstrap.js"; fbt=open(fb,"r",encoding="utf-8").read().replace("\"mainJsPath\":\"main.dart.js\"", "\"mainJsPath\":\"main.dart.js?v=" + v + "\""); open(fb,"w",encoding="utf-8").write(fbt)'
+          find build/web -type f \( -name '*.js' -o -name '*.wasm' -o -name '*.json' -o -name '*.css' -o -name '*.html' -o -name '*.otf' -o -name '*.ttf' -o -name '*.svg' \) -size +1024c -exec gzip -9 -k -f {} +
           tar -czf ../edushamiit-admin-web-dist.tar.gz -C build/web .
           ls -lh ../edushamiit-admin-web-dist.tar.gz
 
@@ -142,6 +143,7 @@ jobs:
           test -s build/web/main.dart.js
           test -s build/web/flutter_bootstrap.js
           python3 -c 'import os; v=os.environ.get("GITHUB_SHA","v2")[:10]; fb="build/web/flutter_bootstrap.js"; fbt=open(fb,"r",encoding="utf-8").read().replace("\"mainJsPath\":\"main.dart.js\"", "\"mainJsPath\":\"main.dart.js?v=" + v + "\""); open(fb,"w",encoding="utf-8").write(fbt)'
+          find build/web -type f \( -name '*.js' -o -name '*.wasm' -o -name '*.json' -o -name '*.css' -o -name '*.html' -o -name '*.otf' -o -name '*.ttf' -o -name '*.svg' \) -size +1024c -exec gzip -9 -k -f {} +
           tar -czf ../edushamiit-partners-web-dist.tar.gz -C build/web .
           ls -lh ../edushamiit-partners-web-dist.tar.gz
 

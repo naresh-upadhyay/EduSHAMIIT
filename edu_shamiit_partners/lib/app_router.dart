@@ -4,20 +4,20 @@ import 'package:go_router/go_router.dart';
 import 'package:edu_shamiit_core/edu_shamiit_core.dart';
 import 'package:edu_shamiit_partners/platform/platform_providers.dart';
 import 'package:edu_shamiit_partners/platform/platform_shell_screen.dart';
-import 'package:edu_shamiit_partners/platform/screens/platform_analytics_screen.dart';
-import 'package:edu_shamiit_partners/platform/screens/platform_approvals_screen.dart';
-import 'package:edu_shamiit_partners/platform/screens/platform_compliance_screen.dart';
-import 'package:edu_shamiit_partners/platform/screens/platform_config_screen.dart';
+import 'package:edu_shamiit_partners/platform/screens/platform_analytics_screen.dart' deferred as d_platform_analytics_screen;
+import 'package:edu_shamiit_partners/platform/screens/platform_approvals_screen.dart' deferred as d_platform_approvals_screen;
+import 'package:edu_shamiit_partners/platform/screens/platform_compliance_screen.dart' deferred as d_platform_compliance_screen;
+import 'package:edu_shamiit_partners/platform/screens/platform_config_screen.dart' deferred as d_platform_config_screen;
 import 'package:edu_shamiit_partners/platform/screens/platform_dashboard_screen.dart';
-import 'package:edu_shamiit_partners/platform/screens/platform_data_backups_screen.dart';
-import 'package:edu_shamiit_partners/platform/screens/platform_domains_screen.dart';
+import 'package:edu_shamiit_partners/platform/screens/platform_data_backups_screen.dart' deferred as d_platform_data_backups_screen;
+import 'package:edu_shamiit_partners/platform/screens/platform_domains_screen.dart' deferred as d_platform_domains_screen;
 import 'package:edu_shamiit_partners/platform/screens/platform_login_screen.dart';
-import 'package:edu_shamiit_partners/platform/screens/platform_public_website_screen.dart';
-import 'package:edu_shamiit_partners/platform/screens/platform_institute_detail_screen.dart';
-import 'package:edu_shamiit_partners/platform/screens/platform_institute_register_screen.dart';
-import 'package:edu_shamiit_partners/platform/screens/platform_subscriptions_screen.dart';
-import 'package:edu_shamiit_partners/platform/screens/platform_support_sessions_screen.dart';
-import 'package:edu_shamiit_partners/platform/screens/platform_tickets_screen.dart';
+import 'package:edu_shamiit_partners/platform/screens/platform_public_website_screen.dart' deferred as d_platform_public_website_screen;
+import 'package:edu_shamiit_partners/platform/screens/platform_institute_detail_screen.dart' deferred as d_platform_institute_detail_screen;
+import 'package:edu_shamiit_partners/platform/screens/platform_institute_register_screen.dart' deferred as d_platform_institute_register_screen;
+import 'package:edu_shamiit_partners/platform/screens/platform_subscriptions_screen.dart' deferred as d_platform_subscriptions_screen;
+import 'package:edu_shamiit_partners/platform/screens/platform_support_sessions_screen.dart' deferred as d_platform_support_sessions_screen;
+import 'package:edu_shamiit_partners/platform/screens/platform_tickets_screen.dart' deferred as d_platform_tickets_screen;
 
 final partnersRootNavigatorKey = GlobalKey<NavigatorState>(
   debugLabel: 'partnersRoot',
@@ -577,16 +577,16 @@ final partnersRouterProvider = Provider<GoRouter>((ref) {
           ),
           GoRoute(
             path: '/platform/institutes/register',
-            pageBuilder: (_, __) => const NoTransitionPage(
-              child: PlatformInstituteRegisterScreen(),
+            pageBuilder: (_, __) => NoTransitionPage(
+              child: DeferredScreen(chunkId: 'd_platform_institute_register_screen', loader: d_platform_institute_register_screen.loadLibrary, builder: (_) => d_platform_institute_register_screen.PlatformInstituteRegisterScreen()),
             ),
           ),
           GoRoute(
             path: '/platform/institutes/:id',
             pageBuilder: (_, state) => NoTransitionPage(
-              child: PlatformInstituteDetailScreen(
+              child: DeferredScreen(chunkId: 'd_platform_institute_detail_screen', loader: d_platform_institute_detail_screen.loadLibrary, builder: (_) => d_platform_institute_detail_screen.PlatformInstituteDetailScreen(
                 instituteId: state.pathParameters['id']!,
-              ),
+              )),
             ),
           ),
           GoRoute(
@@ -617,9 +617,9 @@ final partnersRouterProvider = Provider<GoRouter>((ref) {
           ),
           GoRoute(
             path: '/platform/subscriptions/plans',
-            pageBuilder: (_, __) => const NoTransitionPage(
+            pageBuilder: (_, __) => NoTransitionPage(
               key: ValueKey('plat_sub_plans'),
-              child: PlatformSubscriptionsScreen(initialTab: 0),
+              child: DeferredScreen(chunkId: 'd_platform_subscriptions_screen', loader: d_platform_subscriptions_screen.loadLibrary, builder: (_) => d_platform_subscriptions_screen.PlatformSubscriptionsScreen(initialTab: 0)),
             ),
           ),
           GoRoute(
@@ -628,11 +628,11 @@ final partnersRouterProvider = Provider<GoRouter>((ref) {
               key: ValueKey(
                 'plat_sub_list_${state.uri.queryParameters['institute_id'] ?? ''}_${state.uri.queryParameters['plan'] ?? ''}',
               ),
-              child: PlatformSubscriptionsScreen(
+              child: DeferredScreen(chunkId: 'd_platform_subscriptions_screen', loader: d_platform_subscriptions_screen.loadLibrary, builder: (_) => d_platform_subscriptions_screen.PlatformSubscriptionsScreen(
                 initialTab: 1,
                 initialInstituteId: state.uri.queryParameters['institute_id'],
                 initialPlanCode: state.uri.queryParameters['plan'],
-              ),
+              )),
             ),
           ),
           GoRoute(
@@ -643,11 +643,11 @@ final partnersRouterProvider = Provider<GoRouter>((ref) {
                 key: ValueKey(
                   'plat_sub_billing_${state.uri.queryParameters['institute_id'] ?? ''}_${invId ?? ''}',
                 ),
-                child: PlatformSubscriptionsScreen(
+                child: DeferredScreen(chunkId: 'd_platform_subscriptions_screen', loader: d_platform_subscriptions_screen.loadLibrary, builder: (_) => d_platform_subscriptions_screen.PlatformSubscriptionsScreen(
                   initialTab: 2,
                   initialInstituteId: state.uri.queryParameters['institute_id'],
                   initialInvoiceId: invId,
-                ),
+                )),
               );
             },
           ),
@@ -658,7 +658,7 @@ final partnersRouterProvider = Provider<GoRouter>((ref) {
                   int.tryParse(state.uri.queryParameters['tab'] ?? '0') ?? 0;
               return NoTransitionPage(
                 key: ValueKey('plat_analytics_$tab'),
-                child: PlatformAnalyticsScreen(initialTab: tab),
+                child: DeferredScreen(chunkId: 'd_platform_analytics_screen', loader: d_platform_analytics_screen.loadLibrary, builder: (_) => d_platform_analytics_screen.PlatformAnalyticsScreen(initialTab: tab)),
               );
             },
           ),
@@ -676,18 +676,18 @@ final partnersRouterProvider = Provider<GoRouter>((ref) {
               key: ValueKey(
                 'plat_ss_${state.uri.queryParameters['institute_id'] ?? ''}',
               ),
-              child: PlatformSupportSessionsScreen(
+              child: DeferredScreen(chunkId: 'd_platform_support_sessions_screen', loader: d_platform_support_sessions_screen.loadLibrary, builder: (_) => d_platform_support_sessions_screen.PlatformSupportSessionsScreen(
                 preselectedInstituteId: state.uri.queryParameters['institute_id'],
-              ),
+              )),
             ),
           ),
           GoRoute(
             path: '/platform/support-sessions/:id',
             pageBuilder: (_, state) => NoTransitionPage(
               key: ValueKey('plat_ss_det_${state.pathParameters['id']}'),
-              child: PlatformSupportSessionsScreen(
+              child: DeferredScreen(chunkId: 'd_platform_support_sessions_screen', loader: d_platform_support_sessions_screen.loadLibrary, builder: (_) => d_platform_support_sessions_screen.PlatformSupportSessionsScreen(
                 detailSessionId: state.pathParameters['id']!,
-              ),
+              )),
             ),
           ),
           GoRoute(
@@ -699,9 +699,9 @@ final partnersRouterProvider = Provider<GoRouter>((ref) {
           ),
           GoRoute(
             path: '/platform/config',
-            pageBuilder: (_, __) => const NoTransitionPage(
+            pageBuilder: (_, __) => NoTransitionPage(
               key: ValueKey('plat_config'),
-              child: PlatformConfigScreen(),
+              child: DeferredScreen(chunkId: 'd_platform_config_screen', loader: d_platform_config_screen.loadLibrary, builder: (_) => d_platform_config_screen.PlatformConfigScreen()),
             ),
           ),
           GoRoute(
@@ -710,37 +710,37 @@ final partnersRouterProvider = Provider<GoRouter>((ref) {
               key: ValueKey(
                 'plat_domains_${state.uri.queryParameters['institute_id'] ?? 'all'}',
               ),
-              child: PlatformDomainsScreen(
+              child: DeferredScreen(chunkId: 'd_platform_domains_screen', loader: d_platform_domains_screen.loadLibrary, builder: (_) => d_platform_domains_screen.PlatformDomainsScreen(
                 preselectedInstituteId: state.uri.queryParameters['institute_id'],
-              ),
+              )),
             ),
           ),
           GoRoute(
             path: '/platform/data-management',
-            pageBuilder: (_, __) => const NoTransitionPage(
+            pageBuilder: (_, __) => NoTransitionPage(
               key: ValueKey('plat_data_0'),
-              child: PlatformDataBackupsScreen(initialTab: 0),
+              child: DeferredScreen(chunkId: 'd_platform_data_backups_screen', loader: d_platform_data_backups_screen.loadLibrary, builder: (_) => d_platform_data_backups_screen.PlatformDataBackupsScreen(initialTab: 0)),
             ),
           ),
           GoRoute(
             path: '/platform/backups',
-            pageBuilder: (_, __) => const NoTransitionPage(
+            pageBuilder: (_, __) => NoTransitionPage(
               key: ValueKey('plat_data_1'),
-              child: PlatformDataBackupsScreen(initialTab: 1),
+              child: DeferredScreen(chunkId: 'd_platform_data_backups_screen', loader: d_platform_data_backups_screen.loadLibrary, builder: (_) => d_platform_data_backups_screen.PlatformDataBackupsScreen(initialTab: 1)),
             ),
           ),
           GoRoute(
             path: '/platform/data-management/deletions',
-            pageBuilder: (_, __) => const NoTransitionPage(
+            pageBuilder: (_, __) => NoTransitionPage(
               key: ValueKey('plat_data_2'),
-              child: PlatformDataBackupsScreen(initialTab: 2),
+              child: DeferredScreen(chunkId: 'd_platform_data_backups_screen', loader: d_platform_data_backups_screen.loadLibrary, builder: (_) => d_platform_data_backups_screen.PlatformDataBackupsScreen(initialTab: 2)),
             ),
           ),
           GoRoute(
             path: '/platform/data-management/integrity',
-            pageBuilder: (_, __) => const NoTransitionPage(
+            pageBuilder: (_, __) => NoTransitionPage(
               key: ValueKey('plat_data_3'),
-              child: PlatformDataBackupsScreen(initialTab: 3),
+              child: DeferredScreen(chunkId: 'd_platform_data_backups_screen', loader: d_platform_data_backups_screen.loadLibrary, builder: (_) => d_platform_data_backups_screen.PlatformDataBackupsScreen(initialTab: 3)),
             ),
           ),
           GoRoute(
@@ -749,7 +749,7 @@ final partnersRouterProvider = Provider<GoRouter>((ref) {
               final ticketId = state.uri.queryParameters['ticket_id'];
               return NoTransitionPage(
                 key: ValueKey('plat_tickets_${ticketId ?? 'all'}'),
-                child: PlatformTicketsScreen(initialTicketId: ticketId),
+                child: DeferredScreen(chunkId: 'd_platform_tickets_screen', loader: d_platform_tickets_screen.loadLibrary, builder: (_) => d_platform_tickets_screen.PlatformTicketsScreen(initialTicketId: ticketId)),
               );
             },
           ),
@@ -774,44 +774,44 @@ final partnersRouterProvider = Provider<GoRouter>((ref) {
           ),
           GoRoute(
             path: '/platform/compliance/documents',
-            pageBuilder: (_, __) => const NoTransitionPage(
+            pageBuilder: (_, __) => NoTransitionPage(
               key: ValueKey('plat_comp_0'),
-              child: PlatformComplianceScreen(initialTab: 0),
+              child: DeferredScreen(chunkId: 'd_platform_compliance_screen', loader: d_platform_compliance_screen.loadLibrary, builder: (_) => d_platform_compliance_screen.PlatformComplianceScreen(initialTab: 0)),
             ),
           ),
           GoRoute(
             path: '/platform/compliance/agreements',
-            pageBuilder: (_, __) => const NoTransitionPage(
+            pageBuilder: (_, __) => NoTransitionPage(
               key: ValueKey('plat_comp_1'),
-              child: PlatformComplianceScreen(initialTab: 1),
+              child: DeferredScreen(chunkId: 'd_platform_compliance_screen', loader: d_platform_compliance_screen.loadLibrary, builder: (_) => d_platform_compliance_screen.PlatformComplianceScreen(initialTab: 1)),
             ),
           ),
           GoRoute(
             path: '/platform/compliance/data-requests',
-            pageBuilder: (_, __) => const NoTransitionPage(
+            pageBuilder: (_, __) => NoTransitionPage(
               key: ValueKey('plat_comp_2'),
-              child: PlatformComplianceScreen(initialTab: 2),
+              child: DeferredScreen(chunkId: 'd_platform_compliance_screen', loader: d_platform_compliance_screen.loadLibrary, builder: (_) => d_platform_compliance_screen.PlatformComplianceScreen(initialTab: 2)),
             ),
           ),
           GoRoute(
             path: '/platform/compliance/retention',
-            pageBuilder: (_, __) => const NoTransitionPage(
+            pageBuilder: (_, __) => NoTransitionPage(
               key: ValueKey('plat_comp_3'),
-              child: PlatformComplianceScreen(initialTab: 3),
+              child: DeferredScreen(chunkId: 'd_platform_compliance_screen', loader: d_platform_compliance_screen.loadLibrary, builder: (_) => d_platform_compliance_screen.PlatformComplianceScreen(initialTab: 3)),
             ),
           ),
           GoRoute(
             path: '/platform/compliance/governance',
-            pageBuilder: (_, __) => const NoTransitionPage(
+            pageBuilder: (_, __) => NoTransitionPage(
               key: ValueKey('plat_comp_4'),
-              child: PlatformComplianceScreen(initialTab: 4),
+              child: DeferredScreen(chunkId: 'd_platform_compliance_screen', loader: d_platform_compliance_screen.loadLibrary, builder: (_) => d_platform_compliance_screen.PlatformComplianceScreen(initialTab: 4)),
             ),
           ),
           GoRoute(
             path: '/platform/approvals',
-            pageBuilder: (_, __) => const NoTransitionPage(
+            pageBuilder: (_, __) => NoTransitionPage(
               key: ValueKey('plat_approvals'),
-              child: PlatformApprovalsScreen(),
+              child: DeferredScreen(chunkId: 'd_platform_approvals_screen', loader: d_platform_approvals_screen.loadLibrary, builder: (_) => d_platform_approvals_screen.PlatformApprovalsScreen()),
             ),
           ),
           GoRoute(
@@ -844,9 +844,9 @@ final partnersRouterProvider = Provider<GoRouter>((ref) {
           ),
           GoRoute(
             path: '/platform/website',
-            pageBuilder: (_, __) => const NoTransitionPage(
+            pageBuilder: (_, __) => NoTransitionPage(
               key: ValueKey('plat_website'),
-              child: PlatformPublicWebsiteScreen(),
+              child: DeferredScreen(chunkId: 'd_platform_public_website_screen', loader: d_platform_public_website_screen.loadLibrary, builder: (_) => d_platform_public_website_screen.PlatformPublicWebsiteScreen()),
             ),
           ),
           GoRoute(

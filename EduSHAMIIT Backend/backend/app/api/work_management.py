@@ -25,12 +25,17 @@ from psycopg2.extras import RealDictCursor, register_uuid
 register_uuid()
 
 from app.config import settings
-from app.middleware.auth import get_current_user, get_current_user_optional, require_institute_id, resolve_institute_id
+from app.middleware.auth import get_current_user, get_current_user_optional, require_institute_id, resolve_institute_id, require_module_rbac
 
 logger = logging.getLogger(__name__)
-router = APIRouter()
-
-
+router = APIRouter(dependencies=[Depends(require_module_rbac(
+        read_keys=("work_management.screen.main.view", "work_management.screen.main.read", "academic_teacher_portal.screen.homework.view", "academic_teacher_portal.screen.homework.read", "academic_student_portal.screen.homework.view"),
+        create_keys=("work_management.screen.main.create", "academic_teacher_portal.screen.homework.create"),
+        update_keys=("work_management.screen.main.update", "academic_teacher_portal.screen.homework.update"),
+        delete_keys=("work_management.screen.main.delete", "academic_teacher_portal.screen.homework.delete"),
+        block_non_staff_writes=True,
+        student_allowed_post_suffixes=("/submit", "/submission", "/comments", "/comment"),
+    ))])
 def safe_uuid(val: Optional[Any]) -> Optional[str]:
     """Safely converts string or value to a valid UUID string, or returns None if invalid or placeholder."""
     if hasattr(val, "default"):

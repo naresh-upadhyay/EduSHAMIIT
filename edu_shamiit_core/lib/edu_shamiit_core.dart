@@ -69,6 +69,7 @@ export 'widgets/public_drawer.dart';
 export 'widgets/public_brand_widgets.dart';
 export 'widgets/bulk_data_transfer_dialog.dart';
 export 'widgets/desktop_viewport_scale.dart';
+export 'widgets/deferred_screen.dart';
 export 'widgets/global_search_palette.dart';
 export 'widgets/shamiit_route_link.dart';
 export 'widgets/top_bar_controls.dart';

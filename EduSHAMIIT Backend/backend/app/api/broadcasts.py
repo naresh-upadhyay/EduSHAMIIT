@@ -21,13 +21,17 @@ from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, R
 from pydantic import BaseModel, Field
 
 from app.config import settings
-from app.middleware.auth import get_current_user, require_institute_id
+from app.middleware.auth import get_current_user, require_institute_id, require_module_rbac
 from app.api.live_classes import resolve_browser_livekit_url
 
 logger = logging.getLogger("broadcasts_api")
-router = APIRouter()
-
-
+router = APIRouter(dependencies=[Depends(require_module_rbac(
+        read_keys=("live_classes.screen.main.view", "notices.screen.main.view", "academic_teacher_portal.screen.live_classes.view", "academic_student_portal.screen.live_classes.view"),
+        create_keys=("live_classes.screen.main.create", "notices.screen.main.create", "academic_teacher_portal.screen.live_classes.create"),
+        update_keys=("live_classes.screen.main.update", "notices.screen.main.update", "academic_teacher_portal.screen.live_classes.update"),
+        delete_keys=("live_classes.screen.main.delete", "notices.screen.main.delete", "academic_teacher_portal.screen.live_classes.delete"),
+        block_non_staff_writes=True,
+    ))])
 def _parse_optional_uuid(val: Optional[str], field_name: str = "id") -> Optional[str]:
     if val is None:
         return None

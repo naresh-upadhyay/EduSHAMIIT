@@ -16,12 +16,18 @@ import psycopg2
 from psycopg2.extras import RealDictCursor
 
 from app.config import settings
-from app.middleware.auth import get_current_user, require_institute_id, require_any_role
+from app.middleware.auth import get_current_user, require_institute_id, require_any_role, require_module_rbac
 from app.api.live_classes import sync_schedule_to_live_class
 
 logger = logging.getLogger(__name__)
-router = APIRouter()
-
+router = APIRouter(dependencies=[Depends(require_module_rbac(
+        read_keys=("calendar.screen.main.view", "calendar.screen.main.read", "academic_teacher_portal.screen.calendar.view", "academic_student_portal.screen.calendar.view"),
+        create_keys=("calendar.screen.main.create", "academic_teacher_portal.screen.calendar.create"),
+        update_keys=("calendar.screen.main.update", "academic_teacher_portal.screen.calendar.update"),
+        delete_keys=("calendar.screen.main.delete", "academic_teacher_portal.screen.calendar.delete"),
+        block_non_staff_writes=True,
+        student_allowed_post_suffixes=("/rsvp", "/comments"),
+    ))])
 # ============================================================================
 # HELPER FUNCTIONS & RAW SQL EXECUTION
 # ============================================================================

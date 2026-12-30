@@ -1070,7 +1070,40 @@ async def ws_transport_route(websocket: WebSocket, route_id: str):
 @app.api_route("/health", methods=["GET", "HEAD"])
 @app.api_route("/api/health", methods=["GET", "HEAD"])
 async def health_check():
-    return {"status": "healthy", "service": "EduSHAMIIT API", "ai": "Shami"}
+    if os.getenv("TESTING", "").strip() == "1":
+        return {"status": "healthy", "service": "EduSHAMIIT API", "ai": "Shami", "mode": "testing"}
+    from fastapi.responses import JSONResponse
+
+    checks = {"db": "unknown", "redis": "unknown"}
+    db_ok = False
+    try:
+        from app.services.db_pool import exec_sql
+
+        rows = await asyncio.wait_for(exec_sql("SELECT 1 AS ok;"), timeout=2.5)
+        db_ok = bool(rows)
+        checks["db"] = "ok" if db_ok else "error"
+    except Exception as exc:
+        checks["db"] = f"error: {type(exc).__name__}"
+
+    try:
+        from app.cache.redis_client import get_redis
+
+        rc = get_redis()
+        if rc is not None:
+            await asyncio.wait_for(rc.ping(), timeout=1.5)
+            checks["redis"] = "ok"
+        else:
+            checks["redis"] = "disabled"
+    except Exception as exc:
+        checks["redis"] = f"degraded: {type(exc).__name__}"
+
+    payload = {
+        "status": "healthy" if db_ok else "unhealthy",
+        "service": "EduSHAMIIT API",
+        "ai": "Shami",
+        "checks": checks,
+    }
+    return JSONResponse(status_code=200 if db_ok else 503, content=payload)
 
 
 @app.get("/")

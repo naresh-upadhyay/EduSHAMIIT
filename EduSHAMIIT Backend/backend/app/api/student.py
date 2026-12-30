@@ -11,15 +11,18 @@ import os
 import uuid
 import httpx
 
-from app.middleware.auth import get_current_user, require_institute_id, require_student
+from app.middleware.auth import get_current_user, require_institute_id, require_student, require_module_rbac
 from app.services.db_pool import call_sp, exec_sql
 from app.services.supabase_client import get_supabase
 from app.cache.redis_client import get_cached, set_cached
 from app.config import settings
 
-router = APIRouter()
-
-
+router = APIRouter(dependencies=[Depends(require_module_rbac(
+        read_keys=("academic_student_portal.screen.dashboard.view", "users.screen.main.view", "admissions.screen.main.view"),
+        create_keys=("academic_student_portal.screen.leave.create", "academic_student_portal.screen.documents.create", "academic_student_portal.screen.messaging.create", "academic_student_portal.screen.exams.view", "academic_student_portal.screen.homework.view", "academic_student_portal.screen.lms.view", "users.screen.main.update"),
+        update_keys=("academic_student_portal.screen.leave.update", "academic_student_portal.screen.documents.update", "academic_student_portal.screen.messaging.update", "academic_student_portal.screen.profile.view", "academic_student_portal.screen.settings.view", "users.screen.main.update"),
+        delete_keys=("academic_student_portal.screen.leave.delete", "academic_student_portal.screen.documents.delete", "academic_student_portal.screen.messaging.delete", "users.screen.main.delete"),
+    ))])
 def _calculate_grade(pct):
     if pct >= 90: return "A+"
     if pct >= 80: return "A"

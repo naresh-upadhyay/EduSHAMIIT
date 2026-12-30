@@ -12,7 +12,7 @@ from fastapi import APIRouter, Depends, File, HTTPException, Query, UploadFile
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
 
-from app.middleware.auth import get_current_user, require_institute_id, is_cross_institution_caller
+from app.middleware.auth import get_current_user, require_institute_id, is_cross_institution_caller, require_module_rbac
 from app.services.results_assessment_service import (
     check_ra_permission,
     generate_excel_workbook,
@@ -22,9 +22,13 @@ from app.services.results_assessment_service import (
 )
 
 logger = logging.getLogger(__name__)
-router = APIRouter()
-
-
+router = APIRouter(dependencies=[Depends(require_module_rbac(
+        read_keys=("results_assessment.screen.main.view", "results_assessment.screen.main.read", "academic_teacher_portal.screen.results_assessment.view", "academic_teacher_portal.screen.gradebook.view", "academic_student_portal.screen.results.view"),
+        create_keys=("results_assessment.screen.main.create", "academic_teacher_portal.screen.results_assessment.create", "academic_teacher_portal.screen.gradebook.create"),
+        update_keys=("results_assessment.screen.main.update", "academic_teacher_portal.screen.results_assessment.update", "academic_teacher_portal.screen.gradebook.update"),
+        delete_keys=("results_assessment.screen.main.delete", "academic_teacher_portal.screen.results_assessment.delete", "academic_teacher_portal.screen.gradebook.delete"),
+        block_non_staff_writes=True,
+    ))])
 def _resolve_institute(user: dict, header_institute_id: str, requested_institute_id: Optional[str]) -> str:
     is_cross = is_cross_institution_caller(user)
     if requested_institute_id and requested_institute_id.lower() not in ("all", "all institutions", ""):

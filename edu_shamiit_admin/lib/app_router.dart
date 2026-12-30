@@ -5,39 +5,39 @@ import 'package:edu_shamiit_core/edu_shamiit_core.dart';
 import 'package:edu_shamiit_admin/screens/dashboard_screen.dart';
 import 'package:edu_shamiit_admin/screens/role_dashboards/super_admin_dashboard_screen.dart';
 import 'package:edu_shamiit_admin/screens/role_dashboards/driver_dashboard_screen.dart';
-import 'package:edu_shamiit_admin/screens/role_dashboards/driver_timetable_screen.dart';
+import 'package:edu_shamiit_admin/screens/role_dashboards/driver_timetable_screen.dart' deferred as d_driver_timetable_screen;
 // MyProfileScreen, AdminUsersScreen, AdminRolesScreen & InstituteActivationScreen are imported from edu_shamiit_core
-import 'package:edu_shamiit_admin/screens/modules/config/system_config_screen.dart';
-import 'package:edu_shamiit_admin/screens/tabs/finance_tab.dart';
-import 'package:edu_shamiit_admin/screens/modules/tickets/contact_queries_screen.dart';
-import 'package:edu_shamiit_admin/screens/modules/tickets/live_chat_screen.dart';
+import 'package:edu_shamiit_admin/screens/modules/config/system_config_screen.dart' deferred as d_system_config_screen;
+import 'package:edu_shamiit_admin/screens/tabs/finance_tab.dart' deferred as d_finance_tab;
+import 'package:edu_shamiit_admin/screens/modules/tickets/contact_queries_screen.dart' deferred as d_contact_queries_screen;
+import 'package:edu_shamiit_admin/screens/modules/tickets/live_chat_screen.dart' deferred as d_live_chat_screen;
 import 'package:edu_shamiit_admin/screens/modules/quick_access/quick_access_screens.dart';
-import 'package:edu_shamiit_admin/screens/modules/quick_access/approvals_inbox_screen.dart';
-import 'package:edu_shamiit_admin/screens/modules/quick_access/emergency_screen.dart';
-import 'package:edu_shamiit_admin/screens/modules/fleet/driver_management_screen.dart';
-import 'package:edu_shamiit_admin/screens/modules/fleet/route_management_screen.dart';
-import 'package:edu_shamiit_admin/screens/modules/recruit/recruitment_screen.dart';
-import 'package:edu_shamiit_admin/screens/modules/recruit/hr_overview_screen.dart';
-import 'package:edu_shamiit_admin/screens/modules/recruit/hr_onboarding_screen.dart';
-import 'package:edu_shamiit_admin/screens/modules/recruit/hr_training_screen.dart';
-import 'package:edu_shamiit_admin/screens/modules/recruit/hr_policies_screen.dart';
-import 'package:edu_shamiit_admin/student/shared/screens/in_app_live_room_screen.dart';
+import 'package:edu_shamiit_admin/screens/modules/quick_access/approvals_inbox_screen.dart' deferred as d_approvals_inbox_screen;
+import 'package:edu_shamiit_admin/screens/modules/quick_access/emergency_screen.dart' deferred as d_emergency_screen;
+import 'package:edu_shamiit_admin/screens/modules/fleet/driver_management_screen.dart' deferred as d_driver_management_screen;
+import 'package:edu_shamiit_admin/screens/modules/fleet/route_management_screen.dart' deferred as d_route_management_screen;
+import 'package:edu_shamiit_admin/screens/modules/recruit/recruitment_screen.dart' deferred as d_recruitment_screen;
+import 'package:edu_shamiit_admin/screens/modules/recruit/hr_overview_screen.dart' deferred as d_hr_overview_screen show HROverviewScreen;
+import 'package:edu_shamiit_admin/screens/modules/recruit/hr_onboarding_screen.dart' deferred as d_hr_onboarding_screen;
+import 'package:edu_shamiit_admin/screens/modules/recruit/hr_training_screen.dart' deferred as d_hr_training_screen;
+import 'package:edu_shamiit_admin/screens/modules/recruit/hr_policies_screen.dart' deferred as d_hr_policies_screen;
+import 'package:edu_shamiit_admin/student/shared/screens/in_app_live_room_screen.dart' deferred as d_in_app_live_room_screen;
 import 'package:edu_shamiit_admin/student/shared/widgets/student_shell_scaffold.dart';
-import 'package:edu_shamiit_admin/student/features/shared/leave/screens/leave_screen.dart';
-import 'package:edu_shamiit_admin/student/features/student/achievements/screens/student_achievements_screen.dart';
-import 'package:edu_shamiit_admin/student/features/student/attendance/screens/student_attendance.dart';
-import 'package:edu_shamiit_admin/student/features/student/dashboard/screens/student_dashboard.dart';
-import 'package:edu_shamiit_admin/student/features/student/exams/screens/exam_details_screen.dart';
-import 'package:edu_shamiit_admin/student/features/student/exams/screens/exam_instructions_screen.dart';
-import 'package:edu_shamiit_admin/student/features/student/exams/screens/exam_result_screen.dart';
-import 'package:edu_shamiit_admin/student/features/student/exams/screens/exam_submission_screen.dart';
-import 'package:edu_shamiit_admin/student/features/student/exams/screens/identity_verification_screen.dart';
-import 'package:edu_shamiit_admin/student/features/student/exams/screens/live_exam_taking_screen.dart';
-import 'package:edu_shamiit_admin/student/features/student/exams/screens/online_exam_screen.dart';
-import 'package:edu_shamiit_admin/student/features/student/exams/screens/student_exams.dart';
-import 'package:edu_shamiit_admin/student/features/student/fees/screens/student_fees.dart';
-import 'package:edu_shamiit_admin/student/features/student/results/screens/student_results.dart';
-import 'package:edu_shamiit_admin/student/features/student/transport/screens/student_transport_screen.dart';
+import 'package:edu_shamiit_admin/student/features/shared/leave/screens/leave_screen.dart' deferred as d_leave_screen;
+import 'package:edu_shamiit_admin/student/features/student/achievements/screens/student_achievements_screen.dart' deferred as d_student_achievements_screen;
+import 'package:edu_shamiit_admin/student/features/student/attendance/screens/student_attendance.dart' deferred as d_student_attendance;
+import 'package:edu_shamiit_admin/student/features/student/dashboard/screens/student_dashboard.dart' deferred as d_student_dashboard;
+import 'package:edu_shamiit_admin/student/features/student/exams/screens/exam_details_screen.dart' deferred as d_exam_details_screen;
+import 'package:edu_shamiit_admin/student/features/student/exams/screens/exam_instructions_screen.dart' deferred as d_exam_instructions_screen;
+import 'package:edu_shamiit_admin/student/features/student/exams/screens/exam_result_screen.dart' deferred as d_exam_result_screen;
+import 'package:edu_shamiit_admin/student/features/student/exams/screens/exam_submission_screen.dart' deferred as d_exam_submission_screen;
+import 'package:edu_shamiit_admin/student/features/student/exams/screens/identity_verification_screen.dart' deferred as d_identity_verification_screen;
+import 'package:edu_shamiit_admin/student/features/student/exams/screens/live_exam_taking_screen.dart' deferred as d_live_exam_taking_screen;
+import 'package:edu_shamiit_admin/student/features/student/exams/screens/online_exam_screen.dart' deferred as d_online_exam_screen;
+import 'package:edu_shamiit_admin/student/features/student/exams/screens/student_exams.dart' deferred as d_student_exams;
+import 'package:edu_shamiit_admin/student/features/student/fees/screens/student_fees.dart' deferred as d_student_fees;
+import 'package:edu_shamiit_admin/student/features/student/results/screens/student_results.dart' deferred as d_student_results;
+import 'package:edu_shamiit_admin/student/features/student/transport/screens/student_transport_screen.dart' deferred as d_student_transport_screen;
 
 final adminShellKey = GlobalKey<NavigatorState>(debugLabel: 'adminShell');
 final studentShellKey = GlobalKey<NavigatorState>(debugLabel: 'studentShell');
@@ -628,13 +628,13 @@ final routerProvider = Provider<GoRouter>((ref) {
               isAcademicApp: false,
             );
           }
-          return InAppLiveRoomScreen(
+          return DeferredScreen(chunkId: 'd_in_app_live_room_screen', loader: d_in_app_live_room_screen.loadLibrary, builder: (_) => d_in_app_live_room_screen.InAppLiveRoomScreen(
             liveClassId: (extra['liveClassId'] ?? '').toString(),
             currentUserId: (extra['currentUserId'] ?? '').toString(),
             currentUserName: (extra['currentUserName'] ?? '').toString(),
             currentUserRole: (extra['currentUserRole'] ?? '').toString(),
             title: (extra['title'] ?? 'Live Class').toString(),
-          );
+          ));
         })()),
       ),
       // ─────────────── STUDENT / PARENT PORTAL SHELL ───────────────
@@ -647,7 +647,7 @@ final routerProvider = Provider<GoRouter>((ref) {
         routes: [
           GoRoute(
             path: '/student/dashboard',
-            pageBuilder: (_, __) => const NoTransitionPage(child: StudentDashboard()),
+            pageBuilder: (_, __) => NoTransitionPage(child: DeferredScreen(chunkId: 'd_student_dashboard', loader: d_student_dashboard.loadLibrary, builder: (_) => d_student_dashboard.StudentDashboard())),
           ),
           GoRoute(
             path: '/student/lms',
@@ -682,7 +682,7 @@ final routerProvider = Provider<GoRouter>((ref) {
           ),
           GoRoute(
             path: '/student/results',
-            pageBuilder: (_, __) => const NoTransitionPage(child: StudentResults()),
+            pageBuilder: (_, __) => NoTransitionPage(child: DeferredScreen(chunkId: 'd_student_results', loader: d_student_results.loadLibrary, builder: (_) => d_student_results.StudentResults())),
           ),
           GoRoute(
             path: '/student/fees',
@@ -690,7 +690,7 @@ final routerProvider = Provider<GoRouter>((ref) {
               final invId = state.uri.queryParameters['invoice_id'] ?? state.uri.queryParameters['id'];
               return NoTransitionPage(
                 key: ValueKey('stu_fees_${invId ?? 'all'}'),
-                child: StudentFees(initialInvoiceId: invId),
+                child: DeferredScreen(chunkId: 'd_student_fees', loader: d_student_fees.loadLibrary, builder: (_) => d_student_fees.StudentFees(initialInvoiceId: invId)),
               );
             },
           ),
@@ -725,17 +725,17 @@ final routerProvider = Provider<GoRouter>((ref) {
               final tripId = state.uri.queryParameters['trip_id'];
               return NoTransitionPage(
                 key: ValueKey('stu_tr_${tab}_${tripId ?? 'all'}'),
-                child: StudentTransport(initialTab: tab, initialTripId: tripId),
+                child: DeferredScreen(chunkId: 'd_student_transport_screen', loader: d_student_transport_screen.loadLibrary, builder: (_) => d_student_transport_screen.StudentTransport(initialTab: tab, initialTripId: tripId)),
               );
             },
           ),
           GoRoute(
             path: '/student/attendance',
-            pageBuilder: (_, __) => const NoTransitionPage(child: StudentAttendance()),
+            pageBuilder: (_, __) => NoTransitionPage(child: DeferredScreen(chunkId: 'd_student_attendance', loader: d_student_attendance.loadLibrary, builder: (_) => d_student_attendance.StudentAttendance())),
           ),
           GoRoute(
             path: '/student/achievements',
-            pageBuilder: (_, __) => const NoTransitionPage(child: StudentAchievements()),
+            pageBuilder: (_, __) => NoTransitionPage(child: DeferredScreen(chunkId: 'd_student_achievements_screen', loader: d_student_achievements_screen.loadLibrary, builder: (_) => d_student_achievements_screen.StudentAchievements())),
           ),
           GoRoute(
             path: '/student/profile',
@@ -747,7 +747,7 @@ final routerProvider = Provider<GoRouter>((ref) {
               final leaveId = state.uri.queryParameters['leave_id'] ?? state.uri.queryParameters['id'];
               return NoTransitionPage(
                 key: ValueKey('stu_leave_${leaveId ?? 'all'}'),
-                child: LeaveScreen(initialLeaveId: leaveId),
+                child: DeferredScreen(chunkId: 'd_leave_screen', loader: d_leave_screen.loadLibrary, builder: (_) => d_leave_screen.LeaveScreen(initialLeaveId: leaveId)),
               );
             },
           ),
@@ -808,8 +808,8 @@ final routerProvider = Provider<GoRouter>((ref) {
           ),
           GoRoute(
             path: '/student/leaderboard',
-            pageBuilder: (_, __) => const NoTransitionPage(
-              child: StudentAchievements(initialTabIndex: 1, initialRecipientType: 'STUDENT'),
+            pageBuilder: (_, __) => NoTransitionPage(
+              child: DeferredScreen(chunkId: 'd_student_achievements_screen', loader: d_student_achievements_screen.loadLibrary, builder: (_) => d_student_achievements_screen.StudentAchievements(initialTabIndex: 1, initialRecipientType: 'STUDENT')),
             ),
           ),
           GoRoute(
@@ -826,13 +826,13 @@ final routerProvider = Provider<GoRouter>((ref) {
           ),
           GoRoute(
             path: '/student/exams',
-            pageBuilder: (_, __) => const NoTransitionPage(child: StudentExamsScreen()),
+            pageBuilder: (_, __) => NoTransitionPage(child: DeferredScreen(chunkId: 'd_student_exams', loader: d_student_exams.loadLibrary, builder: (_) => d_student_exams.StudentExamsScreen())),
           ),
           GoRoute(
             path: '/student/exams/details/:id',
             pageBuilder: (context, state) {
               final id = state.pathParameters['id']!;
-              return NoTransitionPage(child: ExamDetailsScreen(examId: id));
+              return NoTransitionPage(child: DeferredScreen(chunkId: 'd_exam_details_screen', loader: d_exam_details_screen.loadLibrary, builder: (_) => d_exam_details_screen.ExamDetailsScreen(examId: id)));
             },
           ),
           GoRoute(
@@ -840,7 +840,7 @@ final routerProvider = Provider<GoRouter>((ref) {
             pageBuilder: (context, state) {
               final id = state.pathParameters['id']!;
               final passcode = state.uri.queryParameters['passcode'];
-              return NoTransitionPage(child: IdentityVerificationScreen(examId: id, passcode: passcode));
+              return NoTransitionPage(child: DeferredScreen(chunkId: 'd_identity_verification_screen', loader: d_identity_verification_screen.loadLibrary, builder: (_) => d_identity_verification_screen.IdentityVerificationScreen(examId: id, passcode: passcode)));
             },
           ),
           GoRoute(
@@ -848,7 +848,7 @@ final routerProvider = Provider<GoRouter>((ref) {
             pageBuilder: (context, state) {
               final id = state.pathParameters['id']!;
               final passcode = state.uri.queryParameters['passcode'];
-              return NoTransitionPage(child: ExamInstructionsScreen(examId: id, passcode: passcode));
+              return NoTransitionPage(child: DeferredScreen(chunkId: 'd_exam_instructions_screen', loader: d_exam_instructions_screen.loadLibrary, builder: (_) => d_exam_instructions_screen.ExamInstructionsScreen(examId: id, passcode: passcode)));
             },
           ),
           GoRoute(
@@ -856,7 +856,7 @@ final routerProvider = Provider<GoRouter>((ref) {
             pageBuilder: (context, state) {
               final id = state.pathParameters['id']!;
               final passcode = state.uri.queryParameters['passcode'];
-              return NoTransitionPage(child: LiveExamTakingScreen(examId: id, passcode: passcode));
+              return NoTransitionPage(child: DeferredScreen(chunkId: 'd_live_exam_taking_screen', loader: d_live_exam_taking_screen.loadLibrary, builder: (_) => d_live_exam_taking_screen.LiveExamTakingScreen(examId: id, passcode: passcode)));
             },
           ),
           GoRoute(
@@ -865,7 +865,7 @@ final routerProvider = Provider<GoRouter>((ref) {
               final id = state.pathParameters['id']!;
               final autoStr = state.uri.queryParameters['auto'];
               return NoTransitionPage(
-                child: ExamSubmissionScreen(examId: id, autoSubmitted: autoStr == 'true'),
+                child: DeferredScreen(chunkId: 'd_exam_submission_screen', loader: d_exam_submission_screen.loadLibrary, builder: (_) => d_exam_submission_screen.ExamSubmissionScreen(examId: id, autoSubmitted: autoStr == 'true')),
               );
             },
           ),
@@ -873,7 +873,7 @@ final routerProvider = Provider<GoRouter>((ref) {
             path: '/student/exams/result/:id',
             pageBuilder: (context, state) {
               final id = state.pathParameters['id']!;
-              return NoTransitionPage(child: ExamResultScreen(examId: id));
+              return NoTransitionPage(child: DeferredScreen(chunkId: 'd_exam_result_screen', loader: d_exam_result_screen.loadLibrary, builder: (_) => d_exam_result_screen.ExamResultScreen(examId: id)));
             },
           ),
           GoRoute(
@@ -886,7 +886,7 @@ final routerProvider = Provider<GoRouter>((ref) {
           ),
           GoRoute(
             path: '/student/online-exam',
-            pageBuilder: (_, __) => const NoTransitionPage(child: OnlineExamScreen()),
+            pageBuilder: (_, __) => NoTransitionPage(child: DeferredScreen(chunkId: 'd_online_exam_screen', loader: d_online_exam_screen.loadLibrary, builder: (_) => d_online_exam_screen.OnlineExamScreen())),
           ),
           GoRoute(
             path: '/student/exams/instructions',
@@ -931,7 +931,7 @@ final routerProvider = Provider<GoRouter>((ref) {
           ),
           GoRoute(
             path: '/driver/timetable',
-            pageBuilder: (_, __) => const NoTransitionPage(child: DriverTimetableScreen()),
+            pageBuilder: (_, __) => NoTransitionPage(child: DeferredScreen(chunkId: 'd_driver_timetable_screen', loader: d_driver_timetable_screen.loadLibrary, builder: (_) => d_driver_timetable_screen.DriverTimetableScreen())),
           ),
           GoRoute(
             path: '/admin/calendar',
@@ -1008,7 +1008,7 @@ final routerProvider = Provider<GoRouter>((ref) {
             path: '/admin/config',
             pageBuilder: (_, state) {
               final tab = int.tryParse(state.uri.queryParameters['tab'] ?? '0') ?? 0;
-              return NoTransitionPage(child: AdminSystemConfigScreen(initialTab: tab));
+              return NoTransitionPage(child: DeferredScreen(chunkId: 'd_system_config_screen', loader: d_system_config_screen.loadLibrary, builder: (_) => d_system_config_screen.AdminSystemConfigScreen(initialTab: tab)));
             },
           ),
           GoRoute(
@@ -1667,7 +1667,7 @@ final routerProvider = Provider<GoRouter>((ref) {
             path: '/admin/finance',
             pageBuilder: (_, state) {
               final tabIdx = int.tryParse(state.uri.queryParameters['tab'] ?? '0') ?? 0;
-              return NoTransitionPage(child: FinanceTab(initialTab: tabIdx));
+              return NoTransitionPage(child: DeferredScreen(chunkId: 'd_finance_tab', loader: d_finance_tab.loadLibrary, builder: (_) => d_finance_tab.FinanceTab(initialTab: tabIdx)));
             },
           ),
           GoRoute(
@@ -1680,7 +1680,7 @@ final routerProvider = Provider<GoRouter>((ref) {
               final tabIdx = int.tryParse(state.uri.queryParameters['tab'] ?? '0') ?? 0;
               final convId = state.uri.queryParameters['conv'];
               return NoTransitionPage(
-                child: LiveChatSupportScreen(initialTab: tabIdx, initialConversationId: convId),
+                child: DeferredScreen(chunkId: 'd_live_chat_screen', loader: d_live_chat_screen.loadLibrary, builder: (_) => d_live_chat_screen.LiveChatSupportScreen(initialTab: tabIdx, initialConversationId: convId)),
               );
             },
           ),
@@ -1701,7 +1701,7 @@ final routerProvider = Provider<GoRouter>((ref) {
               final qid = state.uri.queryParameters['query_id'];
               return NoTransitionPage(
                 key: ValueKey('adm_cq_${tabIdx}_${qid ?? 'all'}'),
-                child: ContactQueriesScreen(initialTab: tabIdx, initialQueryId: qid),
+                child: DeferredScreen(chunkId: 'd_contact_queries_screen', loader: d_contact_queries_screen.loadLibrary, builder: (_) => d_contact_queries_screen.ContactQueriesScreen(initialTab: tabIdx, initialQueryId: qid)),
               );
             },
           ),
@@ -1717,35 +1717,35 @@ final routerProvider = Provider<GoRouter>((ref) {
           ),
           GoRoute(
             path: '/admin/hr/overview',
-            pageBuilder: (_, __) => const NoTransitionPage(child: HROverviewScreen()),
+            pageBuilder: (_, __) => NoTransitionPage(child: DeferredScreen(chunkId: 'd_hr_overview_screen', loader: d_hr_overview_screen.loadLibrary, builder: (_) => d_hr_overview_screen.HROverviewScreen())),
           ),
           GoRoute(
             path: '/hr/overview',
-            pageBuilder: (_, __) => const NoTransitionPage(child: HROverviewScreen()),
+            pageBuilder: (_, __) => NoTransitionPage(child: DeferredScreen(chunkId: 'd_hr_overview_screen', loader: d_hr_overview_screen.loadLibrary, builder: (_) => d_hr_overview_screen.HROverviewScreen())),
           ),
           GoRoute(
             path: '/admin/hr/recruitment',
-            pageBuilder: (_, __) => const NoTransitionPage(child: RecruitmentScreen()),
+            pageBuilder: (_, __) => NoTransitionPage(child: DeferredScreen(chunkId: 'd_recruitment_screen', loader: d_recruitment_screen.loadLibrary, builder: (_) => d_recruitment_screen.RecruitmentScreen())),
           ),
           GoRoute(
             path: '/hr/recruitment',
-            pageBuilder: (_, __) => const NoTransitionPage(child: RecruitmentScreen()),
+            pageBuilder: (_, __) => NoTransitionPage(child: DeferredScreen(chunkId: 'd_recruitment_screen', loader: d_recruitment_screen.loadLibrary, builder: (_) => d_recruitment_screen.RecruitmentScreen())),
           ),
           GoRoute(
             path: '/admin/hr/onboarding',
-            pageBuilder: (_, __) => const NoTransitionPage(child: HROnboardingScreen()),
+            pageBuilder: (_, __) => NoTransitionPage(child: DeferredScreen(chunkId: 'd_hr_onboarding_screen', loader: d_hr_onboarding_screen.loadLibrary, builder: (_) => d_hr_onboarding_screen.HROnboardingScreen())),
           ),
           GoRoute(
             path: '/hr/onboarding',
-            pageBuilder: (_, __) => const NoTransitionPage(child: HROnboardingScreen()),
+            pageBuilder: (_, __) => NoTransitionPage(child: DeferredScreen(chunkId: 'd_hr_onboarding_screen', loader: d_hr_onboarding_screen.loadLibrary, builder: (_) => d_hr_onboarding_screen.HROnboardingScreen())),
           ),
           GoRoute(
             path: '/admin/hr/training',
-            pageBuilder: (_, __) => const NoTransitionPage(child: HRTrainingScreen()),
+            pageBuilder: (_, __) => NoTransitionPage(child: DeferredScreen(chunkId: 'd_hr_training_screen', loader: d_hr_training_screen.loadLibrary, builder: (_) => d_hr_training_screen.HRTrainingScreen())),
           ),
           GoRoute(
             path: '/hr/training',
-            pageBuilder: (_, __) => const NoTransitionPage(child: HRTrainingScreen()),
+            pageBuilder: (_, __) => NoTransitionPage(child: DeferredScreen(chunkId: 'd_hr_training_screen', loader: d_hr_training_screen.loadLibrary, builder: (_) => d_hr_training_screen.HRTrainingScreen())),
           ),
           GoRoute(
             path: '/admin/hr/policies',
@@ -1753,7 +1753,7 @@ final routerProvider = Provider<GoRouter>((ref) {
               final polId = state.uri.queryParameters['policy_id'];
               return NoTransitionPage(
                 key: ValueKey('adm_pol_${polId ?? 'all'}'),
-                child: HRPoliciesScreen(initialPolicyId: polId),
+                child: DeferredScreen(chunkId: 'd_hr_policies_screen', loader: d_hr_policies_screen.loadLibrary, builder: (_) => d_hr_policies_screen.HRPoliciesScreen(initialPolicyId: polId)),
               );
             },
           ),
@@ -1763,7 +1763,7 @@ final routerProvider = Provider<GoRouter>((ref) {
               final polId = state.uri.queryParameters['policy_id'];
               return NoTransitionPage(
                 key: ValueKey('hr_pol_${polId ?? 'all'}'),
-                child: HRPoliciesScreen(initialPolicyId: polId),
+                child: DeferredScreen(chunkId: 'd_hr_policies_screen', loader: d_hr_policies_screen.loadLibrary, builder: (_) => d_hr_policies_screen.HRPoliciesScreen(initialPolicyId: polId)),
               );
             },
           ),
@@ -1803,11 +1803,11 @@ final routerProvider = Provider<GoRouter>((ref) {
           ),
           GoRoute(
             path: '/admin/approvals',
-            pageBuilder: (_, __) => const NoTransitionPage(child: AdminApprovalsInboxScreen()),
+            pageBuilder: (_, __) => NoTransitionPage(child: DeferredScreen(chunkId: 'd_approvals_inbox_screen', loader: d_approvals_inbox_screen.loadLibrary, builder: (_) => d_approvals_inbox_screen.AdminApprovalsInboxScreen())),
           ),
           GoRoute(
             path: '/admin/emergency',
-            pageBuilder: (_, __) => const NoTransitionPage(child: EmergencyScreen()),
+            pageBuilder: (_, __) => NoTransitionPage(child: DeferredScreen(chunkId: 'd_emergency_screen', loader: d_emergency_screen.loadLibrary, builder: (_) => d_emergency_screen.EmergencyScreen())),
           ),
 
 
@@ -1857,14 +1857,14 @@ final routerProvider = Provider<GoRouter>((ref) {
             path: '/admin/driver-management',
             pageBuilder: (context, state) {
               final tab = int.tryParse(state.uri.queryParameters['tab'] ?? '0') ?? 0;
-              return NoTransitionPage(child: DriverManagementScreen(key: const ValueKey('admin_driver_screen'), initialTab: tab));
+              return NoTransitionPage(child: DeferredScreen(chunkId: 'd_driver_management_screen', loader: d_driver_management_screen.loadLibrary, builder: (_) => d_driver_management_screen.DriverManagementScreen(key: ValueKey('admin_driver_screen'), initialTab: tab)));
             },
           ),
           GoRoute(
             path: '/admin/route-management',
             pageBuilder: (context, state) {
               final tab = int.tryParse(state.uri.queryParameters['tab'] ?? '0') ?? 0;
-              return NoTransitionPage(child: RouteManagementScreen(key: const ValueKey('admin_route_screen'), initialIndex: tab));
+              return NoTransitionPage(child: DeferredScreen(chunkId: 'd_route_management_screen', loader: d_route_management_screen.loadLibrary, builder: (_) => d_route_management_screen.RouteManagementScreen(key: ValueKey('admin_route_screen'), initialIndex: tab)));
             },
           ),
           GoRoute(
@@ -2044,7 +2044,7 @@ final routerProvider = Provider<GoRouter>((ref) {
 
           GoRoute(
             path: '/admin/parent-requests',
-            pageBuilder: (_, __) => const NoTransitionPage(child: ContactQueriesScreen()),
+            pageBuilder: (_, __) => NoTransitionPage(child: DeferredScreen(chunkId: 'd_contact_queries_screen', loader: d_contact_queries_screen.loadLibrary, builder: (_) => d_contact_queries_screen.ContactQueriesScreen())),
           ),
           GoRoute(
             path: '/admin/incidents',
@@ -2068,11 +2068,11 @@ final routerProvider = Provider<GoRouter>((ref) {
           ),
           GoRoute(
             path: '/admin/geofencing',
-            pageBuilder: (_, __) => const NoTransitionPage(child: RouteManagementScreen(key: ValueKey('geofencing'), initialIndex: 4)),
+            pageBuilder: (_, __) => NoTransitionPage(child: DeferredScreen(chunkId: 'd_route_management_screen', loader: d_route_management_screen.loadLibrary, builder: (_) => d_route_management_screen.RouteManagementScreen(key: ValueKey('geofencing'), initialIndex: 4))),
           ),
           GoRoute(
             path: '/admin/settings',
-            pageBuilder: (_, __) => const NoTransitionPage(child: AdminSystemConfigScreen()),
+            pageBuilder: (_, __) => NoTransitionPage(child: DeferredScreen(chunkId: 'd_system_config_screen', loader: d_system_config_screen.loadLibrary, builder: (_) => d_system_config_screen.AdminSystemConfigScreen())),
           ),
         ],
       ),

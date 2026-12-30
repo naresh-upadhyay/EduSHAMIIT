@@ -20,15 +20,19 @@ from fastapi import APIRouter, Body, Depends, File, Form, HTTPException, Query, 
 from fastapi.responses import Response, StreamingResponse
 
 from app.config import settings
-from app.middleware.auth import get_current_user, require_institute_id
+from app.middleware.auth import get_current_user, require_institute_id, require_module_rbac
 from app.services.minio_client import minio_client
 from app.services.whiteboard_export import render_whiteboard_pdf, render_whiteboard_raster
 from app.services.whiteboard_ws import whiteboard_ws_manager
 
 register_uuid()
 
-router = APIRouter()
-
+router = APIRouter(dependencies=[Depends(require_module_rbac(
+        read_keys=("live_classes.screen.main.view", "live_classes.screen.live_room.view", "academic_teacher_portal.screen.live_classes.view", "academic_student_portal.screen.live_classes.view"),
+        create_keys=("live_classes.screen.main.create", "academic_teacher_portal.screen.live_classes.create"),
+        update_keys=("live_classes.screen.main.update", "academic_teacher_portal.screen.live_classes.update"),
+        delete_keys=("live_classes.screen.main.delete", "academic_teacher_portal.screen.live_classes.delete"),
+    ))])
 ALLOWED_IMAGE_MIMES = {
     "image/png",
     "image/jpeg",

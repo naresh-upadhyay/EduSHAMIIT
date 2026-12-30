@@ -18,7 +18,7 @@ from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
 
 from app.api.results_assessment import _handle_pg_error, _require_perm, _resolve_institute
-from app.middleware.auth import get_current_user, require_institute_id
+from app.middleware.auth import get_current_user, require_institute_id, require_module_rbac
 from app.services.results_assessment_service import ra_proc
 from app.services.template_renderer_service import (
     DATA_BINDING_CATALOG,
@@ -33,9 +33,13 @@ from app.services.template_renderer_service import (
 from app.services.xp_engine import exec_sql
 
 logger = logging.getLogger(__name__)
-router = APIRouter()
-
-
+router = APIRouter(dependencies=[Depends(require_module_rbac(
+        read_keys=("results_assessment.screen.main.view", "results_assessment.screen.main.read", "academic_teacher_portal.screen.results_assessment.view", "dashboard.screen.main.view"),
+        create_keys=("results_assessment.screen.main.create", "academic_teacher_portal.screen.results_assessment.create"),
+        update_keys=("results_assessment.screen.main.update", "academic_teacher_portal.screen.results_assessment.update"),
+        delete_keys=("results_assessment.screen.main.delete", "academic_teacher_portal.screen.results_assessment.delete"),
+        block_non_staff_writes=True,
+    ))])
 class DuplicateTemplatePayload(BaseModel):
     new_name: Optional[str] = None
     copy_theme: bool = True

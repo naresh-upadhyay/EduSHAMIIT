@@ -86,9 +86,68 @@ class ApiService {
         p.contains('/auth/reset-password') ||
         p.contains('/auth/verify-otp') ||
         p.contains('/auth/send-otp') ||
+        p.contains('/auth/refresh') ||
         p.contains('/activate') ||
         p.contains('/public/') ||
         p.endsWith('/health');
+  }
+
+  Future<String?>? _refreshInFlight;
+  static final http.Client _rawRefreshClient = http.Client();
+
+  /// Single-flight token refresh on HTTP 401 before forcing session logout.
+  Future<String?> tryRefreshTokenOnce() async {
+    if (_refreshInFlight != null) return _refreshInFlight;
+    final future = _performTokenRefresh();
+    _refreshInFlight = future;
+    try {
+      return await future;
+    } finally {
+      _refreshInFlight = null;
+    }
+  }
+
+  Future<String?> _performTokenRefresh() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final refreshTok = (prefs.getString('supabase_refresh_token') ??
+              prefs.getString('refresh_token') ??
+              '')
+          .trim();
+      if (refreshTok.isEmpty) return null;
+
+      final uri = Uri.parse('${AppConfig.apiBaseUrl}/auth/refresh');
+      final res = await _rawRefreshClient
+          .post(
+            uri,
+            headers: {
+              'Content-Type': 'application/json',
+              'Accept': 'application/json',
+              ...TenantDomainService.instance.tenantHeaders,
+            },
+            body: jsonEncode({'refresh_token': refreshTok}),
+          )
+          .timeout(AppConfig.connectionTimeout);
+      if (res.statusCode < 200 || res.statusCode >= 300) return null;
+      final body = jsonDecode(utf8.decode(res.bodyBytes, allowMalformed: true));
+      if (body is! Map) return null;
+      final data = body['data'] is Map ? body['data'] as Map : body;
+      final newToken = (data['token'] ?? data['access_token'])?.toString().trim();
+      if (newToken == null || newToken.isEmpty) return null;
+
+      if (isPlatformMode) {
+        await prefs.setString('platform_auth_token', newToken);
+      } else {
+        await prefs.setString('auth_token', newToken);
+      }
+      final newRefresh = (data['refresh_token'] ?? data['supabase_refresh_token'])?.toString().trim();
+      if (newRefresh != null && newRefresh.isNotEmpty) {
+        await prefs.setString('supabase_refresh_token', newRefresh);
+      }
+      return newToken;
+    } catch (_) {
+      return null;
+    }
   }
 
   /// Invoke [onUnauthorized] at most once within a short cooldown, and only when
@@ -610,7 +669,7 @@ class ApiException implements Exception {
   String toString() => message;
 }
 
-/// A custom HTTP client that intercepts 401 Unauthorized responses to trigger logout
+/// A custom HTTP client that intercepts 401 Unauthorized responses, attempts single-flight token refresh, and triggers logout only if refresh fails
 class InterceptorClient extends http.BaseClient {
   final http.Client _inner = http.Client();
 
@@ -618,6 +677,27 @@ class InterceptorClient extends http.BaseClient {
   Future<http.StreamedResponse> send(http.BaseRequest request) async {
     final response = await _inner.send(request);
     if (response.statusCode == 401) {
+      final path = request.url.path;
+      final hadAuth = request.headers['Authorization']?.isNotEmpty ?? false;
+      final alreadyRetried = request.headers['X-Auth-Retried'] == '1';
+      if (hadAuth && !alreadyRetried && !ApiService.isAuthOrPublicEndpoint(path) && request is http.Request) {
+        final newToken = await ApiService().tryRefreshTokenOnce();
+        if (newToken != null && newToken.isNotEmpty) {
+          final retry = http.Request(request.method, request.url)
+            ..followRedirects = request.followRedirects
+            ..maxRedirects = request.maxRedirects
+            ..persistentConnection = request.persistentConnection
+            ..headers.addAll(request.headers)
+            ..headers['Authorization'] = 'Bearer $newToken'
+            ..headers['X-Auth-Retried'] = '1'
+            ..bodyBytes = request.bodyBytes;
+          final retryResponse = await _inner.send(retry);
+          if (retryResponse.statusCode == 401) {
+            ApiService().notifyUnauthorizedForResponse(retryResponse);
+          }
+          return retryResponse;
+        }
+      }
       ApiService().notifyUnauthorizedForResponse(response);
     }
     return response;

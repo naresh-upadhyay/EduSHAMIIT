@@ -26,13 +26,18 @@ from psycopg2.extras import RealDictCursor
 
 
 from app.config import settings
-from app.middleware.auth import get_current_user, require_bulk_admin, require_institute_id
+from app.middleware.auth import get_current_user, require_bulk_admin, require_institute_id, require_module_rbac
 
 logger = logging.getLogger(__name__)
-router = APIRouter()
-
-
-
+router = APIRouter(dependencies=[Depends(require_module_rbac(
+        read_keys=("library_catalog.screen.main.view", "library_catalog.screen.main.read", "academic_teacher_portal.screen.library.view", "academic_student_portal.screen.library.view"),
+        create_keys=("library_catalog.screen.main.create",),
+        update_keys=("library_catalog.screen.main.update",),
+        delete_keys=("library_catalog.screen.main.delete",),
+        public_path_prefixes=("/api/library/books/stream/", "/api/v1/library/books/stream/"),
+        block_non_staff_writes=True,
+        student_allowed_post_suffixes=("/progress", "/request-digital-access", "/request-renew", "/request-return"),
+    ))])
 # ============================================================================
 # HELPER FUNCTIONS & DATABASE EXECUTION
 # ============================================================================

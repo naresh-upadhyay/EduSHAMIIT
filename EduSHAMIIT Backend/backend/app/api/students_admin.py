@@ -28,7 +28,7 @@ from datetime import datetime, timedelta, timezone
 import uuid
 import asyncio
 
-from app.middleware.auth import (
+from app.middleware.auth import (require_module_rbac, 
     get_current_user,
     require_institute_id,
     require_student_admin,
@@ -36,9 +36,13 @@ from app.middleware.auth import (
 from app.services.supabase_client import get_supabase
 from app.services.db_pool import call_sp
 
-router = APIRouter()
-
-
+router = APIRouter(dependencies=[Depends(require_module_rbac(
+        read_keys=("users.screen.main.view", "users.screen.main.read", "admissions.screen.main.view", "classes.screen.main.view", "academic_teacher_portal.screen.student_directory.view"),
+        create_keys=("users.screen.main.create", "admissions.screen.main.create"),
+        update_keys=("users.screen.main.update", "admissions.screen.main.update"),
+        delete_keys=("users.screen.main.delete", "admissions.screen.main.delete"),
+        block_non_staff_writes=True,
+    ))])
 # ===========================================================
 # Helpers
 # ===========================================================

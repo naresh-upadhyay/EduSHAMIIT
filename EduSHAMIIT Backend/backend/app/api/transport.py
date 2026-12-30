@@ -16,7 +16,7 @@ import asyncio
 import math
 import httpx
 
-from app.middleware.auth import (
+from app.middleware.auth import (require_module_rbac, 
     get_current_user,
     require_any_role,
     get_public_supabase_url,
@@ -29,9 +29,13 @@ from psycopg2.extras import RealDictCursor
 from app.config import settings
 
 logger = logging.getLogger(__name__)
-router = APIRouter()
-
-
+router = APIRouter(dependencies=[Depends(require_module_rbac(
+        read_keys=("bus_tracking.screen.live_dashboard.view", "bus_tracking.screen.vehicles.view", "bus_tracking.screen.routes.view", "bus_tracking.screen.drivers.view", "driver_portal.screen.dashboard.view", "driver_portal.screen.timetable.view", "academic_student_portal.screen.transport.view"),
+        create_keys=("bus_tracking.screen.vehicles.create", "bus_tracking.screen.routes.create", "bus_tracking.screen.drivers.create", "driver_portal.screen.dashboard.view"),
+        update_keys=("bus_tracking.screen.vehicles.update", "bus_tracking.screen.routes.update", "bus_tracking.screen.drivers.update", "driver_portal.screen.dashboard.view"),
+        delete_keys=("bus_tracking.screen.vehicles.delete", "bus_tracking.screen.routes.delete", "bus_tracking.screen.drivers.delete"),
+        block_non_staff_writes=True,
+    ))])
 async def _broadcast_and_notify_route(
     institute_id: Optional[str],
     route_id: Optional[str],

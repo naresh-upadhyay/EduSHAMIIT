@@ -5,14 +5,17 @@ import os
 import uuid
 from datetime import datetime
 
-from app.middleware.auth import get_current_user, require_institute_id
+from app.middleware.auth import get_current_user, require_institute_id, require_module_rbac
 from app.services.supabase_client import get_supabase
 from app.services.db_pool import call_sp
 from app.config import settings
 
-router = APIRouter()
-
-
+router = APIRouter(dependencies=[Depends(require_module_rbac(
+        read_keys=("dashboard.screen.main.view", "my_profile.screen.main.view", "academic_teacher_portal.screen.dashboard.view", "academic_student_portal.screen.dashboard.view", "driver_portal.screen.dashboard.view"),
+        create_keys=("my_profile.screen.main.update", "chat_messaging.screen.main.create", "academic_teacher_portal.screen.profile.update", "academic_student_portal.screen.profile.view"),
+        update_keys=("my_profile.screen.main.update", "academic_teacher_portal.screen.profile.update", "academic_student_portal.screen.profile.view"),
+        delete_keys=("my_profile.screen.main.delete",),
+    ))])
 def _is_uuid(val: Any) -> bool:
     if not val:
         return False

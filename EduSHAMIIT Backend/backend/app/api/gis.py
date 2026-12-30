@@ -15,9 +15,13 @@ import asyncio
 
 from app.config import Settings
 from app.cache.redis_client import get_redis
-from app.middleware.auth import get_current_user
+from app.middleware.auth import get_current_user, require_module_rbac
 
-router = APIRouter(prefix="/gis", tags=["GIS & Maps Microservice"])
+router = APIRouter(prefix="/gis", tags=["GIS & Maps Microservice"], dependencies=[Depends(require_module_rbac(
+        read_keys=("bus_tracking.screen.live_dashboard.view", "campus.screen.main.view", "driver_portal.screen.dashboard.view", "academic_student_portal.screen.transport.view"),
+        create_keys=("bus_tracking.screen.routes.create", "campus.screen.main.create"),
+        update_keys=("bus_tracking.screen.routes.update", "campus.screen.main.update"),
+    ))])
 settings = Settings()
 
 # ──────────────────────────────────────────────

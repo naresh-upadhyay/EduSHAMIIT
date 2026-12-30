@@ -23,16 +23,20 @@ from datetime import datetime, timezone
 import uuid
 import asyncio
 
-from app.middleware.auth import (
+from app.middleware.auth import (require_module_rbac, 
     get_current_user,
     require_institute_id,
     require_teacher_admin,
 )
 from app.services.supabase_client import get_supabase
 
-router = APIRouter()
-
-
+router = APIRouter(dependencies=[Depends(require_module_rbac(
+        read_keys=("staff_payroll.screen.staff_registry.view", "staff_payroll.screen.staff_registry.read", "users.screen.main.view", "hr_suite.screen.overview.view"),
+        create_keys=("staff_payroll.screen.staff_registry.create", "users.screen.main.create"),
+        update_keys=("staff_payroll.screen.staff_registry.update", "users.screen.main.update"),
+        delete_keys=("staff_payroll.screen.staff_registry.delete", "users.screen.main.delete"),
+        block_non_staff_writes=True,
+    ))])
 # ===========================================================
 # Shared helpers (re-declared here to keep modules independent)
 # ===========================================================

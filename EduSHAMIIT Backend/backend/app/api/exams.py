@@ -17,7 +17,7 @@ import uuid
 from dateutil.parser import parse
 from jose import jwt
 
-from app.middleware.auth import get_current_user, require_institute_id, require_exam_access
+from app.middleware.auth import get_current_user, require_institute_id, require_exam_access, require_module_rbac
 from app.services.db_pool import call_sp, exec_sql
 from app.services.supabase_client import get_supabase
 from app.services.results_assessment_service import ra_proc
@@ -58,10 +58,21 @@ from app.api.teacher import (
     teacher_students,
 )
 
-router = APIRouter()
-question_bank_router = APIRouter()
-
-
+router = APIRouter(dependencies=[Depends(require_module_rbac(
+        read_keys=("exam_system.screen.list.view", "exam_system.screen.list.read", "exam_system.screen.question_bank.view", "exam_system.screen.take.view", "academic_teacher_portal.screen.exams.view", "academic_teacher_portal.screen.exams.read", "academic_student_portal.screen.exams.view"),
+        create_keys=("exam_system.screen.list.create", "exam_system.screen.create_edit.create", "exam_system.screen.question_bank.create", "exam_system.screen.paper_builder.create", "academic_teacher_portal.screen.exams.create"),
+        update_keys=("exam_system.screen.list.update", "exam_system.screen.create_edit.update", "exam_system.screen.question_bank.update", "exam_system.screen.evaluate.update", "academic_teacher_portal.screen.exams.update"),
+        delete_keys=("exam_system.screen.list.delete", "exam_system.screen.create_edit.delete", "exam_system.screen.question_bank.delete", "academic_teacher_portal.screen.exams.delete"),
+        block_non_staff_writes=True,
+        student_allowed_post_suffixes=("/submit", "/answer", "/start", "/proctor-event", "/heartbeat"),
+    ))])
+question_bank_router = APIRouter(dependencies=[Depends(require_module_rbac(
+        read_keys=("exam_system.screen.question_bank.view", "exam_system.screen.question_bank.read", "academic_teacher_portal.screen.exams.view", "academic_teacher_portal.screen.exams.read"),
+        create_keys=("exam_system.screen.question_bank.create", "academic_teacher_portal.screen.exams.create"),
+        update_keys=("exam_system.screen.question_bank.update", "academic_teacher_portal.screen.exams.update"),
+        delete_keys=("exam_system.screen.question_bank.delete", "academic_teacher_portal.screen.exams.delete"),
+        block_non_staff_writes=True,
+    ))])
 # ============================================================================
 # HELPER FORMATTERS
 # ============================================================================

@@ -16,13 +16,17 @@ import psycopg2
 from psycopg2.extras import RealDictCursor
 
 from app.config import settings
-from app.middleware.auth import get_current_user, require_bulk_admin, require_institute_id, require_permission, require_non_student_admin
+from app.middleware.auth import get_current_user, require_bulk_admin, require_institute_id, require_permission, require_non_student_admin, require_module_rbac
 from app.services.notification_hub import emit_batch_notifications, emit_notification, emit_role_notifications
 
 logger = logging.getLogger(__name__)
-router = APIRouter()
-
-
+router = APIRouter(dependencies=[Depends(require_module_rbac(
+        read_keys=("notices.screen.main.view", "notices.screen.main.read", "academic_teacher_portal.screen.notices.view", "academic_student_portal.screen.notices.view"),
+        create_keys=("notices.screen.main.create", "academic_teacher_portal.screen.notices.create"),
+        update_keys=("notices.screen.main.update", "academic_teacher_portal.screen.notices.update"),
+        delete_keys=("notices.screen.main.delete", "academic_teacher_portal.screen.notices.delete"),
+        block_non_staff_writes=True,
+    ))])
 # ============================================================================
 # HELPER FUNCTIONS & DATABASE EXECUTION
 # ============================================================================

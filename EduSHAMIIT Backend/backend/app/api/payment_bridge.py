@@ -38,13 +38,19 @@ from psycopg2.extras import RealDictCursor, register_uuid
 from pydantic import BaseModel, Field
 
 from app.config import settings
-from app.middleware.auth import get_current_user, get_current_user_optional
+from app.middleware.auth import get_current_user, get_current_user_optional, require_module_rbac
 
 register_uuid()
 logger = logging.getLogger(__name__)
 
-router = APIRouter()
-
+router = APIRouter(dependencies=[Depends(require_module_rbac(
+        read_keys=("fee_management.screen.finance_suite.view", "system_config.screen.main.view", "fee_management.screen.student_fees.view"),
+        create_keys=("fee_management.screen.finance_suite.create", "system_config.screen.main.update"),
+        update_keys=("fee_management.screen.finance_suite.update", "system_config.screen.main.update"),
+        delete_keys=("fee_management.screen.finance_suite.delete", "system_config.screen.main.delete"),
+        public_path_suffixes=("/health", "/payment-bridge/health", "/devices/register", "/devices/heartbeat"),
+        allow_device_token_headers=("x-device-token", "x-api-key"),
+    ))])
 DEFAULT_INSTITUTE_ID = "11111111-1111-1111-1111-111111111111"  # Shami Innovation Academy
 
 

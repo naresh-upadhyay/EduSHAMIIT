@@ -38,17 +38,29 @@ try:
 except ImportError:
     qrcode = None
 from app.config import settings
-from app.middleware.auth import get_current_user, require_institute_id
+from app.middleware.auth import get_current_user, require_institute_id, require_module_rbac
 
 logger = logging.getLogger(__name__)
 
-router = APIRouter()
-visits_router = APIRouter()
-appointments_router = APIRouter()
-gate_passes_router = APIRouter()
-restrictions_router = APIRouter()
-
-
+router = APIRouter(dependencies=[Depends(require_module_rbac(
+        read_keys=("visitors.screen.main.view", "visitors.screen.main.read", "hostel_mgmt.screen.main.view"),
+        create_keys=("visitors.screen.main.create",),
+        update_keys=("visitors.screen.main.update",),
+        delete_keys=("visitors.screen.main.delete",),
+        block_non_staff_writes=True,
+    ))])
+visits_router = APIRouter(dependencies=[Depends(require_module_rbac(
+        read_keys=("visitors.screen.main.view", "visitors.screen.main.read"), create_keys=("visitors.screen.main.create",), update_keys=("visitors.screen.main.update",), delete_keys=("visitors.screen.main.delete",), block_non_staff_writes=True,
+    ))])
+appointments_router = APIRouter(dependencies=[Depends(require_module_rbac(
+        read_keys=("visitors.screen.main.view", "visitors.screen.main.read"), create_keys=("visitors.screen.main.create",), update_keys=("visitors.screen.main.update",), delete_keys=("visitors.screen.main.delete",), block_non_staff_writes=True,
+    ))])
+gate_passes_router = APIRouter(dependencies=[Depends(require_module_rbac(
+        read_keys=("visitors.screen.main.view", "visitors.screen.main.read"), create_keys=("visitors.screen.main.create",), update_keys=("visitors.screen.main.update",), delete_keys=("visitors.screen.main.delete",), block_non_staff_writes=True,
+    ))])
+restrictions_router = APIRouter(dependencies=[Depends(require_module_rbac(
+        read_keys=("visitors.screen.main.view", "visitors.screen.main.read"), create_keys=("visitors.screen.main.create",), update_keys=("visitors.screen.main.update",), delete_keys=("visitors.screen.main.delete",), block_non_staff_writes=True,
+    ))])
 # ============================================================================
 # DATABASE EXECUTION HELPER
 # ============================================================================

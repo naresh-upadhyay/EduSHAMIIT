@@ -5,7 +5,7 @@ from jose import jwt, JWTError
 import os
 from app.config import settings
 import time
-from typing import Optional, Dict, Any, Callable
+from typing import Optional, Dict, Any, Callable, Tuple
 from functools import wraps
 
 security = HTTPBearer()
@@ -618,3 +618,79 @@ def assert_non_student_staff(user: Any, detail: str = "Administrative or staff p
 async def require_non_student_admin(user: dict = Depends(get_current_user)) -> dict:
     """Dependency requiring an authenticated staff/faculty/administrator (blocks students/parents)."""
     return assert_non_student_staff(user)
+
+
+def require_module_rbac(
+    *,
+    read_keys: Tuple[str, ...],
+    create_keys: Tuple[str, ...] = (),
+    update_keys: Tuple[str, ...] = (),
+    delete_keys: Tuple[str, ...] = (),
+    block_non_staff_writes: bool = False,
+    public_path_prefixes: Tuple[str, ...] = (),
+    public_path_suffixes: Tuple[str, ...] = (),
+    student_allowed_post_suffixes: Tuple[str, ...] = (),
+    allow_read_on_post_suffixes: Tuple[str, ...] = (
+        "/export",
+        "/preview",
+        "/search",
+        "/check-access",
+        "/validate",
+        "/analytics",
+        "/report",
+        "/filter",
+        "/check-isbn",
+    ),
+    allow_device_token_headers: Tuple[str, ...] = (),
+) -> Callable:
+    """Method-aware RBAC router/route dependency enforcing Read vs Create vs Update vs Delete."""
+    async def _enforcer(request: Request) -> Optional[dict]:
+        path = (request.url.path or "").lower()
+        if any(path.startswith(pfx.lower()) or f"/{pfx.strip('/').lower()}" in path for pfx in public_path_prefixes):
+            return None
+        if any(path.endswith(sfx.lower()) for sfx in public_path_suffixes):
+            return None
+        if allow_device_token_headers:
+            for hdr in allow_device_token_headers:
+                if (request.headers.get(hdr) or "").strip():
+                    return None
+
+        user = await get_current_user(request)
+        from app.services.rbac_service import has_permission
+
+        method = (request.method or "GET").upper()
+        is_student_post = bool(
+            method == "POST"
+            and student_allowed_post_suffixes
+            and any(path.endswith(sfx.lower()) for sfx in student_allowed_post_suffixes)
+        )
+        if method in ("GET", "HEAD", "OPTIONS"):
+            req_keys = read_keys
+        elif is_student_post:
+            portal_read = tuple(
+                k for k in read_keys if "student_portal" in k or "driver_portal" in k
+            )
+            req_keys = tuple(dict.fromkeys((*portal_read, *(create_keys or ())))) or read_keys
+        elif method == "POST":
+            if any(path.endswith(sfx.lower()) for sfx in allow_read_on_post_suffixes):
+                req_keys = tuple(dict.fromkeys((*read_keys, *create_keys, *update_keys)))
+            else:
+                req_keys = create_keys or update_keys or read_keys
+        elif method in ("PUT", "PATCH"):
+            req_keys = update_keys or create_keys or read_keys
+        elif method == "DELETE":
+            req_keys = delete_keys or update_keys or create_keys or read_keys
+        else:
+            req_keys = read_keys
+
+        if block_non_staff_writes and method in ("POST", "PUT", "PATCH", "DELETE") and not is_student_post:
+            assert_non_student_staff(user)
+
+        if req_keys and not has_permission(user, *req_keys):
+            raise HTTPException(
+                status_code=403,
+                detail=f"Access denied. Missing required permission: {', '.join(req_keys)}",
+            )
+        return user
+
+    return _enforcer

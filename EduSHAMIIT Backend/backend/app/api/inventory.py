@@ -30,16 +30,20 @@ from psycopg2.extras import RealDictCursor, register_uuid
 register_uuid()
 
 from app.config import settings
-from app.middleware.auth import get_current_user, resolve_institute_id, require_non_student_admin
+from app.middleware.auth import get_current_user, resolve_institute_id, require_non_student_admin, require_module_rbac
 from app.services.inventory_invoice_pdf import (
     generate_purchase_order_invoice_pdf,
     generate_sales_order_invoice_pdf,
 )
 
 logger = logging.getLogger(__name__)
-router = APIRouter()
-
-
+router = APIRouter(dependencies=[Depends(require_module_rbac(
+        read_keys=("inventory.screen.main.view", "inventory.screen.main.read"),
+        create_keys=("inventory.screen.main.create",),
+        update_keys=("inventory.screen.main.update",),
+        delete_keys=("inventory.screen.main.delete",),
+        block_non_staff_writes=True,
+    ))])
 # ============================================================================
 # DATABASE EXECUTION & UTILITY HELPERS
 # ============================================================================

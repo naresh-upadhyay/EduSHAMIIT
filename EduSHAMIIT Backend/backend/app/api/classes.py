@@ -17,12 +17,16 @@ import psycopg2
 from psycopg2.extras import RealDictCursor
 
 from app.config import settings
-from app.middleware.auth import get_current_user, require_bulk_admin, require_institute_id
+from app.middleware.auth import get_current_user, require_bulk_admin, require_institute_id, require_module_rbac
 
 logger = logging.getLogger(__name__)
-router = APIRouter()
-
-
+router = APIRouter(dependencies=[Depends(require_module_rbac(
+        read_keys=("classes.screen.main.view", "classes.screen.main.read", "academic_teacher_portal.screen.classes.view", "academic_student_portal.screen.courses.view"),
+        create_keys=("classes.screen.main.create",),
+        update_keys=("classes.screen.main.update",),
+        delete_keys=("classes.screen.main.delete",),
+        block_non_staff_writes=True,
+    ))])
 # ============================================================================
 # DATABASE EXECUTION HELPER
 # ============================================================================

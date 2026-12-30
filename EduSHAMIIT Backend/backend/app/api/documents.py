@@ -40,14 +40,19 @@ from fastapi.responses import StreamingResponse, RedirectResponse, JSONResponse,
 from pydantic import BaseModel, Field
 
 from app.config import settings
-from app.middleware.auth import get_current_user, get_current_user_optional, require_institute_id, get_public_supabase_url
+from app.middleware.auth import get_current_user, get_current_user_optional, require_institute_id, get_public_supabase_url, require_module_rbac
 from app.services.supabase_client import get_supabase
 from app.api.collab_editor import collab_hub, render_collaborative_editor_html, render_access_denied_html, save_sheets_to_disk, resolve_local_file_path
 
 logger = logging.getLogger(__name__)
 
-router = APIRouter()
-
+router = APIRouter(dependencies=[Depends(require_module_rbac(
+        read_keys=("documents.screen.main.view", "documents.screen.main.read", "academic_teacher_portal.screen.documents.view", "academic_student_portal.screen.documents.view"),
+        create_keys=("documents.screen.main.create", "academic_teacher_portal.screen.documents.create", "academic_student_portal.screen.documents.create"),
+        update_keys=("documents.screen.main.update", "academic_teacher_portal.screen.documents.update", "academic_student_portal.screen.documents.update"),
+        delete_keys=("documents.screen.main.delete", "academic_teacher_portal.screen.documents.delete", "academic_student_portal.screen.documents.delete"),
+        public_path_suffixes=("/live-editor", "/editor", "/collab/data", "/collab/edit", "/collab/save", "/collab/poll", "/collab/collaborators"),
+    ))])
 ALLOWED_CATEGORIES = {
     "academic",
     "administration",

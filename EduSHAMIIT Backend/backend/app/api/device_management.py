@@ -21,13 +21,18 @@ from psycopg2.extras import RealDictCursor, register_uuid
 register_uuid()
 
 from app.config import settings
-from app.middleware.auth import get_current_user, get_current_user_optional, require_institute_id
+from app.middleware.auth import get_current_user, get_current_user_optional, require_institute_id, require_module_rbac
 from app.services.mqtt_service import mqtt_service
 
 logger = logging.getLogger(__name__)
-router = APIRouter()
-
-
+router = APIRouter(dependencies=[Depends(require_module_rbac(
+        read_keys=("campus.screen.main.view", "campus.screen.main.read", "biometric_gate.screen.main.view", "biometric_gate.screen.main.read"),
+        create_keys=("campus.screen.main.create", "biometric_gate.screen.main.create"),
+        update_keys=("campus.screen.main.update", "biometric_gate.screen.main.update"),
+        delete_keys=("campus.screen.main.delete", "biometric_gate.screen.main.delete"),
+        block_non_staff_writes=True,
+        public_path_suffixes=("/capabilities/library",),
+    ))])
 # ============================================================================
 # DATABASE EXECUTION HELPER
 # ============================================================================
@@ -497,7 +502,7 @@ class BulkEnergyActionRequest(BaseModel):
 @router.get("/overview")
 async def get_device_management_overview(
     institute_id: Optional[str] = Query(None),
-    current_user: Optional[Dict[str, Any]] = Depends(get_current_user_optional)
+    current_user: Optional[Dict[str, Any]] = Depends(get_current_user)
 ):
     """
     Get full Device Management Overview:
@@ -523,7 +528,7 @@ async def get_device_management_overview(
 @router.get("/registry/kpis")
 async def get_device_registry_kpis(
     institute_id: Optional[str] = Query(None),
-    current_user: Optional[Dict[str, Any]] = Depends(get_current_user_optional)
+    current_user: Optional[Dict[str, Any]] = Depends(get_current_user)
 ):
     """
     Get dynamic real-time Device Registry fleet KPIs directly from PostgreSQL stored procedure fn_get_device_registry_kpis.
@@ -563,7 +568,7 @@ async def list_devices(
     sort_by: Optional[str] = Query("created_at"),
     sort_order: Optional[str] = Query("asc"),
     institute_id: Optional[str] = Query(None),
-    current_user: Optional[Dict[str, Any]] = Depends(get_current_user_optional)
+    current_user: Optional[Dict[str, Any]] = Depends(get_current_user)
 ):
     """
     List devices with multi-criteria filtering, database sorting, and server pagination.
@@ -732,7 +737,7 @@ async def create_device(
 async def get_device(
     device_id: str,
     institute_id: Optional[str] = Query(None),
-    current_user: Optional[Dict[str, Any]] = Depends(get_current_user_optional)
+    current_user: Optional[Dict[str, Any]] = Depends(get_current_user)
 ):
     """Get single device detailed metadata and operational telemetry."""
     sid = resolve_institute_id(institute_id, current_user)
@@ -872,7 +877,7 @@ async def reboot_device(
 @router.get("/groups/kpis")
 async def get_device_groups_kpis(
     institute_id: Optional[str] = Query(None),
-    current_user: Optional[Dict[str, Any]] = Depends(get_current_user_optional)
+    current_user: Optional[Dict[str, Any]] = Depends(get_current_user)
 ):
     """Fetch aggregated KPIs for Device Groups dashboard via stored procedure."""
     sid = resolve_institute_id(institute_id, current_user)
@@ -909,7 +914,7 @@ async def get_device_groups_kpis(
 @router.get("/groups/filter-options")
 async def get_device_groups_filter_options(
     institute_id: Optional[str] = Query(None),
-    current_user: Optional[Dict[str, Any]] = Depends(get_current_user_optional)
+    current_user: Optional[Dict[str, Any]] = Depends(get_current_user)
 ):
     """Dynamically get distinct location scopes, group types, and profiles from DB via stored procedure."""
     sid = resolve_institute_id(institute_id, current_user)
@@ -926,7 +931,7 @@ async def get_device_groups_filter_options(
 @router.get("/groups/export")
 async def export_device_groups(
     institute_id: Optional[str] = Query(None),
-    current_user: Optional[Dict[str, Any]] = Depends(get_current_user_optional)
+    current_user: Optional[Dict[str, Any]] = Depends(get_current_user)
 ):
     """Export device groups dataset for backup and reporting."""
     sid = resolve_institute_id(institute_id, current_user)
@@ -946,7 +951,7 @@ async def export_device_groups(
 async def import_device_groups(
     payload: Dict[str, Any],
     institute_id: Optional[str] = Query(None),
-    current_user: Optional[Dict[str, Any]] = Depends(get_current_user_optional)
+    current_user: Optional[Dict[str, Any]] = Depends(get_current_user)
 ):
     """Import device groups from structured payload using stored procedure."""
     sid = resolve_institute_id(institute_id, current_user)
@@ -989,7 +994,7 @@ async def list_device_groups(
     page_size: int = Query(10, ge=1, le=100),
     sort_by: Optional[str] = Query("created_at"),
     sort_order: Optional[str] = Query("DESC"),
-    current_user: Optional[Dict[str, Any]] = Depends(get_current_user_optional)
+    current_user: Optional[Dict[str, Any]] = Depends(get_current_user)
 ):
     """List device groups with filtering, database sorting, and server-side pagination via stored procedure."""
     sid = resolve_institute_id(institute_id, current_user)
@@ -1016,7 +1021,7 @@ async def list_device_groups(
 async def get_device_group_detail(
     group_id: str,
     institute_id: Optional[str] = Query(None),
-    current_user: Optional[Dict[str, Any]] = Depends(get_current_user_optional)
+    current_user: Optional[Dict[str, Any]] = Depends(get_current_user)
 ):
     """Retrieve full group details including member breakdown and resolved capabilities."""
     sid = resolve_institute_id(institute_id, current_user)
@@ -1090,7 +1095,7 @@ async def get_device_group_detail(
 async def create_device_group(
     req: CreateDeviceGroupRequest,
     institute_id: Optional[str] = Query(None),
-    current_user: Optional[Dict[str, Any]] = Depends(get_current_user_optional)
+    current_user: Optional[Dict[str, Any]] = Depends(get_current_user)
 ):
     """Create a new device group and assign member devices via stored procedure."""
     sid = resolve_institute_id(institute_id, current_user)
@@ -1125,7 +1130,7 @@ async def update_device_group(
     group_id: str,
     req: UpdateDeviceGroupRequest,
     institute_id: Optional[str] = Query(None),
-    current_user: Optional[Dict[str, Any]] = Depends(get_current_user_optional)
+    current_user: Optional[Dict[str, Any]] = Depends(get_current_user)
 ):
     """Update device group specifications and membership via stored procedure."""
     sid = resolve_institute_id(institute_id, current_user)
@@ -1168,7 +1173,7 @@ async def update_device_group(
 async def delete_device_group(
     group_id: str,
     institute_id: Optional[str] = Query(None),
-    current_user: Optional[Dict[str, Any]] = Depends(get_current_user_optional)
+    current_user: Optional[Dict[str, Any]] = Depends(get_current_user)
 ):
     """Delete a device group via stored procedure."""
     sid = resolve_institute_id(institute_id, current_user)
@@ -1189,7 +1194,7 @@ async def delete_device_group(
 async def bulk_delete_device_groups(
     req: BulkGroupDeleteRequest,
     institute_id: Optional[str] = Query(None),
-    current_user: Optional[Dict[str, Any]] = Depends(get_current_user_optional)
+    current_user: Optional[Dict[str, Any]] = Depends(get_current_user)
 ):
     """Bulk delete device groups via stored procedure."""
     sid = resolve_institute_id(institute_id, current_user)
@@ -1210,7 +1215,7 @@ async def bulk_delete_device_groups(
 async def bulk_toggle_device_groups_status(
     req: BulkGroupStatusRequest,
     institute_id: Optional[str] = Query(None),
-    current_user: Optional[Dict[str, Any]] = Depends(get_current_user_optional)
+    current_user: Optional[Dict[str, Any]] = Depends(get_current_user)
 ):
     """Bulk toggle device groups status via stored procedure."""
     sid = resolve_institute_id(institute_id, current_user)
@@ -1232,7 +1237,7 @@ async def bulk_toggle_device_groups_status(
 async def duplicate_device_group(
     group_id: str,
     institute_id: Optional[str] = Query(None),
-    current_user: Optional[Dict[str, Any]] = Depends(get_current_user_optional)
+    current_user: Optional[Dict[str, Any]] = Depends(get_current_user)
 ):
     """Duplicate an existing device group using stored procedure."""
     sid = resolve_institute_id(institute_id, current_user)
@@ -1279,7 +1284,7 @@ async def toggle_device_group_status(
     group_id: str,
     status: str = Query(..., regex="^(active|inactive|archived)$"),
     institute_id: Optional[str] = Query(None),
-    current_user: Optional[Dict[str, Any]] = Depends(get_current_user_optional)
+    current_user: Optional[Dict[str, Any]] = Depends(get_current_user)
 ):
     """Toggle group active/inactive status via stored procedure."""
     sid = resolve_institute_id(institute_id, current_user)
@@ -1301,7 +1306,7 @@ async def get_device_group_members(
     group_id: str,
     institute_id: Optional[str] = Query(None),
     search: Optional[str] = Query(None),
-    current_user: Optional[Dict[str, Any]] = Depends(get_current_user_optional)
+    current_user: Optional[Dict[str, Any]] = Depends(get_current_user)
 ):
     """List member devices of a device group."""
     sid = resolve_institute_id(institute_id, current_user)
@@ -1333,7 +1338,7 @@ async def add_device_group_members(
     group_id: str,
     req: BulkGroupMembersRequest,
     institute_id: Optional[str] = Query(None),
-    current_user: Optional[Dict[str, Any]] = Depends(get_current_user_optional)
+    current_user: Optional[Dict[str, Any]] = Depends(get_current_user)
 ):
     """Add member devices to group."""
     sid = resolve_institute_id(institute_id, current_user)
@@ -1362,7 +1367,7 @@ async def remove_device_group_member(
     group_id: str,
     device_id: str,
     institute_id: Optional[str] = Query(None),
-    current_user: Optional[Dict[str, Any]] = Depends(get_current_user_optional)
+    current_user: Optional[Dict[str, Any]] = Depends(get_current_user)
 ):
     """Remove a device from group."""
     sid = resolve_institute_id(institute_id, current_user)
@@ -1382,7 +1387,7 @@ async def execute_group_command(
     group_id: str,
     req: GroupCommandRequest,
     institute_id: Optional[str] = Query(None),
-    current_user: Optional[Dict[str, Any]] = Depends(get_current_user_optional)
+    current_user: Optional[Dict[str, Any]] = Depends(get_current_user)
 ):
     """Capability-aware group command execution engine with MQTT dispatch and persistence."""
     sid = resolve_institute_id(institute_id, current_user)
@@ -1507,7 +1512,7 @@ async def execute_group_action(
     group_id: str,
     req: GroupActionRequest,
     institute_id: Optional[str] = Query(None),
-    current_user: Optional[Dict[str, Any]] = Depends(get_current_user_optional)
+    current_user: Optional[Dict[str, Any]] = Depends(get_current_user)
 ):
     """Backward-compatible group action endpoint calling group command engine."""
     cmd_req = GroupCommandRequest(command_type=req.action, parameters=req.parameters)
@@ -1526,7 +1531,7 @@ async def list_automations(
     sort_dir: Optional[str] = Query("DESC"),
     page: Optional[int] = Query(1),
     page_size: Optional[int] = Query(10),
-    current_user: Optional[Dict[str, Any]] = Depends(get_current_user_optional)
+    current_user: Optional[Dict[str, Any]] = Depends(get_current_user)
 ):
     """List automation rules using stored procedure with database pagination & sorting."""
     sid = resolve_institute_id(institute_id, current_user)
@@ -1555,7 +1560,7 @@ async def list_automations(
 @router.get("/automations/kpis")
 async def get_automation_kpis(
     institute_id: Optional[str] = Query(None),
-    current_user: Optional[Dict[str, Any]] = Depends(get_current_user_optional)
+    current_user: Optional[Dict[str, Any]] = Depends(get_current_user)
 ):
     """Get live automation rules KPIs computed dynamically from PostgreSQL."""
     sid = resolve_institute_id(institute_id, current_user)
@@ -1573,7 +1578,7 @@ async def get_automation_cascading_options(
     building_id: Optional[str] = Query(None),
     floor_id: Optional[str] = Query(None),
     institute_id: Optional[str] = Query(None),
-    current_user: Optional[Dict[str, Any]] = Depends(get_current_user_optional)
+    current_user: Optional[Dict[str, Any]] = Depends(get_current_user)
 ):
     """Cascading options: Building -> Floor -> Room, Device Types, Groups, Devices, Scenes."""
     sid = resolve_institute_id(institute_id, current_user)
@@ -2060,7 +2065,7 @@ async def execute_automation_cron(institute_id: Optional[str] = None) -> Dict[st
 @router.post("/automations/cron/run")
 async def run_automation_cron_endpoint(
     institute_id: Optional[str] = Query(None),
-    current_user: Optional[Dict[str, Any]] = Depends(get_current_user_optional)
+    current_user: Optional[Dict[str, Any]] = Depends(get_current_user)
 ):
     """Manually trigger an immediate execution cycle of the automation rules cron engine."""
     sid = resolve_institute_id(institute_id, current_user)
@@ -2071,7 +2076,7 @@ async def run_automation_cron_endpoint(
 @router.get("/automations/cron/status")
 async def get_automation_cron_status(
     institute_id: Optional[str] = Query(None),
-    current_user: Optional[Dict[str, Any]] = Depends(get_current_user_optional)
+    current_user: Optional[Dict[str, Any]] = Depends(get_current_user)
 ):
     """Get the live status and metrics of the automation cron engine via fn_automation_rules_kpis."""
     sid = resolve_institute_id(institute_id, current_user)
@@ -2105,7 +2110,7 @@ async def get_automation_cron_status(
 @router.get("/schedules/overview")
 async def get_schedules_overview(
     institute_id: Optional[str] = Query(None),
-    current_user: Optional[Dict[str, Any]] = Depends(get_current_user_optional)
+    current_user: Optional[Dict[str, Any]] = Depends(get_current_user)
 ):
     """
     Get dynamic KPI cards for Schedules via Stored Function fn_device_schedules_kpis:
@@ -2129,7 +2134,7 @@ async def list_schedule_executions(
     schedule_id: Optional[str] = Query(None),
     limit: int = Query(50),
     institute_id: Optional[str] = Query(None),
-    current_user: Optional[Dict[str, Any]] = Depends(get_current_user_optional)
+    current_user: Optional[Dict[str, Any]] = Depends(get_current_user)
 ):
     """List execution history logs across all schedules or for a specific schedule."""
     sid = resolve_institute_id(institute_id, current_user)
@@ -2161,7 +2166,7 @@ async def list_schedule_timeline(
     schedule_id: Optional[str] = Query(None),
     days: int = Query(7),
     institute_id: Optional[str] = Query(None),
-    current_user: Optional[Dict[str, Any]] = Depends(get_current_user_optional)
+    current_user: Optional[Dict[str, Any]] = Depends(get_current_user)
 ):
     """List upcoming 7-day timeline projections."""
     sid = resolve_institute_id(institute_id, current_user)
@@ -2200,7 +2205,7 @@ async def list_schedules(
     limit: Optional[int] = Query(None),
     offset: Optional[int] = Query(None),
     institute_id: Optional[str] = Query(None),
-    current_user: Optional[Dict[str, Any]] = Depends(get_current_user_optional)
+    current_user: Optional[Dict[str, Any]] = Depends(get_current_user)
 ):
     """List schedules with full search, category, status filters, sorting, and pagination via Stored Function fn_list_device_schedules."""
     sid = resolve_institute_id(institute_id, current_user)
@@ -2231,7 +2236,7 @@ async def list_schedules(
 async def bulk_device_schedules_action(
     req: BulkDeviceScheduleActionRequest,
     institute_id: Optional[str] = Query(None),
-    current_user: Optional[Dict[str, Any]] = Depends(get_current_user_optional)
+    current_user: Optional[Dict[str, Any]] = Depends(get_current_user)
 ):
     """Perform bulk operations on multiple selected schedules: activate, pause, delete, run_now."""
     sid = resolve_institute_id(institute_id, current_user)
@@ -2252,7 +2257,7 @@ async def bulk_device_schedules_action(
 async def get_schedule_details(
     schedule_id: str,
     institute_id: Optional[str] = Query(None),
-    current_user: Optional[Dict[str, Any]] = Depends(get_current_user_optional)
+    current_user: Optional[Dict[str, Any]] = Depends(get_current_user)
 ):
     """Get single schedule details, including projected timeline and recent executions."""
     sid = resolve_institute_id(institute_id, current_user)
@@ -2295,7 +2300,7 @@ async def get_schedule_details(
 async def create_schedule(
     req: CreateDeviceScheduleRequest,
     institute_id: Optional[str] = Query(None),
-    current_user: Optional[Dict[str, Any]] = Depends(get_current_user_optional)
+    current_user: Optional[Dict[str, Any]] = Depends(get_current_user)
 ):
     """Create a new device schedule using Stored Procedure sp_create_device_schedule."""
     sid = resolve_institute_id(institute_id, current_user)
@@ -2335,7 +2340,7 @@ async def update_schedule(
     schedule_id: str,
     req: UpdateDeviceScheduleRequest,
     institute_id: Optional[str] = Query(None),
-    current_user: Optional[Dict[str, Any]] = Depends(get_current_user_optional)
+    current_user: Optional[Dict[str, Any]] = Depends(get_current_user)
 ):
     """Update an existing schedule using Stored Procedure sp_update_device_schedule."""
     sid = resolve_institute_id(institute_id, current_user)
@@ -2362,7 +2367,7 @@ async def update_schedule(
 async def delete_schedule(
     schedule_id: str,
     institute_id: Optional[str] = Query(None),
-    current_user: Optional[Dict[str, Any]] = Depends(get_current_user_optional)
+    current_user: Optional[Dict[str, Any]] = Depends(get_current_user)
 ):
     """Delete a schedule using Stored Procedure sp_delete_device_schedule."""
     sid = resolve_institute_id(institute_id, current_user)
@@ -2383,7 +2388,7 @@ async def run_schedule_now(
     schedule_id: str,
     req: Optional[ScheduleRunNowRequest] = None,
     institute_id: Optional[str] = Query(None),
-    current_user: Optional[Dict[str, Any]] = Depends(get_current_user_optional)
+    current_user: Optional[Dict[str, Any]] = Depends(get_current_user)
 ):
     """Trigger immediate run of schedule with optional action override."""
     uname = current_user.get("full_name") or current_user.get("email") if current_user else "Admin"
@@ -2403,7 +2408,7 @@ async def run_schedule_now(
 async def toggle_schedule_pause(
     schedule_id: str,
     institute_id: Optional[str] = Query(None),
-    current_user: Optional[Dict[str, Any]] = Depends(get_current_user_optional)
+    current_user: Optional[Dict[str, Any]] = Depends(get_current_user)
 ):
     """Toggle schedule between active and paused via Stored Procedure sp_toggle_device_schedule."""
     sid = resolve_institute_id(institute_id, current_user)
@@ -2422,7 +2427,7 @@ async def toggle_schedule_pause(
 async def toggle_schedule_legacy(
     schedule_id: str,
     institute_id: Optional[str] = Query(None),
-    current_user: Optional[Dict[str, Any]] = Depends(get_current_user_optional)
+    current_user: Optional[Dict[str, Any]] = Depends(get_current_user)
 ):
     """Legacy toggle schedule active status via Stored Procedure."""
     sid = resolve_institute_id(institute_id, current_user)
@@ -2442,7 +2447,7 @@ async def toggle_schedule_legacy(
 async def duplicate_schedule(
     schedule_id: str,
     institute_id: Optional[str] = Query(None),
-    current_user: Optional[Dict[str, Any]] = Depends(get_current_user_optional)
+    current_user: Optional[Dict[str, Any]] = Depends(get_current_user)
 ):
     """Duplicate an existing schedule with new code and name."""
     uname = current_user.get("full_name") or current_user.get("email") if current_user else "Admin"
@@ -2511,7 +2516,7 @@ async def resolve_alert(
 @router.get("/audit-logs/dashboard")
 async def get_audit_dashboard_summary(
     institute_id: Optional[str] = Query(None),
-    current_user: Optional[Dict[str, Any]] = Depends(get_current_user_optional)
+    current_user: Optional[Dict[str, Any]] = Depends(get_current_user)
 ):
     """Fetch high-performance KPIs, distribution donut slices, 30-day trends, and top activities."""
     sid = resolve_institute_id(institute_id, current_user)
@@ -2686,7 +2691,7 @@ async def get_audit_dashboard_summary(
 @router.get("/audit-logs/retention-policies")
 async def get_audit_retention_policies(
     institute_id: Optional[str] = Query(None),
-    current_user: Optional[Dict[str, Any]] = Depends(get_current_user_optional)
+    current_user: Optional[Dict[str, Any]] = Depends(get_current_user)
 ):
     """Fetch all audit retention and archival policies."""
     sid = resolve_institute_id(institute_id, current_user)
@@ -2707,7 +2712,7 @@ async def get_audit_retention_policies(
 async def save_audit_retention_policy(
     policy_data: Dict[str, Any],
     institute_id: Optional[str] = Query(None),
-    current_user: Optional[Dict[str, Any]] = Depends(get_current_user_optional)
+    current_user: Optional[Dict[str, Any]] = Depends(get_current_user)
 ):
     """Create or update an audit retention policy."""
     sid = resolve_institute_id(institute_id, current_user)
@@ -2744,7 +2749,7 @@ async def save_audit_retention_policy(
 @router.get("/audit-logs/reports")
 async def get_audit_reports_list(
     institute_id: Optional[str] = Query(None),
-    current_user: Optional[Dict[str, Any]] = Depends(get_current_user_optional)
+    current_user: Optional[Dict[str, Any]] = Depends(get_current_user)
 ):
     """Fetch historical audit export reports."""
     sid = resolve_institute_id(institute_id, current_user)
@@ -2765,7 +2770,7 @@ async def get_audit_reports_list(
 async def export_audit_logs(
     export_req: Dict[str, Any],
     institute_id: Optional[str] = Query(None),
-    current_user: Optional[Dict[str, Any]] = Depends(get_current_user_optional)
+    current_user: Optional[Dict[str, Any]] = Depends(get_current_user)
 ):
     """Generate and export audit reports in CSV, XLSX, or streaming download."""
     sid = resolve_institute_id(institute_id, current_user)
@@ -2839,7 +2844,7 @@ async def list_audit_logs(
     sort_order: Optional[str] = Query("desc"),
     page: int = Query(1, ge=1),
     page_size: int = Query(10, ge=1, le=100),
-    current_user: Optional[Dict[str, Any]] = Depends(get_current_user_optional)
+    current_user: Optional[Dict[str, Any]] = Depends(get_current_user)
 ):
     """List paginated audit logs with multi-factor filtering."""
     sid = resolve_institute_id(institute_id, current_user)
@@ -2974,7 +2979,7 @@ async def list_audit_logs(
 async def get_audit_log_detail(
     event_id: str,
     institute_id: Optional[str] = Query(None),
-    current_user: Optional[Dict[str, Any]] = Depends(get_current_user_optional)
+    current_user: Optional[Dict[str, Any]] = Depends(get_current_user)
 ):
     """Get full event details, JSON diff, technical metadata, and hash chain verification."""
     sid = resolve_institute_id(institute_id, current_user)
@@ -3113,7 +3118,7 @@ async def export_devices_csv(
 @router.get("/types-and-profiles/kpis")
 async def get_types_and_profiles_kpis(
     institute_id: Optional[str] = Query(None),
-    current_user: Optional[Dict[str, Any]] = Depends(get_current_user_optional)
+    current_user: Optional[Dict[str, Any]] = Depends(get_current_user)
 ):
     """Return summary KPIs for Device Types & Profiles screen."""
     sid = resolve_institute_id(institute_id, current_user)
@@ -3138,7 +3143,7 @@ async def get_types_and_profiles_kpis(
 @router.get("/categories")
 async def get_device_categories(
     institute_id: Optional[str] = Query(None),
-    current_user: Optional[Dict[str, Any]] = Depends(get_current_user_optional)
+    current_user: Optional[Dict[str, Any]] = Depends(get_current_user)
 ):
     """Return distinct active device categories dynamically from the database."""
     sid = resolve_institute_id(institute_id, current_user)
@@ -3161,7 +3166,7 @@ async def list_device_types(
     sort_by: Optional[str] = Query("created_at"),
     sort_order: Optional[str] = Query("asc"),
     institute_id: Optional[str] = Query(None),
-    current_user: Optional[Dict[str, Any]] = Depends(get_current_user_optional)
+    current_user: Optional[Dict[str, Any]] = Depends(get_current_user)
 ):
     """List device types with pagination, category filtering, search, database-driven sorting, and profile counts."""
     sid = resolve_institute_id(institute_id, current_user)
@@ -3185,7 +3190,7 @@ async def list_device_types(
 async def bulk_delete_device_types(
     req: BulkTypeActionRequest,
     institute_id: Optional[str] = Query(None),
-    current_user: Optional[Dict[str, Any]] = Depends(get_current_user_optional)
+    current_user: Optional[Dict[str, Any]] = Depends(get_current_user)
 ):
     """Bulk deactivate/delete device types."""
     sid = resolve_institute_id(institute_id, current_user)
@@ -3202,7 +3207,7 @@ async def bulk_delete_device_types(
 async def bulk_toggle_device_types_status(
     req: BulkTypeActionRequest,
     institute_id: Optional[str] = Query(None),
-    current_user: Optional[Dict[str, Any]] = Depends(get_current_user_optional)
+    current_user: Optional[Dict[str, Any]] = Depends(get_current_user)
 ):
     """Bulk activate or deactivate device types."""
     sid = resolve_institute_id(institute_id, current_user)
@@ -3220,7 +3225,7 @@ async def bulk_toggle_device_types_status(
 async def create_device_type(
     req: CreateDeviceTypeRequest,
     institute_id: Optional[str] = Query(None),
-    current_user: Optional[Dict[str, Any]] = Depends(get_current_user_optional)
+    current_user: Optional[Dict[str, Any]] = Depends(get_current_user)
 ):
     """Create a new device type with automatic default profile."""
     sid = resolve_institute_id(institute_id, current_user)
@@ -3273,7 +3278,7 @@ async def create_device_type(
 async def get_device_type_detail(
     type_id: str,
     institute_id: Optional[str] = Query(None),
-    current_user: Optional[Dict[str, Any]] = Depends(get_current_user_optional)
+    current_user: Optional[Dict[str, Any]] = Depends(get_current_user)
 ):
     """Get full details of a device type including its profiles and specs."""
     sid = resolve_institute_id(institute_id, current_user)
@@ -3323,7 +3328,7 @@ async def update_device_type(
     type_id: str,
     req: UpdateDeviceTypeRequest,
     institute_id: Optional[str] = Query(None),
-    current_user: Optional[Dict[str, Any]] = Depends(get_current_user_optional)
+    current_user: Optional[Dict[str, Any]] = Depends(get_current_user)
 ):
     """Update device type attributes."""
     sid = resolve_institute_id(institute_id, current_user)
@@ -3394,7 +3399,7 @@ async def update_device_type(
 async def delete_device_type(
     type_id: str,
     institute_id: Optional[str] = Query(None),
-    current_user: Optional[Dict[str, Any]] = Depends(get_current_user_optional)
+    current_user: Optional[Dict[str, Any]] = Depends(get_current_user)
 ):
     """Deactivate or delete device type."""
     sid = resolve_institute_id(institute_id, current_user)
@@ -3415,7 +3420,7 @@ async def delete_device_type(
 async def duplicate_device_type(
     type_id: str,
     institute_id: Optional[str] = Query(None),
-    current_user: Optional[Dict[str, Any]] = Depends(get_current_user_optional)
+    current_user: Optional[Dict[str, Any]] = Depends(get_current_user)
 ):
     """Clone a device type with all capabilities and a fresh default profile."""
     sid = resolve_institute_id(institute_id, current_user)
@@ -3476,7 +3481,7 @@ async def list_device_profiles(
     sort_by: Optional[str] = Query("name"),
     sort_order: Optional[str] = Query("asc"),
     institute_id: Optional[str] = Query(None),
-    current_user: Optional[Dict[str, Any]] = Depends(get_current_user_optional)
+    current_user: Optional[Dict[str, Any]] = Depends(get_current_user)
 ):
     """List device profiles (both default and custom) across device types using stored procedure."""
     sid = resolve_institute_id(institute_id, current_user)
@@ -3500,7 +3505,7 @@ async def list_device_profiles(
 async def create_device_profile(
     req: CreateDeviceProfileRequest,
     institute_id: Optional[str] = Query(None),
-    current_user: Optional[Dict[str, Any]] = Depends(get_current_user_optional)
+    current_user: Optional[Dict[str, Any]] = Depends(get_current_user)
 ):
     """Create a new control profile for a device type."""
     sid = resolve_institute_id(institute_id, current_user)
@@ -3545,7 +3550,7 @@ async def create_device_profile(
 async def get_device_profile(
     profile_id: str,
     institute_id: Optional[str] = Query(None),
-    current_user: Optional[Dict[str, Any]] = Depends(get_current_user_optional)
+    current_user: Optional[Dict[str, Any]] = Depends(get_current_user)
 ):
     """Get single device profile with full specifications and overrides."""
     sid = resolve_institute_id(institute_id, current_user)
@@ -3579,7 +3584,7 @@ async def update_device_profile(
     profile_id: str,
     req: UpdateDeviceProfileRequest,
     institute_id: Optional[str] = Query(None),
-    current_user: Optional[Dict[str, Any]] = Depends(get_current_user_optional)
+    current_user: Optional[Dict[str, Any]] = Depends(get_current_user)
 ):
     """Update device profile configurations."""
     sid = resolve_institute_id(institute_id, current_user)
@@ -3653,7 +3658,7 @@ async def update_device_profile(
 async def delete_device_profile(
     profile_id: str,
     institute_id: Optional[str] = Query(None),
-    current_user: Optional[Dict[str, Any]] = Depends(get_current_user_optional)
+    current_user: Optional[Dict[str, Any]] = Depends(get_current_user)
 ):
     """Delete or archive device profile."""
     sid = resolve_institute_id(institute_id, current_user)
@@ -3678,7 +3683,7 @@ async def delete_device_profile(
 async def duplicate_device_profile(
     profile_id: str,
     institute_id: Optional[str] = Query(None),
-    current_user: Optional[Dict[str, Any]] = Depends(get_current_user_optional)
+    current_user: Optional[Dict[str, Any]] = Depends(get_current_user)
 ):
     """Clone a device profile."""
     sid = resolve_institute_id(institute_id, current_user)
@@ -3723,7 +3728,7 @@ async def deploy_device_profile(
     profile_id: str,
     req: DeployProfileRequest,
     institute_id: Optional[str] = Query(None),
-    current_user: Optional[Dict[str, Any]] = Depends(get_current_user_optional)
+    current_user: Optional[Dict[str, Any]] = Depends(get_current_user)
 ):
     """Deploy a control profile across campus devices."""
     sid = resolve_institute_id(institute_id, current_user)
@@ -4046,7 +4051,7 @@ class SaveFloorPlanMarkerRequest(BaseModel):
 @router.get("/locations/kpis")
 async def get_locations_mapping_kpis(
     institute_id: Optional[str] = Query(None),
-    current_user: Optional[Dict[str, Any]] = Depends(get_current_user_optional)
+    current_user: Optional[Dict[str, Any]] = Depends(get_current_user)
 ):
     """Retrieve high-level KPIs for campus spatial mapping via fn_get_locations_kpis."""
     sid = resolve_institute_id(institute_id, current_user)
@@ -4063,7 +4068,7 @@ async def get_locations_mapping_kpis(
 @router.get("/locations/hierarchy")
 async def get_locations_hierarchy(
     institute_id: Optional[str] = Query(None),
-    current_user: Optional[Dict[str, Any]] = Depends(get_current_user_optional)
+    current_user: Optional[Dict[str, Any]] = Depends(get_current_user)
 ):
     """Retrieve full hierarchical tree of campus, buildings, and floors via fn_get_locations_hierarchy."""
     sid = resolve_institute_id(institute_id, current_user)
@@ -4082,7 +4087,7 @@ async def get_location_details(
     floor_id: Optional[str] = Query(None),
     building_id: Optional[str] = Query(None),
     institute_id: Optional[str] = Query(None),
-    current_user: Optional[Dict[str, Any]] = Depends(get_current_user_optional)
+    current_user: Optional[Dict[str, Any]] = Depends(get_current_user)
 ):
     """Retrieve detailed specifications and child resources for selected location via fn_get_location_details."""
     sid = resolve_institute_id(institute_id, current_user)
@@ -4112,7 +4117,7 @@ async def get_location_mapped_devices(
     page: int = Query(1, ge=1),
     limit: int = Query(10, ge=1, le=100),
     institute_id: Optional[str] = Query(None),
-    current_user: Optional[Dict[str, Any]] = Depends(get_current_user_optional)
+    current_user: Optional[Dict[str, Any]] = Depends(get_current_user)
 ):
     """Retrieve paginated, filtered, and sorted devices for location via fn_get_location_devices."""
     sid = resolve_institute_id(institute_id, current_user)
@@ -4160,7 +4165,7 @@ async def get_location_mapped_devices(
 async def map_devices_to_location(
     req: MapDeviceLocationRequest,
     institute_id: Optional[str] = Query(None),
-    current_user: Optional[Dict[str, Any]] = Depends(get_current_user_optional)
+    current_user: Optional[Dict[str, Any]] = Depends(get_current_user)
 ):
     """Assign devices to a building, floor, and room location via sp_bulk_map_devices."""
     sid = resolve_institute_id(institute_id, current_user)
@@ -4199,7 +4204,7 @@ async def map_devices_to_location(
 async def bulk_map_devices(
     req: BulkMapDeviceRequest,
     institute_id: Optional[str] = Query(None),
-    current_user: Optional[Dict[str, Any]] = Depends(get_current_user_optional)
+    current_user: Optional[Dict[str, Any]] = Depends(get_current_user)
 ):
     """Bulk map multiple devices with sequential asset tag allocation via sp_bulk_map_devices."""
     map_req = MapDeviceLocationRequest(
@@ -4219,7 +4224,7 @@ async def bulk_map_devices(
 async def unmap_devices_from_location(
     req: UnmapDeviceLocationRequest,
     institute_id: Optional[str] = Query(None),
-    current_user: Optional[Dict[str, Any]] = Depends(get_current_user_optional)
+    current_user: Optional[Dict[str, Any]] = Depends(get_current_user)
 ):
     """Unmap devices from physical room/floor via sp_bulk_unmap_devices."""
     sid = resolve_institute_id(institute_id, current_user)
@@ -4252,7 +4257,7 @@ async def unmap_devices_from_location(
 async def move_device_to_location(
     req: MoveDeviceLocationRequest,
     institute_id: Optional[str] = Query(None),
-    current_user: Optional[Dict[str, Any]] = Depends(get_current_user_optional)
+    current_user: Optional[Dict[str, Any]] = Depends(get_current_user)
 ):
     """Relocate a device to a new physical room/floor via sp_relocate_device."""
     sid = resolve_institute_id(institute_id, current_user)
@@ -4281,7 +4286,7 @@ async def move_device_to_location(
 async def get_floor_plan_and_markers(
     floor_id: str,
     institute_id: Optional[str] = Query(None),
-    current_user: Optional[Dict[str, Any]] = Depends(get_current_user_optional)
+    current_user: Optional[Dict[str, Any]] = Depends(get_current_user)
 ):
     """Retrieve 2D floor plan asset, room spatial layouts, device markers, and synchronized category metrics via fn_get_floor_plan_and_markers."""
     sid = resolve_institute_id(institute_id, current_user)
@@ -4300,7 +4305,7 @@ async def save_floor_plan_marker(
     floor_id: str,
     req: SaveFloorPlanMarkerRequest,
     institute_id: Optional[str] = Query(None),
-    current_user: Optional[Dict[str, Any]] = Depends(get_current_user_optional)
+    current_user: Optional[Dict[str, Any]] = Depends(get_current_user)
 ):
     """Save or reposition a device marker on the floor plan via sp_save_floor_plan_marker."""
     sid = resolve_institute_id(institute_id, current_user)
@@ -4339,7 +4344,7 @@ async def delete_floor_plan_marker(
 @router.get("/locations/export")
 async def export_locations_mapping(
     institute_id: Optional[str] = Query(None),
-    current_user: Optional[Dict[str, Any]] = Depends(get_current_user_optional)
+    current_user: Optional[Dict[str, Any]] = Depends(get_current_user)
 ):
     """Export location-to-device spatial mappings as CSV."""
     sid = resolve_institute_id(institute_id, current_user)
@@ -4400,7 +4405,7 @@ class LiveControlBulkCommandRequest(BaseModel):
 @router.get("/live-control/kpis")
 async def get_live_control_kpis(
     institute_id: Optional[str] = Query(None),
-    current_user: Optional[Dict[str, Any]] = Depends(get_current_user_optional)
+    current_user: Optional[Dict[str, Any]] = Depends(get_current_user)
 ):
     """
     Get the 6 live operational KPIs for Live Control top bar dynamically from database:
@@ -4446,7 +4451,7 @@ async def get_live_control_devices(
     sort_order: Optional[str] = Query("asc"),
     page: Optional[int] = Query(1),
     page_size: Optional[int] = Query(10),
-    current_user: Optional[Dict[str, Any]] = Depends(get_current_user_optional)
+    current_user: Optional[Dict[str, Any]] = Depends(get_current_user)
 ):
     """
     Get controllable devices for the selected location hierarchy with real-time state,
@@ -4488,7 +4493,7 @@ async def get_live_control_devices(
 async def execute_live_control_command(
     req: LiveControlCommandRequest,
     institute_id: Optional[str] = Query(None),
-    current_user: Optional[Dict[str, Any]] = Depends(get_current_user_optional)
+    current_user: Optional[Dict[str, Any]] = Depends(get_current_user)
 ):
     """
     Execute real-time command on a device via stored procedure sp_execute_live_control_command,
@@ -4540,7 +4545,7 @@ async def execute_live_control_command(
 async def bulk_execute_live_control_commands(
     req: LiveControlBulkCommandRequest,
     institute_id: Optional[str] = Query(None),
-    current_user: Optional[Dict[str, Any]] = Depends(get_current_user_optional)
+    current_user: Optional[Dict[str, Any]] = Depends(get_current_user)
 ):
     """
     Bulk execute real-time command across multiple selected devices via stored procedure.
@@ -4573,7 +4578,7 @@ async def bulk_execute_live_control_commands(
 async def get_live_control_device_details(
     device_id: str,
     institute_id: Optional[str] = Query(None),
-    current_user: Optional[Dict[str, Any]] = Depends(get_current_user_optional)
+    current_user: Optional[Dict[str, Any]] = Depends(get_current_user)
 ):
     """
     Get deep specifications, command audit logs, usage stats, and status via fn_get_live_control_device_details.
@@ -4632,7 +4637,7 @@ def resolve_institute_id(institute_id: Optional[str], current_user: Optional[Dic
 @router.get("/bulk-operations/overview")
 async def get_bulk_operations_overview(
     institute_id: Optional[str] = Query(None),
-    current_user: Optional[Dict[str, Any]] = Depends(get_current_user_optional)
+    current_user: Optional[Dict[str, Any]] = Depends(get_current_user)
 ):
     """Retrieve operational KPIs, recent bulk operations and templates using stored procedures."""
     sid = resolve_institute_id(institute_id, current_user)
@@ -4662,7 +4667,7 @@ async def get_bulk_cascading_locations(
     building_id: Optional[str] = Query(None),
     floor_id: Optional[str] = Query(None),
     institute_id: Optional[str] = Query(None),
-    current_user: Optional[Dict[str, Any]] = Depends(get_current_user_optional)
+    current_user: Optional[Dict[str, Any]] = Depends(get_current_user)
 ):
     """Retrieve true cascading buildings, floors, rooms, types, profiles, groups and scenes from DB."""
     sid = resolve_institute_id(institute_id, current_user)
@@ -4705,7 +4710,7 @@ async def get_bulk_target_devices(
     page: int = Query(1, ge=1),
     page_size: int = Query(10, ge=1, le=100),
     institute_id: Optional[str] = Query(None),
-    current_user: Optional[Dict[str, Any]] = Depends(get_current_user_optional)
+    current_user: Optional[Dict[str, Any]] = Depends(get_current_user)
 ):
     """Retrieve paginated, sorted, and dynamically filtered target devices using stored procedure."""
     sid = resolve_institute_id(institute_id, current_user)
@@ -4745,7 +4750,7 @@ async def get_bulk_target_devices(
 async def resolve_bulk_targets(
     req: ResolveBulkTargetsRequest,
     institute_id: Optional[str] = Query(None),
-    current_user: Optional[Dict[str, Any]] = Depends(get_current_user_optional)
+    current_user: Optional[Dict[str, Any]] = Depends(get_current_user)
 ):
     """Dynamically resolves eligible, offline and breakdown of targeted devices via stored procedure."""
     sid = resolve_institute_id(institute_id, current_user)
@@ -4799,7 +4804,7 @@ async def resolve_bulk_targets(
 async def create_and_execute_bulk_operation(
     req: CreateBulkOperationRequest,
     institute_id: Optional[str] = Query(None),
-    current_user: Optional[Dict[str, Any]] = Depends(get_current_user_optional)
+    current_user: Optional[Dict[str, Any]] = Depends(get_current_user)
 ):
     """Create and immediately execute bulk operation across institutional fleet."""
     sid = resolve_institute_id(institute_id, current_user)
@@ -4837,7 +4842,7 @@ async def list_bulk_operations(
     sort_by: str = Query("created_at"),
     sort_order: str = Query("desc"),
     institute_id: Optional[str] = Query(None),
-    current_user: Optional[Dict[str, Any]] = Depends(get_current_user_optional)
+    current_user: Optional[Dict[str, Any]] = Depends(get_current_user)
 ):
     """Retrieve full paginated list of Bulk Operations with filters via stored procedure."""
     sid = resolve_institute_id(institute_id, current_user)
@@ -4865,7 +4870,7 @@ async def list_bulk_operations(
 @router.get("/bulk-operations/templates")
 async def list_bulk_templates(
     institute_id: Optional[str] = Query(None),
-    current_user: Optional[Dict[str, Any]] = Depends(get_current_user_optional)
+    current_user: Optional[Dict[str, Any]] = Depends(get_current_user)
 ):
     sid = resolve_institute_id(institute_id, current_user)
     rows = await exec_sql("SELECT public.fn_list_bulk_templates(%s::UUID) AS templates;", (sid,))
@@ -4876,7 +4881,7 @@ async def list_bulk_templates(
 async def create_bulk_template(
     req: CreateBulkTemplateRequest,
     institute_id: Optional[str] = Query(None),
-    current_user: Optional[Dict[str, Any]] = Depends(get_current_user_optional)
+    current_user: Optional[Dict[str, Any]] = Depends(get_current_user)
 ):
     sid = resolve_institute_id(institute_id, current_user)
     await exec_sql(
@@ -4898,7 +4903,7 @@ async def create_bulk_template(
 async def get_bulk_operation_details(
     operation_id: str,
     institute_id: Optional[str] = Query(None),
-    current_user: Optional[Dict[str, Any]] = Depends(get_current_user_optional)
+    current_user: Optional[Dict[str, Any]] = Depends(get_current_user)
 ):
     """Retrieve full specification, target devices and execution results for a bulk operation."""
     sid = resolve_institute_id(institute_id, current_user)
@@ -4922,7 +4927,7 @@ async def get_bulk_operation_details(
 async def pause_bulk_operation(
     operation_id: str,
     institute_id: Optional[str] = Query(None),
-    current_user: Optional[Dict[str, Any]] = Depends(get_current_user_optional)
+    current_user: Optional[Dict[str, Any]] = Depends(get_current_user)
 ):
     sid = resolve_institute_id(institute_id, current_user)
     uid = current_user.get("id") if current_user else "b06057ff-fde8-40f8-8a92-b74d2f52632c"
@@ -4935,7 +4940,7 @@ async def pause_bulk_operation(
 async def resume_bulk_operation(
     operation_id: str,
     institute_id: Optional[str] = Query(None),
-    current_user: Optional[Dict[str, Any]] = Depends(get_current_user_optional)
+    current_user: Optional[Dict[str, Any]] = Depends(get_current_user)
 ):
     sid = resolve_institute_id(institute_id, current_user)
     uid = current_user.get("id") if current_user else "b06057ff-fde8-40f8-8a92-b74d2f52632c"
@@ -4948,7 +4953,7 @@ async def resume_bulk_operation(
 async def cancel_bulk_operation(
     operation_id: str,
     institute_id: Optional[str] = Query(None),
-    current_user: Optional[Dict[str, Any]] = Depends(get_current_user_optional)
+    current_user: Optional[Dict[str, Any]] = Depends(get_current_user)
 ):
     sid = resolve_institute_id(institute_id, current_user)
     uid = current_user.get("id") if current_user else "b06057ff-fde8-40f8-8a92-b74d2f52632c"
@@ -4961,7 +4966,7 @@ async def cancel_bulk_operation(
 async def retry_failed_bulk_operation(
     operation_id: str,
     institute_id: Optional[str] = Query(None),
-    current_user: Optional[Dict[str, Any]] = Depends(get_current_user_optional)
+    current_user: Optional[Dict[str, Any]] = Depends(get_current_user)
 ):
     sid = resolve_institute_id(institute_id, current_user)
     uid = current_user.get("id") if current_user else "b06057ff-fde8-40f8-8a92-b74d2f52632c"
@@ -4977,7 +4982,7 @@ async def retry_failed_bulk_operation(
 async def delete_bulk_template(
     template_id: str,
     institute_id: Optional[str] = Query(None),
-    current_user: Optional[Dict[str, Any]] = Depends(get_current_user_optional)
+    current_user: Optional[Dict[str, Any]] = Depends(get_current_user)
 ):
     sid = resolve_institute_id(institute_id, current_user)
     await exec_sql("CALL public.sp_delete_bulk_template(%s::UUID, %s::UUID);", (sid, template_id))
@@ -4988,7 +4993,7 @@ async def delete_bulk_template(
 async def execute_bulk_template(
     template_id: str,
     institute_id: Optional[str] = Query(None),
-    current_user: Optional[Dict[str, Any]] = Depends(get_current_user_optional)
+    current_user: Optional[Dict[str, Any]] = Depends(get_current_user)
 ):
     sid = resolve_institute_id(institute_id, current_user)
     uid = current_user.get("id") if current_user else "b06057ff-fde8-40f8-8a92-b74d2f52632c"
@@ -5025,7 +5030,7 @@ async def execute_bulk_template(
 @router.get("/scenes-presets/overview")
 async def get_scenes_presets_overview(
     institute_id: Optional[str] = Query(None),
-    current_user: Optional[Dict[str, Any]] = Depends(get_current_user_optional)
+    current_user: Optional[Dict[str, Any]] = Depends(get_current_user)
 ):
     """
     Get dynamic KPI cards and summary statistics for Scenes & Presets via Stored Function fn_device_scenes_kpis:
@@ -5059,7 +5064,7 @@ async def list_scenes_presets(
     page: int = Query(1, ge=1),
     page_size: int = Query(10, ge=1, le=100),
     institute_id: Optional[str] = Query(None),
-    current_user: Optional[Dict[str, Any]] = Depends(get_current_user_optional)
+    current_user: Optional[Dict[str, Any]] = Depends(get_current_user)
 ):
     """
     List scenes and presets with full filtering, search, sorting, and pagination via Stored Function fn_list_device_scenes.
@@ -5099,7 +5104,7 @@ async def list_scenes_presets(
 async def bulk_device_scenes_action(
     req: BulkDeviceSceneActionRequest,
     institute_id: Optional[str] = Query(None),
-    current_user: Optional[Dict[str, Any]] = Depends(get_current_user_optional)
+    current_user: Optional[Dict[str, Any]] = Depends(get_current_user)
 ):
     """Perform bulk operations on multiple selected scenes/presets: activate, deactivate, delete, run_now."""
     sid = resolve_institute_id(institute_id, current_user)
@@ -5120,7 +5125,7 @@ async def bulk_device_scenes_action(
 async def get_scene_preset_detail(
     scene_id: str,
     institute_id: Optional[str] = Query(None),
-    current_user: Optional[Dict[str, Any]] = Depends(get_current_user_optional)
+    current_user: Optional[Dict[str, Any]] = Depends(get_current_user)
 ):
     """Retrieve detailed scene/preset record with recent executions."""
     sid = resolve_institute_id(institute_id, current_user)
@@ -5208,7 +5213,7 @@ async def get_scene_preset_detail(
 async def create_scene_preset(
     req: CreateScenePresetRequest,
     institute_id: Optional[str] = Query(None),
-    current_user: Optional[Dict[str, Any]] = Depends(get_current_user_optional)
+    current_user: Optional[Dict[str, Any]] = Depends(get_current_user)
 ):
     """Create a new Scene or Preset via Stored Procedure sp_create_device_scene."""
     sid = resolve_institute_id(institute_id, current_user)
@@ -5246,7 +5251,7 @@ async def update_scene_preset(
     scene_id: str,
     req: UpdateScenePresetRequest,
     institute_id: Optional[str] = Query(None),
-    current_user: Optional[Dict[str, Any]] = Depends(get_current_user_optional)
+    current_user: Optional[Dict[str, Any]] = Depends(get_current_user)
 ):
     """Update existing Scene or Preset via Stored Procedure sp_update_device_scene."""
     sid = resolve_institute_id(institute_id, current_user)
@@ -5272,7 +5277,7 @@ async def update_scene_preset(
 async def delete_scene_preset(
     scene_id: str,
     institute_id: Optional[str] = Query(None),
-    current_user: Optional[Dict[str, Any]] = Depends(get_current_user_optional)
+    current_user: Optional[Dict[str, Any]] = Depends(get_current_user)
 ):
     """Delete Scene or Preset via Stored Procedure sp_delete_device_scene."""
     sid = resolve_institute_id(institute_id, current_user)
@@ -5292,7 +5297,7 @@ async def delete_scene_preset(
 async def run_scene_preset_now(
     scene_id: str,
     institute_id: Optional[str] = Query(None),
-    current_user: Optional[Dict[str, Any]] = Depends(get_current_user_optional)
+    current_user: Optional[Dict[str, Any]] = Depends(get_current_user)
 ):
     """
     Execute scene or preset immediately via Stored Procedure sp_trigger_device_scene_run:
@@ -5329,7 +5334,7 @@ async def run_scene_preset_now(
 async def toggle_scene_status(
     scene_id: str,
     institute_id: Optional[str] = Query(None),
-    current_user: Optional[Dict[str, Any]] = Depends(get_current_user_optional)
+    current_user: Optional[Dict[str, Any]] = Depends(get_current_user)
 ):
     """Toggle scene status between active and disabled via Stored Procedure sp_toggle_device_scene_status."""
     sid = resolve_institute_id(institute_id, current_user)
@@ -5347,7 +5352,7 @@ async def toggle_scene_status(
 async def duplicate_scene(
     scene_id: str,
     institute_id: Optional[str] = Query(None),
-    current_user: Optional[Dict[str, Any]] = Depends(get_current_user_optional)
+    current_user: Optional[Dict[str, Any]] = Depends(get_current_user)
 ):
     """Duplicate an existing scene or preset via Stored Procedure sp_duplicate_device_scene."""
     sid = resolve_institute_id(institute_id, current_user)
@@ -5367,7 +5372,7 @@ async def list_scene_executions(
     scene_id: str,
     institute_id: Optional[str] = Query(None),
     limit: int = Query(20, ge=1, le=100),
-    current_user: Optional[Dict[str, Any]] = Depends(get_current_user_optional)
+    current_user: Optional[Dict[str, Any]] = Depends(get_current_user)
 ):
     """Retrieve execution log history for a specific scene or all scenes."""
     sid = resolve_institute_id(institute_id, current_user)
@@ -5425,7 +5430,7 @@ async def list_scene_executions(
 async def get_energy_usage_overview(
     institute_id: Optional[str] = Query(None),
     period: str = Query("30d"),
-    current_user: Optional[Dict[str, Any]] = Depends(get_current_user_optional)
+    current_user: Optional[Dict[str, Any]] = Depends(get_current_user)
 ):
     """
     Retrieve holistic Energy & Usage overview:
@@ -5540,7 +5545,7 @@ async def get_device_energy_metrics(
     sort_order: str = Query("desc"),
     limit: int = Query(10, ge=1, le=100),
     offset: int = Query(0, ge=0),
-    current_user: Optional[Dict[str, Any]] = Depends(get_current_user_optional)
+    current_user: Optional[Dict[str, Any]] = Depends(get_current_user)
 ):
     """
     Retrieve paginated detailed device usage and energy metrics via stored procedure.
@@ -5576,7 +5581,7 @@ async def get_device_energy_metrics(
 async def bulk_device_energy_action(
     req: BulkEnergyActionRequest,
     institute_id: Optional[str] = Query(None),
-    current_user: Optional[Dict[str, Any]] = Depends(get_current_user_optional)
+    current_user: Optional[Dict[str, Any]] = Depends(get_current_user)
 ):
     """Apply bulk energy action (eco_mode, turn_off, set_power_limit) to selected devices via SP."""
     sid = resolve_institute_id(institute_id, current_user)
@@ -5598,7 +5603,7 @@ async def bulk_device_energy_action(
 async def update_energy_policy(
     req: UpdateEnergyPolicyRequest,
     institute_id: Optional[str] = Query(None),
-    current_user: Optional[Dict[str, Any]] = Depends(get_current_user_optional)
+    current_user: Optional[Dict[str, Any]] = Depends(get_current_user)
 ):
     """Update Campus Energy Goals & Policy targets."""
     sid = resolve_institute_id(institute_id, current_user)
@@ -5624,7 +5629,7 @@ async def update_energy_policy(
 async def list_energy_optimizations(
     institute_id: Optional[str] = Query(None),
     status: Optional[str] = Query(None),
-    current_user: Optional[Dict[str, Any]] = Depends(get_current_user_optional)
+    current_user: Optional[Dict[str, Any]] = Depends(get_current_user)
 ):
     """List recommended and applied energy optimization rules."""
     sid = resolve_institute_id(institute_id, current_user)
@@ -5667,7 +5672,7 @@ async def list_energy_optimizations(
 async def apply_energy_optimization(
     opt_id: str,
     institute_id: Optional[str] = Query(None),
-    current_user: Optional[Dict[str, Any]] = Depends(get_current_user_optional)
+    current_user: Optional[Dict[str, Any]] = Depends(get_current_user)
 ):
     """Apply an AI / Rule-based energy optimization plan."""
     sid = resolve_institute_id(institute_id, current_user)
@@ -5701,7 +5706,7 @@ async def apply_energy_optimization(
 async def get_energy_by_locations(
     institute_id: Optional[str] = Query(None),
     period: str = Query("30d"),
-    current_user: Optional[Dict[str, Any]] = Depends(get_current_user_optional)
+    current_user: Optional[Dict[str, Any]] = Depends(get_current_user)
 ):
     """Hierarchical energy breakdown across Campus, Buildings, Floors, and Rooms via stored procedure."""
     sid = resolve_institute_id(institute_id, current_user)
@@ -5721,7 +5726,7 @@ async def get_energy_by_locations(
 async def get_energy_by_device_types(
     institute_id: Optional[str] = Query(None),
     period: str = Query("30d"),
-    current_user: Optional[Dict[str, Any]] = Depends(get_current_user_optional)
+    current_user: Optional[Dict[str, Any]] = Depends(get_current_user)
 ):
     """Detailed energy analysis and efficiency breakdown by device category via stored procedure."""
     sid = resolve_institute_id(institute_id, current_user)
@@ -5742,7 +5747,7 @@ async def get_energy_trends_comparison(
     institute_id: Optional[str] = Query(None),
     interval: str = Query("daily"),
     metric: str = Query("kwh"),
-    current_user: Optional[Dict[str, Any]] = Depends(get_current_user_optional)
+    current_user: Optional[Dict[str, Any]] = Depends(get_current_user)
 ):
     """Comparative multi-interval trends for energy, cost, power, and carbon emissions via stored procedure."""
     sid = resolve_institute_id(institute_id, current_user)
@@ -5761,7 +5766,7 @@ async def get_energy_trends_comparison(
 @router.get("/energy-usage/cost-analysis")
 async def get_energy_cost_analysis(
     institute_id: Optional[str] = Query(None),
-    current_user: Optional[Dict[str, Any]] = Depends(get_current_user_optional)
+    current_user: Optional[Dict[str, Any]] = Depends(get_current_user)
 ):
     """Electricity tariffs, monthly cost breakdown, and utility bill reconciliation via stored procedure."""
     sid = resolve_institute_id(institute_id, current_user)
@@ -5781,7 +5786,7 @@ async def get_energy_cost_analysis(
 async def create_energy_tariff(
     req: CreateTariffRequest,
     institute_id: Optional[str] = Query(None),
-    current_user: Optional[Dict[str, Any]] = Depends(get_current_user_optional)
+    current_user: Optional[Dict[str, Any]] = Depends(get_current_user)
 ):
     """Create electricity tariff configuration via stored procedure."""
     sid = resolve_institute_id(institute_id, current_user)
@@ -5807,7 +5812,7 @@ async def update_energy_tariff(
     tariff_id: str,
     req: CreateTariffRequest,
     institute_id: Optional[str] = Query(None),
-    current_user: Optional[Dict[str, Any]] = Depends(get_current_user_optional)
+    current_user: Optional[Dict[str, Any]] = Depends(get_current_user)
 ):
     """Update existing electricity tariff configuration via stored procedure."""
     sid = resolve_institute_id(institute_id, current_user)
@@ -5832,7 +5837,7 @@ async def update_energy_tariff(
 async def delete_energy_tariff(
     tariff_id: str,
     institute_id: Optional[str] = Query(None),
-    current_user: Optional[Dict[str, Any]] = Depends(get_current_user_optional)
+    current_user: Optional[Dict[str, Any]] = Depends(get_current_user)
 ):
     """Delete an electricity tariff via stored procedure."""
     sid = resolve_institute_id(institute_id, current_user)
@@ -5849,7 +5854,7 @@ async def delete_energy_tariff(
 @router.get("/energy-usage/bills")
 async def list_utility_bills(
     institute_id: Optional[str] = Query(None),
-    current_user: Optional[Dict[str, Any]] = Depends(get_current_user_optional)
+    current_user: Optional[Dict[str, Any]] = Depends(get_current_user)
 ):
     """List recorded utility bills and reconciliation status via stored procedure."""
     sid = resolve_institute_id(institute_id, current_user)
@@ -5867,7 +5872,7 @@ async def list_utility_bills(
 async def record_utility_bill(
     req: RecordUtilityBillRequest,
     institute_id: Optional[str] = Query(None),
-    current_user: Optional[Dict[str, Any]] = Depends(get_current_user_optional)
+    current_user: Optional[Dict[str, Any]] = Depends(get_current_user)
 ):
     """Record a utility bill with automatic variance calculation via stored procedure."""
     sid = resolve_institute_id(institute_id, current_user)
@@ -5892,7 +5897,7 @@ async def update_utility_bill(
     bill_id: str,
     req: RecordUtilityBillRequest,
     institute_id: Optional[str] = Query(None),
-    current_user: Optional[Dict[str, Any]] = Depends(get_current_user_optional)
+    current_user: Optional[Dict[str, Any]] = Depends(get_current_user)
 ):
     """Update an existing utility bill via stored procedure."""
     sid = resolve_institute_id(institute_id, current_user)
@@ -5916,7 +5921,7 @@ async def update_utility_bill(
 async def delete_utility_bill(
     bill_id: str,
     institute_id: Optional[str] = Query(None),
-    current_user: Optional[Dict[str, Any]] = Depends(get_current_user_optional)
+    current_user: Optional[Dict[str, Any]] = Depends(get_current_user)
 ):
     """Delete a utility bill via stored procedure."""
     sid = resolve_institute_id(institute_id, current_user)
@@ -5934,7 +5939,7 @@ async def delete_utility_bill(
 async def list_energy_meters(
     institute_id: Optional[str] = Query(None),
     status: Optional[str] = Query(None),
-    current_user: Optional[Dict[str, Any]] = Depends(get_current_user_optional)
+    current_user: Optional[Dict[str, Any]] = Depends(get_current_user)
 ):
     """List registered physical and virtual smart energy meters via stored procedure."""
     sid = resolve_institute_id(institute_id, current_user)
@@ -5954,7 +5959,7 @@ async def list_energy_meters(
 async def register_energy_meter(
     req: RegisterEnergyMeterRequest,
     institute_id: Optional[str] = Query(None),
-    current_user: Optional[Dict[str, Any]] = Depends(get_current_user_optional)
+    current_user: Optional[Dict[str, Any]] = Depends(get_current_user)
 ):
     """Register or upsert a smart energy meter via stored procedure."""
     sid = resolve_institute_id(institute_id, current_user)
@@ -5979,7 +5984,7 @@ async def update_energy_meter(
     meter_id: str,
     req: RegisterEnergyMeterRequest,
     institute_id: Optional[str] = Query(None),
-    current_user: Optional[Dict[str, Any]] = Depends(get_current_user_optional)
+    current_user: Optional[Dict[str, Any]] = Depends(get_current_user)
 ):
     """Update an existing smart energy meter via stored procedure."""
     sid = resolve_institute_id(institute_id, current_user)
@@ -6003,7 +6008,7 @@ async def update_energy_meter(
 async def delete_energy_meter(
     meter_id: str,
     institute_id: Optional[str] = Query(None),
-    current_user: Optional[Dict[str, Any]] = Depends(get_current_user_optional)
+    current_user: Optional[Dict[str, Any]] = Depends(get_current_user)
 ):
     """Delete a smart energy meter via stored procedure."""
     sid = resolve_institute_id(institute_id, current_user)
@@ -6021,7 +6026,7 @@ async def delete_energy_meter(
 async def ingest_energy_telemetry(
     req: IngestEnergyTelemetryRequest,
     institute_id: Optional[str] = Query(None),
-    current_user: Optional[Dict[str, Any]] = Depends(get_current_user_optional)
+    current_user: Optional[Dict[str, Any]] = Depends(get_current_user)
 ):
     """Ingest live MQTT / Modbus telemetry packet from physical energy meter."""
     sid = resolve_institute_id(institute_id, current_user)
@@ -6055,7 +6060,7 @@ async def ingest_energy_telemetry(
 @router.get("/energy-usage/reports")
 async def list_energy_reports(
     institute_id: Optional[str] = Query(None),
-    current_user: Optional[Dict[str, Any]] = Depends(get_current_user_optional)
+    current_user: Optional[Dict[str, Any]] = Depends(get_current_user)
 ):
     """List historical generated energy reports via stored procedure."""
     sid = resolve_institute_id(institute_id, current_user)
@@ -6075,7 +6080,7 @@ async def list_energy_reports(
 async def generate_energy_report(
     req: GenerateEnergyReportRequest,
     institute_id: Optional[str] = Query(None),
-    current_user: Optional[Dict[str, Any]] = Depends(get_current_user_optional)
+    current_user: Optional[Dict[str, Any]] = Depends(get_current_user)
 ):
     """Generate a downloadable energy audit report via stored procedure."""
     sid = resolve_institute_id(institute_id, current_user)
@@ -6099,7 +6104,7 @@ async def generate_energy_report(
 async def delete_energy_report(
     report_id: str,
     institute_id: Optional[str] = Query(None),
-    current_user: Optional[Dict[str, Any]] = Depends(get_current_user_optional)
+    current_user: Optional[Dict[str, Any]] = Depends(get_current_user)
 ):
     """Delete an energy report via stored procedure."""
     sid = resolve_institute_id(institute_id, current_user)
@@ -6167,7 +6172,7 @@ class AlertActionRequest(BaseModel):
 @router.get("/health-diagnostics/dashboard")
 async def get_device_health_dashboard(
     institute_id: Optional[str] = Query(None),
-    current_user: Optional[Dict[str, Any]] = Depends(get_current_user_optional)
+    current_user: Optional[Dict[str, Any]] = Depends(get_current_user)
 ):
     """Retrieve comprehensive device health dashboard metrics, 30-day trends, alerts, and system status via stored function."""
     sid = resolve_institute_id(institute_id, current_user)
@@ -6186,7 +6191,7 @@ async def get_device_health_filter_options(
     building_id: Optional[str] = Query(None),
     floor_id: Optional[str] = Query(None),
     institute_id: Optional[str] = Query(None),
-    current_user: Optional[Dict[str, Any]] = Depends(get_current_user_optional)
+    current_user: Optional[Dict[str, Any]] = Depends(get_current_user)
 ):
     """Cascading filter options provider for Device Health & Diagnostics."""
     sid = resolve_institute_id(institute_id, current_user)
@@ -6217,7 +6222,7 @@ async def list_health_devices(
     page: int = Query(1, ge=1),
     page_size: int = Query(10, ge=1, le=100),
     institute_id: Optional[str] = Query(None),
-    current_user: Optional[Dict[str, Any]] = Depends(get_current_user_optional)
+    current_user: Optional[Dict[str, Any]] = Depends(get_current_user)
 ):
     """Retrieve paginated device health registry table with database filtering and sorting."""
     sid = resolve_institute_id(institute_id, current_user)
@@ -6246,7 +6251,7 @@ async def list_health_devices(
 async def get_device_health_profile(
     device_id: str,
     institute_id: Optional[str] = Query(None),
-    current_user: Optional[Dict[str, Any]] = Depends(get_current_user_optional)
+    current_user: Optional[Dict[str, Any]] = Depends(get_current_user)
 ):
     """Retrieve full health, diagnostic test results, logs, and telemetry for a specific device via stored function."""
     sid = resolve_institute_id(institute_id, current_user)
@@ -6269,7 +6274,7 @@ async def get_device_health_profile(
 async def run_device_diagnostics_body(
     payload: dict,
     institute_id: Optional[str] = Query(None),
-    current_user: Optional[Dict[str, Any]] = Depends(get_current_user_optional),
+    current_user: Optional[Dict[str, Any]] = Depends(get_current_user),
 ):
     device_id = str(payload.get("device_id") or "").strip()
     if not device_id:
@@ -6287,7 +6292,7 @@ async def run_device_diagnostics_body(
 async def reboot_device_body(
     payload: dict,
     institute_id: Optional[str] = Query(None),
-    current_user: Optional[Dict[str, Any]] = Depends(get_current_user_optional),
+    current_user: Optional[Dict[str, Any]] = Depends(get_current_user),
 ):
     device_id = str(payload.get("device_id") or "").strip()
     if not device_id:
@@ -6304,7 +6309,7 @@ async def reboot_device_body(
 async def update_device_firmware_body(
     payload: dict,
     institute_id: Optional[str] = Query(None),
-    current_user: Optional[Dict[str, Any]] = Depends(get_current_user_optional),
+    current_user: Optional[Dict[str, Any]] = Depends(get_current_user),
 ):
     device_id = str(payload.get("device_id") or "").strip()
     if not device_id:
@@ -6323,7 +6328,7 @@ async def run_device_diagnostics(
     device_id: str,
     req: RunDeviceDiagnosticsRequest,
     institute_id: Optional[str] = Query(None),
-    current_user: Optional[Dict[str, Any]] = Depends(get_current_user_optional)
+    current_user: Optional[Dict[str, Any]] = Depends(get_current_user)
 ):
     """Execute live diagnostic tests on a target device and record session and results via stored procedure."""
     sid = resolve_institute_id(institute_id, current_user)
@@ -6347,7 +6352,7 @@ async def run_device_diagnostics(
 async def run_bulk_diagnostics(
     req: BulkDiagnosticsRequest,
     institute_id: Optional[str] = Query(None),
-    current_user: Optional[Dict[str, Any]] = Depends(get_current_user_optional)
+    current_user: Optional[Dict[str, Any]] = Depends(get_current_user)
 ):
     """Initiate campus-wide or targeted bulk health diagnostics across multiple devices via stored procedure."""
     sid = resolve_institute_id(institute_id, current_user)
@@ -6368,7 +6373,7 @@ async def restart_device(
     device_id: str,
     req: Optional[DeviceRecoveryActionRequest] = None,
     institute_id: Optional[str] = Query(None),
-    current_user: Optional[Dict[str, Any]] = Depends(get_current_user_optional)
+    current_user: Optional[Dict[str, Any]] = Depends(get_current_user)
 ):
     """Execute graceful remote reboot or recovery restart on edge device via stored procedure."""
     sid = resolve_institute_id(institute_id, current_user)
@@ -6394,7 +6399,7 @@ async def update_device_firmware(
     device_id: str,
     req: UpdateDeviceFirmwareRequest,
     institute_id: Optional[str] = Query(None),
-    current_user: Optional[Dict[str, Any]] = Depends(get_current_user_optional)
+    current_user: Optional[Dict[str, Any]] = Depends(get_current_user)
 ):
     """Apply verified OTA firmware update package to device via stored procedure."""
     sid = resolve_institute_id(institute_id, current_user)
@@ -6420,7 +6425,7 @@ async def update_device_firmware(
 async def bulk_device_health_action(
     req: Dict[str, Any],
     institute_id: Optional[str] = Query(None),
-    current_user: Optional[Dict[str, Any]] = Depends(get_current_user_optional)
+    current_user: Optional[Dict[str, Any]] = Depends(get_current_user)
 ):
     """Execute bulk multi-selection actions on devices (diagnostics, restart, update_firmware) via stored procedure."""
     sid = resolve_institute_id(institute_id, current_user)
@@ -6443,7 +6448,7 @@ async def bulk_device_health_action(
 @router.get("/health-diagnostics/gateways")
 async def list_campus_gateways(
     institute_id: Optional[str] = Query(None),
-    current_user: Optional[Dict[str, Any]] = Depends(get_current_user_optional)
+    current_user: Optional[Dict[str, Any]] = Depends(get_current_user)
 ):
     """Retrieve list of institutional IoT gateways, health parameters and connected device counts."""
     sid = resolve_institute_id(institute_id, current_user)
@@ -6488,7 +6493,7 @@ async def list_campus_gateways(
 @router.get("/health-diagnostics/rules")
 async def list_health_rules(
     institute_id: Optional[str] = Query(None),
-    current_user: Optional[Dict[str, Any]] = Depends(get_current_user_optional)
+    current_user: Optional[Dict[str, Any]] = Depends(get_current_user)
 ):
     """Retrieve active and configured device health evaluation rules."""
     sid = resolve_institute_id(institute_id, current_user)
@@ -6511,7 +6516,7 @@ async def list_health_rules(
 async def create_health_rule(
     req: CreateDeviceHealthRuleRequest,
     institute_id: Optional[str] = Query(None),
-    current_user: Optional[Dict[str, Any]] = Depends(get_current_user_optional)
+    current_user: Optional[Dict[str, Any]] = Depends(get_current_user)
 ):
     """Create a new configurable health threshold rule."""
     sid = resolve_institute_id(institute_id, current_user)
@@ -6542,7 +6547,7 @@ async def create_health_rule(
 async def delete_health_rule(
     rule_id: str,
     institute_id: Optional[str] = Query(None),
-    current_user: Optional[Dict[str, Any]] = Depends(get_current_user_optional)
+    current_user: Optional[Dict[str, Any]] = Depends(get_current_user)
 ):
     """Delete a health rule."""
     sid = resolve_institute_id(institute_id, current_user)
@@ -6557,7 +6562,7 @@ async def delete_health_rule(
 @router.get("/health-diagnostics/alerts")
 async def list_health_alerts(
     institute_id: Optional[str] = Query(None),
-    current_user: Optional[Dict[str, Any]] = Depends(get_current_user_optional)
+    current_user: Optional[Dict[str, Any]] = Depends(get_current_user)
 ):
     """Retrieve active and recent device alerts."""
     sid = resolve_institute_id(institute_id, current_user)
@@ -6583,7 +6588,7 @@ async def resolve_health_alert(
     alert_id: str,
     req: Optional[AlertActionRequest] = None,
     institute_id: Optional[str] = Query(None),
-    current_user: Optional[Dict[str, Any]] = Depends(get_current_user_optional)
+    current_user: Optional[Dict[str, Any]] = Depends(get_current_user)
 ):
     """Mark an alert resolved via stored procedure."""
     sid = resolve_institute_id(institute_id, current_user)
@@ -6602,7 +6607,7 @@ async def resolve_health_alert(
 async def create_maintenance_from_device_health(
     req: CreateMaintenanceFromHealthFaultRequest,
     institute_id: Optional[str] = Query(None),
-    current_user: Optional[Dict[str, Any]] = Depends(get_current_user_optional)
+    current_user: Optional[Dict[str, Any]] = Depends(get_current_user)
 ):
     """Create a maintenance service ticket directly from a device health alert or diagnostic issue via stored procedure."""
     sid = resolve_institute_id(institute_id, current_user)
@@ -6626,7 +6631,7 @@ async def create_maintenance_from_device_health(
 @router.get("/health-diagnostics/reports")
 async def get_health_reports(
     institute_id: Optional[str] = Query(None),
-    current_user: Optional[Dict[str, Any]] = Depends(get_current_user_optional)
+    current_user: Optional[Dict[str, Any]] = Depends(get_current_user)
 ):
     """Retrieve operational reports from real device diagnostic sessions for this institute."""
     sid = resolve_institute_id(institute_id, current_user)
@@ -6721,7 +6726,7 @@ class ApproveDiscoveryRequest(BaseModel):
 @router.get("/integrations-gateways/dashboard")
 async def get_integrations_gateways_dashboard(
     institute_id: Optional[str] = Query(None),
-    current_user: Optional[Dict[str, Any]] = Depends(get_current_user_optional)
+    current_user: Optional[Dict[str, Any]] = Depends(get_current_user)
 ):
     """Retrieve institutional IoT Integrations & Gateways summary dashboard via SP."""
     sid = resolve_institute_id(institute_id, current_user)
@@ -6740,7 +6745,7 @@ async def get_integrations_gateways_filter_options(
     building_id: Optional[str] = Query(None),
     floor_id: Optional[str] = Query(None),
     institute_id: Optional[str] = Query(None),
-    current_user: Optional[Dict[str, Any]] = Depends(get_current_user_optional)
+    current_user: Optional[Dict[str, Any]] = Depends(get_current_user)
 ):
     """Retrieve cascading filter options for gateways and integrations via SP."""
     sid = resolve_institute_id(institute_id, current_user)
@@ -6771,7 +6776,7 @@ async def get_integrations_gateways_list(
     limit: int = Query(10, ge=1, le=100),
     offset: int = Query(0, ge=0),
     institute_id: Optional[str] = Query(None),
-    current_user: Optional[Dict[str, Any]] = Depends(get_current_user_optional)
+    current_user: Optional[Dict[str, Any]] = Depends(get_current_user)
 ):
     """Retrieve institutional IoT Gateways list with DB filtering, sorting and pagination."""
     sid = resolve_institute_id(institute_id, current_user)
@@ -6792,7 +6797,7 @@ async def get_integrations_gateways_list(
 async def get_gateway_details(
     gateway_id: str,
     institute_id: Optional[str] = Query(None),
-    current_user: Optional[Dict[str, Any]] = Depends(get_current_user_optional)
+    current_user: Optional[Dict[str, Any]] = Depends(get_current_user)
 ):
     """Get full details, data flow stats, logs, and telemetry for selected gateway."""
     sid = resolve_institute_id(institute_id, current_user)
@@ -6818,7 +6823,7 @@ async def get_gateway_details(
 async def register_gateway(
     req: CreateGatewayRequest,
     institute_id: Optional[str] = Query(None),
-    current_user: Optional[Dict[str, Any]] = Depends(get_current_user_optional)
+    current_user: Optional[Dict[str, Any]] = Depends(get_current_user)
 ):
     """Register a new physical IoT gateway in the institution via SP."""
     sid = resolve_institute_id(institute_id, current_user)
@@ -6844,7 +6849,7 @@ async def update_gateway(
     gateway_id: str,
     req: UpdateGatewayRequest,
     institute_id: Optional[str] = Query(None),
-    current_user: Optional[Dict[str, Any]] = Depends(get_current_user_optional)
+    current_user: Optional[Dict[str, Any]] = Depends(get_current_user)
 ):
     """Update gateway configuration via SP."""
     sid = resolve_institute_id(institute_id, current_user)
@@ -6874,7 +6879,7 @@ async def update_gateway(
 async def delete_gateway(
     gateway_id: str,
     institute_id: Optional[str] = Query(None),
-    current_user: Optional[Dict[str, Any]] = Depends(get_current_user_optional)
+    current_user: Optional[Dict[str, Any]] = Depends(get_current_user)
 ):
     """Decommission gateway via SP."""
     sid = resolve_institute_id(institute_id, current_user)
@@ -6900,7 +6905,7 @@ async def delete_gateway(
 async def bulk_gateway_action(
     req: BulkGatewayActionRequest,
     institute_id: Optional[str] = Query(None),
-    current_user: Optional[Dict[str, Any]] = Depends(get_current_user_optional)
+    current_user: Optional[Dict[str, Any]] = Depends(get_current_user)
 ):
     """Execute batch operations (restart, update_firmware, run_diagnostics, delete) via SP."""
     sid = resolve_institute_id(institute_id, current_user)
@@ -6921,7 +6926,7 @@ async def bulk_gateway_action(
 async def restart_gateway(
     gateway_id: str,
     institute_id: Optional[str] = Query(None),
-    current_user: Optional[Dict[str, Any]] = Depends(get_current_user_optional)
+    current_user: Optional[Dict[str, Any]] = Depends(get_current_user)
 ):
     """Dispatch reboot command to physical gateway via SP."""
     sid = resolve_institute_id(institute_id, current_user)
@@ -6947,7 +6952,7 @@ async def update_gateway_firmware(
     gateway_id: str,
     req: GatewayFirmwareUpdateRequest,
     institute_id: Optional[str] = Query(None),
-    current_user: Optional[Dict[str, Any]] = Depends(get_current_user_optional)
+    current_user: Optional[Dict[str, Any]] = Depends(get_current_user)
 ):
     """Apply OTA firmware update to selected gateway via SP."""
     sid = resolve_institute_id(institute_id, current_user)
@@ -6972,7 +6977,7 @@ async def update_gateway_firmware(
 async def run_gateway_diagnostics(
     gateway_id: str,
     institute_id: Optional[str] = Query(None),
-    current_user: Optional[Dict[str, Any]] = Depends(get_current_user_optional)
+    current_user: Optional[Dict[str, Any]] = Depends(get_current_user)
 ):
     """Run comprehensive gateway hardware and connection diagnostics via SP."""
     sid = resolve_institute_id(institute_id, current_user)
@@ -7009,7 +7014,7 @@ async def list_integrations(
     limit: int = Query(10, ge=1, le=100),
     offset: int = Query(0, ge=0),
     institute_id: Optional[str] = Query(None),
-    current_user: Optional[Dict[str, Any]] = Depends(get_current_user_optional)
+    current_user: Optional[Dict[str, Any]] = Depends(get_current_user)
 ):
     """Retrieve third-party integrations list via SP."""
     sid = resolve_institute_id(institute_id, current_user)
@@ -7030,7 +7035,7 @@ async def list_integrations(
 async def create_integration(
     req: CreateIntegrationRequest,
     institute_id: Optional[str] = Query(None),
-    current_user: Optional[Dict[str, Any]] = Depends(get_current_user_optional)
+    current_user: Optional[Dict[str, Any]] = Depends(get_current_user)
 ):
     """Add new integration via SP."""
     sid = resolve_institute_id(institute_id, current_user)
@@ -7054,7 +7059,7 @@ async def create_integration(
 async def test_integration_connection(
     integration_id: str,
     institute_id: Optional[str] = Query(None),
-    current_user: Optional[Dict[str, Any]] = Depends(get_current_user_optional)
+    current_user: Optional[Dict[str, Any]] = Depends(get_current_user)
 ):
     """Perform real protocol/endpoint connection test for an integration via SP."""
     sid = resolve_institute_id(institute_id, current_user)
@@ -7074,7 +7079,7 @@ async def test_integration_connection(
 @router.get("/integrations-gateways/protocols")
 async def get_protocols_catalog(
     institute_id: Optional[str] = Query(None),
-    current_user: Optional[Dict[str, Any]] = Depends(get_current_user_optional)
+    current_user: Optional[Dict[str, Any]] = Depends(get_current_user)
 ):
     """Retrieve protocol catalog and active drivers via SP."""
     sid = resolve_institute_id(institute_id, current_user)
@@ -7095,7 +7100,7 @@ async def list_integration_logs(
     search: Optional[str] = Query(None),
     limit: int = Query(50, ge=1, le=200),
     institute_id: Optional[str] = Query(None),
-    current_user: Optional[Dict[str, Any]] = Depends(get_current_user_optional)
+    current_user: Optional[Dict[str, Any]] = Depends(get_current_user)
 ):
     """Retrieve centralized integration, protocol, and gateway logs via SP."""
     sid = resolve_institute_id(institute_id, current_user)

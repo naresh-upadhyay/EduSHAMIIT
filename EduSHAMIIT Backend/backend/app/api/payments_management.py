@@ -27,14 +27,18 @@ from psycopg2.extras import RealDictCursor, register_uuid
 register_uuid()
 
 from app.config import settings
-from app.middleware.auth import get_current_user, resolve_institute_id, require_non_student_admin
+from app.middleware.auth import get_current_user, resolve_institute_id, require_non_student_admin, require_module_rbac
 from app.api.payment_bridge import ws_manager
 from app.services.email_service import get_email_service
 
 logger = logging.getLogger(__name__)
-router = APIRouter()
-
-
+router = APIRouter(dependencies=[Depends(require_module_rbac(
+        read_keys=("fee_management.screen.student_fees.view", "fee_management.screen.student_fees.read", "fee_management.screen.finance_suite.view", "fee_management.screen.finance_suite.read", "fee_management.screen.fee_defaulters.view", "staff_payroll.screen.staff_salary.view", "staff_payroll.screen.staff_salary.read", "academic_student_portal.screen.fees.view", "academic_teacher_portal.screen.salary.view"),
+        create_keys=("fee_management.screen.student_fees.create", "fee_management.screen.finance_suite.create", "staff_payroll.screen.staff_salary.create"),
+        update_keys=("fee_management.screen.student_fees.update", "fee_management.screen.finance_suite.update", "staff_payroll.screen.staff_salary.update"),
+        delete_keys=("fee_management.screen.student_fees.delete", "fee_management.screen.finance_suite.delete", "staff_payroll.screen.staff_salary.delete"),
+        block_non_staff_writes=True,
+    ))])
 # ============================================================================
 # DATABASE EXECUTION & UTILITY HELPERS
 # ============================================================================

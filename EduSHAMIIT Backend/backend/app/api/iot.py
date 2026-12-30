@@ -1,14 +1,19 @@
 """IoT API - Device control via MQTT."""
 from fastapi import APIRouter, Depends, HTTPException
 from datetime import datetime, timezone
-from app.middleware.auth import get_current_user
+from app.middleware.auth import get_current_user, require_module_rbac
 from app.services.supabase_client import get_supabase
 from app.services.iot_controller import iot
 from app.models import IoTControlRequest, IoTScheduleRequest, GenericResponse
 from app.config import settings
 
-router = APIRouter()
-
+router = APIRouter(dependencies=[Depends(require_module_rbac(
+        read_keys=("campus.screen.main.view", "biometric_gate.screen.main.view"),
+        create_keys=("campus.screen.main.create", "biometric_gate.screen.main.create"),
+        update_keys=("campus.screen.main.update", "biometric_gate.screen.main.update"),
+        delete_keys=("campus.screen.main.delete", "biometric_gate.screen.main.delete"),
+        block_non_staff_writes=True,
+    ))])
 @router.post("/control", response_model=GenericResponse)
 async def control_device(body: IoTControlRequest, user: dict = Depends(get_current_user)):
     if str(user.get("role") or "").lower() not in ("teacher", "admin", "super_admin", "director", "principal"):

@@ -29,13 +29,18 @@ from PIL import Image
 from app.api.contact import _detect_verified_mime, _sanitize_html
 from app.api.institute_public_website import ALLOWED_CONTENT_TYPES, _safe_uuid
 from app.config import settings
-from app.middleware.auth import get_current_user, get_public_supabase_url, require_institute_id
+from app.middleware.auth import get_current_user, get_public_supabase_url, require_institute_id, require_module_rbac
 from app.services.db_pool import call_sp
 from app.services.domain_service import invalidate_domain_cache
 from app.services.seo_ssr_service import invalidate_seo_ssr_cache, ping_indexnow_for_institute
 
-router = APIRouter(prefix="/admin/website", tags=["Institute Website CMS Admin"])
-
+router = APIRouter(prefix="/admin/website", tags=["Institute Website CMS Admin"], dependencies=[Depends(require_module_rbac(
+        read_keys=("website_cms.screen.main.view", "website_cms.screen.main.read"),
+        create_keys=("website_cms.screen.main.create",),
+        update_keys=("website_cms.screen.main.update",),
+        delete_keys=("website_cms.screen.main.delete",),
+        block_non_staff_writes=True,
+    ))])
 CMS_ADMIN_ROLES = {"admin", "institute_admin", "institution_admin", "school_admin", "academic_admin", "super_admin", "director", "principal", "student_admin", "owner", "platform_admin", "platform_owner", "approver", "editor", "content_manager", "admissions_officer"}
 
 

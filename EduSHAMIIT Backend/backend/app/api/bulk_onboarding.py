@@ -34,7 +34,7 @@ from fastapi.responses import StreamingResponse
 from pydantic import BaseModel
 
 from app.config import settings
-from app.middleware.auth import require_any_role, require_bulk_admin, resolve_institute_id
+from app.middleware.auth import require_any_role, require_bulk_admin, resolve_institute_id, require_module_rbac
 from app.services.bulk_spreadsheet import (
     build_csv_bytes,
     build_xlsx_bytes,
@@ -50,18 +50,36 @@ from app.services.supabase_client import get_supabase
 
 logger = logging.getLogger(__name__)
 
-fees_bulk_router = APIRouter()
-salary_bulk_router = APIRouter()
-library_bulk_router = APIRouter()
-attendance_bulk_router = APIRouter()
-inventory_bulk_router = APIRouter()
-campus_bulk_router = APIRouter()
-academics_bulk_router = APIRouter()
-transport_bulk_router = APIRouter()
-hostel_bulk_router = APIRouter()
-onboarding_suite_router = APIRouter()
-
-
+fees_bulk_router = APIRouter(dependencies=[Depends(require_module_rbac(
+        read_keys=("fee_management.screen.student_fees.view",), create_keys=("fee_management.screen.student_fees.create", "fee_management.feature.bulk_ops"), update_keys=("fee_management.screen.student_fees.update",), block_non_staff_writes=True,
+    ))])
+salary_bulk_router = APIRouter(dependencies=[Depends(require_module_rbac(
+        read_keys=("staff_payroll.screen.staff_salary.view",), create_keys=("staff_payroll.screen.staff_salary.create", "staff_payroll.feature.bulk_ops"), update_keys=("staff_payroll.screen.staff_salary.update",), block_non_staff_writes=True,
+    ))])
+library_bulk_router = APIRouter(dependencies=[Depends(require_module_rbac(
+        read_keys=("library_catalog.screen.main.view",), create_keys=("library_catalog.screen.main.create", "library_catalog.feature.bulk_ops"), update_keys=("library_catalog.screen.main.update",), block_non_staff_writes=True,
+    ))])
+attendance_bulk_router = APIRouter(dependencies=[Depends(require_module_rbac(
+        read_keys=("attendance.screen.main.view",), create_keys=("attendance.screen.main.create", "attendance.feature.bulk_import"), update_keys=("attendance.screen.main.update",), block_non_staff_writes=True,
+    ))])
+inventory_bulk_router = APIRouter(dependencies=[Depends(require_module_rbac(
+        read_keys=("inventory.screen.main.view",), create_keys=("inventory.screen.main.create", "inventory.feature.bulk_ops"), update_keys=("inventory.screen.main.update",), block_non_staff_writes=True,
+    ))])
+campus_bulk_router = APIRouter(dependencies=[Depends(require_module_rbac(
+        read_keys=("campus.screen.main.view",), create_keys=("campus.screen.main.create", "campus.feature.bulk_ops"), update_keys=("campus.screen.main.update",), block_non_staff_writes=True,
+    ))])
+academics_bulk_router = APIRouter(dependencies=[Depends(require_module_rbac(
+        read_keys=("classes.screen.main.view",), create_keys=("classes.screen.main.create",), update_keys=("classes.screen.main.update",), block_non_staff_writes=True,
+    ))])
+transport_bulk_router = APIRouter(dependencies=[Depends(require_module_rbac(
+        read_keys=("bus_tracking.screen.vehicles.view",), create_keys=("bus_tracking.screen.vehicles.create", "bus_tracking.feature.bulk_ops"), update_keys=("bus_tracking.screen.vehicles.update",), block_non_staff_writes=True,
+    ))])
+hostel_bulk_router = APIRouter(dependencies=[Depends(require_module_rbac(
+        read_keys=("hostel_mgmt.screen.main.view",), create_keys=("hostel_mgmt.screen.main.create",), update_keys=("hostel_mgmt.screen.main.update",), block_non_staff_writes=True,
+    ))])
+onboarding_suite_router = APIRouter(dependencies=[Depends(require_module_rbac(
+        read_keys=("users.screen.main.view", "institutes_tenants.screen.main.view"), create_keys=("users.feature.bulk_import", "users.screen.main.create"), update_keys=("users.screen.main.update",), block_non_staff_writes=True,
+    ))])
 async def exec_proc(sql: str, params: tuple = ()):
     """Execute stored procedure asynchronously using the shared db_pool."""
     from app.services.db_pool import exec_one as _pooled_exec_one
