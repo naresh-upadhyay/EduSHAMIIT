@@ -59,7 +59,7 @@ def authenticate_whiteboard_ws_jwt(websocket: WebSocket) -> Optional[Dict[str, A
                 algorithms=["HS256"],
                 options={"verify_aud": False},
             )
-            user_id = payload.get("sub") or payload.get("user_id")
+            user_id = payload.get("auth_user_id") or payload.get("sub") or payload.get("user_id")
             if not user_id:
                 continue
             role_str = str(payload.get("role") or payload.get("user_role") or "student")

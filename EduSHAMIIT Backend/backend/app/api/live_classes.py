@@ -929,7 +929,7 @@ async def _count_livekit_other_participants(room_name: str, exclude_user_id: Opt
     admin_claims = {
         "iss": api_key,
         "sub": "admin_backend",
-        "video": {"roomCreate": True, "roomAdmin": True, "roomList": True},
+        "video": {"roomCreate": True, "roomAdmin": True, "roomList": True, "room": room_name},
         "exp": now + 120,
     }
     admin_token = jwt.encode(admin_claims, api_secret, algorithm="HS256")
