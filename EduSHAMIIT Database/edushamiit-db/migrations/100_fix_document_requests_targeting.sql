@@ -1,4 +1,4 @@
--- Migration 098: Add Role / Department / User targeting columns to document_requests
+-- Migration 100: Add Role / Department / User targeting columns to document_requests
 BEGIN;
 
 ALTER TABLE public.document_requests
