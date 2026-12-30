@@ -250,12 +250,14 @@ class InAppLiveRoomService extends ChangeNotifier {
                 type == 'poll_launched' ||
                 type == 'poll.launched' ||
                 type == 'poll_vote' ||
-                type == 'poll.vote' ||
-                type == 'session_ended' ||
-                type == 'class_ended') {
+                type == 'poll.vote') {
               _pollStreamController.add(data);
               _safeNotify();
               _safeRoomUpdate();
+            } else if (type == 'session_ended' ||
+                type == 'class_ended' ||
+                type == 'meeting.ended') {
+              _dispatchSessionEnded(data['reason']?.toString() ?? 'ended_by_host');
             } else if (type == 'media_state_changed' || type == 'role_assigned') {
               if (type == 'role_assigned' && data['userId'] != null && data['newRole'] != null) {
                 _customRoles[data['userId'].toString()] = data['newRole'].toString();
@@ -313,10 +315,31 @@ class InAppLiveRoomService extends ChangeNotifier {
     }
   }
 
+  bool _sessionEndDispatched = false;
+
+  void _dispatchSessionEnded(String reason) {
+    if (_isDisposed || _sessionEndDispatched) return;
+    _sessionEndDispatched = true;
+    _heartbeatTimer?.cancel();
+    _addSystemMessage("Meeting ended by host");
+    if (!_pollStreamController.isClosed) {
+      _pollStreamController.add({
+        'type': 'session_ended',
+        'session_id': liveClassId,
+        'reason': reason,
+      });
+    }
+    _safeNotify();
+    _safeRoomUpdate();
+  }
+
   Future<void> _sendParticipantHeartbeat() async {
     if (_isDisposed || liveClassId.isEmpty) return;
     try {
-      await ApiService().post('/live-classes/$liveClassId/heartbeat', {});
+      final res = await ApiService().post('/live-classes/$liveClassId/heartbeat', {});
+      if (res['session_ended'] == true) {
+        _dispatchSessionEnded(res['status']?.toString() ?? 'ended_by_host');
+      }
     } catch (_) {}
   }
 
@@ -608,7 +631,7 @@ class InAppLiveRoomService extends ChangeNotifier {
           isSpeaking: remotePart.isSpeaking,
         ));
 
-        if (screenPub != null && screenPub.subscribed && !screenPub.muted && screenPub.track != null) {
+        if (screenPub != null && !screenPub.muted && screenPub.track is VideoTrack) {
           tracks.add(LiveKitParticipantTrack(
             userId: '${peerId}_screen',
             name: '$name\'s Screen',
@@ -687,6 +710,7 @@ class InAppLiveRoomService extends ChangeNotifier {
 
       debugPrint('[LiveKitService] Connecting to SFU: $sfuUrl for room: $liveClassId');
 
+      _sessionEndDispatched = false;
       _room = Room(
         roomOptions: RoomOptions(
           defaultCameraCaptureOptions: const CameraCaptureOptions(
@@ -694,7 +718,7 @@ class InAppLiveRoomService extends ChangeNotifier {
             params: VideoParametersPresets.h720_169,
           ),
           defaultVideoPublishOptions: VideoPublishOptions(
-            videoCodec: 'h264',
+            videoCodec: 'vp8',
             degradationPreference: DegradationPreference.maintainResolution,
             videoEncoding: VideoEncoding(
               maxBitrate: currentUserRole == 'teacher' ? 3000 * 1000 : 1500 * 1000,
@@ -724,7 +748,16 @@ class InAppLiveRoomService extends ChangeNotifier {
       });
 
       try {
-        await _room!.connect(sfuUrl, token).timeout(const Duration(seconds: 4));
+        await _room!
+            .connect(
+              sfuUrl,
+              token,
+              connectOptions: const ConnectOptions(autoSubscribe: true),
+            )
+            .timeout(const Duration(seconds: 15));
+        try {
+          await _room?.startAudio();
+        } catch (_) {}
       } catch (e) {
         debugPrint('[LiveKitService] WebRTC SFU Connect notice (interactive stage fallback): $e');
         _room = null;
@@ -745,7 +778,7 @@ class InAppLiveRoomService extends ChangeNotifier {
       unawaited(_connectBackendWs());
       unawaited(_sendParticipantHeartbeat());
       _heartbeatTimer?.cancel();
-      _heartbeatTimer = Timer.periodic(const Duration(seconds: 20), (_) {
+      _heartbeatTimer = Timer.periodic(const Duration(seconds: 10), (_) {
         if (!_isDisposed && liveClassId.isNotEmpty) {
           unawaited(_sendParticipantHeartbeat());
         }
@@ -1119,6 +1152,16 @@ class InAppLiveRoomService extends ChangeNotifier {
         event is ActiveSpeakersChangedEvent ||
         event is ParticipantConnectedEvent ||
         event is ParticipantDisconnectedEvent) {
+      if (event is TrackSubscribedEvent && event.track is AudioTrack) {
+        try {
+          await _room?.startAudio();
+        } catch (_) {}
+      }
+      if (event is LocalTrackUnpublishedEvent &&
+          event.publication.source == TrackSource.screenShareVideo) {
+        _isScreenSharing = false;
+        unawaited(ScreenShareService.stopService());
+      }
       if (event is ParticipantConnectedEvent) {
         _addSystemMessage("${event.participant.name} Joined");
         playWebParticipantChime();
@@ -1128,18 +1171,33 @@ class InAppLiveRoomService extends ChangeNotifier {
       _safeNotify();
       _safeRoomUpdate();
     } else if (event is RoomDisconnectedEvent) {
-      _addSystemMessage("Classroom connection ended");
+      _addSystemMessage("Meeting connection ended");
+      if (event.reason == DisconnectReason.roomDeleted ||
+          event.reason == DisconnectReason.participantRemoved) {
+        _dispatchSessionEnded(
+          event.reason == DisconnectReason.participantRemoved
+              ? 'removed_from_session'
+              : 'room_deleted',
+        );
+        return;
+      }
       _safeNotify();
       _safeRoomUpdate();
     } else if (event is RoomReconnectedEvent) {
-      _addSystemMessage("Reconnected to live classroom");
+      _addSystemMessage("Reconnected to live session");
       _safeNotify();
       _safeRoomUpdate();
     } else if (event is DataReceivedEvent) {
       try {
         final decoded = json.decode(utf8.decode(event.data));
         final type = decoded['type'] as String?;
-        if (type == 'chat') {
+        if (type == 'session_ended' || type == 'class_ended' || type == 'meeting.ended') {
+          _dispatchSessionEnded(decoded['reason']?.toString() ?? 'ended_by_host');
+          return;
+        } else if (type == 'screen_share_changed') {
+          _safeNotify();
+          _safeRoomUpdate();
+        } else if (type == 'chat') {
           final msg = LiveRoomChatMessage.fromJson(decoded['message']);
           if (!_chatMessages.any((m) => m.id == msg.id)) {
             _chatMessages.add(msg);

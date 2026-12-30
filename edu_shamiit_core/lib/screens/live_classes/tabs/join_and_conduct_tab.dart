@@ -69,6 +69,7 @@ class _JoinAndConductTabState extends ConsumerState<JoinAndConductTab> {
   final GlobalKey _classroomStageGlobalKey =
       GlobalKey(debugLabel: 'classroomStagePersistentKey');
   StreamSubscription<bool>? _fullscreenSub;
+  StreamSubscription<Map<String, dynamic>>? _roomEventSub;
 
   // Join via Code Controllers
   final TextEditingController _joinCodeCtrl =
@@ -161,6 +162,31 @@ class _JoinAndConductTabState extends ConsumerState<JoinAndConductTab> {
         setState(() => _isStageFullscreen = isInFullscreen);
       }
     });
+    _roomEventSub = ref.read(liveRoomServiceProvider).pollStream.listen((event) {
+      final type = event['type']?.toString();
+      if ((type == 'session_ended' ||
+              type == 'class_ended' ||
+              type == 'meeting.ended') &&
+          mounted) {
+        setState(() {
+          _isStageFullscreen = false;
+          _selectedSubnav = ApiService.isPlatformMode
+              ? 'Meetings (Today)'
+              : 'My Classes (Today)';
+        });
+        leaveBrowserFullscreen();
+        ref.read(liveRoomServiceProvider).leaveRoom();
+        ref.read(liveClassManagementProvider.notifier).refreshMyClasses();
+        ref.read(liveClassManagementProvider.notifier).refreshJoinConduct();
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('The host has ended this session for all participants.'),
+            backgroundColor: Color(0xFFEF4444),
+            duration: Duration(seconds: 3),
+          ),
+        );
+      }
+    });
     // Auto-fetch My Classes data if not yet loaded
     WidgetsBinding.instance.addPostFrameCallback((_) {
       ref.read(liveClassManagementProvider.notifier).refreshMyClasses();
@@ -170,6 +196,7 @@ class _JoinAndConductTabState extends ConsumerState<JoinAndConductTab> {
   @override
   void dispose() {
     _fullscreenSub?.cancel();
+    _roomEventSub?.cancel();
     _searchCtrl.dispose();
     _joinCodeCtrl.dispose();
     _guestCodeCtrl.dispose();

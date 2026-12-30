@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../models/maintenance_models.dart';
 import '../../../providers/maintenance_provider.dart';
 import '../dialogs/maintenance_plan_dialog.dart';
+import '../../../../../services/api_service.dart';
 import '../../../../../utils/date_formatter.dart';
 
 import 'package:edu_shamiit_core/widgets/resizable_data_table.dart';
@@ -560,7 +561,9 @@ class _MaintenancePlansSubviewState
                                               : (p.facilityName ??
                                                   p.roomNumber ??
                                                   p.buildingName ??
-                                                  'Campus Space'),
+                                                  (ApiService.isPlatformMode
+                                                      ? 'Office Space'
+                                                      : 'Campus Space')),
                                           style: TextStyle(
                                               fontSize: 11,
                                               fontWeight: FontWeight.w500,

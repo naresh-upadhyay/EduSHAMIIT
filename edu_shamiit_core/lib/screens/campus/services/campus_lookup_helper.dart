@@ -117,23 +117,25 @@ class CampusLookupHelper {
     } catch (_) {}
 
     // Fallback: check campus built-in lookups endpoint
-    try {
-      final campusLookups = await CampusApiService.instance.getLookups();
-      final keyMapping = _mapToCampusLookupKey(upperKey);
-      if (keyMapping != null && campusLookups[keyMapping] is List) {
-        final list = (campusLookups[keyMapping] as List)
-            .map((val) => CampusLookupItem(
-                  id: val.toString(),
-                  code: val.toString().toUpperCase().replaceAll(' ', '_'),
-                  label: val.toString(),
-                ))
-            .toList();
-        if (list.isNotEmpty) {
-          _cache[upperKey] = list;
-          return list;
+    if (!ApiService.isPlatformMode) {
+      try {
+        final campusLookups = await CampusApiService.instance.getLookups();
+        final keyMapping = _mapToCampusLookupKey(upperKey);
+        if (keyMapping != null && campusLookups[keyMapping] is List) {
+          final list = (campusLookups[keyMapping] as List)
+              .map((val) => CampusLookupItem(
+                    id: val.toString(),
+                    code: val.toString().toUpperCase().replaceAll(' ', '_'),
+                    label: val.toString(),
+                  ))
+              .toList();
+          if (list.isNotEmpty) {
+            _cache[upperKey] = list;
+            return list;
+          }
         }
-      }
-    } catch (_) {}
+      } catch (_) {}
+    }
 
     final fallbackList = _cache[upperKey] ?? fallbacks ?? _getDefaultLookups(upperKey);
     _cache[upperKey] = fallbackList;
@@ -596,7 +598,23 @@ class CampusLookupHelper {
           CampusLookupItem(id: '14', code: 'ROBOTICS_LAB', label: 'Robotics & FabLab'),
         ];
 
+      case 'CORPORATE_BOOKING_PURPOSE':
+        return const [
+          CampusLookupItem(id: '1', code: 'CONFERENCE', label: 'Conference'),
+          CampusLookupItem(id: '2', code: 'GROUP_MEETING', label: 'Group Meeting'),
+          CampusLookupItem(id: '3', code: 'CLIENT_MEETING', label: 'Client Meeting'),
+          CampusLookupItem(id: '4', code: 'TEAM_SYNC', label: 'Team Standup / Sync'),
+          CampusLookupItem(id: '5', code: 'BOARD_REVIEW', label: 'Board / Leadership Review'),
+          CampusLookupItem(id: '6', code: 'INTERVIEW_HR', label: 'Interview / HR Session'),
+          CampusLookupItem(id: '7', code: 'TRAINING_WORKSHOP', label: 'Training & Enablement Workshop'),
+          CampusLookupItem(id: '8', code: 'WORKSTATION_FOCUS', label: 'Desk / Workstation Focus'),
+          CampusLookupItem(id: '9', code: 'MAINTENANCE_OPS', label: 'Maintenance & Facility Ops'),
+        ];
+
       case 'BOOKING_PURPOSE':
+        if (ApiService.isPlatformMode) {
+          return _getDefaultLookups('CORPORATE_BOOKING_PURPOSE');
+        }
         return const [
           CampusLookupItem(id: '1', code: 'CLASS_LECTURE', label: 'Class / Lecture Instruction'),
           CampusLookupItem(id: '2', code: 'EXAM', label: 'Examination / Assessment'),
@@ -619,7 +637,21 @@ class CampusLookupHelper {
           CampusLookupItem(id: '6', code: 'IN_PROGRESS', label: 'In-Progress'),
         ];
 
+      case 'CORPORATE_ORGANIZER_ROLE':
+        return const [
+          CampusLookupItem(id: '1', code: 'DEPT_HEAD', label: 'Department Head'),
+          CampusLookupItem(id: '2', code: 'TEAM_LEAD', label: 'Team Lead / Manager'),
+          CampusLookupItem(id: '3', code: 'OPERATIONS', label: 'Operations & Facilities'),
+          CampusLookupItem(id: '4', code: 'HR_PEOPLE', label: 'HR & People Ops'),
+          CampusLookupItem(id: '5', code: 'IT_INFRA', label: 'IT & Network Team'),
+          CampusLookupItem(id: '6', code: 'EXECUTIVE', label: 'Executive / Leadership'),
+          CampusLookupItem(id: '7', code: 'EXTERNAL_CLIENT', label: 'Partner / Client Host'),
+        ];
+
       case 'ORGANIZER_ROLE':
+        if (ApiService.isPlatformMode) {
+          return _getDefaultLookups('CORPORATE_ORGANIZER_ROLE');
+        }
         return const [
           CampusLookupItem(id: '1', code: 'FACULTY', label: 'Faculty'),
           CampusLookupItem(id: '2', code: 'STUDENT_REP', label: 'Student Club / Representative'),

@@ -63,8 +63,8 @@ class _MyProfileScreenState extends ConsumerState<MyProfileScreen>
   final _religionController = TextEditingController();
   final _categoryController = TextEditingController();
 
-  String _selectedGender = 'Prefer not to say';
-  String _selectedBloodGroup = 'O+';
+  String? _selectedGender;
+  String? _selectedBloodGroup;
   String _selectedLanguage = 'English (US)';
   String _selectedTimezone = '(GMT +05:30) Asia/Kolkata';
   String _selectedTheme = 'Light';
@@ -310,22 +310,27 @@ class _MyProfileScreenState extends ConsumerState<MyProfileScreen>
               : '';
           _emailController.text = profileData['email'] ?? '';
           _phoneController.text = profileData['phone'] ?? '';
-          _dobController.text = profileData['date_of_birth'] ?? '01/01/1990';
+          _dobController.text = (profileData['date_of_birth'] ?? '').toString().trim() == '01/01/1990'
+              ? ''
+              : (profileData['date_of_birth'] ?? '').toString().trim();
           _bioController.text = profileData['bio'] ??
               (profileData['role'] == 'super_admin'
                   ? 'System administrator with full access to manage all modules, users, and system settings.'
                   : '');
 
-          final g = profileData['gender'] ?? 'Prefer not to say';
-          _selectedGender = _validGenders.contains(g) ? g : 'Prefer not to say';
+          final g = (profileData['gender'] ?? '').toString().trim();
+          _selectedGender = _validGenders.contains(g) ? g : null;
 
-          final bg = (profileData['blood_group'] ?? 'O+').toString().trim();
-          _selectedBloodGroup = _validBloodGroups.contains(bg) ? bg : 'O+';
-          _bloodGroupController.text = _selectedBloodGroup;
+          final bg = (profileData['blood_group'] ?? '').toString().trim();
+          _selectedBloodGroup = _validBloodGroups.contains(bg) ? bg : null;
+          _bloodGroupController.text = _selectedBloodGroup ?? '';
 
-          _nationalityController.text = profileData['nationality'] ?? 'Indian';
-          _religionController.text = profileData['religion'] ?? '';
-          _categoryController.text = profileData['category'] ?? 'General';
+          _nationalityController.text =
+              (profileData['nationality'] ?? '').toString().trim();
+          _religionController.text =
+              (profileData['religion'] ?? '').toString().trim();
+          _categoryController.text =
+              (profileData['category'] ?? '').toString().trim();
 
           final lang = profileData['preferred_language'] ?? 'English (US)';
           _selectedLanguage =
@@ -473,7 +478,7 @@ class _MyProfileScreenState extends ConsumerState<MyProfileScreen>
       final payload = {
         'fullName': _fullNameController.text.trim(),
         'phone': _phoneController.text.trim(),
-        'gender': _selectedGender,
+        'gender': _selectedGender ?? '',
         'dateOfBirth': _dobController.text.trim(),
         'bio': _bioController.text.trim(),
         'preferredLanguage': _selectedLanguage,
@@ -481,7 +486,7 @@ class _MyProfileScreenState extends ConsumerState<MyProfileScreen>
         // Appearance preferences are saved individually via _updateQuickPreferences
         // so editing profile details never overwrites theme, color, zoom, or scrollbar settings.
         // Demographics
-        'bloodGroup': _selectedBloodGroup,
+        'bloodGroup': _selectedBloodGroup ?? '',
         'nationality': _nationalityController.text.trim(),
         'religion': _religionController.text.trim(),
         'category': _categoryController.text.trim(),
@@ -2788,16 +2793,33 @@ class _MyProfileScreenState extends ConsumerState<MyProfileScreen>
               _buildResponsiveRow(isDark, [
                 _buildDatePickerField(isDark, 'Date of Birth', _dobController),
                 _buildDropdownField(
-                    isDark, 'Gender', _selectedGender, _validGenders, (val) {
-                  setState(() => _selectedGender = val!);
-                }),
+                  isDark,
+                  'Gender',
+                  _selectedGender,
+                  _validGenders,
+                  (val) {
+                    setState(() => _selectedGender = val);
+                  },
+                  allowEmpty: true,
+                  hint: 'Select Gender',
+                ),
               ]),
               const SizedBox(height: 16),
               _buildResponsiveRow(isDark, [
-                _buildDropdownField(isDark, 'Blood Group', _selectedBloodGroup,
-                    _validBloodGroups, (val) {
-                  setState(() => _selectedBloodGroup = val!);
-                }),
+                _buildDropdownField(
+                  isDark,
+                  'Blood Group',
+                  _selectedBloodGroup,
+                  _validBloodGroups,
+                  (val) {
+                    setState(() {
+                      _selectedBloodGroup = val;
+                      _bloodGroupController.text = val ?? '';
+                    });
+                  },
+                  allowEmpty: true,
+                  hint: 'Select Blood Group',
+                ),
                 _buildInputField(isDark, 'Nationality', _nationalityController,
                     forceReadOnly: !_isEditing),
               ]),
@@ -4198,13 +4220,18 @@ class _MyProfileScreenState extends ConsumerState<MyProfileScreen>
   Widget _buildDropdownField(
     bool isDark,
     String label,
-    String value,
+    String? value,
     List<String> items,
     ValueChanged<String?> onChange, {
     bool alwaysEnabled = false,
     IconData? icon,
+    bool allowEmpty = false,
+    String? hint,
   }) {
     final canEdit = alwaysEnabled || _isEditing;
+    final resolvedValue = (value != null && items.contains(value))
+        ? value
+        : (allowEmpty ? null : items.first);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -4220,8 +4247,11 @@ class _MyProfileScreenState extends ConsumerState<MyProfileScreen>
         Opacity(
           opacity: canEdit ? 1.0 : 0.72,
           child: AppSearchableDropdown<String>(
-            value: items.contains(value) ? value : items.first,
+            value: resolvedValue,
             items: items,
+            hint: hint ?? 'Select $label',
+            allowClear: allowEmpty && canEdit,
+            showClearButton: allowEmpty && canEdit,
             itemLabel: (val) => val,
             compact: false,
             isExpanded: true,

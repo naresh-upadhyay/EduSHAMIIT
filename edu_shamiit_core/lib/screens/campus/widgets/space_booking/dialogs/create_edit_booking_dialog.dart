@@ -10,6 +10,7 @@ import '../../../services/space_booking_api_service.dart';
 import 'space_conflict_warning_dialog.dart';
 import '../../../services/campus_api_service.dart';
 import '../../../providers/facilities_provider.dart';
+import '../../../../../services/api_service.dart';
 import '../../../../../utils/date_formatter.dart';
 
 class CreateEditBookingDialog extends ConsumerStatefulWidget {
@@ -61,10 +62,11 @@ class _CreateEditBookingDialogState
   late TextEditingController _requesterSearchCtrl;
 
   // Space & Schedule State
-  String _purpose = 'Academic';
-  String _category = 'Academic';
+  String _purpose = ApiService.isPlatformMode ? 'Conference' : 'Academic';
+  String _category = ApiService.isPlatformMode ? 'Corporate' : 'Academic';
   String _priority = 'Normal';
-  String _organizerRole = 'Faculty';
+  String _organizerRole =
+      ApiService.isPlatformMode ? 'Department Head' : 'Faculty';
   String? _selectedBuildingId;
   String? _selectedFloorId;
   String? _selectedRoomId;
@@ -75,7 +77,7 @@ class _CreateEditBookingDialogState
   String? _selectedFacilityCategory;
 
   // Academic Class / Section / Subject Allocation State
-  bool _isAcademicBooking = true;
+  bool _isAcademicBooking = !ApiService.isPlatformMode;
   bool _isLoadingAcademicEntities = false;
   List<Map<String, dynamic>> _academicClasses = [];
   List<Map<String, dynamic>> _academicSubjects = [];
@@ -122,18 +124,31 @@ class _CreateEditBookingDialogState
   @override
   void initState() {
     super.initState();
-    _bookingPurposes =
-        CampusLookupHelper.instance.getImmediateLabels('BOOKING_PURPOSE');
+    _bookingPurposes = CampusLookupHelper.instance.getImmediateLabels(
+      ApiService.isPlatformMode ? 'CORPORATE_BOOKING_PURPOSE' : 'BOOKING_PURPOSE',
+    );
     if (_bookingPurposes.isEmpty) {
-      _bookingPurposes = [
-        'Academic',
-        'Workshop',
-        'Exam',
-        'Club Activity',
-        'Faculty Meeting',
-        'Cultural Event',
-        'Sports Event',
-      ];
+      _bookingPurposes = ApiService.isPlatformMode
+          ? [
+              'Conference',
+              'Group Meeting',
+              'Client Meeting',
+              'Team Standup / Sync',
+              'Board / Leadership Review',
+              'Interview / HR Session',
+              'Training & Enablement Workshop',
+              'Desk / Workstation Focus',
+              'Maintenance & Facility Ops',
+            ]
+          : [
+              'Academic',
+              'Workshop',
+              'Exam',
+              'Club Activity',
+              'Faculty Meeting',
+              'Cultural Event',
+              'Sports Event',
+            ];
     }
     final item = widget.initialItem;
     _titleCtrl = TextEditingController(text: item?.title ?? '');
@@ -213,10 +228,11 @@ class _CreateEditBookingDialogState
     if (widget.initialPurpose != null && widget.initialPurpose!.isNotEmpty) {
       _purpose = widget.initialPurpose!;
     }
-    _isAcademicBooking = _purpose.toLowerCase().contains('academic') ||
-        _purpose.toLowerCase().contains('class') ||
-        _purpose.toLowerCase().contains('exam') ||
-        _purpose.toLowerCase().contains('lecture');
+    _isAcademicBooking = !ApiService.isPlatformMode &&
+        (_purpose.toLowerCase().contains('academic') ||
+            _purpose.toLowerCase().contains('class') ||
+            _purpose.toLowerCase().contains('exam') ||
+            _purpose.toLowerCase().contains('lecture'));
 
     if (!_bookingPurposes.contains(_purpose)) {
       _bookingPurposes.insert(0, _purpose);
@@ -263,6 +279,7 @@ class _CreateEditBookingDialogState
   }
 
   bool _checkIsAcademic(String p) {
+    if (ApiService.isPlatformMode) return false;
     final lower = p.toLowerCase();
     return lower.contains('academic') ||
         lower.contains('class') ||
@@ -274,6 +291,15 @@ class _CreateEditBookingDialogState
   }
 
   Future<void> _loadAcademicEntities() async {
+    if (ApiService.isPlatformMode) {
+      if (mounted) {
+        setState(() {
+          _isAcademicBooking = false;
+          _isLoadingAcademicEntities = false;
+        });
+      }
+      return;
+    }
     setState(() => _isLoadingAcademicEntities = true);
     try {
       final res =
@@ -693,24 +719,39 @@ class _CreateEditBookingDialogState
   }
 
   Future<void> _loadLookups() async {
-    final purposes =
-        await CampusLookupHelper.instance.getLookupLabels('BOOKING_PURPOSE');
-    final roles =
-        await CampusLookupHelper.instance.getLookupLabels('ORGANIZER_ROLE');
+    final isPlat = ApiService.isPlatformMode;
+    final purposes = await CampusLookupHelper.instance.getLookupLabels(
+      isPlat ? 'CORPORATE_BOOKING_PURPOSE' : 'BOOKING_PURPOSE',
+    );
+    final roles = await CampusLookupHelper.instance.getLookupLabels(
+      isPlat ? 'CORPORATE_ORGANIZER_ROLE' : 'ORGANIZER_ROLE',
+    );
     if (mounted) {
       setState(() {
         if (purposes.isNotEmpty) {
           _bookingPurposes = List<String>.from(purposes);
-          if (!_bookingPurposes.contains(_purpose) && _purpose.isNotEmpty) {
+          if (isPlat &&
+              widget.initialItem == null &&
+              !_bookingPurposes.contains(_purpose)) {
+            _purpose = _bookingPurposes.first;
+          } else if (!_bookingPurposes.contains(_purpose) &&
+              _purpose.isNotEmpty) {
             _bookingPurposes.insert(0, _purpose);
           }
         }
         if (roles.isNotEmpty) {
           _organizerRoles = List<String>.from(roles);
-          if (!_organizerRoles.contains(_organizerRole) &&
+          if (isPlat &&
+              widget.initialItem == null &&
+              !_organizerRoles.contains(_organizerRole)) {
+            _organizerRole = _organizerRoles.first;
+          } else if (!_organizerRoles.contains(_organizerRole) &&
               _organizerRole.isNotEmpty) {
             _organizerRoles.insert(0, _organizerRole);
           }
+        }
+        if (isPlat) {
+          _isAcademicBooking = false;
         }
       });
     }
@@ -896,7 +937,9 @@ class _CreateEditBookingDialogState
                           children: [
                             Text(
                               widget.initialItem == null
-                                  ? 'Book a Campus Space'
+                                  ? (ApiService.isPlatformMode
+                                      ? 'Book an Office Space'
+                                      : 'Book a Campus Space')
                                   : 'Edit Space Booking',
                               style: TextStyle(
                                   fontSize: 16,
@@ -1556,7 +1599,9 @@ class _CreateEditBookingDialogState
               controller: _titleCtrl,
               style: TextStyle(fontSize: 13, color: textPrimary),
               decoration: _inputDecoration(
-                  'e.g. Mathematics Seminar / Annual Workshop',
+                  ApiService.isPlatformMode
+                      ? 'e.g. Q4 Product Sync / Client Conference'
+                      : 'e.g. Mathematics Seminar / Annual Workshop',
                   isDark,
                   inputBg,
                   inputBorder),
@@ -1585,7 +1630,8 @@ class _CreateEditBookingDialogState
                   .toList(),
               onChanged: (v) {
                 setState(() {
-                  _purpose = v ?? 'Academic';
+                  _purpose = v ??
+                      (ApiService.isPlatformMode ? 'Conference' : 'Academic');
                   _isAcademicBooking = _checkIsAcademic(_purpose);
                 });
               },
@@ -1603,7 +1649,9 @@ class _CreateEditBookingDialogState
                     controller: _titleCtrl,
                     style: TextStyle(fontSize: 13, color: textPrimary),
                     decoration: _inputDecoration(
-                        'e.g. Mathematics Seminar / Annual Workshop',
+                        ApiService.isPlatformMode
+                            ? 'e.g. Q4 Product Sync / Client Conference'
+                            : 'e.g. Mathematics Seminar / Annual Workshop',
                         isDark,
                         inputBg,
                         inputBorder),
@@ -1638,7 +1686,10 @@ class _CreateEditBookingDialogState
                         .toList(),
                     onChanged: (v) {
                       setState(() {
-                        _purpose = v ?? 'Academic';
+                        _purpose = v ??
+                            (ApiService.isPlatformMode
+                                ? 'Conference'
+                                : 'Academic');
                         _isAcademicBooking = _checkIsAcademic(_purpose);
                       });
                     },
@@ -1651,7 +1702,7 @@ class _CreateEditBookingDialogState
         const SizedBox(height: 14),
 
         // Academic Purpose Target Card (Class, Section, Subject)
-        if (_isAcademicBooking) ...[
+        if (!ApiService.isPlatformMode && _isAcademicBooking) ...[
           Container(
             padding: const EdgeInsets.all(12),
             decoration: BoxDecoration(
@@ -1935,7 +1986,9 @@ class _CreateEditBookingDialogState
                       size: 16, color: Color(0xFF3B82F6)),
                   const SizedBox(width: 8),
                   Text(
-                    'Campus Space Allocation',
+                    ApiService.isPlatformMode
+                        ? 'Office Space Allocation'
+                        : 'Campus Space Allocation',
                     style: TextStyle(
                         fontSize: 12.5,
                         fontWeight: FontWeight.w700,
@@ -2021,7 +2074,9 @@ class _CreateEditBookingDialogState
                               const SizedBox(width: 6),
                               Flexible(
                                 child: Text(
-                                  'Classrooms & Rooms',
+                                  ApiService.isPlatformMode
+                                      ? 'Meeting Rooms & Desks'
+                                      : 'Classrooms & Rooms',
                                   overflow: TextOverflow.ellipsis,
                                   style: TextStyle(
                                     fontSize: 12,
@@ -2085,7 +2140,9 @@ class _CreateEditBookingDialogState
                               const SizedBox(width: 6),
                               Flexible(
                                 child: Text(
-                                  'Campus Facilities & Grounds',
+                                  ApiService.isPlatformMode
+                                      ? 'Office Facilities & Zones'
+                                      : 'Campus Facilities & Grounds',
                                   overflow: TextOverflow.ellipsis,
                                   style: TextStyle(
                                     fontSize: 12,
@@ -3120,7 +3177,9 @@ class _CreateEditBookingDialogState
                   ),
                   const SizedBox(height: 2),
                   Text(
-                    'Please adjust your start/end time or choose another campus space.',
+                    ApiService.isPlatformMode
+                        ? 'Please adjust your start/end time or choose another office space.'
+                        : 'Please adjust your start/end time or choose another campus space.',
                     style: TextStyle(fontSize: 11, color: textSecondary),
                   ),
                 ],

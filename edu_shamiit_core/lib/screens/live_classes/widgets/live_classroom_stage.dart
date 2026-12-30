@@ -12,6 +12,7 @@ import '../providers/live_class_management_provider.dart';
 import '../services/in_app_live_room_service.dart';
 import '../../../providers/auth_provider.dart';
 import '../../../providers/role_provider.dart';
+import '../../../services/api_service.dart';
 import '../../../utils/browser_fullscreen.dart';
 import '../utils/live_class_theme.dart';
 import '../utils/live_class_recorder_helper.dart';
@@ -78,6 +79,7 @@ class _LiveClassroomStageState extends ConsumerState<LiveClassroomStage>
   }
 
   bool _isScreenSharing = false;
+  bool _lastHasRemoteScreenShare = false;
   bool _isRecording = false;
   bool _isRecordingPaused = false;
   bool _isRecordingTransitioning = false;
@@ -1961,8 +1963,24 @@ class _LiveClassroomStageState extends ConsumerState<LiveClassroomStage>
         .where((t) => t.isScreenShare && t.videoTrack != null)
         .firstOrNull
         ?.videoTrack;
-    final hasLiveScreenShare =
-        _isScreenSharing && activeScreenShareTrack != null;
+    final hasLiveScreenShare = activeScreenShareTrack != null;
+    final hasRemoteScreenShare =
+        hasLiveScreenShare && !_isScreenSharing;
+    if (hasRemoteScreenShare != _lastHasRemoteScreenShare) {
+      _lastHasRemoteScreenShare = hasRemoteScreenShare;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        setState(() {
+          if (hasRemoteScreenShare && _stageMode != StageMode.screenShare) {
+            _stageMode = StageMode.screenShare;
+          } else if (!hasRemoteScreenShare &&
+              !_isScreenSharing &&
+              _stageMode == StageMode.screenShare) {
+            _stageMode = StageMode.teacherPresentation;
+          }
+        });
+      });
+    }
 
     // Pick spotlight / active camera participant for Speaker Focus View
     final primaryTrack = unifiedParticipants
@@ -3155,14 +3173,18 @@ class _LiveClassroomStageState extends ConsumerState<LiveClassroomStage>
 
                       const SizedBox(width: 8),
 
-                      // End Class / Leave Class Button - PINNED on right edge, never clipped
+                      // End Meeting / Leave Class Button - PINNED on right edge, never clipped
                       if (_isStudentParticipant)
                         ElevatedButton.icon(
                           onPressed: () => _showLeaveClassConfirmation(context),
                           icon: const Icon(Icons.logout_rounded,
                               color: Colors.white, size: 15),
                           label: Text(
-                            isNarrow ? 'Leave' : 'Leave Class',
+                            isNarrow
+                                ? 'Leave'
+                                : (ApiService.isPlatformMode
+                                    ? 'Leave Meeting'
+                                    : 'Leave Class'),
                             style: const TextStyle(
                                 fontWeight: FontWeight.bold, fontSize: 12),
                           ),
@@ -3184,7 +3206,11 @@ class _LiveClassroomStageState extends ConsumerState<LiveClassroomStage>
                           icon: const Icon(Icons.call_end_rounded,
                               color: Colors.white, size: 15),
                           label: Text(
-                            isNarrow ? 'End' : 'End Class',
+                            isNarrow
+                                ? 'End'
+                                : (ApiService.isPlatformMode
+                                    ? 'End Meeting'
+                                    : 'End Class'),
                             style: const TextStyle(
                                 fontWeight: FontWeight.bold, fontSize: 12),
                           ),

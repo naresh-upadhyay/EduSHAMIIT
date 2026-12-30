@@ -1077,21 +1077,11 @@ async def _finalize_end_live_class(
             fetch=False,
         )
 
-    if was_recording:
-        await cleanup_room_egress_and_delete(live_class_id, elapsed_sec or 60)
-    elif background_tasks is not None:
-        background_tasks.add_task(cleanup_room_egress_and_delete, live_class_id, elapsed_sec or 60, False)
-    else:
-        await cleanup_room_egress_and_delete(live_class_id, elapsed_sec or 60, False)
-
-    # Notify all connected participants immediately that the host ended the meeting
+    # Notify all connected WebSocket participants immediately that the host ended the meeting
+    end_payload = {"type": "session_ended", "session_id": live_class_id, "reason": reason}
     for peer in list(_active_connections.get(live_class_id, [])):
         try:
-            await peer.send_json({
-                "type": "session_ended",
-                "session_id": live_class_id,
-                "reason": reason,
-            })
+            await peer.send_json(end_payload)
         except Exception:
             pass
 
@@ -1102,6 +1092,13 @@ async def _finalize_end_live_class(
                 await peer.send_json(event)
             except Exception:
                 pass
+
+    if was_recording:
+        await cleanup_room_egress_and_delete(live_class_id, elapsed_sec or 60)
+    elif background_tasks is not None:
+        background_tasks.add_task(cleanup_room_egress_and_delete, live_class_id, elapsed_sec or 60, False)
+    else:
+        await cleanup_room_egress_and_delete(live_class_id, elapsed_sec or 60, False)
 
 
 @router.post("/live-classes/{live_class_id}/end")
@@ -1170,13 +1167,28 @@ async def heartbeat_live_class_participant(
     institute_id=Depends(require_institute_id),
 ):
     await _ensure_ssot_procs()
+    rows = await exec_sql(
+        """
+        SELECT status, COALESCE(is_live, FALSE) AS is_live, actual_end_at
+        FROM public.live_classes
+        WHERE id = %s::uuid
+        LIMIT 1;
+        """,
+        (live_class_id,),
+    )
+    if rows:
+        st = str(rows[0].get("status") or "").strip().lower()
+        is_live_flag = bool(rows[0].get("is_live"))
+        if st in ("recorded", "completed", "cancelled", "ended") or (not is_live_flag and rows[0].get("actual_end_at") is not None):
+            return {"success": True, "session_ended": True, "status": st}
+
     role = str(user.get("role") or "student").strip().lower()
     await exec_sql(
         "SELECT public.sp_register_live_class_participant(%s::UUID, %s::UUID, %s::UUID, %s::TEXT);",
         (live_class_id, user["id"], institute_id, role),
         fetch=False,
     )
-    return {"success": True}
+    return {"success": True, "session_ended": False}
 
 
 @router.post("/live-classes/{live_class_id}/leave")
@@ -2610,8 +2622,21 @@ async def cleanup_room_egress_and_delete(
                             stop_status = str(stop_resp.json().get("status") or "")
                             if stop_status not in ("EGRESS_ABORTED", "EGRESS_FAILED", "4", "5"):
                                 active_egress_stopped = True
-            # Delete room only when ending the live class
+            # Broadcast reliable DataChannel end signal + delete room when ending the live session
             if delete_room:
+                try:
+                    import base64
+                    encoded_end = base64.b64encode(
+                        json.dumps({"type": "session_ended", "session_id": live_class_id, "reason": "ended_by_host"}).encode("utf-8")
+                    ).decode("ascii")
+                    await client.post(
+                        f"{livekit_url}/twirp/livekit.RoomService/SendData",
+                        headers=headers,
+                        json={"room": live_class_id, "data": encoded_end, "kind": 0},
+                        timeout=3.0,
+                    )
+                except Exception:
+                    pass
                 await client.post(
                     f"{livekit_url}/twirp/livekit.RoomService/DeleteRoom",
                     headers=headers,

@@ -436,6 +436,52 @@ async def export_platform_institutes(
     )
 
 
+async def _resolve_institute_activation_urls(
+    institute_id: str,
+    explicit_domain: Optional[str],
+    raw_token: str,
+) -> Dict[str, str]:
+    """Build clickable institute-domain activation & login URLs for admin invitation emails."""
+    dom = (explicit_domain or "").strip().lower()
+    if not dom:
+        try:
+            row = await exec_one(
+                """
+                SELECT COALESCE(
+                    (SELECT d.domain FROM public.institute_domains d
+                     WHERE d.institute_id = %s::uuid AND d.is_active = TRUE
+                     ORDER BY d.is_primary DESC, d.created_at ASC LIMIT 1),
+                    NULLIF(TRIM(i.custom_domain), '')
+                ) AS resolved_domain
+                FROM public.institutes i
+                WHERE i.id = %s::uuid
+                LIMIT 1;
+                """,
+                (institute_id, institute_id),
+            )
+            dom = str((row or {}).get("resolved_domain") or "").strip().lower()
+        except Exception:
+            dom = ""
+    dom = dom.removeprefix("https://").removeprefix("http://").split("/", 1)[0].strip()
+    if dom:
+        scheme = "http" if dom.startswith(("localhost", "127.0.0.1", "10.0.2.2")) else "https"
+        base_url = f"{scheme}://{dom}"
+    else:
+        import os
+        base_url = (
+            os.environ.get("INSTITUTE_ADMIN_PORTAL_URL")
+            or "https://academic.shamiit.com"
+        ).strip().rstrip("/")
+    from urllib.parse import quote
+    tok_q = quote(raw_token, safe="")
+    return {
+        "domain": dom or base_url.split("://", 1)[-1],
+        "base_url": base_url,
+        "portal_login_url": f"{base_url}/login",
+        "activate_url": f"{base_url}/activate-institute-admin?token={tok_q}",
+    }
+
+
 @router.post("/institutes/register")
 async def register_institute_and_invite(
     body: InstituteRegisterRequest,
@@ -463,9 +509,10 @@ async def register_institute_and_invite(
     token_hash = hashlib.sha256(raw_token.encode("utf-8")).hexdigest()
 
     pid, _ = actor_partner_scope(actor)
+    require_activation = not bool(initial_pw)
     res = await call_sp(
         "fn_platform_register_institute_and_invite",
-        "%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s::JSONB, %s::JSONB, %s::JSONB, %s, %s::UUID, %s::UUID",
+        "%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s::JSONB, %s::JSONB, %s::JSONB, %s, %s::UUID, %s::UUID, %s::BOOLEAN",
         (
             body.name,
             body.institute_code,
@@ -485,6 +532,7 @@ async def register_institute_and_invite(
             token_hash,
             actor["id"],
             pid,
+            require_activation,
         ),
     )
     if not isinstance(res, dict) or not res.get("success"):
@@ -504,20 +552,37 @@ async def register_institute_and_invite(
         except Exception:
             pass
 
+    urls = await _resolve_institute_activation_urls(institute_id, validated_domain, raw_token)
+    activate_url = urls["activate_url"]
+    portal_login_url = urls["portal_login_url"]
+
     # Dispatch activation invitation email cleanly (never block if SMTP disabled locally)
     email_sent = False
     try:
         email_svc = get_email_service()
+        if initial_pw:
+            email_html = (
+                f"<p>Hello {body.admin_name},</p>"
+                f"<p>Your institute <strong>{body.name}</strong> has been registered and provisioned on EduSHAMIIT.</p>"
+                f"<p><strong>Institute Portal Login:</strong> <a href='{portal_login_url}'>{portal_login_url}</a></p>"
+                f"<p><strong>Optional Password Setup / Activation Link:</strong> <a href='{activate_url}'>{activate_url}</a></p>"
+                f"<p><strong>Activation Token:</strong> <code>{raw_token}</code> (expires in 72 hours)</p>"
+            )
+        else:
+            email_html = (
+                f"<p>Hello {body.admin_name},</p>"
+                f"<p>Your institute <strong>{body.name}</strong> has been registered on EduSHAMIIT and is currently <strong>pending account activation</strong>.</p>"
+                f"<p style='margin:16px 0;'><a href='{activate_url}' style='display:inline-block;padding:10px 18px;background:#2563EB;color:#FFFFFF;text-decoration:none;border-radius:6px;font-weight:600;'>Activate Admin Account</a></p>"
+                f"<p><strong>Activation Link:</strong> <a href='{activate_url}'>{activate_url}</a></p>"
+                f"<p><strong>Institute Portal URL:</strong> <a href='{portal_login_url}'>{portal_login_url}</a></p>"
+                f"<p>Or enter activation token <code>{raw_token}</code> on the Account Activation screen (expires in 72 hours).</p>"
+            )
         email_sent = bool(
             await asyncio.to_thread(
                 email_svc.send_email,
                 to_email=body.admin_email.strip().lower(),
                 subject=f"Activate your EduSHAMIIT Admin Account — {body.name}",
-                html_content=(
-                    f"<p>Hello {body.admin_name},</p>"
-                    f"<p>Your institute <strong>{body.name}</strong> has been registered on EduSHAMIIT.</p>"
-                    f"<p>Use activation token <code>{raw_token}</code> on the Account Activation screen (expires in 72 hours).</p>"
-                ),
+                html_content=email_html,
             )
         )
         if not email_sent:
@@ -574,7 +639,7 @@ async def register_institute_and_invite(
                 "primary_domain": validated_domain or "",
                 "owner_email": body.admin_email,
                 "owner_name": body.admin_name,
-                "status": "trial",
+                "status": str(res.get("status") or ("trial" if initial_pw else "pending_activation")),
             }],
             identities=[{
                 "email": body.admin_email,
@@ -620,11 +685,13 @@ async def register_institute_and_invite(
         "message": (
             f"Institute '{body.name}' registered with initial admin credentials for {body.admin_email}."
             if initial_password_configured
-            else f"Institute '{body.name}' registered and invitation issued to {body.admin_email}."
+            else f"Institute '{body.name}' registered as pending activation and invite sent to {body.admin_email}."
         ),
         "data": {
             **res,
             "activation_token": raw_token,
+            "activation_url": activate_url,
+            "portal_login_url": portal_login_url,
             "email_dispatched": email_sent,
             "initial_password_configured": initial_password_configured,
             "domain_probe": domain_probe,
@@ -788,6 +855,10 @@ async def issue_or_resend_institute_admin_invite(
     if not isinstance(res, dict) or not res.get("success"):
         raise HTTPException(status_code=404, detail=(res or {}).get("error", "Failed to issue invite"))
 
+    urls = await _resolve_institute_activation_urls(institute_id, None, raw_token)
+    activate_url = urls["activate_url"]
+    portal_login_url = urls["portal_login_url"]
+
     email_sent = False
     try:
         email_svc = get_email_service()
@@ -799,7 +870,10 @@ async def issue_or_resend_institute_admin_invite(
                 html_content=(
                     f"<p>Hello {body.full_name},</p>"
                     f"<p>You have been invited as an administrator for <strong>{res.get('institute_name')}</strong>.</p>"
-                    f"<p>Use activation token <code>{raw_token}</code> within 72 hours.</p>"
+                    f"<p style='margin:16px 0;'><a href='{activate_url}' style='display:inline-block;padding:10px 18px;background:#2563EB;color:#FFFFFF;text-decoration:none;border-radius:6px;font-weight:600;'>Activate Admin Account</a></p>"
+                    f"<p><strong>Activation Link:</strong> <a href='{activate_url}'>{activate_url}</a></p>"
+                    f"<p><strong>Institute Portal URL:</strong> <a href='{portal_login_url}'>{portal_login_url}</a></p>"
+                    f"<p>Or enter activation token <code>{raw_token}</code> within 72 hours.</p>"
                 ),
             )
         )
@@ -810,7 +884,7 @@ async def issue_or_resend_institute_admin_invite(
         email_sent = False
 
     await record_platform_audit(actor, "INSTITUTE_ADMIN_INVITED", "institute_admin_invitations", str(res.get("invitation_id")), target_institute_id=institute_id, request=request, metadata={"email_dispatched": email_sent})
-    return {"success": True, "data": {**res, "activation_token": raw_token, "email_dispatched": email_sent}}
+    return {"success": True, "data": {**res, "activation_token": raw_token, "activation_url": activate_url, "portal_login_url": portal_login_url, "email_dispatched": email_sent}}
 
 
 @router.post("/institutes/{institute_id}/invitations/{invitation_id}/revoke")

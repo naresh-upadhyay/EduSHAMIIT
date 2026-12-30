@@ -51,7 +51,9 @@ class _MeetingRoomScreenState extends ConsumerState<MeetingRoomScreen> {
     super.initState();
     _roomEventSub = ref.read(liveRoomServiceProvider).pollStream.listen((event) {
       final type = event['type']?.toString();
-      if (type == 'session_ended' || type == 'class_ended') {
+      if (type == 'session_ended' ||
+          type == 'class_ended' ||
+          type == 'meeting.ended') {
         _handleHostEndedMeeting();
       }
     });
@@ -146,7 +148,7 @@ class _MeetingRoomScreenState extends ConsumerState<MeetingRoomScreen> {
 
       roomService
           .initializeRoom()
-          .timeout(const Duration(seconds: 5))
+          .timeout(const Duration(seconds: 18))
           .catchError((e) {
         debugPrint('[MeetingRoomScreen] LiveKit SFU async connect notice: $e');
       });

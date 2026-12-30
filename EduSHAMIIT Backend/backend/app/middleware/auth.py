@@ -1,5 +1,6 @@
 _SUPABASE_SESSION_DISABLED_UNTIL = 0.0
 from fastapi import HTTPException, Depends, Request
+from starlette.requests import HTTPConnection
 from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
 from jose import jwt, JWTError
 import os
@@ -644,7 +645,9 @@ def require_module_rbac(
     allow_device_token_headers: Tuple[str, ...] = (),
 ) -> Callable:
     """Method-aware RBAC router/route dependency enforcing Read vs Create vs Update vs Delete."""
-    async def _enforcer(request: Request) -> Optional[dict]:
+    async def _enforcer(request: HTTPConnection) -> Optional[dict]:
+        if not isinstance(request, Request):
+            return None
         path = (request.url.path or "").lower()
         if any(path.startswith(pfx.lower()) or f"/{pfx.strip('/').lower()}" in path for pfx in public_path_prefixes):
             return None
@@ -655,7 +658,13 @@ def require_module_rbac(
                 if (request.headers.get(hdr) or "").strip():
                     return None
 
-        user = await get_current_user(request)
+        overrides = getattr(getattr(request, "app", None), "dependency_overrides", None) or {}
+        if get_current_user in overrides:
+            import inspect
+            _res = overrides[get_current_user]()
+            user = await _res if inspect.isawaitable(_res) else _res
+        else:
+            user = await get_current_user(request)
         from app.services.rbac_service import has_permission
 
         method = (request.method or "GET").upper()

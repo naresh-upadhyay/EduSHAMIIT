@@ -14,6 +14,7 @@ import '../common/campus_pagination_bar.dart';
 import '../common/campus_searchable_dropdown.dart';
 import 'widgets/space_booking_legend_bar.dart';
 import 'widgets/space_booking_week_view.dart';
+import '../../../../services/api_service.dart';
 import '../../../../utils/date_formatter.dart';
 import 'widgets/space_booking_month_view.dart';
 import 'widgets/space_analytics_charts.dart';
@@ -1447,26 +1448,36 @@ class _SpaceBookingCenterPanelState
       isDark: isDark,
       minWidth: 120,
       maxWidth: 190,
-      items: const [
+      items: [
         CampusSearchableDropdownItem(
           value: 'all',
           label: 'All Venues',
-          subtitle: 'Classrooms, Halls & Facilities',
+          subtitle: ApiService.isPlatformMode
+              ? 'Meeting Rooms, Desks & Office Facilities'
+              : 'Classrooms, Halls & Facilities',
           icon: Icons.apartment_rounded,
         ),
         CampusSearchableDropdownItem(
           value: 'room',
-          label: 'Classrooms & Rooms',
-          subtitle: 'Academic spaces, lecture halls & labs',
+          label: ApiService.isPlatformMode
+              ? 'Meeting Rooms & Desks'
+              : 'Classrooms & Rooms',
+          subtitle: ApiService.isPlatformMode
+              ? 'Conference rooms, cabins & workstations'
+              : 'Academic spaces, lecture halls & labs',
           icon: Icons.meeting_room_outlined,
-          iconColor: Color(0xFF3B82F6),
+          iconColor: const Color(0xFF3B82F6),
         ),
         CampusSearchableDropdownItem(
           value: 'facility',
-          label: 'Campus Facilities',
-          subtitle: 'Grounds, stadiums, sports & clinic',
+          label: ApiService.isPlatformMode
+              ? 'Office Facilities'
+              : 'Campus Facilities',
+          subtitle: ApiService.isPlatformMode
+              ? 'Executive lounges, zones & shared bays'
+              : 'Grounds, stadiums, sports & clinic',
           icon: Icons.sports_soccer_outlined,
-          iconColor: Color(0xFF10B981),
+          iconColor: const Color(0xFF10B981),
         ),
       ],
       onChanged: (val) {
@@ -3585,7 +3596,9 @@ class _SpaceBookingCenterPanelState
                   isDark,
                 ),
                 _buildUsageStatBox(
-                  'Campus Space Utilization',
+                  ApiService.isPlatformMode
+                      ? 'Office Space Utilization'
+                      : 'Campus Space Utilization',
                   '${rep.overallUtilizationPct.toStringAsFixed(1)}%',
                   '${rep.activeSpacesCount} Active / ${rep.totalSpacesCount} Bookable Spaces',
                   const Color(0xFF06B6D4),

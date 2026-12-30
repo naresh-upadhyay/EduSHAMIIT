@@ -3894,8 +3894,11 @@ async def update_my_profile(
     else:
         dob = None
 
-    gender = request.get("gender")
-    if gender and gender not in ["Male", "Female", "Other", "Prefer not to say"]:
+    raw_gender = request.get("gender")
+    gender = str(raw_gender).strip() if raw_gender is not None else None
+    if gender == "" or gender == "Prefer not to say":
+        gender = None
+    elif gender is not None and gender not in ["Male", "Female", "Other"]:
         gender = "Other"
 
     # 2. Structured address resolution without overwriting student academic house
@@ -4010,8 +4013,12 @@ async def update_my_profile(
     if spec_val is not None:
         update_data["specialization"] = spec_val
     
-    # Clean nulls
+    # Clean nulls, while permitting explicit clear for optional demographic fields
     update_data = {k: v for k, v in update_data.items() if v is not None}
+    if "gender" in request and gender is None:
+        update_data["gender"] = None
+    if ("dateOfBirth" in request or "date_of_birth" in request) and dob is None:
+        update_data["date_of_birth"] = None
     
     try:
         await sb.table("profiles").update(update_data).eq("id", user_id).aexecute()

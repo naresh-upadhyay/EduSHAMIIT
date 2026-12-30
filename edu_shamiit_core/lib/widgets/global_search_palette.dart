@@ -710,32 +710,43 @@ class _GlobalSearchPaletteDialogState extends State<GlobalSearchPaletteDialog> {
                       if (_queryCtrl.text.isNotEmpty)
                         IconButton(
                           tooltip: 'Clear query',
-                          icon: const Icon(Icons.close_rounded, size: 18),
+                          icon: const Icon(Icons.backspace_outlined, size: 17),
                           onPressed: () {
                             _queryCtrl.clear();
                             _onQueryChanged('');
                             _inputFocus.requestFocus();
                           },
                         ),
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                            horizontal: 8, vertical: 4),
-                        decoration: BoxDecoration(
-                          color: isDark
-                              ? const Color(0xFF1E293B)
-                              : const Color(0xFFF1F5F9),
-                          borderRadius: BorderRadius.circular(6),
-                        ),
-                        child: Text(
-                          'ESC',
-                          style: GoogleFonts.dmMono(
-                            fontSize: 10,
-                            fontWeight: FontWeight.w700,
+                      InkWell(
+                        borderRadius: BorderRadius.circular(6),
+                        onTap: () => Navigator.of(context).pop(),
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 8, vertical: 4),
+                          decoration: BoxDecoration(
                             color: isDark
-                                ? const Color(0xFF94A3B8)
-                                : const Color(0xFF64748B),
+                                ? const Color(0xFF1E293B)
+                                : const Color(0xFFF1F5F9),
+                            borderRadius: BorderRadius.circular(6),
+                          ),
+                          child: Text(
+                            'ESC',
+                            style: GoogleFonts.dmMono(
+                              fontSize: 10,
+                              fontWeight: FontWeight.w700,
+                              color: isDark
+                                  ? const Color(0xFF94A3B8)
+                                  : const Color(0xFF64748B),
+                            ),
                           ),
                         ),
+                      ),
+                      const SizedBox(width: 4),
+                      IconButton(
+                        key: const Key('global_search_close_btn'),
+                        tooltip: 'Close search (ESC)',
+                        icon: const Icon(Icons.close_rounded, size: 18),
+                        onPressed: () => Navigator.of(context).pop(),
                       ),
                     ],
                   ),
