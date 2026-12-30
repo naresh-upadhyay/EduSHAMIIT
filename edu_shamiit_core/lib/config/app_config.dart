@@ -523,6 +523,8 @@ class AppConfig {
   static String callsWebSocketUrl({
     required String token,
     String? baseUrlOverride,
+    String? mode,
+    String? instituteId,
   }) {
     final cleanBase = (baseUrlOverride != null && baseUrlOverride.trim().isNotEmpty
             ? baseUrlOverride
@@ -534,13 +536,19 @@ class AppConfig {
     final normalizedPath = baseUri.path.endsWith('/api')
         ? '${baseUri.path}/ws/calls'
         : '${baseUri.path.replaceAll(RegExp(r'/+$'), '')}/api/ws/calls';
+    final qp = <String, String>{
+      'token': token,
+      if (mode != null && mode.trim().isNotEmpty) 'mode': mode.trim(),
+      if (instituteId != null && instituteId.trim().isNotEmpty)
+        'institute_id': instituteId.trim(),
+    };
     return Uri(
       scheme: wsScheme,
       userInfo: baseUri.userInfo.isNotEmpty ? baseUri.userInfo : null,
       host: baseUri.host,
       port: baseUri.hasPort ? baseUri.port : null,
       path: normalizedPath,
-      queryParameters: {'token': token},
+      queryParameters: qp,
     ).toString();
   }
 

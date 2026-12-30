@@ -147,6 +147,7 @@ class ChatConversation {
 
   ChatConversation copyWith({
     String? id,
+    String? peerId,
     String? name,
     String? avatarUrl,
     String? type,
@@ -166,6 +167,7 @@ class ChatConversation {
   }) {
     return ChatConversation(
       id: id ?? this.id,
+      peerId: peerId ?? this.peerId,
       name: name ?? this.name,
       avatarUrl: avatarUrl ?? this.avatarUrl,
       type: type ?? this.type,

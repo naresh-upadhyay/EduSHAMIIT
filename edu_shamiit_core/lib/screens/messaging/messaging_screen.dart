@@ -1347,7 +1347,7 @@ class _MessagingScreenState extends ConsumerState<MessagingScreen> {
           final existing = ref
               .read(messagingProvider)
               .conversations
-              .where((c) => c.id == id)
+              .where((c) => c.id == id || c.peerId == id)
               .firstOrNull;
 
           if (existing != null) {
@@ -1355,6 +1355,7 @@ class _MessagingScreenState extends ConsumerState<MessagingScreen> {
           } else {
             final newConv = ChatConversation(
               id: id,
+              peerId: id,
               name: name,
               role: role,
               avatarUrl: avatar,

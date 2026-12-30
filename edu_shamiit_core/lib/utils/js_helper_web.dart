@@ -161,6 +161,135 @@ void stopWebRingtone() {
   }
 }
 
+void startWebRingbackTone() {
+  try {
+    js.context.callMethod('eval', [
+      '''
+      if (!window.ringbackSynth) {
+        const AudioContext = window.AudioContext || window.webkitAudioContext;
+        if (AudioContext) {
+          const ctx = window._eduAudioCtx || (window._eduAudioCtx = new AudioContext());
+          let isPlaying = false;
+          let timer = null;
+
+          function toneOnce() {
+            if (!isPlaying) return;
+            if (ctx.state === 'suspended') {
+              ctx.resume().catch(function(){});
+            }
+            const now = ctx.currentTime;
+            const osc = ctx.createOscillator();
+            const gain = ctx.createGain();
+            osc.type = 'sine';
+            osc.frequency.setValueAtTime(425, now);
+            gain.gain.setValueAtTime(0.001, now);
+            gain.gain.exponentialRampToValueAtTime(0.08, now + 0.04);
+            gain.gain.setValueAtTime(0.08, now + 0.9);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + 1.0);
+            osc.connect(gain);
+            gain.connect(ctx.destination);
+            osc.start(now);
+            osc.stop(now + 1.05);
+            timer = setTimeout(function() {
+              if (isPlaying) toneOnce();
+            }, 3000);
+          }
+
+          window.ringbackSynth = {
+            start: function() {
+              if (isPlaying) return;
+              isPlaying = true;
+              toneOnce();
+            },
+            stop: function() {
+              isPlaying = false;
+              if (timer) {
+                clearTimeout(timer);
+                timer = null;
+              }
+            }
+          };
+        }
+      }
+      if (window.ringbackSynth) {
+        window.ringbackSynth.start();
+      }
+      '''
+    ]);
+  } catch (e) {
+    debugPrint('[JSHelper] Error starting web ringback: $e');
+  }
+}
+
+void stopWebRingbackTone() {
+  try {
+    js.context.callMethod('eval', [
+      '''
+      if (window.ringbackSynth) {
+        window.ringbackSynth.stop();
+      }
+      '''
+    ]);
+  } catch (e) {
+    debugPrint('[JSHelper] Error stopping web ringback: $e');
+  }
+}
+
+void setWebCallTabTitle(String? callerLabel) {
+  try {
+    final safe = callerLabel == null ? '' : callerLabel.replaceAll("'", "\\'");
+    js.context.callMethod('eval', [
+      '''
+      (function() {
+        var lbl = '$safe';
+        if (window._callTitleTimer) {
+          clearInterval(window._callTitleTimer);
+          window._callTitleTimer = null;
+        }
+        if (!lbl) {
+          if (window._callOrigTitle) {
+            document.title = window._callOrigTitle;
+            window._callOrigTitle = null;
+          }
+          return;
+        }
+        if (!window._callOrigTitle) {
+          window._callOrigTitle = document.title;
+        }
+        var toggle = false;
+        document.title = '📞 ' + lbl;
+        window._callTitleTimer = setInterval(function() {
+          toggle = !toggle;
+          document.title = toggle ? ('📞 ' + lbl) : (window._callOrigTitle || lbl);
+        }, 1200);
+      })();
+      '''
+    ]);
+  } catch (_) {}
+}
+
+void showWebCallNotification(String callerName, {bool isVideo = false}) {
+  try {
+    final safe = callerName.replaceAll("'", "\\'");
+    final mode = isVideo ? 'Video Call' : 'Voice Call';
+    js.context.callMethod('eval', [
+      '''
+      (function() {
+        if (!('Notification' in window)) return;
+        if (Notification.permission === 'granted') {
+          var n = new Notification('Incoming $mode', {
+            body: '$safe is calling you...',
+            tag: 'shamiit-incoming-call',
+            requireInteraction: true
+          });
+          n.onclick = function() { try { window.focus(); } catch(e) {} n.close(); };
+        }
+      })();
+      '''
+    ]);
+  } catch (_) {}
+}
+
 void playWebHandRaiseChime() {
   try {
     js.context.callMethod('eval', [

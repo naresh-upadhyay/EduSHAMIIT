@@ -3,29 +3,61 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:math';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/widgets.dart' show WidgetsBinding;
 import 'package:flutter_webrtc/flutter_webrtc.dart';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:web_socket_channel/web_socket_channel.dart';
 import '../config/app_config.dart';
 import '../utils/js_helper.dart';
+import 'api_service.dart';
+import 'tenant_domain_service.dart';
 
 // ============================================================================
-// CALL STATE ENUMS
+// CALL STATE ENUMS & MODELS
 // ============================================================================
-enum CallState { idle, ringing, connecting, active, ended }
+enum CallState { idle, calling, ringing, connecting, active, ended }
 
 enum CallType { audio, video }
 
-// ============================================================================
-// ACTIVE CALL INFO
-// ============================================================================
+class RemoteMediaState {
+  final bool isMuted;
+  final bool isCameraOff;
+  final bool isScreenSharing;
+  final bool hasRemoteVideoTrack;
+  final CallType callType;
+
+  const RemoteMediaState({
+    this.isMuted = false,
+    this.isCameraOff = true,
+    this.isScreenSharing = false,
+    this.hasRemoteVideoTrack = false,
+    this.callType = CallType.audio,
+  });
+
+  RemoteMediaState copyWith({
+    bool? isMuted,
+    bool? isCameraOff,
+    bool? isScreenSharing,
+    bool? hasRemoteVideoTrack,
+    CallType? callType,
+  }) {
+    return RemoteMediaState(
+      isMuted: isMuted ?? this.isMuted,
+      isCameraOff: isCameraOff ?? this.isCameraOff,
+      isScreenSharing: isScreenSharing ?? this.isScreenSharing,
+      hasRemoteVideoTrack: hasRemoteVideoTrack ?? this.hasRemoteVideoTrack,
+      callType: callType ?? this.callType,
+    );
+  }
+}
+
 class ActiveCallInfo {
   final String sessionId;
   final String peerId;
   final String peerName;
   final String? peerAvatarUrl;
-  final CallType callType;
+  CallType callType;
   final bool isOutgoing;
   CallState state;
 
@@ -40,9 +72,6 @@ class ActiveCallInfo {
   });
 }
 
-// ============================================================================
-// INCOMING CALL INFO
-// ============================================================================
 class IncomingCallInfo {
   final String sessionId;
   final String callerId;
@@ -70,19 +99,24 @@ class IncomingCallInfo {
 }
 
 // ============================================================================
-// CALL SERVICE — Unified WebRTC + FastAPI Multi-Worker WebSocket Signaling
-// Works across Admin App, Partner App, and Master App without Supabase Realtime.
+// CALL SERVICE — Unified WhatsApp-Style WebRTC + FastAPI Signaling Hub
 // ============================================================================
 class CallService {
   CallService._();
   static final CallService instance = CallService._();
 
-  // State notifiers for UI binding
+  // State notifiers for reactive UI binding
   final ValueNotifier<ActiveCallInfo?> activeCall = ValueNotifier(null);
   final ValueNotifier<IncomingCallInfo?> incomingCall = ValueNotifier(null);
+  final ValueNotifier<RemoteMediaState> remoteMediaState =
+      ValueNotifier(const RemoteMediaState());
+  final ValueNotifier<String?> statusHint = ValueNotifier(null);
 
   // WebRTC objects
   RTCPeerConnection? _peerConnection;
+  // ignore: unused_field
+  RTCRtpSender? _audioSender;
+  RTCRtpSender? _videoSender;
   MediaStream? _localStream;
   MediaStream? _remoteStream;
   MediaStream? _screenStream;
@@ -100,8 +134,9 @@ class CallService {
   Timer? _wsReconnectTimer;
   Timer? _wsHeartbeatTimer;
   Timer? _deferredInitTimer;
+  Timer? _ringTimeoutTimer;
 
-  // Peer targets keyed by session_id so ICE/answer/hangup always route cleanly
+  // Peer targets keyed by session_id so ICE/answer/renegotiate/hangup route cleanly
   final Map<String, List<String>> _sessionPeers = {};
 
   // ICE config returned from backend
@@ -117,11 +152,11 @@ class CallService {
   String? _activeIceSessionId;
   bool _isEndingLocally = false;
 
-  // Remote/local video renderers (managed externally by CallScreen)
+  // Remote/local video renderers (managed by CallScreen)
   RTCVideoRenderer? remoteRenderer;
   RTCVideoRenderer? localRenderer;
 
-  // Callbacks (set by CallScreen widget)
+  // Callbacks (optional for CallScreen listeners)
   VoidCallback? onCallStateChanged;
   void Function(MediaStream)? onLocalStream;
   void Function(MediaStream)? onRemoteStream;
@@ -136,13 +171,16 @@ class CallService {
   bool _isCameraOff = false;
   bool get isCameraOff => _isCameraOff;
 
-  final bool _isSpeakerOn = true;
+  bool _isSpeakerOn = true;
   bool get isSpeakerOn => _isSpeakerOn;
 
   String _fastApiBaseUrl = AppConfig.baseUrl;
   String _currentUserId = '';
 
   String _channelName(String sessionId) => 'call_signal_$sessionId';
+
+  bool get _isFlutterTestBinding =>
+      WidgetsBinding.instance.runtimeType.toString().contains('TestWidgetsFlutterBinding');
 
   // ─────────────────────────────────────────────────────────────────────────
   // INITIALIZE / DISPOSE
@@ -161,7 +199,10 @@ class CallService {
     _disposed = false;
 
     _deferredInitTimer?.cancel();
-    _deferredInitTimer = Timer(const Duration(milliseconds: 250), () {
+    if (_isFlutterTestBinding) {
+      return;
+    }
+    _deferredInitTimer = Timer(const Duration(milliseconds: 80), () {
       if (!_disposed && _currentUserId == currentUserId) {
         _ensureSignalingConnected();
       }
@@ -174,24 +215,69 @@ class CallService {
     _currentUserId = '';
     _deferredInitTimer?.cancel();
     _deferredInitTimer = null;
+    _ringTimeoutTimer?.cancel();
+    _ringTimeoutTimer = null;
     _wsReconnectTimer?.cancel();
     _wsReconnectTimer = null;
     _wsHeartbeatTimer?.cancel();
     _wsHeartbeatTimer = null;
+    _stopAllTones();
     _closeWebSocket();
+  }
+
+  // ─────────────────────────────────────────────────────────────────────────
+  // AUTH TOKEN & HEADERS RESOLUTION
+  // ─────────────────────────────────────────────────────────────────────────
+  Future<String> _resolveAuthToken() async {
+    final prefs = await SharedPreferences.getInstance();
+    final candidates = ApiService.isPlatformMode
+        ? [
+            prefs.getString('platform_auth_token'),
+            prefs.getString('shamiit_master_token'),
+            prefs.getString('auth_token'),
+          ]
+        : [
+            prefs.getString('auth_token'),
+            prefs.getString('shamiit_master_token'),
+            prefs.getString('platform_auth_token'),
+          ];
+    for (final c in candidates) {
+      if (c != null && c.trim().isNotEmpty) return c.trim();
+    }
+    return '';
+  }
+
+  Future<String?> _resolveInstituteId() async {
+    if (ApiService.isPlatformMode) return null;
+    final domInst = TenantDomainService.instance.instituteId;
+    if (domInst != null && domInst.trim().isNotEmpty) return domInst.trim();
+    final prefs = await SharedPreferences.getInstance();
+    final candidates = [
+      prefs.getString('institute_id'),
+      prefs.getString('current_institute_id'),
+      prefs.getString('selected_institute_id'),
+    ];
+    for (final c in candidates) {
+      if (c != null && c.trim().isNotEmpty) return c.trim();
+    }
+    return null;
+  }
+
+  Future<Map<String, String>> _buildAuthHeaders() async {
+    final token = await _resolveAuthToken();
+    final instId = await _resolveInstituteId();
+    return {
+      if (token.isNotEmpty) 'Authorization': 'Bearer $token',
+      'Content-Type': 'application/json',
+      'X-Portal-Mode': ApiService.isPlatformMode ? 'platform' : 'institute',
+      if (instId != null && instId.isNotEmpty) 'X-Institute-Id': instId,
+      ...TenantDomainService.instance.tenantHeaders,
+    };
   }
 
   // ─────────────────────────────────────────────────────────────────────────
   // FASTAPI WEBSOCKET SIGNALING CONNECTION (/api/ws/calls)
   // ─────────────────────────────────────────────────────────────────────────
-  Future<String> _resolveAuthToken() async {
-    final prefs = await SharedPreferences.getInstance();
-    return (prefs.getString('platform_auth_token') ??
-            prefs.getString('shamiit_master_token') ??
-            prefs.getString('auth_token')) ??
-        '';
-  }
-
   Future<bool> _ensureSignalingConnected({Duration timeout = const Duration(seconds: 4)}) async {
     if (_disposed || _currentUserId.isEmpty) return false;
     if (_wsConnected && _wsChannel != null) return true;
@@ -213,15 +299,16 @@ class CallService {
       }
       _closeWebSocket();
 
+      final instId = await _resolveInstituteId();
       final wsUrl = AppConfig.callsWebSocketUrl(
         token: token,
         baseUrlOverride: _fastApiBaseUrl,
+        mode: ApiService.isPlatformMode ? 'platform' : 'institute',
+        instituteId: instId,
       );
       final channel = WebSocketChannel.connect(Uri.parse(wsUrl));
       _wsChannel = channel;
 
-      // Attach stream listener synchronously BEFORE awaiting channel.ready so
-      // browser WebSocket handshake errors are never uncaught Zone exceptions.
       _wsSub = channel.stream.listen(
         _onWebSocketFrame,
         onError: (err) {
@@ -312,6 +399,7 @@ class CallService {
           if (serverUid.isNotEmpty) {
             _currentUserId = serverUid;
           }
+          unawaited(_checkPendingIncomingCalls());
           break;
         case 'pong':
         case 'signal_ack':
@@ -319,8 +407,20 @@ class CallService {
         case 'call_offer':
           _onIncomingOfferSignal(payload);
           break;
+        case 'call_ringing':
+          _onRemoteRingingAck(payload);
+          break;
         case 'call_answer':
           _onCallAnswer(payload);
+          break;
+        case 'call_renegotiate':
+          _onRenegotiateOffer(payload);
+          break;
+        case 'call_renegotiate_answer':
+          _onRenegotiateAnswer(payload);
+          break;
+        case 'call_media_state':
+          _onRemoteMediaState(payload);
           break;
         case 'ice_candidate':
           _onRemoteIceCandidate(payload);
@@ -329,6 +429,7 @@ class CallService {
           _onRemoteHangup(payload);
           break;
         case 'call_rejected':
+        case 'call_busy':
           _onCallRejected(payload);
           break;
       }
@@ -337,13 +438,33 @@ class CallService {
     }
   }
 
+  Future<void> _checkPendingIncomingCalls() async {
+    if (_disposed || _currentUserId.isEmpty || activeCall.value != null || incomingCall.value != null) {
+      return;
+    }
+    try {
+      final headers = await _buildAuthHeaders();
+      final resp = await http
+          .get(Uri.parse('$_fastApiBaseUrl/api/calls/incoming'), headers: headers)
+          .timeout(const Duration(seconds: 4));
+      if (resp.statusCode == 200) {
+        final body = jsonDecode(resp.body) as Map<String, dynamic>;
+        final list = body['calls'];
+        if (list is List && list.isNotEmpty && list.first is Map) {
+          _onIncomingOfferSignal(Map<String, dynamic>.from(list.first as Map));
+        }
+      }
+    } catch (_) {}
+  }
+
   void _onIncomingOfferSignal(Map<String, dynamic> payload) {
+    final sessionId = (payload['session_id'] ?? '').toString();
     if (activeCall.value != null) {
+      if (activeCall.value!.sessionId == sessionId) return;
       final callerId = (payload['caller_id'] ?? payload['sender_id'] ?? '').toString();
-      final sessionId = (payload['session_id'] ?? '').toString();
       if (callerId.isNotEmpty) {
         _sendSignal({
-          'type': 'call_rejected',
+          'type': 'call_busy',
           'session_id': sessionId,
           'callee_id': _currentUserId,
           'caller_id': callerId,
@@ -352,7 +473,20 @@ class CallService {
       }
       return;
     }
+    if (incomingCall.value?.sessionId == sessionId) return;
     _handleIncomingOffer(payload);
+  }
+
+  void _onRemoteRingingAck(Map<String, dynamic> payload) {
+    final sid = (payload['session_id'] ?? '').toString();
+    final call = activeCall.value;
+    if (call == null || (sid.isNotEmpty && call.sessionId != sid)) return;
+    if (call.isOutgoing && (call.state == CallState.calling || call.state == CallState.ringing)) {
+      call.state = CallState.ringing;
+      statusHint.value = 'Ringing on ${call.peerName}...';
+      _startRingbackTone();
+      _notifyCallChanged();
+    }
   }
 
   Future<void> _sendSignal(Map<String, dynamic> payload) async {
@@ -372,22 +506,48 @@ class CallService {
       }
     }
 
-    // Best-effort WS reconnect + immediate HTTP POST relay fallback
     unawaited(_ensureSignalingConnected());
     try {
-      final token = await _resolveAuthToken();
-      if (token.isEmpty) return;
+      final headers = await _buildAuthHeaders();
+      if (!headers.containsKey('Authorization')) return;
       await http.post(
         Uri.parse('$_fastApiBaseUrl/api/calls/signal'),
-        headers: {
-          'Authorization': 'Bearer $token',
-          'Content-Type': 'application/json',
-        },
+        headers: headers,
         body: jsonEncode(enriched),
       );
     } catch (e) {
       debugPrint('[CallService] HTTP signal relay fallback error: $e');
     }
+  }
+
+  void _notifyCallChanged() {
+    final cur = activeCall.value;
+    if (cur != null) {
+      activeCall.value = ActiveCallInfo(
+        sessionId: cur.sessionId,
+        peerId: cur.peerId,
+        peerName: cur.peerName,
+        peerAvatarUrl: cur.peerAvatarUrl,
+        callType: cur.callType,
+        isOutgoing: cur.isOutgoing,
+        state: cur.state,
+      );
+    }
+    onCallStateChanged?.call();
+  }
+
+  void _startRingTimeout(String sessionId) {
+    _ringTimeoutTimer?.cancel();
+    _ringTimeoutTimer = Timer(const Duration(seconds: 45), () async {
+      final cur = activeCall.value;
+      if (cur != null &&
+          cur.sessionId == sessionId &&
+          cur.isOutgoing &&
+          (cur.state == CallState.calling || cur.state == CallState.ringing)) {
+        statusHint.value = 'No answer from ${cur.peerName}';
+        await hangUp(statusOverride: 'missed');
+      }
+    });
   }
 
   // ─────────────────────────────────────────────────────────────────────────
@@ -411,10 +571,9 @@ class CallService {
     try {
       if (kIsWeb && hasMediaDevices() == false) {
         throw Exception(
-            'Camera/Microphone access is blocked because this page is not served over a secure connection (HTTPS or localhost).\n\nTo allow calls on this device:\n1. Open chrome://flags/#unsafely-treat-insecure-origin-as-secure in Chrome.\n2. Enable the flag and add the current website URL to the list.\n3. Relaunch your browser.');
+            'Camera/Microphone access is blocked because this page is not served over a secure connection (HTTPS or localhost).');
       }
 
-      // Ensure our signaling socket is ready before placing offer
       await _ensureSignalingConnected(timeout: const Duration(seconds: 3));
 
       // 1. Create backend session & get ICE credentials
@@ -469,8 +628,16 @@ class CallService {
       _activeIceSessionId = sessionId;
       _pendingIceCandidates.clear();
       _sessionPeers[sessionId] = targetUserIds;
+      _isMuted = false;
+      _isCameraOff = callType != CallType.video;
+      _isScreenSharing = false;
+      statusHint.value = null;
+      remoteMediaState.value = RemoteMediaState(
+        isCameraOff: callType != CallType.video,
+        callType: callType,
+      );
 
-      // 2. Create active call info
+      // 2. Create active call info immediately so CallScreen always mounts cleanly
       activeCall.value = ActiveCallInfo(
         sessionId: sessionId,
         peerId: calleeId,
@@ -478,23 +645,19 @@ class CallService {
         peerAvatarUrl: calleeAvatarUrl,
         callType: callType,
         isOutgoing: true,
-        state: CallState.ringing,
+        state: CallState.calling,
       );
+      onCallStateChanged?.call();
 
-      // 3. Capture local media (Camera & Mic or Mic only)
-      _localStream = await _getUserMedia(callType);
-      onLocalStream?.call(_localStream!);
-
-      // 4. Create PeerConnection
+      // 3. Create PeerConnection & capture resilient local media
       await _createPeerConnection();
+      await _acquireAndAttachLocalMedia(callType);
 
-      // 5. Add local tracks
-      for (final track in _localStream!.getTracks()) {
-        await _peerConnection!.addTrack(track, _localStream!);
-      }
-
-      // 6. Create and transmit SDP offer over /api/ws/calls (+ HTTP fallback)
-      final offer = await _peerConnection!.createOffer();
+      // 4. Create & send SDP offer over /api/ws/calls (+ HTTP fallback)
+      final offer = await _peerConnection!.createOffer({
+        'offerToReceiveAudio': true,
+        'offerToReceiveVideo': true,
+      });
       await _peerConnection!.setLocalDescription(offer);
 
       await _sendSignal({
@@ -514,7 +677,10 @@ class CallService {
         'group_member_ids': targetUserIds,
       });
 
-      onCallStateChanged?.call();
+      await _broadcastLocalMediaState();
+      _startRingbackTone();
+      _startRingTimeout(sessionId);
+      _notifyCallChanged();
       debugPrint('[CallService] Call offer sent to $calleeName (targets=$targetUserIds)');
     } catch (e) {
       debugPrint('[CallService] Error initiating call: $e');
@@ -524,7 +690,7 @@ class CallService {
             errMsg.contains('NotAllowedError') ||
             errMsg.contains('Permission')) {
           errMsg =
-              'Camera/Microphone permission is required or blocked on insecure HTTP.\nUse HTTPS/localhost or grant browser Camera & Mic permissions.';
+              'Microphone/Camera permission was denied or requires HTTPS.\nPlease allow permissions in browser settings and retry.';
         }
         jsAlert(errMsg);
       }
@@ -536,7 +702,7 @@ class CallService {
   // ANSWER INCOMING CALL
   // ─────────────────────────────────────────────────────────────────────────
   Future<void> answerCall(IncomingCallInfo incoming) async {
-    _stopRingtone();
+    _stopAllTones();
     incomingCall.value = null;
 
     try {
@@ -547,44 +713,51 @@ class CallService {
 
       await _ensureSignalingConnected(timeout: const Duration(seconds: 3));
 
-      // 1. Fetch fresh ICE config if available
       final iceConfig = await _fetchIceConfig();
       if (iceConfig != null) _iceConfig = iceConfig;
 
-      // 2. Store target peers & set active call
       if (_activeIceSessionId != incoming.sessionId) {
         _pendingIceCandidates.clear();
         _activeIceSessionId = incoming.sessionId;
       }
-      _sessionPeers[incoming.sessionId] = [incoming.callerId];
+      final peers = <String>{
+        incoming.callerId,
+        ...incoming.groupMemberIds.where((id) => id.isNotEmpty && id != _currentUserId),
+      }.toList();
+      _sessionPeers[incoming.sessionId] = peers;
+      _isMuted = false;
+      _isCameraOff = incoming.callType != CallType.video;
+      _isScreenSharing = false;
+      statusHint.value = null;
+      remoteMediaState.value = RemoteMediaState(
+        isCameraOff: incoming.callType != CallType.video,
+        hasRemoteVideoTrack: incoming.callType == CallType.video,
+        callType: incoming.callType,
+      );
+
       activeCall.value = ActiveCallInfo(
         sessionId: incoming.sessionId,
         peerId: incoming.callerId,
-        peerName: incoming.callerName,
+        peerName: incoming.isGroup
+            ? (incoming.groupName ?? incoming.callerName)
+            : incoming.callerName,
         peerAvatarUrl: incoming.callerAvatarUrl,
         callType: incoming.callType,
         isOutgoing: false,
         state: CallState.connecting,
       );
+      onCallStateChanged?.call();
 
-      // 3. Capture local media
-      _localStream = await _getUserMedia(incoming.callType);
-      onLocalStream?.call(_localStream!);
-
-      // 4. Create PeerConnection
       await _createPeerConnection();
+      await _acquireAndAttachLocalMedia(incoming.callType);
 
-      // 5. Add local tracks
-      for (final track in _localStream!.getTracks()) {
-        await _peerConnection!.addTrack(track, _localStream!);
-      }
-
-      // 6. Set remote description & flush buffered ICE candidates
       await _peerConnection!.setRemoteDescription(incoming.offer);
       await _flushPendingIceCandidates();
 
-      // 7. Create and transmit SDP answer
-      final answer = await _peerConnection!.createAnswer();
+      final answer = await _peerConnection!.createAnswer({
+        'offerToReceiveAudio': true,
+        'offerToReceiveVideo': true,
+      });
       await _peerConnection!.setLocalDescription(answer);
 
       await _sendSignal({
@@ -592,9 +765,11 @@ class CallService {
         'session_id': incoming.sessionId,
         'callee_id': _currentUserId,
         'caller_id': incoming.callerId,
-        'to': [incoming.callerId],
+        'to': peers,
         'sdp': answer.toMap(),
       });
+
+      await _broadcastLocalMediaState();
 
       if (incoming.sessionId.isNotEmpty &&
           !incoming.sessionId.startsWith('call_') &&
@@ -602,7 +777,7 @@ class CallService {
         unawaited(_updateCallStatus(incoming.sessionId, 'answered').catchError((_) {}));
       }
 
-      onCallStateChanged?.call();
+      _notifyCallChanged();
       debugPrint('[CallService] Answer sent to ${incoming.callerName}');
     } catch (e) {
       debugPrint('[CallService] Error answering call: $e');
@@ -612,7 +787,7 @@ class CallService {
             errMsg.contains('NotAllowedError') ||
             errMsg.contains('Permission')) {
           errMsg =
-              'Camera/Microphone permission is required or blocked on insecure HTTP.\nUse HTTPS/localhost or grant browser Camera & Mic permissions.';
+              'Microphone/Camera permission was denied or requires HTTPS.\nPlease allow permissions in browser settings and retry.';
         }
         jsAlert(errMsg);
       }
@@ -621,10 +796,10 @@ class CallService {
   }
 
   // ─────────────────────────────────────────────────────────────────────────
-  // REJECT INCOMING CALL
+  // REJECT INCOMING CALL / HANG UP
   // ─────────────────────────────────────────────────────────────────────────
   void rejectIncomingCall() {
-    _stopRingtone();
+    _stopAllTones();
     final incoming = incomingCall.value;
     if (incoming == null) return;
 
@@ -636,7 +811,9 @@ class CallService {
       'to': [incoming.callerId],
     });
 
-    if (incoming.sessionId.isNotEmpty) {
+    if (incoming.sessionId.isNotEmpty &&
+        !incoming.sessionId.startsWith('call_') &&
+        !incoming.sessionId.startsWith('incoming_')) {
       _updateCallStatus(incoming.sessionId, 'rejected').catchError((e) {
         debugPrint('[CallService] Error updating call status to rejected: $e');
       });
@@ -646,10 +823,7 @@ class CallService {
     _endCallLocally();
   }
 
-  // ─────────────────────────────────────────────────────────────────────────
-  // HANG UP
-  // ─────────────────────────────────────────────────────────────────────────
-  Future<void> hangUp() async {
+  Future<void> hangUp({String statusOverride = 'ended'}) async {
     final call = activeCall.value;
     if (call == null) return;
 
@@ -660,12 +834,13 @@ class CallService {
       'type': 'call_hangup',
       'session_id': call.sessionId,
       'sender_id': _currentUserId,
+      'reason': statusOverride,
       'to': targets,
     });
 
     if (!call.sessionId.startsWith('call_') && !call.sessionId.startsWith('incoming_')) {
       try {
-        await _updateCallStatus(call.sessionId, 'ended');
+        await _updateCallStatus(call.sessionId, statusOverride);
       } catch (e) {
         debugPrint('[CallService] Error updating call status: $e');
       }
@@ -675,67 +850,81 @@ class CallService {
   }
 
   // ─────────────────────────────────────────────────────────────────────────
-  // MEDIA CONTROLS
+  // WHATSAPP-STYLE MEDIA CONTROLS (Mute, Camera Upgrade, Screen Share)
   // ─────────────────────────────────────────────────────────────────────────
   void toggleMute() {
-    if (_localStream == null) return;
     _isMuted = !_isMuted;
-    for (final track in _localStream!.getAudioTracks()) {
-      track.enabled = !_isMuted;
+    if (_localStream != null) {
+      for (final track in _localStream!.getAudioTracks()) {
+        track.enabled = !_isMuted;
+      }
+    }
+    unawaited(_broadcastLocalMediaState());
+    onCallStateChanged?.call();
+  }
+
+  void toggleSpeaker() {
+    _isSpeakerOn = !_isSpeakerOn;
+    if (!kIsWeb) {
+      try {
+        Helper.setSpeakerphoneOn(_isSpeakerOn);
+      } catch (_) {}
     }
     onCallStateChanged?.call();
   }
 
   Future<void> toggleCamera() async {
-    if (_localStream == null) return;
+    final call = activeCall.value;
+    if (call == null) return;
     _isCameraOff = !_isCameraOff;
 
     if (_isCameraOff) {
-      for (final track in _localStream!.getVideoTracks()) {
-        try {
-          track.enabled = false;
-          await track.stop();
-        } catch (e) {
-          debugPrint('[CallService] Error stopping camera track: $e');
+      if (_localStream != null) {
+        for (final track in List<MediaStreamTrack>.from(_localStream!.getVideoTracks())) {
+          try {
+            track.enabled = false;
+            await track.stop();
+          } catch (_) {}
+          _localStream!.removeTrack(track);
         }
-        _localStream!.removeTrack(track);
+      }
+      if (!_isScreenSharing && _videoSender != null) {
+        try {
+          await _videoSender!.replaceTrack(null);
+        } catch (_) {}
       }
     } else {
       if (_isScreenSharing) {
         await stopScreenShare();
       }
-
       try {
-        final constraints = <String, dynamic>{
+        final newStream = await navigator.mediaDevices.getUserMedia({
           'audio': false,
           'video': {
             'facingMode': 'user',
             'width': {'ideal': 1280},
             'height': {'ideal': 720},
           },
-        };
-        final newStream = await navigator.mediaDevices.getUserMedia(constraints);
+        });
         final videoTrack = newStream.getVideoTracks().firstOrNull;
-
         if (videoTrack != null) {
-          await _localStream!.addTrack(videoTrack);
-
-          if (_peerConnection != null) {
-            final senders = await _peerConnection!.getSenders();
-            for (final sender in senders) {
-              if (sender.track?.kind == 'video') {
-                await sender.replaceTrack(videoTrack);
-              }
-            }
+          _localStream ??= newStream;
+          if (_localStream != newStream) {
+            await _localStream!.addTrack(videoTrack);
           }
+          onLocalStream?.call(_localStream!);
+          call.callType = CallType.video;
+          await _attachOrReplaceVideoTrack(videoTrack, _localStream!);
         }
       } catch (e) {
-        debugPrint('[CallService] Error re-enabling camera: $e');
+        debugPrint('[CallService] Error enabling camera: $e');
         _isCameraOff = true;
+        statusHint.value = 'Camera unavailable on this device';
       }
     }
 
-    onCallStateChanged?.call();
+    await _broadcastLocalMediaState();
+    _notifyCallChanged();
   }
 
   Future<void> switchCamera() async {
@@ -746,27 +935,38 @@ class CallService {
   }
 
   Future<void> startScreenShare() async {
-    if (_isScreenSharing) return;
+    if (_isScreenSharing || activeCall.value == null) return;
     try {
-      _screenStream = await navigator.mediaDevices.getDisplayMedia({
-        'video': true,
-        'audio': false,
-      });
-
-      if (_peerConnection != null && _screenStream != null) {
-        final videoTrack = _screenStream!.getVideoTracks().first;
-        final senders = await _peerConnection!.getSenders();
-        for (final sender in senders) {
-          if (sender.track?.kind == 'video') {
-            await sender.replaceTrack(videoTrack);
-            break;
-          }
-        }
+      MediaStream? displayStream;
+      try {
+        displayStream = await navigator.mediaDevices.getDisplayMedia({
+          'video': true,
+          'audio': true,
+        });
+      } catch (_) {
+        displayStream = await navigator.mediaDevices.getDisplayMedia({
+          'video': true,
+          'audio': false,
+        });
       }
+      _screenStream = displayStream;
+
+      final videoTrack = _screenStream?.getVideoTracks().firstOrNull;
+      if (videoTrack == null) {
+        throw Exception('No screen video track captured');
+      }
+
+      videoTrack.onEnded = () {
+        unawaited(stopScreenShare());
+      };
+
+      await _attachOrReplaceVideoTrack(videoTrack, _screenStream!);
+      onLocalStream?.call(_screenStream!);
 
       _isScreenSharing = true;
       onScreenShareChanged?.call(true);
-      onCallStateChanged?.call();
+      await _broadcastLocalMediaState();
+      _notifyCallChanged();
       debugPrint('[CallService] Screen sharing started');
     } catch (e) {
       debugPrint('[CallService] Screen share error: $e');
@@ -774,27 +974,93 @@ class CallService {
   }
 
   Future<void> stopScreenShare() async {
-    if (!_isScreenSharing || _localStream == null) return;
+    if (!_isScreenSharing) return;
     try {
       _screenStream?.getTracks().forEach((t) => t.stop());
       _screenStream = null;
+      _isScreenSharing = false;
 
-      final videoTrack = _localStream!.getVideoTracks().firstOrNull;
-      if (videoTrack != null && _peerConnection != null) {
-        final senders = await _peerConnection!.getSenders();
-        for (final sender in senders) {
-          if (sender.track?.kind == 'video') {
-            await sender.replaceTrack(videoTrack);
-            break;
-          }
-        }
+      final camTrack =
+          !_isCameraOff ? _localStream?.getVideoTracks().firstOrNull : null;
+      if (_videoSender != null) {
+        await _videoSender!.replaceTrack(camTrack);
       }
+      if (_localStream != null) {
+        onLocalStream?.call(_localStream!);
+      }
+
+      onScreenShareChanged?.call(false);
+      await _broadcastLocalMediaState();
+      _notifyCallChanged();
+    } catch (e) {
       _isScreenSharing = false;
       onScreenShareChanged?.call(false);
-      onCallStateChanged?.call();
-    } catch (e) {
       debugPrint('[CallService] Stop screen share error: $e');
     }
+  }
+
+  Future<void> _attachOrReplaceVideoTrack(
+      MediaStreamTrack track, MediaStream stream) async {
+    if (_peerConnection == null) return;
+    if (_videoSender != null) {
+      await _videoSender!.replaceTrack(track);
+      await _renegotiatePeer();
+      return;
+    }
+    final senders = await _peerConnection!.getSenders();
+    for (final sender in senders) {
+      if (sender.track?.kind == 'video') {
+        _videoSender = sender;
+        await sender.replaceTrack(track);
+        await _renegotiatePeer();
+        return;
+      }
+    }
+    // Started as audio-only call -> add video/screen track and renegotiate SDP
+    _videoSender = await _peerConnection!.addTrack(track, stream);
+    await _renegotiatePeer();
+  }
+
+  Future<void> _renegotiatePeer() async {
+    final call = activeCall.value;
+    if (_peerConnection == null || call == null) return;
+    try {
+      final offer = await _peerConnection!.createOffer({
+        'offerToReceiveAudio': true,
+        'offerToReceiveVideo': true,
+      });
+      await _peerConnection!.setLocalDescription(offer);
+      final targets = _sessionPeers[call.sessionId] ??
+          (call.peerId.isNotEmpty ? [call.peerId] : const <String>[]);
+      await _sendSignal({
+        'type': 'call_renegotiate',
+        'session_id': call.sessionId,
+        'sender_id': _currentUserId,
+        'to': targets,
+        'sdp': offer.toMap(),
+      });
+    } catch (e) {
+      debugPrint('[CallService] Renegotiation error: $e');
+    }
+  }
+
+  Future<void> _broadcastLocalMediaState() async {
+    final call = activeCall.value;
+    if (call == null) return;
+    final targets = _sessionPeers[call.sessionId] ??
+        (call.peerId.isNotEmpty ? [call.peerId] : const <String>[]);
+    await _sendSignal({
+      'type': 'call_media_state',
+      'session_id': call.sessionId,
+      'sender_id': _currentUserId,
+      'to': targets,
+      'is_muted': _isMuted,
+      'is_camera_off': _isCameraOff,
+      'is_screen_sharing': _isScreenSharing,
+      'call_type': (_isScreenSharing || !_isCameraOff || call.callType == CallType.video)
+          ? 'video'
+          : 'audio',
+    });
   }
 
   // ─────────────────────────────────────────────────────────────────────────
@@ -828,10 +1094,11 @@ class CallService {
       }
       _sessionPeers[sessionId] = [callerId];
 
+      final callerName = (payload['caller_name'] as String? ?? 'EduSHAMIIT User').trim();
       incomingCall.value = IncomingCallInfo(
         sessionId: sessionId,
         callerId: callerId,
-        callerName: payload['caller_name'] as String? ?? 'EduSHAMIIT User',
+        callerName: callerName.isEmpty ? 'EduSHAMIIT User' : callerName,
         callerAvatarUrl: payload['caller_avatar'] as String?,
         callType: callType,
         channelName: channelName,
@@ -840,9 +1107,18 @@ class CallService {
         groupName: groupName,
         groupMemberIds: groupMembers,
       );
-      debugPrint('[CallService] Incoming call notification from ${payload['caller_name']}');
+      debugPrint('[CallService] Incoming call notification from $callerName');
 
-      _startRingtone();
+      // Immediately notify caller that callee device is actually ringing (WhatsApp "Ringing...")
+      unawaited(_sendSignal({
+        'type': 'call_ringing',
+        'session_id': sessionId,
+        'caller_id': callerId,
+        'callee_id': _currentUserId,
+        'to': [callerId],
+      }));
+
+      _startRingtone(callerName, isVideo: callType == CallType.video);
     } catch (e) {
       debugPrint('[CallService] Error parsing incoming offer: $e');
     }
@@ -863,6 +1139,10 @@ class CallService {
     );
 
     try {
+      _ringTimeoutTimer?.cancel();
+      _ringTimeoutTimer = null;
+      _stopRingbackTone();
+
       await _peerConnection!.setRemoteDescription(answer);
       await _flushPendingIceCandidates();
 
@@ -872,12 +1152,89 @@ class CallService {
 
       if (activeCall.value != null) {
         activeCall.value!.state = CallState.active;
-        onCallStateChanged?.call();
+        statusHint.value = null;
+        _notifyCallChanged();
       }
       debugPrint('[CallService] Call answered successfully. WebRTC connected!');
     } catch (e) {
       debugPrint('[CallService] Error setting remote answer: $e');
     }
+  }
+
+  Future<void> _onRenegotiateOffer(Map<String, dynamic> payload) async {
+    if (_peerConnection == null || activeCall.value == null) return;
+    final sid = (payload['session_id'] ?? '').toString();
+    if (sid.isNotEmpty && sid != activeCall.value!.sessionId) return;
+    final sdpMap = payload['sdp'] as Map<String, dynamic>?;
+    if (sdpMap == null) return;
+
+    try {
+      await _peerConnection!.setRemoteDescription(
+        RTCSessionDescription(sdpMap['sdp'] as String, sdpMap['type'] as String),
+      );
+      await _flushPendingIceCandidates();
+      final answer = await _peerConnection!.createAnswer({
+        'offerToReceiveAudio': true,
+        'offerToReceiveVideo': true,
+      });
+      await _peerConnection!.setLocalDescription(answer);
+      final senderId = (payload['sender_id'] ?? '').toString();
+      final targets = senderId.isNotEmpty
+          ? [senderId]
+          : (_sessionPeers[activeCall.value!.sessionId] ?? const <String>[]);
+      await _sendSignal({
+        'type': 'call_renegotiate_answer',
+        'session_id': activeCall.value!.sessionId,
+        'sender_id': _currentUserId,
+        'to': targets,
+        'sdp': answer.toMap(),
+      });
+    } catch (e) {
+      debugPrint('[CallService] Error handling renegotiation offer: $e');
+    }
+  }
+
+  Future<void> _onRenegotiateAnswer(Map<String, dynamic> payload) async {
+    if (_peerConnection == null || activeCall.value == null) return;
+    final sid = (payload['session_id'] ?? '').toString();
+    if (sid.isNotEmpty && sid != activeCall.value!.sessionId) return;
+    final sdpMap = payload['sdp'] as Map<String, dynamic>?;
+    if (sdpMap == null) return;
+    try {
+      await _peerConnection!.setRemoteDescription(
+        RTCSessionDescription(sdpMap['sdp'] as String, sdpMap['type'] as String),
+      );
+      await _flushPendingIceCandidates();
+    } catch (e) {
+      debugPrint('[CallService] Error handling renegotiation answer: $e');
+    }
+  }
+
+  void _onRemoteMediaState(Map<String, dynamic> payload) {
+    final sid = (payload['session_id'] ?? '').toString();
+    if (sid.isNotEmpty && activeCall.value != null && sid != activeCall.value!.sessionId) {
+      return;
+    }
+    final isSharing = payload['is_screen_sharing'] == true;
+    final isCamOff = payload['is_camera_off'] == true;
+    final isMuted = payload['is_muted'] == true;
+    final ct = (payload['call_type'] ?? '').toString() == 'video'
+        ? CallType.video
+        : CallType.audio;
+    final hasVideo = (_remoteStream?.getVideoTracks().isNotEmpty ?? false) ||
+        isSharing ||
+        !isCamOff;
+    remoteMediaState.value = remoteMediaState.value.copyWith(
+      isMuted: isMuted,
+      isCameraOff: isCamOff,
+      isScreenSharing: isSharing,
+      hasRemoteVideoTrack: hasVideo,
+      callType: isSharing || !isCamOff ? CallType.video : ct,
+    );
+    if (isSharing || !isCamOff) {
+      activeCall.value?.callType = CallType.video;
+    }
+    onCallStateChanged?.call();
   }
 
   void _onRemoteIceCandidate(Map<String, dynamic> payload) async {
@@ -925,13 +1282,20 @@ class CallService {
     if (sid.isNotEmpty && activeSid.isNotEmpty && sid != activeSid) return;
     debugPrint('[CallService] _onCallRejected received');
     incomingCall.value = null;
-    activeCall.value?.state = CallState.ended;
+    if (activeCall.value != null) {
+      activeCall.value!.state = CallState.ended;
+    }
     onCallStateChanged?.call();
     _endCallLocally();
   }
 
+  // ─────────────────────────────────────────────────────────────────────────
+  // PEER CONNECTION & RESILIENT MEDIA ACQUISITION
+  // ─────────────────────────────────────────────────────────────────────────
   Future<void> _createPeerConnection() async {
     _peerConnection = await createPeerConnection(_iceConfig);
+    _audioSender = null;
+    _videoSender = null;
 
     _peerConnection!.onIceCandidate = (RTCIceCandidate candidate) {
       if (candidate.candidate == null || candidate.candidate!.isEmpty) return;
@@ -956,9 +1320,13 @@ class CallService {
       debugPrint('[CallService] ICE connection state: $state');
       if (state == RTCIceConnectionState.RTCIceConnectionStateConnected ||
           state == RTCIceConnectionState.RTCIceConnectionStateCompleted) {
+        _ringTimeoutTimer?.cancel();
+        _ringTimeoutTimer = null;
+        _stopAllTones();
         if (activeCall.value != null) {
           activeCall.value!.state = CallState.active;
-          onCallStateChanged?.call();
+          statusHint.value = null;
+          _notifyCallChanged();
         }
       } else if (state == RTCIceConnectionState.RTCIceConnectionStateFailed ||
           state == RTCIceConnectionState.RTCIceConnectionStateClosed) {
@@ -967,12 +1335,69 @@ class CallService {
     };
 
     _peerConnection!.onTrack = (RTCTrackEvent event) {
-      if (event.streams.isNotEmpty) {
-        _remoteStream = event.streams[0];
+      MediaStream? stream = event.streams.isNotEmpty ? event.streams[0] : _remoteStream;
+      if (stream != null) {
+        _remoteStream = stream;
+        if (event.track.kind == 'video') {
+          remoteMediaState.value = remoteMediaState.value.copyWith(
+            hasRemoteVideoTrack: true,
+            isCameraOff: false,
+            callType: CallType.video,
+          );
+          activeCall.value?.callType = CallType.video;
+        }
         onRemoteStream?.call(_remoteStream!);
-        debugPrint('[CallService] Remote audio/video stream received');
+        onCallStateChanged?.call();
+        debugPrint('[CallService] Remote ${event.track.kind} track attached');
       }
     };
+  }
+
+  Future<void> _acquireAndAttachLocalMedia(CallType callType) async {
+    try {
+      _localStream = await _getUserMedia(callType);
+    } catch (e) {
+      if (callType == CallType.video) {
+        debugPrint('[CallService] Camera unavailable, trying audio-only fallback: $e');
+        try {
+          _localStream = await _getUserMedia(CallType.audio);
+          _isCameraOff = true;
+          statusHint.value = 'Camera busy/unavailable • Audio connected';
+        } catch (audioErr) {
+          debugPrint('[CallService] Audio unavailable too, falling back to listen-only: $audioErr');
+          _localStream = null;
+          _isCameraOff = true;
+          _isMuted = true;
+          statusHint.value = 'Microphone unavailable • Receive-only mode';
+        }
+      } else {
+        debugPrint('[CallService] Audio unavailable, falling back to listen-only: $e');
+        _localStream = null;
+        _isMuted = true;
+        statusHint.value = 'Microphone unavailable • Receive-only mode';
+      }
+    }
+
+    if (_localStream != null) {
+      onLocalStream?.call(_localStream!);
+      for (final track in _localStream!.getTracks()) {
+        final sender = await _peerConnection!.addTrack(track, _localStream!);
+        if (track.kind == 'audio') _audioSender = sender;
+        if (track.kind == 'video') _videoSender = sender;
+      }
+    } else {
+      // Receive-only transceivers so SDP still negotiates media cleanly without local hardware
+      try {
+        await _peerConnection!.addTransceiver(
+          kind: RTCRtpMediaType.RTCRtpMediaTypeAudio,
+          init: RTCRtpTransceiverInit(direction: TransceiverDirection.RecvOnly),
+        );
+        await _peerConnection!.addTransceiver(
+          kind: RTCRtpMediaType.RTCRtpMediaTypeVideo,
+          init: RTCRtpTransceiverInit(direction: TransceiverDirection.RecvOnly),
+        );
+      } catch (_) {}
+    }
   }
 
   Future<MediaStream> _getUserMedia(CallType callType) async {
@@ -1007,7 +1432,10 @@ class CallService {
     if (_isEndingLocally) return;
     _isEndingLocally = true;
     try {
-      _stopRingtone();
+      _ringTimeoutTimer?.cancel();
+      _ringTimeoutTimer = null;
+      _stopAllTones();
+
       final sid = activeCall.value?.sessionId;
       if (sid != null) {
         _sessionPeers.remove(sid);
@@ -1017,6 +1445,8 @@ class CallService {
         await _peerConnection?.close();
       } catch (_) {}
       _peerConnection = null;
+      _audioSender = null;
+      _videoSender = null;
 
       _localStream?.getTracks().forEach((t) => t.stop());
       _localStream = null;
@@ -1032,6 +1462,8 @@ class CallService {
       _isScreenSharing = false;
       _isMuted = false;
       _isCameraOff = false;
+      statusHint.value = null;
+      remoteMediaState.value = const RemoteMediaState();
 
       activeCall.value = null;
       onCallStateChanged?.call();
@@ -1041,22 +1473,38 @@ class CallService {
     }
   }
 
-  void _startRingtone() {
+  void _startRingtone(String callerName, {bool isVideo = false}) {
     if (!kIsWeb) return;
     try {
       startWebRingtone();
+      setWebCallTabTitle('Incoming Call: $callerName');
+      showWebCallNotification(callerName, isVideo: isVideo);
     } catch (e) {
-      debugPrint('[CallService] Error playing synthesized ringtone: $e');
+      debugPrint('[CallService] Error starting ringtone: $e');
     }
   }
 
-  void _stopRingtone() {
+  void _startRingbackTone() {
+    if (!kIsWeb) return;
+    try {
+      startWebRingbackTone();
+    } catch (_) {}
+  }
+
+  void _stopRingbackTone() {
+    if (!kIsWeb) return;
+    try {
+      stopWebRingbackTone();
+    } catch (_) {}
+  }
+
+  void _stopAllTones() {
     if (!kIsWeb) return;
     try {
       stopWebRingtone();
-    } catch (e) {
-      debugPrint('[CallService] Error stopping synthesized ringtone: $e');
-    }
+      stopWebRingbackTone();
+      setWebCallTabTitle(null);
+    } catch (_) {}
   }
 
   // ─────────────────────────────────────────────────────────────────────────
@@ -1069,13 +1517,10 @@ class CallService {
     String? groupId,
     List<String> groupMemberIds = const [],
   }) async {
-    final token = await _resolveAuthToken();
+    final headers = await _buildAuthHeaders();
     final resp = await http.post(
       Uri.parse('$_fastApiBaseUrl/api/calls/initiate'),
-      headers: {
-        'Authorization': 'Bearer $token',
-        'Content-Type': 'application/json',
-      },
+      headers: headers,
       body: jsonEncode({
         'callee_id': calleeId,
         'call_type': callType.name,
@@ -1091,23 +1536,20 @@ class CallService {
   }
 
   Future<void> _updateCallStatus(String sessionId, String status) async {
-    final token = await _resolveAuthToken();
+    final headers = await _buildAuthHeaders();
     await http.put(
       Uri.parse('$_fastApiBaseUrl/api/calls/$sessionId/status'),
-      headers: {
-        'Authorization': 'Bearer $token',
-        'Content-Type': 'application/json',
-      },
+      headers: headers,
       body: jsonEncode({'status': status}),
     );
   }
 
   Future<Map<String, dynamic>?> _fetchIceConfig() async {
     try {
-      final token = await _resolveAuthToken();
+      final headers = await _buildAuthHeaders();
       final resp = await http.get(
         Uri.parse('$_fastApiBaseUrl/api/calls/ice-config'),
-        headers: {'Authorization': 'Bearer $token'},
+        headers: headers,
       );
       if (resp.statusCode == 200) {
         final body = jsonDecode(resp.body) as Map<String, dynamic>;
@@ -1121,7 +1563,9 @@ class CallService {
     final prefs = await SharedPreferences.getInstance();
     final name = prefs.getString('user_name');
     if (name != null && name.isNotEmpty) return name;
-    final dataStr = prefs.getString('user_data') ?? prefs.getString('platform_user_json');
+    final dataStr = prefs.getString('user_data') ??
+        prefs.getString('platform_user_json') ??
+        prefs.getString('shamiit_master_user');
     if (dataStr != null) {
       try {
         final map = jsonDecode(dataStr);
@@ -1133,7 +1577,9 @@ class CallService {
 
   Future<String?> _getCurrentUserAvatar() async {
     final prefs = await SharedPreferences.getInstance();
-    final dataStr = prefs.getString('user_data') ?? prefs.getString('platform_user_json');
+    final dataStr = prefs.getString('user_data') ??
+        prefs.getString('platform_user_json') ??
+        prefs.getString('shamiit_master_user');
     if (dataStr != null) {
       try {
         final map = jsonDecode(dataStr);

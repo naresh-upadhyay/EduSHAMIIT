@@ -12,6 +12,14 @@ void startWebRingtone() {}
 
 void stopWebRingtone() {}
 
+void startWebRingbackTone() {}
+
+void stopWebRingbackTone() {}
+
+void setWebCallTabTitle(String? callerLabel) {}
+
+void showWebCallNotification(String callerName, {bool isVideo = false}) {}
+
 void playWebHandRaiseChime() {}
 
 void playWebChatMessageChime() {}

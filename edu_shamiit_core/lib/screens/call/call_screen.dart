@@ -1,12 +1,13 @@
 import 'dart:async';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_webrtc/flutter_webrtc.dart';
 import 'package:edu_shamiit_core/config/app_config.dart';
 import '../../services/call_service.dart';
 
-/// Enterprise WebRTC Call Screen
-/// Supports both Audio & Video calls with hardware Camera/Microphone streams,
-/// Picture-in-Picture (PiP) local preview, Screen Sharing, and Call Duration stopwatch.
+/// Enterprise WhatsApp-Style WebRTC Call Screen.
+/// - Mounts remote RTCVideoView in both audio & video modes so Web Audio ALWAYS plays cleanly.
+/// - Supports live Voice <-> Video switching, bidirectional Screen Sharing, Mute, Flip Camera & Speakerphone.
 class CallScreen extends StatefulWidget {
   const CallScreen({super.key});
 
@@ -21,12 +22,9 @@ class _CallScreenState extends State<CallScreen> with TickerProviderStateMixin {
   final RTCVideoRenderer _remoteRenderer = RTCVideoRenderer();
 
   bool _renderersInitialized = false;
-
-  // Duration timer
   Timer? _durationTimer;
   int _callDurationSecs = 0;
 
-  // Pulse animation for ringing state
   late AnimationController _pulseController;
   late Animation<double> _pulseAnimation;
 
@@ -37,7 +35,7 @@ class _CallScreenState extends State<CallScreen> with TickerProviderStateMixin {
       vsync: this,
       duration: const Duration(seconds: 2),
     )..repeat(reverse: true);
-    _pulseAnimation = Tween<double>(begin: 0.9, end: 1.1).animate(
+    _pulseAnimation = Tween<double>(begin: 0.92, end: 1.08).animate(
       CurvedAnimation(parent: _pulseController, curve: Curves.easeInOut),
     );
 
@@ -59,43 +57,46 @@ class _CallScreenState extends State<CallScreen> with TickerProviderStateMixin {
     }
     if (_callService.remoteStream != null) {
       _remoteRenderer.srcObject = _callService.remoteStream;
-      _startDurationTimer();
+      if (_callService.activeCall.value?.state == CallState.active) {
+        _startDurationTimer();
+      }
     }
 
     _callService.onLocalStream = (stream) {
       if (mounted) {
-        setState(() => _localRenderer.srcObject = stream);
+        _localRenderer.srcObject = stream;
+        setState(() {});
       }
     };
     _callService.onRemoteStream = (stream) {
       if (mounted) {
-        setState(() => _remoteRenderer.srcObject = stream);
+        _remoteRenderer.srcObject = stream;
         _startDurationTimer();
+        setState(() {});
       }
     };
   }
 
   void _bindCallService() {
     _callService.onCallStateChanged = () {
-      if (mounted) {
-        final activeCall = _callService.activeCall.value;
-        if (activeCall == null) {
-          Navigator.of(context).maybePop();
-        } else {
-          if (activeCall.state == CallState.active && _durationTimer == null) {
-            _startDurationTimer();
-          }
-          setState(() {});
+      if (!mounted) return;
+      final activeCall = _callService.activeCall.value;
+      if (activeCall == null) {
+        Navigator.of(context).maybePop();
+      } else {
+        if (activeCall.state == CallState.active && _durationTimer == null) {
+          _startDurationTimer();
         }
+        setState(() {});
       }
     };
-    _callService.onScreenShareChanged = (sharing) {
+    _callService.onScreenShareChanged = (_) {
       if (mounted) setState(() {});
     };
   }
 
   void _startDurationTimer() {
-    _durationTimer?.cancel();
+    if (_durationTimer != null) return;
     _callDurationSecs = 0;
     _durationTimer = Timer.periodic(const Duration(seconds: 1), (_) {
       if (mounted) setState(() => _callDurationSecs++);
@@ -127,246 +128,342 @@ class _CallScreenState extends State<CallScreen> with TickerProviderStateMixin {
 
   @override
   Widget build(BuildContext context) {
-    final call = _callService.activeCall.value;
-    if (call == null) return const SizedBox.shrink();
+    return ValueListenableBuilder<ActiveCallInfo?>(
+      valueListenable: _callService.activeCall,
+      builder: (context, call, _) {
+        if (call == null) {
+          return const Scaffold(
+            backgroundColor: Color(0xFF0A0E21),
+            body: Center(
+              child: CircularProgressIndicator(color: Color(0xFF10B981)),
+            ),
+          );
+        }
 
-    final isVideo = call.callType == CallType.video;
-    final isRinging = call.state == CallState.ringing;
-    final isActive = call.state == CallState.active;
-    final initials =
-        call.peerName.isNotEmpty ? call.peerName[0].toUpperCase() : '?';
+        return ValueListenableBuilder<RemoteMediaState>(
+          valueListenable: _callService.remoteMediaState,
+          builder: (context, remoteState, __) {
+            final showRemoteVideo = _renderersInitialized &&
+                (_callService.remoteStream?.getVideoTracks().isNotEmpty == true ||
+                    remoteState.hasRemoteVideoTrack ||
+                    remoteState.isScreenSharing) &&
+                (!remoteState.isCameraOff || remoteState.isScreenSharing);
 
-    return Scaffold(
-      backgroundColor: const Color(0xFF0A0E21),
-      body: SafeArea(
-        child: Stack(
-          children: [
-            // ── Remote Video / Audio Background ────────────────────────
-            if (isVideo && _renderersInitialized)
-              Positioned.fill(
-                child: RTCVideoView(
-                  _remoteRenderer,
-                  objectFit: RTCVideoViewObjectFit.RTCVideoViewObjectFitCover,
-                ),
-              )
-            else
-              _buildAudioBackground(
-                  isRinging, initials, call.peerName, call.peerAvatarUrl),
+            final showLocalPreview = _renderersInitialized &&
+                (_callService.isScreenSharing ||
+                    (!_callService.isCameraOff &&
+                        (_callService.localStream?.getVideoTracks().isNotEmpty == true)));
 
-            // ── Local Video PiP ────────────────────────────────────────
-            if (isVideo && _renderersInitialized && !_callService.isCameraOff)
-              Positioned(
-                top: 16,
-                right: 16,
-                child: Container(
-                  width: 120,
-                  height: 170,
-                  decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(16),
-                    border: Border.all(color: Colors.white30, width: 2),
-                    boxShadow: [
-                      BoxShadow(
-                        color: Colors.black.withValues(alpha: 0.5),
-                        blurRadius: 14,
-                        offset: const Offset(0, 4),
-                      ),
-                    ],
-                  ),
-                  clipBehavior: Clip.antiAlias,
-                  child: RTCVideoView(
-                    _localRenderer,
-                    mirror: true,
-                    objectFit: RTCVideoViewObjectFit.RTCVideoViewObjectFitCover,
-                  ),
-                ),
-              ),
+            final isCallingOrRinging =
+                call.state == CallState.calling || call.state == CallState.ringing;
+            final isActive = call.state == CallState.active;
+            final initials =
+                call.peerName.isNotEmpty ? call.peerName[0].toUpperCase() : '?';
 
-            // ── Top Bar: Peer Name + Call Status ───────────────────────
-            Positioned(
-              top: 0,
-              left: 0,
-              right: 0,
-              child: Container(
-                padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    begin: Alignment.topCenter,
-                    end: Alignment.bottomCenter,
-                    colors: [
-                      Colors.black.withValues(alpha: 0.8),
-                      Colors.transparent,
-                    ],
-                  ),
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.center,
+            final statusLabel = switch (call.state) {
+              CallState.calling => 'Calling...',
+              CallState.ringing =>
+                call.isOutgoing ? 'Ringing...' : 'Incoming call...',
+              CallState.connecting => 'Connecting...',
+              CallState.active => 'Connected • ${_formatDuration(_callDurationSecs)}',
+              CallState.ended => 'Call Ended',
+              CallState.idle => 'Starting call...',
+            };
+
+            return Scaffold(
+              backgroundColor: const Color(0xFF0A0E21),
+              body: SafeArea(
+                child: Stack(
                   children: [
-                    Text(
-                      call.peerName,
-                      style: const TextStyle(
-                        color: Colors.white,
-                        fontSize: 22,
-                        fontWeight: FontWeight.w800,
-                        letterSpacing: 0.3,
+                    // Always keep remote RTCVideoView mounted so WebAudio plays in Voice Calls too!
+                    if (_renderersInitialized)
+                      showRemoteVideo
+                          ? Positioned.fill(
+                              child: RTCVideoView(
+                                _remoteRenderer,
+                                objectFit: remoteState.isScreenSharing
+                                    ? RTCVideoViewObjectFit.RTCVideoViewObjectFitContain
+                                    : RTCVideoViewObjectFit.RTCVideoViewObjectFitCover,
+                              ),
+                            )
+                          : Positioned(
+                              width: 1,
+                              height: 1,
+                              child: Opacity(
+                                opacity: 0.01,
+                                child: RTCVideoView(_remoteRenderer),
+                              ),
+                            ),
+
+                    if (!showRemoteVideo)
+                      _buildAudioBackground(
+                        isCallingOrRinging,
+                        initials,
+                        call.peerName,
+                        call.peerAvatarUrl,
+                        statusLabel,
                       ),
-                    ),
-                    const SizedBox(height: 6),
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 12, vertical: 4),
-                      decoration: BoxDecoration(
-                        color: isActive
-                            ? Colors.green.withValues(alpha: 0.2)
-                            : Colors.blue.withValues(alpha: 0.2),
-                        borderRadius: BorderRadius.circular(20),
-                        border: Border.all(
-                          color:
-                              isActive ? Colors.greenAccent : Colors.blueAccent,
-                          width: 1,
+
+                    // Local Camera / Screen Share PiP Preview
+                    if (showLocalPreview)
+                      Positioned(
+                        top: 16,
+                        right: 16,
+                        child: Container(
+                          width: 128,
+                          height: 180,
+                          decoration: BoxDecoration(
+                            borderRadius: BorderRadius.circular(16),
+                            border: Border.all(
+                              color: _callService.isScreenSharing
+                                  ? Colors.blueAccent
+                                  : Colors.white30,
+                              width: 2,
+                            ),
+                            boxShadow: [
+                              BoxShadow(
+                                color: Colors.black.withValues(alpha: 0.55),
+                                blurRadius: 14,
+                                offset: const Offset(0, 4),
+                              ),
+                            ],
+                          ),
+                          clipBehavior: Clip.antiAlias,
+                          child: RTCVideoView(
+                            _localRenderer,
+                            mirror: !_callService.isScreenSharing,
+                            objectFit: _callService.isScreenSharing
+                                ? RTCVideoViewObjectFit.RTCVideoViewObjectFitContain
+                                : RTCVideoViewObjectFit.RTCVideoViewObjectFitCover,
+                          ),
                         ),
                       ),
-                      child: Text(
-                        isRinging
-                            ? (call.isOutgoing
-                                ? 'Calling • Ringing...'
-                                : 'Incoming call...')
-                            : isActive
-                                ? 'Connected • ${_formatDuration(_callDurationSecs)}'
-                                : 'Connecting WebRTC...',
-                        style: TextStyle(
-                          color: isActive ? Colors.greenAccent : Colors.white,
-                          fontSize: 12,
-                          fontWeight: FontWeight.w600,
-                          letterSpacing: 0.8,
-                        ),
-                      ),
-                    ),
-                    if (_callService.isScreenSharing) ...[
-                      const SizedBox(height: 8),
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                            horizontal: 10, vertical: 3),
+
+                    // Top Status Header
+                    Positioned(
+                      top: 0,
+                      left: 0,
+                      right: 0,
+                      child: Container(
+                        padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
                         decoration: BoxDecoration(
-                          color: Colors.blueAccent.withValues(alpha: 0.3),
-                          borderRadius: BorderRadius.circular(20),
-                          border: Border.all(color: Colors.blueAccent),
+                          gradient: LinearGradient(
+                            begin: Alignment.topCenter,
+                            end: Alignment.bottomCenter,
+                            colors: [
+                              Colors.black.withValues(alpha: 0.8),
+                              Colors.transparent,
+                            ],
+                          ),
                         ),
-                        child: const Row(
-                          mainAxisSize: MainAxisSize.min,
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.center,
                           children: [
-                            Icon(Icons.screen_share,
-                                color: Colors.blueAccent, size: 14),
-                            SizedBox(width: 4),
                             Text(
-                              'Screen Sharing Active',
-                              style: TextStyle(
-                                  color: Colors.blueAccent,
-                                  fontSize: 11,
-                                  fontWeight: FontWeight.bold),
+                              call.peerName,
+                              style: const TextStyle(
+                                color: Colors.white,
+                                fontSize: 22,
+                                fontWeight: FontWeight.w800,
+                                letterSpacing: 0.3,
+                              ),
+                            ),
+                            const SizedBox(height: 6),
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 12, vertical: 4),
+                              decoration: BoxDecoration(
+                                color: isActive
+                                    ? Colors.green.withValues(alpha: 0.2)
+                                    : Colors.blue.withValues(alpha: 0.2),
+                                borderRadius: BorderRadius.circular(20),
+                                border: Border.all(
+                                  color: isActive
+                                      ? Colors.greenAccent
+                                      : Colors.blueAccent,
+                                  width: 1,
+                                ),
+                              ),
+                              child: Text(
+                                statusLabel,
+                                style: TextStyle(
+                                  color: isActive
+                                      ? Colors.greenAccent
+                                      : Colors.white,
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w600,
+                                  letterSpacing: 0.6,
+                                ),
+                              ),
+                            ),
+                            const SizedBox(height: 8),
+                            Wrap(
+                              spacing: 8,
+                              runSpacing: 6,
+                              alignment: WrapAlignment.center,
+                              children: [
+                                if (_callService.isScreenSharing)
+                                  _statusChip(Icons.screen_share_rounded,
+                                      'You are sharing screen', Colors.blueAccent),
+                                if (remoteState.isScreenSharing)
+                                  _statusChip(Icons.present_to_all_rounded,
+                                      '${call.peerName} is sharing screen', Colors.cyanAccent),
+                                if (remoteState.isMuted)
+                                  _statusChip(Icons.mic_off_rounded,
+                                      '${call.peerName} is muted', Colors.orangeAccent),
+                                ValueListenableBuilder<String?>(
+                                  valueListenable: _callService.statusHint,
+                                  builder: (_, hint, ___) => hint == null
+                                      ? const SizedBox.shrink()
+                                      : _statusChip(Icons.info_outline_rounded,
+                                          hint, Colors.amberAccent),
+                                ),
+                              ],
                             ),
                           ],
                         ),
                       ),
-                    ],
-                  ],
-                ),
-              ),
-            ),
-
-            // ── Bottom Control Bar ─────────────────────────────────────
-            Positioned(
-              bottom: 0,
-              left: 0,
-              right: 0,
-              child: Container(
-                padding: const EdgeInsets.fromLTRB(16, 24, 16, 36),
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    begin: Alignment.bottomCenter,
-                    end: Alignment.topCenter,
-                    colors: [
-                      Colors.black.withValues(alpha: 0.9),
-                      Colors.transparent,
-                    ],
-                  ),
-                ),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                  children: [
-                    // Mic Mute / Unmute
-                    _buildControlButton(
-                      icon: _callService.isMuted
-                          ? Icons.mic_off_rounded
-                          : Icons.mic_rounded,
-                      label: _callService.isMuted ? 'Unmute' : 'Mute',
-                      color: _callService.isMuted
-                          ? Colors.redAccent
-                          : Colors.white,
-                      background: _callService.isMuted
-                          ? Colors.redAccent.withValues(alpha: 0.25)
-                          : Colors.white.withValues(alpha: 0.15),
-                      onTap: () => setState(() => _callService.toggleMute()),
                     ),
-                    if (isVideo) ...[
-                      // Camera Toggle
-                      _buildControlButton(
-                        icon: _callService.isCameraOff
-                            ? Icons.videocam_off_rounded
-                            : Icons.videocam_rounded,
-                        label: _callService.isCameraOff ? 'Cam On' : 'Cam Off',
-                        color: _callService.isCameraOff
-                            ? Colors.redAccent
-                            : Colors.white,
-                        background: _callService.isCameraOff
-                            ? Colors.redAccent.withValues(alpha: 0.25)
-                            : Colors.white.withValues(alpha: 0.15),
-                        onTap: _callService.toggleCamera,
+
+                    // Bottom Control Bar (Voice <-> Video + Screen Share always available!)
+                    Positioned(
+                      bottom: 0,
+                      left: 0,
+                      right: 0,
+                      child: Container(
+                        padding: const EdgeInsets.fromLTRB(16, 22, 16, 30),
+                        decoration: BoxDecoration(
+                          gradient: LinearGradient(
+                            begin: Alignment.bottomCenter,
+                            end: Alignment.topCenter,
+                            colors: [
+                              Colors.black.withValues(alpha: 0.9),
+                              Colors.transparent,
+                            ],
+                          ),
+                        ),
+                        child: Center(
+                          child: Wrap(
+                            spacing: 18,
+                            runSpacing: 14,
+                            alignment: WrapAlignment.center,
+                            children: [
+                              _buildControlButton(
+                                icon: _callService.isMuted
+                                    ? Icons.mic_off_rounded
+                                    : Icons.mic_rounded,
+                                label: _callService.isMuted ? 'Unmute' : 'Mute',
+                                color: _callService.isMuted
+                                    ? Colors.redAccent
+                                    : Colors.white,
+                                background: _callService.isMuted
+                                    ? Colors.redAccent.withValues(alpha: 0.25)
+                                    : Colors.white.withValues(alpha: 0.15),
+                                onTap: () =>
+                                    setState(() => _callService.toggleMute()),
+                              ),
+                              _buildControlButton(
+                                icon: _callService.isCameraOff
+                                    ? Icons.videocam_off_rounded
+                                    : Icons.videocam_rounded,
+                                label: _callService.isCameraOff
+                                    ? 'Video On'
+                                    : 'Video Off',
+                                color: _callService.isCameraOff
+                                    ? Colors.white70
+                                    : Colors.greenAccent,
+                                background: !_callService.isCameraOff
+                                    ? Colors.greenAccent.withValues(alpha: 0.22)
+                                    : Colors.white.withValues(alpha: 0.15),
+                                onTap: _callService.toggleCamera,
+                              ),
+                              _buildControlButton(
+                                icon: _callService.isScreenSharing
+                                    ? Icons.stop_screen_share_rounded
+                                    : Icons.screen_share_rounded,
+                                label: _callService.isScreenSharing
+                                    ? 'Stop Share'
+                                    : 'Share Screen',
+                                color: _callService.isScreenSharing
+                                    ? Colors.blueAccent
+                                    : Colors.white,
+                                background: _callService.isScreenSharing
+                                    ? Colors.blueAccent.withValues(alpha: 0.28)
+                                    : Colors.white.withValues(alpha: 0.15),
+                                onTap: () {
+                                  if (_callService.isScreenSharing) {
+                                    _callService.stopScreenShare();
+                                  } else {
+                                    _callService.startScreenShare();
+                                  }
+                                },
+                              ),
+                              if (!_callService.isCameraOff && !kIsWeb)
+                                _buildControlButton(
+                                  icon: Icons.flip_camera_ios_rounded,
+                                  label: 'Flip',
+                                  color: Colors.white,
+                                  background:
+                                      Colors.white.withValues(alpha: 0.15),
+                                  onTap: _callService.switchCamera,
+                                ),
+                              if (!kIsWeb)
+                                _buildControlButton(
+                                  icon: _callService.isSpeakerOn
+                                      ? Icons.volume_up_rounded
+                                      : Icons.hearing_rounded,
+                                  label: _callService.isSpeakerOn
+                                      ? 'Speaker'
+                                      : 'Earpiece',
+                                  color: Colors.white,
+                                  background:
+                                      Colors.white.withValues(alpha: 0.15),
+                                  onTap: _callService.toggleSpeaker,
+                                ),
+                              _buildHangupButton(context),
+                            ],
+                          ),
+                        ),
                       ),
-                      // Screen Share
-                      _buildControlButton(
-                        icon: _callService.isScreenSharing
-                            ? Icons.stop_screen_share_rounded
-                            : Icons.screen_share_rounded,
-                        label: _callService.isScreenSharing
-                            ? 'Stop Share'
-                            : 'Share',
-                        color: _callService.isScreenSharing
-                            ? Colors.blueAccent
-                            : Colors.white,
-                        background: _callService.isScreenSharing
-                            ? Colors.blueAccent.withValues(alpha: 0.25)
-                            : Colors.white.withValues(alpha: 0.15),
-                        onTap: () {
-                          if (_callService.isScreenSharing) {
-                            _callService.stopScreenShare();
-                          } else {
-                            _callService.startScreenShare();
-                          }
-                        },
-                      ),
-                      // Flip Camera
-                      _buildControlButton(
-                        icon: Icons.flip_camera_ios_rounded,
-                        label: 'Flip',
-                        color: Colors.white,
-                        background: Colors.white.withValues(alpha: 0.15),
-                        onTap: _callService.switchCamera,
-                      ),
-                    ],
-                    // End Call
-                    _buildHangupButton(context),
+                    ),
                   ],
                 ),
               ),
+            );
+          },
+        );
+      },
+    );
+  }
+
+  Widget _statusChip(IconData icon, String text, Color color) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.22),
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: color.withValues(alpha: 0.8)),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, color: color, size: 13),
+          const SizedBox(width: 5),
+          Text(
+            text,
+            style: TextStyle(
+              color: color,
+              fontSize: 11,
+              fontWeight: FontWeight.bold,
             ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }
 
-  Widget _buildAudioBackground(
-      bool isRinging, String initials, String name, String? avatarUrl) {
+  Widget _buildAudioBackground(bool isRinging, String initials, String name,
+      String? avatarUrl, String statusLabel) {
     return Positioned.fill(
       child: Container(
         decoration: const BoxDecoration(
@@ -391,7 +488,7 @@ class _CallScreenState extends State<CallScreen> with TickerProviderStateMixin {
                   gradient: RadialGradient(
                     colors: [
                       Theme.of(context).colorScheme.primary,
-                      const Color(0xFF1E1B4B)
+                      const Color(0xFF1E1B4B),
                     ],
                   ),
                   boxShadow: [
@@ -412,7 +509,8 @@ class _CallScreenState extends State<CallScreen> with TickerProviderStateMixin {
                     width: 3.5,
                   ),
                 ),
-                child: avatarUrl != null && AppConfig.resolveUrl(avatarUrl).isNotEmpty
+                child: avatarUrl != null &&
+                        AppConfig.resolveUrl(avatarUrl).isNotEmpty
                     ? ClipOval(
                         child: Image.network(
                           AppConfig.resolveUrl(avatarUrl),
@@ -421,9 +519,10 @@ class _CallScreenState extends State<CallScreen> with TickerProviderStateMixin {
                             child: Text(
                               initials,
                               style: const TextStyle(
-                                  fontSize: 48,
-                                  color: Colors.white,
-                                  fontWeight: FontWeight.bold),
+                                fontSize: 48,
+                                color: Colors.white,
+                                fontWeight: FontWeight.bold,
+                              ),
                             ),
                           ),
                         ),
@@ -444,15 +543,18 @@ class _CallScreenState extends State<CallScreen> with TickerProviderStateMixin {
             Text(
               name,
               style: const TextStyle(
-                  color: Colors.white,
-                  fontSize: 20,
-                  fontWeight: FontWeight.bold),
+                color: Colors.white,
+                fontSize: 20,
+                fontWeight: FontWeight.bold,
+              ),
             ),
             const SizedBox(height: 8),
             Text(
-              isRinging ? 'Ringing audio call...' : 'Encrypted WebRTC Audio',
+              statusLabel,
               style: TextStyle(
-                  color: Colors.white.withValues(alpha: 0.6), fontSize: 13),
+                color: Colors.white.withValues(alpha: 0.7),
+                fontSize: 13,
+              ),
             ),
           ],
         ),
@@ -473,20 +575,20 @@ class _CallScreenState extends State<CallScreen> with TickerProviderStateMixin {
         mainAxisSize: MainAxisSize.min,
         children: [
           Container(
-            width: 56,
-            height: 56,
+            width: 54,
+            height: 54,
             decoration: BoxDecoration(
               color: background,
               shape: BoxShape.circle,
               border: Border.all(color: color.withValues(alpha: 0.3), width: 1),
             ),
-            child: Icon(icon, color: color, size: 26),
+            child: Icon(icon, color: color, size: 25),
           ),
           const SizedBox(height: 6),
           Text(
             label,
             style: TextStyle(
-              color: color.withValues(alpha: 0.85),
+              color: color.withValues(alpha: 0.9),
               fontSize: 11,
               fontWeight: FontWeight.w600,
             ),
@@ -505,8 +607,8 @@ class _CallScreenState extends State<CallScreen> with TickerProviderStateMixin {
         mainAxisSize: MainAxisSize.min,
         children: [
           Container(
-            width: 60,
-            height: 60,
+            width: 58,
+            height: 58,
             decoration: const BoxDecoration(
               color: Colors.redAccent,
               shape: BoxShape.circle,
@@ -519,7 +621,7 @@ class _CallScreenState extends State<CallScreen> with TickerProviderStateMixin {
               ],
             ),
             child: const Icon(Icons.call_end_rounded,
-                color: Colors.white, size: 28),
+                color: Colors.white, size: 27),
           ),
           const SizedBox(height: 6),
           const Text(
