@@ -97,19 +97,30 @@ class _ResizableTableState extends State<ResizableTable> {
       widget.children.length >= 2 &&
       _columnCount >= 2;
 
+  double _safeClamp(double value, double lo, double hi) {
+    final safeLo = value.isNaN ? 0.0 : (lo <= hi ? lo : hi);
+    final safeHi = value.isNaN ? 0.0 : (lo <= hi ? hi : lo);
+    final safeVal = value.isFinite ? value : safeLo;
+    return safeVal.clamp(safeLo, safeHi).toDouble();
+  }
+
   /// Inspects header labels and sampled cell contents (up to 25 rows) to compute
   /// crisp, content-aware initial column widths so tables look balanced on every
   /// screen size before the user even drags a divider.
   List<double> _computeSmartBaseWidths() {
     final rowCount = widget.children.length;
     final sampleEnd = math.min(rowCount, 26);
-    final headerIdx = widget.headerRowIndex
-        .clamp(0, math.max(0, rowCount - 1))
-        .toInt();
+    final headerIdx = rowCount <= 1
+        ? 0
+        : widget.headerRowIndex.clamp(0, rowCount - 1).toInt();
+    final headerRowChildren =
+        rowCount > 0 ? widget.children[headerIdx].children : const <Widget>[];
 
     final widths = <double>[];
     for (int i = 0; i < _columnCount; i++) {
-      final headerCell = widget.children[headerIdx].children[i];
+      final headerCell = i < headerRowChildren.length
+          ? headerRowChildren[i]
+          : const SizedBox.shrink();
       final headerText = _extractText(headerCell).trim();
       final hLower = headerText.toLowerCase();
 
@@ -183,14 +194,14 @@ class _ResizableTableState extends State<ResizableTable> {
           effectiveCap,
           math.max(floorW, math.min(200.0, 110.0 * cw.value)),
         );
-        baseW = baseW.clamp(flexFloor, effectiveCap);
+        baseW = _safeClamp(baseW, flexFloor, effectiveCap);
       } else {
         final lower = math.max(96.0, floorW);
         final effectiveCap = math.max(capW, lower);
-        baseW = baseW.clamp(lower, effectiveCap);
+        baseW = _safeClamp(baseW, lower, effectiveCap);
       }
 
-      widths.add(baseW.clamp(widget.minColumnWidth, widget.maxColumnWidth));
+      widths.add(_safeClamp(baseW, widget.minColumnWidth, widget.maxColumnWidth));
     }
     return widths;
   }
@@ -211,14 +222,17 @@ class _ResizableTableState extends State<ResizableTable> {
     }
 
     final surplus = targetWidth - baseSum;
-    final headerIdx = widget.headerRowIndex
-        .clamp(0, math.max(0, widget.children.length - 1))
-        .toInt();
+    final headerIdx = widget.children.isEmpty
+        ? 0
+        : widget.headerRowIndex.clamp(0, widget.children.length - 1).toInt();
+    final headerChildren = widget.children.isNotEmpty
+        ? widget.children[headerIdx].children
+        : const <Widget>[];
     final weights = <double>[];
     for (int i = 0; i < baseWidths.length; i++) {
-      final hLower = _extractText(widget.children[headerIdx].children[i])
-          .trim()
-          .toLowerCase();
+      final hCell =
+          i < headerChildren.length ? headerChildren[i] : const SizedBox.shrink();
+      final hLower = _extractText(hCell).trim().toLowerCase();
       final cw = widget.columnWidths?[i] ?? widget.defaultColumnWidth;
       if (hLower.contains('action')) {
         weights.add(0.15);
@@ -234,7 +248,7 @@ class _ResizableTableState extends State<ResizableTable> {
     for (int i = 0; i < baseWidths.length; i++) {
       final extra = weightSum > 0 ? surplus * (weights[i] / weightSum) : 0.0;
       result[i] = FixedColumnWidth(
-        (baseWidths[i] + extra).clamp(widget.minColumnWidth, widget.maxColumnWidth),
+        _safeClamp(baseWidths[i] + extra, widget.minColumnWidth, widget.maxColumnWidth),
       );
     }
     return result;

@@ -3495,8 +3495,10 @@ class _DeviceLocationsMappingSubviewState
     final isSelected = _selectedMarkerPin?.id == marker.id;
 
     // Guaranteed safe bounds: marker stays inside plan and never behind right legend overlay
-    final left = (marker.posX * w - 12).clamp(8.0, w - 150.0);
-    final top = (marker.posY * h - 12).clamp(8.0, h - 32.0);
+    final double maxLeft = (w - 150.0) < 8.0 ? 8.0 : (w - 150.0);
+    final double maxTop = (h - 32.0) < 8.0 ? 8.0 : (h - 32.0);
+    final left = (marker.posX * w - 12).clamp(8.0, maxLeft).toDouble();
+    final top = (marker.posY * h - 12).clamp(8.0, maxTop).toDouble();
 
     return Positioned(
       left: left,

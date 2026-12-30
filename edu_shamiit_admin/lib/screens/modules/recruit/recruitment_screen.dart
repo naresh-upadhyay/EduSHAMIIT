@@ -1761,12 +1761,10 @@ class _RecruitmentScreenState extends State<RecruitmentScreen> {
             const minTableWidth = 760.0;
             return SingleChildScrollView(
               scrollDirection: Axis.horizontal,
-              child: ConstrainedBox(
-                constraints: BoxConstraints(
-                  minWidth: constraints.maxWidth > minTableWidth
-                      ? constraints.maxWidth
-                      : minTableWidth,
-                ),
+              child: SizedBox(
+                width: constraints.maxWidth > minTableWidth
+                    ? constraints.maxWidth
+                    : minTableWidth,
                 child: ResizableTable(
                   columnWidths: const {
                     0: FlexColumnWidth(2.6),
@@ -1800,12 +1798,13 @@ class _RecruitmentScreenState extends State<RecruitmentScreen> {
 
                     // Rows
                     ...paged.map((j) {
-                      final title = j['job_title'] ?? 'Role';
-                      final dept = j['department'] ?? 'Dept';
+                      final title = (j['job_title'] ?? 'Role').toString();
+                      final dept = (j['department'] ?? 'Dept').toString();
                       final vacancies = j['vacancies'] ?? 1;
-                      final applicants = (j['total_applicants'] ??
-                          j['applicant_count'] ??
-                          0) as int;
+                      final rawApp = j['total_applicants'] ?? j['applicant_count'] ?? 0;
+                      final applicants = rawApp is num
+                          ? rawApp.toInt()
+                          : (int.tryParse('$rawApp') ?? 0);
                       final posted = j['job_posting_date'] != null
                           ? DateFormatter.formatDate(j['job_posting_date'],
                               fallback: '10 May 2026')
@@ -1814,9 +1813,9 @@ class _RecruitmentScreenState extends State<RecruitmentScreen> {
                           ? DateFormatter.formatDate(j['application_deadline'],
                               fallback: '25 May 2026')
                           : '25 May 2026';
-                      final status = j['publishing_status'] ?? 'Active';
+                      final status = (j['publishing_status'] ?? 'Active').toString();
                       final isPublic = j['is_public'] == true;
-                      final slug = j['slug'] ?? j['id']?.toString() ?? '';
+                      final slug = (j['slug'] ?? j['id'] ?? '').toString();
 
                       return TableRow(
                         decoration: BoxDecoration(

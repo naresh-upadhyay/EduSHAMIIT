@@ -1715,8 +1715,9 @@ class _QuestionBankScreenState extends ConsumerState<QuestionBankScreen> {
       if (_currentPage > 3) {
         pageNumbers.add(null); // ellipsis
       }
-      final start = (_currentPage - 1).clamp(2, _totalPages - 1);
-      final end = (_currentPage + 1).clamp(2, _totalPages - 1);
+      final upperBound = _totalPages > 2 ? _totalPages - 1 : 2;
+      final start = (_currentPage - 1).clamp(2, upperBound);
+      final end = (_currentPage + 1).clamp(2, upperBound);
       for (int i = start; i <= end; i++) {
         if (!pageNumbers.contains(i)) pageNumbers.add(i);
       }

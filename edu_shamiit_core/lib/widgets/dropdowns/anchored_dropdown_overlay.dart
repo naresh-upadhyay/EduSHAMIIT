@@ -264,7 +264,7 @@ class _AnchoredDropdownHostState extends State<_AnchoredDropdownHost>
         .clamp(minPossibleW, maxPossibleW)
         .toDouble();
     final double estimatedNeededHeight = (96.0 + widget.itemCount * 38.0)
-        .clamp(120.0, widget.desiredMaxHeight)
+        .clamp(120.0, math.max(120.0, widget.desiredMaxHeight))
         .toDouble();
 
     final visibleTop = math.max(0.0, padTop - overlayTopGlobal) + 8.0;

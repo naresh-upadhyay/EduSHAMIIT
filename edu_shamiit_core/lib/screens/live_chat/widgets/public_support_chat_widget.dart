@@ -543,12 +543,15 @@ class _PublicSupportChatWidgetState extends State<PublicSupportChatWidget> {
       return _buildFloatingLauncher(primary);
     }
 
+    final safeScreenH = size.height < 220.0 ? 220.0 : size.height;
     final availableHeight =
         (size.height - viewInsets.bottom - viewPadding.top - viewPadding.bottom - 36)
-            .clamp(220.0, size.height);
-    final panelWidth = (isMobile ? size.width - 24 : 400.0).clamp(280.0, size.width - 24);
+            .clamp(220.0, safeScreenH)
+            .toDouble();
+    final maxW = (size.width - 24) < 280.0 ? 280.0 : (size.width - 24);
+    final panelWidth = (isMobile ? size.width - 24 : 400.0).clamp(280.0, maxW).toDouble();
     final targetHeight = isMobile ? size.height * 0.78 : 600.0;
-    final panelHeight = targetHeight.clamp(220.0, availableHeight);
+    final panelHeight = targetHeight.clamp(220.0, availableHeight < 220.0 ? 220.0 : availableHeight).toDouble();
 
     return Material(
       color: Colors.transparent,

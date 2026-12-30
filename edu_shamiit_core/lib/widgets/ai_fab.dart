@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
 class AiFab extends StatefulWidget {
@@ -29,8 +30,8 @@ class _AiFabState extends State<AiFab> {
       final screenSize = MediaQuery.sizeOf(context);
       setState(() {
         if (_savedOffset != null) {
-          _x = _savedOffset!.dx.clamp(10.0, screenSize.width - 70.0);
-          _y = _savedOffset!.dy.clamp(10.0, screenSize.height - 70.0);
+          _x = _savedOffset!.dx.clamp(10.0, math.max(10.0, screenSize.width - 70.0));
+          _y = _savedOffset!.dy.clamp(10.0, math.max(10.0, screenSize.height - 70.0));
         } else {
           _x = screenSize.width - 80.0;
           _y = screenSize.height - 200.0;
@@ -65,8 +66,8 @@ class _AiFabState extends State<AiFab> {
                 onPanUpdate: (details) {
                   final screenSize = MediaQuery.sizeOf(context);
                   setState(() {
-                    _x = (_x! + details.delta.dx).clamp(10.0, screenSize.width - 70.0);
-                    _y = (_y! + details.delta.dy).clamp(10.0, screenSize.height - 70.0);
+                    _x = (_x! + details.delta.dx).clamp(10.0, math.max(10.0, screenSize.width - 70.0));
+                    _y = (_y! + details.delta.dy).clamp(10.0, math.max(10.0, screenSize.height - 70.0));
                     _savedOffset = Offset(_x!, _y!);
                   });
                   _overlayEntry?.markNeedsBuild();

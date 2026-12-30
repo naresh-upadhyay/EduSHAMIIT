@@ -61,7 +61,7 @@ class AppPaginationBar extends StatelessWidget {
 
     final startItem = totalItems == 0 ? 0 : ((safePage - 1) * effectivePageSize) + 1;
     final computedEnd = currentItemCount != null && currentItemCount! > 0
-        ? (startItem + currentItemCount! - 1).clamp(startItem, totalItems)
+        ? (startItem + currentItemCount! - 1).clamp(startItem, math.max(startItem, totalItems))
         : (safePage * effectivePageSize).clamp(0, totalItems);
     final endItem = totalItems == 0 ? 0 : computedEnd;
 
@@ -196,8 +196,9 @@ class AppPaginationBar extends StatelessWidget {
       } else {
         pages.add(1);
         final windowRadius = compactMode ? 0 : 1;
-        final start = (safePage - windowRadius).clamp(2, totalPages - 1);
-        final end = (safePage + windowRadius).clamp(2, totalPages - 1);
+        final upperPageBound = math.max(2, totalPages - 1);
+        final start = (safePage - windowRadius).clamp(2, upperPageBound);
+        final end = (safePage + windowRadius).clamp(2, upperPageBound);
 
         if (start > 2) pages.add(-1);
         for (int i = start; i <= end; i++) {

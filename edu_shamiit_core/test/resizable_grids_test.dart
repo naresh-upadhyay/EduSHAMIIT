@@ -194,4 +194,69 @@ void main() {
       expect(find.byType(DataTable), findsOneWidget);
     });
   });
+
+  group('Regression: Narrow semantic headers with FlexColumnWidth & SelectionArea + Pagination', () {
+    for (final size in const [Size(390, 844), Size(1400, 900)]) {
+      testWidgets('Status / Actions / Amount / Date with FlexColumnWidth >= 1.3 never throw clamp ArgumentError at ${size.width.toInt()}x${size.height.toInt()}', (tester) async {
+        tester.view.physicalSize = size;
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(tester.view.resetPhysicalSize);
+
+        await tester.pumpWidget(MaterialApp(
+          home: Scaffold(
+            body: SelectionArea(
+              child: Column(
+                children: [
+                  Expanded(
+                    child: LayoutBuilder(
+                      builder: (context, tableBox) => SingleChildScrollView(
+                        scrollDirection: Axis.horizontal,
+                        child: SizedBox(
+                          width: tableBox.maxWidth < 720 ? 720 : tableBox.maxWidth,
+                          child: ResizableTable(
+                            storageKey: 'edu_narrow_semantic_regression_${size.width.toInt()}',
+                            columnWidths: const {
+                              0: FlexColumnWidth(2.0),
+                              1: FlexColumnWidth(1.3),
+                              2: FlexColumnWidth(1.8),
+                              3: FlexColumnWidth(1.6),
+                            },
+                            children: const [
+                              TableRow(children: [
+                                Padding(padding: EdgeInsets.all(8), child: Text('Status')),
+                                Padding(padding: EdgeInsets.all(8), child: Text('Actions')),
+                                Padding(padding: EdgeInsets.all(8), child: Text('Amount')),
+                                Padding(padding: EdgeInsets.all(8), child: Text('Date')),
+                              ]),
+                              TableRow(children: [
+                                Padding(padding: EdgeInsets.all(8), child: Text('Success')),
+                                Padding(padding: EdgeInsets.all(8), child: Text('View')),
+                                Padding(padding: EdgeInsets.all(8), child: Text('₹1,200')),
+                                Padding(padding: EdgeInsets.all(8), child: Text('Dec 30')),
+                              ]),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                  AppPaginationBar(
+                    currentPage: 1,
+                    totalItems: 15,
+                    pageSize: 10,
+                    currentItemCount: 10,
+                    onPageChanged: (_) {},
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ));
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
+        expect(find.text('Success'), findsOneWidget);
+        expect(find.text('View'), findsOneWidget);
+      });
+    }
+  });
 }
