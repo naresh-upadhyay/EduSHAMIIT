@@ -336,34 +336,7 @@ class _DocumentsScreenState extends ConsumerState<DocumentsScreen> {
   }
 
   Future<void> _openInTab(DocumentModel doc) async {
-    if (_isCollaborativeDoc(doc)) {
-      await _openCollaborativeEditor(doc);
-      return;
-    }
-
-    final token = await _getAuthToken();
-    final resolvedFile = AppConfig.resolveUrl(doc.fileUrl);
-    String rawUrl;
-    if (resolvedFile.isEmpty ||
-        resolvedFile.contains('/api/documents/') ||
-        resolvedFile.endsWith('/download')) {
-      rawUrl = _appendTokenQuery(
-        '${AppConfig.baseUrl}/api/documents/${doc.id}/preview',
-        token,
-      );
-    } else {
-      rawUrl = resolvedFile;
-    }
-    try {
-      final uri = Uri.parse(rawUrl);
-      if (await canLaunchUrl(uri)) {
-        await launchUrl(uri, mode: LaunchMode.externalApplication);
-      } else {
-        await _downloadDocument(doc);
-      }
-    } catch (_) {
-      await _downloadDocument(doc);
-    }
+    await _openCollaborativeEditor(doc);
   }
 
   Future<void> _openLiveEditor(DocumentModel doc,

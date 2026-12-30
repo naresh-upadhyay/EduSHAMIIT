@@ -8,6 +8,7 @@ autosaving, and version-committed saving for:
   - PDF & Media Documents (.pdf)
 """
 
+from app.utils.csv_safety import SafeCsvDictWriter, SafeCsvWriter
 import os
 import io
 import re
@@ -258,9 +259,20 @@ def _extract_ole_readable_text(raw_bytes: bytes) -> List[str]:
     return clean_lines
 
 
-def _media_data_uri(raw_bytes: bytes, media_name: str, max_bytes: int = 2 * 1024 * 1024) -> Optional[str]:
-    """Encode an embedded Office image to a safe inline data URI if within size budget."""
-    if not raw_bytes or len(raw_bytes) > max_bytes:
+try:
+    from PIL import Image as _PILImage
+except ImportError:
+    _PILImage = None
+
+try:
+    import docx.shared as _docx_shared
+except ImportError:
+    _docx_shared = None
+
+
+def _media_data_uri(raw_bytes: bytes, media_name: str, max_bytes: int = 8 * 1024 * 1024) -> Optional[str]:
+    """Encode an embedded Office image to a safe inline data URI, compressing oversized raster images via Pillow instead of dropping them."""
+    if not raw_bytes:
         return None
     mime, _ = mimetypes.guess_type(media_name)
     if not mime or not mime.startswith("image/"):
@@ -270,74 +282,344 @@ def _media_data_uri(raw_bytes: bytes, media_name: str, max_bytes: int = 2 * 1024
             mime = "image/jpeg"
         elif raw_bytes.startswith(b"GIF8"):
             mime = "image/gif"
+        elif raw_bytes.startswith(b"RIFF") and b"WEBP" in raw_bytes[:16]:
+            mime = "image/webp"
+        elif raw_bytes.lstrip().startswith((b"<svg", b"<?xml")):
+            mime = "image/svg+xml"
+        elif raw_bytes.startswith(b"BM"):
+            mime = "image/bmp"
         else:
             return None
+
+    # Convert BMP/TIFF or > 2.5MB raster images cleanly with Pillow so high-res screenshots never disappear
+    if _PILImage and (len(raw_bytes) > 2500 * 1024 or mime in ("image/bmp", "image/tiff", "image/x-ms-bmp")):
+        try:
+            with _PILImage.open(io.BytesIO(raw_bytes)) as im:
+                if max(im.size) > 2200:
+                    im.thumbnail((2200, 2200))
+                out = io.BytesIO()
+                if im.mode in ("RGBA", "LA", "P"):
+                    im.save(out, format="PNG", optimize=True)
+                    mime = "image/png"
+                else:
+                    im.convert("RGB").save(out, format="JPEG", quality=86, optimize=True)
+                    mime = "image/jpeg"
+                compressed = out.getvalue()
+                if compressed:
+                    raw_bytes = compressed
+        except Exception:
+            pass
+
+    if len(raw_bytes) > max_bytes:
+        return None
     b64 = base64.b64encode(raw_bytes).decode("ascii")
     return f"data:{mime};base64,{b64}"
 
 
+def _parse_ooxml_rels(zf: zipfile.ZipFile, rels_path: str) -> Dict[str, Tuple[str, str, str]]:
+    """Read OOXML .rels map returning rid -> (type, target, target_mode)."""
+    rels: Dict[str, Tuple[str, str, str]] = {}
+    if rels_path in zf.namelist():
+        try:
+            root = ET.fromstring(zf.read(rels_path))
+            for rel in root:
+                rid = rel.attrib.get("Id", "")
+                target = rel.attrib.get("Target", "")
+                rtype = rel.attrib.get("Type", "")
+                mode = rel.attrib.get("TargetMode", "")
+                if rid and target:
+                    rels[rid] = (rtype, target, mode)
+        except Exception:
+            pass
+    return rels
+
+
+def _resolve_zip_target(base_dir: str, target: str) -> str:
+    """Resolve relative OOXML relationship target inside a zip archive cleanly."""
+    clean = target.replace("\\", "/").lstrip("/")
+    if clean.startswith(("word/", "ppt/", "xl/")):
+        return clean
+    parts = [p for p in f"{base_dir}/{clean}".split("/") if p and p != "."]
+    resolved: List[str] = []
+    for p in parts:
+        if p == "..":
+            if resolved:
+                resolved.pop()
+        else:
+            resolved.append(p)
+    return "/".join(resolved)
+
+
+def _parse_docx_numbering(zf: zipfile.ZipFile) -> Dict[str, Dict[int, str]]:
+    """Parse word/numbering.xml -> {num_id: {ilvl: 'ol'|'ul'}} with list format metadata."""
+    W_NS = "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}"
+    if "word/numbering.xml" not in zf.namelist():
+        return {}
+    try:
+        root = ET.fromstring(zf.read("word/numbering.xml"))
+        abstracts: Dict[str, Dict[int, str]] = {}
+        for abs_el in root.findall(f"{W_NS}abstractNum"):
+            aid = abs_el.attrib.get(f"{W_NS}abstractNumId", "")
+            lvl_map: Dict[int, str] = {}
+            for lvl in abs_el.findall(f"{W_NS}lvl"):
+                try:
+                    ilvl = int(lvl.attrib.get(f"{W_NS}ilvl", "0"))
+                except Exception:
+                    ilvl = 0
+                num_fmt_el = lvl.find(f"{W_NS}numFmt")
+                fmt = (num_fmt_el.attrib.get(f"{W_NS}val", "bullet") if num_fmt_el is not None else "bullet").lower()
+                if fmt == "bullet":
+                    lvl_map[ilvl] = "ul"
+                elif fmt == "lowerletter":
+                    lvl_map[ilvl] = "ol:a"
+                elif fmt == "upperletter":
+                    lvl_map[ilvl] = "ol:A"
+                elif fmt == "lowerroman":
+                    lvl_map[ilvl] = "ol:i"
+                elif fmt == "upperroman":
+                    lvl_map[ilvl] = "ol:I"
+                else:
+                    lvl_map[ilvl] = "ol:1"
+            if aid:
+                abstracts[aid] = lvl_map
+        num_map: Dict[str, Dict[int, str]] = {}
+        for num_el in root.findall(f"{W_NS}num"):
+            nid = num_el.attrib.get(f"{W_NS}numId", "")
+            abs_ref = num_el.find(f"{W_NS}abstractNumId")
+            aid = abs_ref.attrib.get(f"{W_NS}val", "") if abs_ref is not None else ""
+            if nid and aid in abstracts:
+                num_map[nid] = abstracts[aid]
+        return num_map
+    except Exception:
+        return {}
+
+
+_DOCX_HIGHLIGHT_MAP = {
+    "yellow": "#FEF08A",
+    "green": "#BBF7D0",
+    "cyan": "#A5F3FC",
+    "magenta": "#F5D0FE",
+    "blue": "#BFDBFE",
+    "red": "#FECACA",
+    "darkblue": "#1E3A8A",
+    "darkcyan": "#164E63",
+    "darkgreen": "#14532D",
+    "darkmagenta": "#701A75",
+    "darkred": "#7F1D1D",
+    "darkyellow": "#854D0E",
+    "darkgray": "#475569",
+    "lightgray": "#E2E8F0",
+    "black": "#0F172A",
+}
+
+
 def _parse_docx_with_stdlib_zip(file_path: str) -> List[str]:
     """
-    Pure-Python zipfile + XML parser for .docx files.
-    Preserves headings, lists, bold/italic/underline runs, hyperlinks, tables, and embedded images
-    even when python-docx is unavailable or fails to load complex packages.
+    Comprehensive OOXML (.docx) zipfile + XML parser.
+    Preserves headers, footers, footnotes, endnotes, headings, ordered & bulleted lists,
+    inline colors/highlights/sizes/bold/italic/underline/strike/sup/sub, alignment,
+    hyperlinks, tables (colspan/rowspan/headers/shading), text boxes (txbxContent),
+    tracked insertions (<w:ins>), VML + DrawingML images without dropping screenshots.
     """
     W_NS = "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}"
     R_NS = "{http://schemas.openxmlformats.org/officeDocument/2006/relationships}"
     A_NS = "{http://schemas.openxmlformats.org/drawingml/2006/main}"
+    V_NS = "{urn:schemas-microsoft-com:vml}"
+    MC_NS = "{http://schemas.openxmlformats.org/markup-compatibility/2006}"
     REL_IMG_NS = "{http://schemas.openxmlformats.org/officeDocument/2006/relationships}embed"
+    REL_VML_NS = "{http://schemas.openxmlformats.org/officeDocument/2006/relationships}id"
 
     html_blocks: List[str] = []
     total_img_bytes = 0
-    max_total_img_bytes = 8 * 1024 * 1024
+    max_total_img_bytes = 32 * 1024 * 1024
 
     with zipfile.ZipFile(file_path, "r") as zf:
         if "word/document.xml" not in zf.namelist():
             return []
 
-        rels: Dict[str, Tuple[str, str]] = {}
-        if "word/_rels/document.xml.rels" in zf.namelist():
-            try:
-                rels_root = ET.fromstring(zf.read("word/_rels/document.xml.rels"))
-                for rel in rels_root:
-                    rid = rel.attrib.get("Id", "")
-                    target = rel.attrib.get("Target", "")
-                    rtype = rel.attrib.get("Type", "")
-                    if rid and target:
-                        rels[rid] = (rtype, target)
-            except Exception:
-                pass
+        doc_rels = _parse_ooxml_rels(zf, "word/_rels/document.xml.rels")
+        num_map = _parse_docx_numbering(zf)
 
-        doc_root = ET.fromstring(zf.read("word/document.xml"))
-        body = doc_root.find(f"{W_NS}body")
-        if body is None:
-            return []
-
-        def _render_paragraph(p_el: ET.Element) -> Optional[str]:
+        def _embed_image_by_rid(rid: str, rels_dict: Dict[str, Tuple[str, str, str]], base_dir: str = "word") -> Optional[str]:
             nonlocal total_img_bytes
+            if not rid or rid not in rels_dict:
+                return None
+            _, target, mode = rels_dict[rid]
+            if mode.lower() == "external" and target.startswith(("http://", "https://")):
+                return (
+                    f'<img src="{_html.escape(target, quote=True)}" alt="External Image" '
+                    'style="max-width:100%;height:auto;border-radius:6px;margin:8px 0;display:block;" />'
+                )
+            if total_img_bytes >= max_total_img_bytes:
+                return None
+            img_target = _resolve_zip_target(base_dir, target)
+            if img_target not in zf.namelist():
+                alt_target = f"word/{target.lstrip('/')}"
+                if alt_target in zf.namelist():
+                    img_target = alt_target
+                else:
+                    return None
+            raw_img = zf.read(img_target)
+            data_uri = _media_data_uri(raw_img, img_target)
+            if not data_uri:
+                return None
+            total_img_bytes += len(raw_img)
+            return (
+                f'<img src="{data_uri}" alt="{_html.escape(os.path.basename(img_target))}" '
+                'style="max-width:100%;height:auto;border-radius:6px;margin:8px 0;display:block;" />'
+            )
+
+        def _render_paragraph(
+            p_el: ET.Element,
+            rels_dict: Dict[str, Tuple[str, str, str]],
+            base_dir: str = "word",
+        ) -> Optional[Tuple[str, Optional[str]]]:
+            """Return (html_tag_string, list_kind_or_None)."""
             p_pr = p_el.find(f"{W_NS}pPr")
             style_val = ""
-            is_list = False
+            list_kind: Optional[str] = None
+            ilvl = 0
+            align_css = ""
             if p_pr is not None:
                 ps = p_pr.find(f"{W_NS}pStyle")
                 if ps is not None:
                     style_val = (ps.attrib.get(f"{W_NS}val") or "").lower()
-                if p_pr.find(f"{W_NS}numPr") is not None:
-                    is_list = True
+                jc = p_pr.find(f"{W_NS}jc")
+                if jc is not None:
+                    jc_val = (jc.attrib.get(f"{W_NS}val") or "").lower()
+                    if jc_val in ("center", "right", "left"):
+                        align_css = f"text-align:{jc_val};"
+                    elif jc_val == "both":
+                        align_css = "text-align:justify;"
+                num_pr = p_pr.find(f"{W_NS}numPr")
+                if num_pr is not None:
+                    il_el = num_pr.find(f"{W_NS}ilvl")
+                    nid_el = num_pr.find(f"{W_NS}numId")
+                    try:
+                        ilvl = int(il_el.attrib.get(f"{W_NS}val", "0")) if il_el is not None else 0
+                    except Exception:
+                        ilvl = 0
+                    nid = nid_el.attrib.get(f"{W_NS}val", "") if nid_el is not None else ""
+                    if nid != "0":
+                        list_kind = num_map.get(nid, {}).get(ilvl, "ul")
 
             parts: List[str] = []
+            extra_blocks: List[str] = []
+
+            def _extract_media_in_run(r_el: ET.Element):
+                seen_rids = set()
+                # Prefer mc:Choice to avoid rendering both DrawingML Choice and VML Fallback twice
+                for blip in r_el.iter(f"{A_NS}blip"):
+                    embed_rid = blip.attrib.get(REL_IMG_NS) or blip.attrib.get(f"{R_NS}embed")
+                    if embed_rid and embed_rid not in seen_rids:
+                        seen_rids.add(embed_rid)
+                        img_tag = _embed_image_by_rid(embed_rid, rels_dict, base_dir)
+                        if img_tag:
+                            parts.append(img_tag)
+                if not seen_rids:
+                    for v_img in r_el.iter(f"{V_NS}imagedata"):
+                        v_rid = v_img.attrib.get(REL_VML_NS) or v_img.attrib.get(f"{R_NS}id")
+                        if v_rid and v_rid not in seen_rids:
+                            seen_rids.add(v_rid)
+                            img_tag = _embed_image_by_rid(v_rid, rels_dict, base_dir)
+                            if img_tag:
+                                parts.append(img_tag)
+
+            def _render_run(r_el: ET.Element, target_parts: List[str]):
+                _extract_media_in_run(r_el)
+                # Extract textboxes inside drawings/shapes so callout text isn't invisible
+                for txbx in r_el.iter(f"{W_NS}txbxContent"):
+                    for tp in txbx.findall(f"{W_NS}p"):
+                        res = _render_paragraph(tp, rels_dict, base_dir)
+                        if res and res[0]:
+                            extra_blocks.append(f"<blockquote>{res[0]}</blockquote>")
+
+                # Walk run children in order for exact tabs, line breaks, page breaks, text, footnote refs
+                run_buf: List[str] = []
+                has_page_break = False
+                for rc in r_el:
+                    if rc.tag == f"{W_NS}t" or rc.tag == f"{W_NS}delText":
+                        if rc.text:
+                            run_buf.append(_html.escape(rc.text))
+                    elif rc.tag == f"{W_NS}tab":
+                        run_buf.append("&emsp;")
+                    elif rc.tag == f"{W_NS}br":
+                        if (rc.attrib.get(f"{W_NS}type") or "").lower() == "page":
+                            has_page_break = True
+                        else:
+                            run_buf.append("<br/>")
+                    elif rc.tag == f"{W_NS}cr":
+                        run_buf.append("<br/>")
+                    elif rc.tag == f"{W_NS}footnoteReference":
+                        fn_id = rc.attrib.get(f"{W_NS}id", "")
+                        if fn_id and not fn_id.startswith("-"):
+                            run_buf.append(f"<sup>[{_html.escape(fn_id)}]</sup>")
+                    elif rc.tag == f"{W_NS}endnoteReference":
+                        en_id = rc.attrib.get(f"{W_NS}id", "")
+                        if en_id and not en_id.startswith("-"):
+                            run_buf.append(f"<sup>[n{_html.escape(en_id)}]</sup>")
+
+                if has_page_break:
+                    extra_blocks.append('<hr class="page-break" />')
+
+                joined_run = "".join(run_buf)
+                if not joined_run:
+                    return
+
+                r_pr = r_el.find(f"{W_NS}rPr")
+                if r_pr is not None:
+                    b_el = r_pr.find(f"{W_NS}b")
+                    if b_el is not None and (b_el.attrib.get(f"{W_NS}val") or "true").lower() not in ("0", "false"):
+                        joined_run = f"<b>{joined_run}</b>"
+                    i_el = r_pr.find(f"{W_NS}i")
+                    if i_el is not None and (i_el.attrib.get(f"{W_NS}val") or "true").lower() not in ("0", "false"):
+                        joined_run = f"<i>{joined_run}</i>"
+                    if r_pr.find(f"{W_NS}u") is not None:
+                        u_val = (r_pr.find(f"{W_NS}u").attrib.get(f"{W_NS}val") or "single").lower()
+                        if u_val != "none":
+                            joined_run = f"<u>{joined_run}</u>"
+                    if r_pr.find(f"{W_NS}strike") is not None or r_pr.find(f"{W_NS}dstrike") is not None:
+                        joined_run = f"<s>{joined_run}</s>"
+                    va_el = r_pr.find(f"{W_NS}vertAlign")
+                    if va_el is not None:
+                        va_val = (va_el.attrib.get(f"{W_NS}val") or "").lower()
+                        if va_val == "superscript":
+                            joined_run = f"<sup>{joined_run}</sup>"
+                        elif va_val == "subscript":
+                            joined_run = f"<sub>{joined_run}</sub>"
+
+                    span_styles: List[str] = []
+                    col_el = r_pr.find(f"{W_NS}color")
+                    if col_el is not None:
+                        hex_col = (col_el.attrib.get(f"{W_NS}val") or "").strip()
+                        if hex_col and hex_col.lower() not in ("auto", "ffffff", "fff") and re.match(r"^[0-9a-fA-F]{6}$", hex_col):
+                            span_styles.append(f"color:#{hex_col}")
+                    hl_el = r_pr.find(f"{W_NS}highlight")
+                    if hl_el is not None:
+                        hl_name = (hl_el.attrib.get(f"{W_NS}val") or "").lower()
+                        if hl_name in _DOCX_HIGHLIGHT_MAP:
+                            span_styles.append(f"background-color:{_DOCX_HIGHLIGHT_MAP[hl_name]}")
+                    sz_el = r_pr.find(f"{W_NS}sz")
+                    if sz_el is not None:
+                        try:
+                            pt = float(sz_el.attrib.get(f"{W_NS}val", "0")) / 2.0
+                            if 8.0 <= pt <= 48.0 and abs(pt - 11.0) > 1.0:
+                                span_styles.append(f"font-size:{pt:.1f}pt")
+                        except Exception:
+                            pass
+                    if span_styles:
+                        joined_run = f'<span style="{";".join(span_styles)}">{joined_run}</span>'
+
+                target_parts.append(joined_run)
 
             def _walk_runs(parent_el: ET.Element):
-                nonlocal total_img_bytes
                 for child in parent_el:
                     if child.tag == f"{W_NS}hyperlink":
                         rid = child.attrib.get(f"{R_NS}id", "")
-                        href = rels.get(rid, ("", ""))[1] if rid in rels else ""
+                        href = rels_dict.get(rid, ("", "", ""))[1] if rid in rels_dict else ""
                         inner_parts: List[str] = []
                         for r_child in child.findall(f"{W_NS}r"):
-                            txt = "".join((t.text or "") for t in r_child.iter(f"{W_NS}t"))
-                            if txt:
-                                inner_parts.append(_html.escape(txt))
+                            _render_run(r_child, inner_parts)
                         link_text = "".join(inner_parts)
                         if link_text:
                             if href and href.startswith(("http://", "https://", "mailto:")):
@@ -345,38 +627,13 @@ def _parse_docx_with_stdlib_zip(file_path: str) -> List[str]:
                             else:
                                 parts.append(link_text)
                     elif child.tag == f"{W_NS}r":
-                        # Check embedded drawing / blip images
-                        for blip in child.iter(f"{A_NS}blip"):
-                            embed_rid = blip.attrib.get(REL_IMG_NS) or blip.attrib.get(f"{R_NS}embed")
-                            if embed_rid and embed_rid in rels and total_img_bytes < max_total_img_bytes:
-                                img_target = rels[embed_rid][1].lstrip("/")
-                                if not img_target.startswith("word/"):
-                                    img_target = f"word/{img_target}"
-                                if img_target in zf.namelist():
-                                    raw_img = zf.read(img_target)
-                                    data_uri = _media_data_uri(raw_img, img_target)
-                                    if data_uri:
-                                        total_img_bytes += len(raw_img)
-                                        parts.append(
-                                            f'<img src="{data_uri}" alt="{_html.escape(os.path.basename(img_target))}" '
-                                            'style="max-width:100%;height:auto;border-radius:6px;margin:8px 0;display:block;" />'
-                                        )
-
-                        r_text = "".join((t.text or "") for t in child.iter(f"{W_NS}t"))
-                        if child.find(f"{W_NS}br") is not None and not r_text:
-                            parts.append("<br/>")
-                        if not r_text:
-                            continue
-                        escaped = _html.escape(r_text)
-                        r_pr = child.find(f"{W_NS}rPr")
-                        if r_pr is not None:
-                            if r_pr.find(f"{W_NS}b") is not None:
-                                escaped = f"<b>{escaped}</b>"
-                            if r_pr.find(f"{W_NS}i") is not None:
-                                escaped = f"<i>{escaped}</i>"
-                            if r_pr.find(f"{W_NS}u") is not None:
-                                escaped = f"<u>{escaped}</u>"
-                        parts.append(escaped)
+                        _render_run(child, parts)
+                    elif child.tag == f"{MC_NS}AlternateContent":
+                        choice = child.find(f"{MC_NS}Choice") or child.find(f"{MC_NS}Fallback")
+                        if choice is not None:
+                            _walk_runs(choice)
+                    elif child.tag in (f"{W_NS}ins", f"{W_NS}smartTag", f"{W_NS}fldSimple"):
+                        _walk_runs(child)
                     elif child.tag == f"{W_NS}sdt":
                         sdt_content = child.find(f"{W_NS}sdtContent")
                         if sdt_content is not None:
@@ -384,68 +641,189 @@ def _parse_docx_with_stdlib_zip(file_path: str) -> List[str]:
 
             _walk_runs(p_el)
             joined = "".join(parts).strip()
-            if not joined:
+            style_attr = f' style="{align_css}"' if align_css else ""
+
+            main_html = ""
+            if joined:
+                if "heading1" in style_val or style_val == "title" or "heading 1" in style_val:
+                    main_html = f"<h1{style_attr}>{joined}</h1>"
+                elif "heading2" in style_val or style_val == "subtitle" or "heading 2" in style_val:
+                    main_html = f"<h2{style_attr}>{joined}</h2>"
+                elif "heading3" in style_val or "heading 3" in style_val:
+                    main_html = f"<h3{style_attr}>{joined}</h3>"
+                elif "heading4" in style_val or "heading 4" in style_val:
+                    main_html = f"<h4{style_attr}>{joined}</h4>"
+                elif list_kind or "list" in style_val or "bullet" in style_val:
+                    eff_kind = list_kind or "ul"
+                    pad_css = f' style="margin-left:{ilvl * 20}px;{align_css}"' if (ilvl > 0 or align_css) else ""
+                    main_html = f"<li{pad_css}>{joined}</li>"
+                    return (main_html + "".join(extra_blocks), eff_kind)
+                elif "quote" in style_val:
+                    main_html = f"<blockquote{style_attr}>{joined}</blockquote>"
+                else:
+                    main_html = f"<p{style_attr}>{joined}</p>"
+            elif extra_blocks:
+                return ("".join(extra_blocks), None)
+            else:
                 return None
 
-            if "heading1" in style_val or style_val == "title" or "heading 1" in style_val:
-                return f"<h1>{joined}</h1>"
-            if "heading2" in style_val or style_val == "subtitle" or "heading 2" in style_val:
-                return f"<h2>{joined}</h2>"
-            if "heading3" in style_val or "heading 3" in style_val:
-                return f"<h3>{joined}</h3>"
-            if is_list or "list" in style_val or "bullet" in style_val:
-                return f"<li>{joined}</li>"
-            return f"<p>{joined}</p>"
+            return (main_html + "".join(extra_blocks), None)
 
-        def _render_table(tbl_el: ET.Element) -> Optional[str]:
+        def _render_table(
+            tbl_el: ET.Element,
+            rels_dict: Dict[str, Tuple[str, str, str]],
+            base_dir: str = "word",
+        ) -> Optional[str]:
             rows_html: List[str] = []
-            for row_el in tbl_el.findall(f"{W_NS}tr"):
+            for r_idx, row_el in enumerate(tbl_el.findall(f"{W_NS}tr")):
+                tr_pr = row_el.find(f"{W_NS}trPr")
+                is_header_row = (tr_pr is not None and tr_pr.find(f"{W_NS}tblHeader") is not None)
+                cell_tag = "th" if is_header_row else "td"
                 cells_html: List[str] = []
                 for cell_el in row_el.findall(f"{W_NS}tc"):
-                    cell_parts = []
-                    for cp in cell_el.findall(f"{W_NS}p"):
-                        rendered = _render_paragraph(cp)
-                        if rendered:
-                            cell_parts.append(re.sub(r"</?p>", "", rendered))
-                    cells_html.append(f"<td>{'<br/>'.join(cell_parts)}</td>")
+                    tc_pr = cell_el.find(f"{W_NS}tcPr")
+                    colspan_attr = ""
+                    cell_bg_css = ""
+                    if tc_pr is not None:
+                        gs = tc_pr.find(f"{W_NS}gridSpan")
+                        if gs is not None:
+                            try:
+                                span_n = int(gs.attrib.get(f"{W_NS}val", "1"))
+                                if span_n > 1:
+                                    colspan_attr = f' colspan="{span_n}"'
+                            except Exception:
+                                pass
+                        vm = tc_pr.find(f"{W_NS}vMerge")
+                        if vm is not None and (vm.attrib.get(f"{W_NS}val") or "continue").lower() != "restart":
+                            # Vertical continuation cell: render slim empty merge marker so row grid stays aligned
+                            pass
+                        shd = tc_pr.find(f"{W_NS}shd")
+                        if shd is not None:
+                            fill_hex = (shd.attrib.get(f"{W_NS}fill") or "").strip()
+                            if fill_hex and fill_hex.lower() not in ("auto", "ffffff") and re.match(r"^[0-9a-fA-F]{6}$", fill_hex):
+                                cell_bg_css = f' style="background-color:#{fill_hex};"'
+                    cell_parts: List[str] = []
+                    for c_child in cell_el:
+                        if c_child.tag == f"{W_NS}p":
+                            rendered = _render_paragraph(c_child, rels_dict, base_dir)
+                            if rendered and rendered[0]:
+                                cell_parts.append(re.sub(r"</?p[^>]*>", "", rendered[0]))
+                        elif c_child.tag == f"{W_NS}tbl":
+                            nested = _render_table(c_child, rels_dict, base_dir)
+                            if nested:
+                                cell_parts.append(nested)
+                    cells_html.append(f"<{cell_tag}{colspan_attr}{cell_bg_css}>{'<br/>'.join(cell_parts)}</{cell_tag}>")
                 if cells_html:
                     rows_html.append(f"<tr>{''.join(cells_html)}</tr>")
             return f"<table class='doc-table'>{''.join(rows_html)}</table>" if rows_html else None
 
-        def _walk_body(container: ET.Element):
-            for el in container:
-                if el.tag == f"{W_NS}p":
-                    res = _render_paragraph(el)
-                    if res:
-                        html_blocks.append(res)
-                elif el.tag == f"{W_NS}tbl":
-                    res = _render_table(el)
-                    if res:
-                        html_blocks.append(res)
-                elif el.tag == f"{W_NS}sdt":
-                    sdt_content = el.find(f"{W_NS}sdtContent")
-                    if sdt_content is not None:
-                        _walk_body(sdt_content)
+        def _parse_part_blocks(xml_path: str, rels_dict: Dict[str, Tuple[str, str, str]]) -> List[Tuple[str, Optional[str]]]:
+            out: List[Tuple[str, Optional[str]]] = []
+            if xml_path not in zf.namelist():
+                return out
+            root_el = ET.fromstring(zf.read(xml_path))
+            container = root_el.find(f"{W_NS}body") if xml_path == "word/document.xml" else root_el
+            if container is None:
+                return out
 
-        _walk_body(body)
+            def _walk(cont: ET.Element):
+                for el in cont:
+                    if el.tag == f"{W_NS}p":
+                        res = _render_paragraph(el, rels_dict, "word")
+                        if res:
+                            out.append(res)
+                    elif el.tag == f"{W_NS}tbl":
+                        res = _render_table(el, rels_dict, "word")
+                        if res:
+                            out.append((res, None))
+                    elif el.tag in (f"{W_NS}sdt", f"{W_NS}ins"):
+                        sub = el.find(f"{W_NS}sdtContent") if el.tag == f"{W_NS}sdt" else el
+                        if sub is not None:
+                            _walk(sub)
+            _walk(container)
+            return out
 
-    # Wrap adjacent <li> items in <ul> for clean HTML structure
-    grouped: List[str] = []
-    in_ul = False
-    for block in html_blocks:
-        if block.startswith("<li>"):
-            if not in_ul:
-                grouped.append("<ul>")
-                in_ul = True
-            grouped.append(block)
-        else:
-            if in_ul:
-                grouped.append("</ul>")
-                in_ul = False
-            grouped.append(block)
-    if in_ul:
-        grouped.append("</ul>")
-    return grouped
+        def _group_list_blocks(raw_items: List[Tuple[str, Optional[str]]]) -> List[str]:
+            grouped_out: List[str] = []
+            active_list: Optional[str] = None
+            for block_html, list_kind in raw_items:
+                if list_kind:
+                    if active_list != list_kind:
+                        if active_list:
+                            grouped_out.append("</ol>" if active_list.startswith("ol") else "</ul>")
+                        if list_kind.startswith("ol:"):
+                            ol_type = list_kind.split(":", 1)[1]
+                            grouped_out.append(f'<ol type="{ol_type}">')
+                        else:
+                            grouped_out.append("<ul>")
+                        active_list = list_kind
+                    grouped_out.append(block_html)
+                else:
+                    if active_list:
+                        grouped_out.append("</ol>" if active_list.startswith("ol") else "</ul>")
+                        active_list = None
+                    grouped_out.append(block_html)
+            if active_list:
+                grouped_out.append("</ol>" if active_list.startswith("ol") else "</ul>")
+            return grouped_out
+
+        # 1. Non-empty Running Headers
+        header_files = sorted(n for n in zf.namelist() if re.match(r"^word/header\d*\.xml$", n))
+        header_parts: List[str] = []
+        for hf in header_files:
+            h_rels = _parse_ooxml_rels(zf, f"word/_rels/{os.path.basename(hf)}.rels") or doc_rels
+            hb = _group_list_blocks(_parse_part_blocks(hf, h_rels))
+            if hb:
+                header_parts.extend(hb)
+        if header_parts:
+            html_blocks.append(f'<div class="doc-running-header">{"".join(header_parts)}</div>')
+
+        # 2. Main Document Body
+        body_blocks = _group_list_blocks(_parse_part_blocks("word/document.xml", doc_rels))
+        html_blocks.extend(body_blocks)
+
+        # 3. Footnotes & Endnotes (if any real notes exist)
+        notes_html: List[str] = []
+        for note_file, note_tag, label_pfx in (
+            ("word/footnotes.xml", f"{W_NS}footnote", ""),
+            ("word/endnotes.xml", f"{W_NS}endnote", "n"),
+        ):
+            if note_file in zf.namelist():
+                try:
+                    fn_root = ET.fromstring(zf.read(note_file))
+                    for fn_el in fn_root.findall(note_tag):
+                        nid = fn_el.attrib.get(f"{W_NS}id", "")
+                        if not nid or nid.startswith("-") or nid in ("0", "1"):
+                            # id <= 0 are separator/continuation markers
+                            if not any((t.text or "").strip() for t in fn_el.iter(f"{W_NS}t")):
+                                continue
+                            if nid.startswith("-"):
+                                continue
+                        fn_txt_parts: List[str] = []
+                        for fp in fn_el.findall(f"{W_NS}p"):
+                            res = _render_paragraph(fp, doc_rels, "word")
+                            if res and res[0]:
+                                fn_txt_parts.append(re.sub(r"</?p[^>]*>", "", res[0]))
+                        joined_fn = " ".join(fn_txt_parts).strip()
+                        if joined_fn:
+                            notes_html.append(f"<div><sup>[{label_pfx}{_html.escape(nid)}]</sup> {joined_fn}</div>")
+                except Exception:
+                    pass
+        if notes_html:
+            html_blocks.append(f'<section class="doc-footnotes"><h4>Footnotes &amp; Notes</h4>{"".join(notes_html)}</section>')
+
+        # 4. Non-empty Running Footers
+        footer_files = sorted(n for n in zf.namelist() if re.match(r"^word/footer\d*\.xml$", n))
+        footer_parts: List[str] = []
+        for ff in footer_files:
+            f_rels = _parse_ooxml_rels(zf, f"word/_rels/{os.path.basename(ff)}.rels") or doc_rels
+            fb = _group_list_blocks(_parse_part_blocks(ff, f_rels))
+            if fb:
+                footer_parts.extend(fb)
+        if footer_parts:
+            html_blocks.append(f'<div class="doc-running-footer">{"".join(footer_parts)}</div>')
+
+    return html_blocks
 
 
 def parse_docx_file_result(
@@ -596,8 +974,12 @@ def parse_docx_file(file_path: Optional[str], fallback_title: str, fallback_cont
 
 
 def _parse_pptx_with_stdlib_zip(file_path: str) -> List[Dict[str, Any]]:
-    """Stdlib zipfile + XML fallback for .pptx slide extraction when python-pptx is missing or fails."""
+    """Comprehensive OOXML (.pptx) parser extracting text frames, tables, embedded slide images, and speaker notes."""
     A_NS = "{http://schemas.openxmlformats.org/drawingml/2006/main}"
+    P_NS = "{http://schemas.openxmlformats.org/presentationml/2006/main}"
+    R_NS = "{http://schemas.openxmlformats.org/officeDocument/2006/relationships}"
+    REL_IMG_NS = "{http://schemas.openxmlformats.org/officeDocument/2006/relationships}embed"
+
     slides: List[Dict[str, Any]] = []
     with zipfile.ZipFile(file_path, "r") as zf:
         slide_files = [
@@ -606,17 +988,60 @@ def _parse_pptx_with_stdlib_zip(file_path: str) -> List[Dict[str, Any]]:
         ]
         slide_files.sort(key=lambda n: int(re.search(r"slide(\d+)\.xml$", n).group(1)))
         for idx, sfile in enumerate(slide_files):
+            s_num_m = re.search(r"slide(\d+)\.xml$", sfile)
+            s_num = s_num_m.group(1) if s_num_m else str(idx + 1)
             root = ET.fromstring(zf.read(sfile))
+            s_rels = _parse_ooxml_rels(zf, f"ppt/slides/_rels/slide{s_num}.xml.rels")
+
             texts: List[str] = []
             for p_el in root.iter(f"{A_NS}p"):
+                # Skip paragraphs inside tables so table cells don't duplicate into bullets
                 line = "".join((t.text or "") for t in p_el.iter(f"{A_NS}t")).strip()
                 if line:
                     texts.append(line)
+
+            # Extract slide tables (<a:tbl>) cleanly
+            slide_tables: List[List[List[str]]] = []
+            table_texts_set = set()
+            for tbl_el in root.iter(f"{A_NS}tbl"):
+                t_rows: List[List[str]] = []
+                for tr_el in tbl_el.findall(f"{A_NS}tr"):
+                    t_cells: List[str] = []
+                    for tc_el in tr_el.findall(f"{A_NS}tc"):
+                        cell_txt = " ".join(
+                            "".join((t.text or "") for t in p_el.iter(f"{A_NS}t")).strip()
+                            for p_el in tc_el.iter(f"{A_NS}p")
+                        ).strip()
+                        if cell_txt:
+                            table_texts_set.add(cell_txt)
+                        t_cells.append(cell_txt)
+                    if t_cells:
+                        t_rows.append(t_cells)
+                if t_rows:
+                    slide_tables.append(t_rows)
+
+            if table_texts_set:
+                texts = [t for t in texts if t not in table_texts_set]
+
+            # Extract embedded slide images (<a:blip r:embed="...">)
+            slide_images: List[Dict[str, str]] = []
+            seen_rids = set()
+            for blip in root.iter(f"{A_NS}blip"):
+                rid = blip.attrib.get(REL_IMG_NS) or blip.attrib.get(f"{R_NS}embed")
+                if rid and rid not in seen_rids and rid in s_rels:
+                    seen_rids.add(rid)
+                    _, target, _ = s_rels[rid]
+                    img_path = _resolve_zip_target("ppt/slides", target)
+                    if img_path in zf.namelist():
+                        duri = _media_data_uri(zf.read(img_path), img_path)
+                        if duri:
+                            slide_images.append({"name": os.path.basename(img_path), "data_uri": duri})
+
             title = texts[0] if texts else f"Slide {idx + 1}"
             subtitle = texts[1] if (idx == 0 and len(texts) > 1) else ""
             bullets = texts[2:] if (idx == 0 and len(texts) > 2) else (texts[1:] if len(texts) > 1 else [])
             notes = ""
-            notes_path = f"ppt/notesSlides/notesSlide{idx + 1}.xml"
+            notes_path = f"ppt/notesSlides/notesSlide{s_num}.xml"
             if notes_path in zf.namelist():
                 try:
                     n_root = ET.fromstring(zf.read(notes_path))
@@ -631,8 +1056,10 @@ def _parse_pptx_with_stdlib_zip(file_path: str) -> List[Dict[str, Any]]:
                 "title": title,
                 "subtitle": subtitle,
                 "bullets": bullets,
+                "tables": slide_tables,
+                "images": slide_images,
                 "notes": notes,
-                "layout": "title" if idx == 0 else "bullets",
+                "layout": "title" if (idx == 0 and not slide_images and not slide_tables) else "bullets",
             })
     return slides
 
@@ -642,7 +1069,7 @@ def parse_pptx_file_result(
     fallback_title: str,
     storage_expected: bool = False,
 ) -> Tuple[List[Dict[str, Any]], bool]:
-    """Parse a .pptx presentation file into structured slide objects, returning (slides, is_placeholder)."""
+    """Parse a .pptx presentation file into structured slide objects (text, tables, images, notes), returning (slides, is_placeholder)."""
     slides: List[Dict[str, Any]] = []
     if file_path and os.path.exists(file_path):
         try:
@@ -654,7 +1081,9 @@ def parse_pptx_file_result(
                     for idx, slide in enumerate(prs.slides):
                         title = ""
                         subtitle = ""
-                        bullets = []
+                        bullets: List[str] = []
+                        slide_tables: List[List[List[str]]] = []
+                        slide_images: List[Dict[str, str]] = []
                         notes = ""
 
                         if slide.shapes.title and slide.shapes.title.text:
@@ -663,7 +1092,22 @@ def parse_pptx_file_result(
                         for shape in slide.shapes:
                             if shape == slide.shapes.title:
                                 continue
-                            if shape.has_text_frame:
+                            if getattr(shape, "has_table", False):
+                                t_rows = []
+                                for row in shape.table.rows:
+                                    t_rows.append([cell.text.strip() for cell in row.cells])
+                                if t_rows:
+                                    slide_tables.append(t_rows)
+                            elif getattr(shape, "shape_type", None) == 13:  # MSO_SHAPE_TYPE.PICTURE
+                                try:
+                                    blob = shape.image.blob
+                                    fname = shape.image.filename or f"slide_{idx+1}_img.png"
+                                    duri = _media_data_uri(blob, fname)
+                                    if duri:
+                                        slide_images.append({"name": os.path.basename(fname), "data_uri": duri})
+                                except Exception:
+                                    pass
+                            elif shape.has_text_frame:
                                 for p in shape.text_frame.paragraphs:
                                     text = p.text.strip()
                                     if text:
@@ -680,8 +1124,10 @@ def parse_pptx_file_result(
                             "title": title or f"Slide {idx + 1}",
                             "subtitle": subtitle,
                             "bullets": bullets,
+                            "tables": slide_tables,
+                            "images": slide_images,
                             "notes": notes,
-                            "layout": "title" if idx == 0 else "bullets"
+                            "layout": "title" if (idx == 0 and not slide_images and not slide_tables) else "bullets"
                         })
                 if not slides:
                     slides = _parse_pptx_with_stdlib_zip(file_path)
@@ -700,6 +1146,8 @@ def parse_pptx_file_result(
                 "title": title,
                 "subtitle": "Presentation file could not be loaded from storage. Please download or re-upload.",
                 "bullets": [],
+                "tables": [],
+                "images": [],
                 "notes": "",
                 "layout": "title"
             }], True)
@@ -708,6 +1156,8 @@ def parse_pptx_file_result(
             "title": title,
             "subtitle": "",
             "bullets": [],
+            "tables": [],
+            "images": [],
             "notes": "",
             "layout": "title"
         }], False)
@@ -718,6 +1168,23 @@ def parse_pptx_file(file_path: Optional[str], fallback_title: str) -> List[Dict[
     """Parse a .pptx presentation file into structured slide objects."""
     slides, _ = parse_pptx_file_result(file_path, fallback_title)
     return slides
+
+
+def _xlsx_color_hex(color_obj: Any) -> Optional[str]:
+    """Safely extract 6-char hex RGB color from openpyxl color object."""
+    if not color_obj:
+        return None
+    try:
+        rgb = getattr(color_obj, "rgb", None)
+        if isinstance(rgb, str) and len(rgb) >= 6 and getattr(color_obj, "type", "") == "rgb":
+            hex6 = rgb[-6:]
+            if hex6 not in ("000000", "FFFFFF") or len(rgb) == 8:
+                if rgb == "00000000":
+                    return None
+                return f"#{hex6}"
+    except Exception:
+        pass
+    return None
 
 
 def parse_file_to_sheets(
@@ -762,47 +1229,59 @@ def parse_file_to_sheets(
             "file_path": file_path,
         }
 
-    # 4. CSV / TSV handling
-    if "CSV" in ft or lower_path.endswith(".csv"):
+    # 4. CSV / TSV handling (auto-sniff delimiter)
+    if "CSV" in ft or "TSV" in ft or lower_path.endswith((".csv", ".tsv")):
         rows: List[List[str]] = []
+        delim = "\t" if lower_path.endswith(".tsv") else ","
         if file_path and os.path.exists(file_path):
             try:
                 with open(file_path, "rb") as fb:
                     head = fb.read(4096)
                 if not _is_binary_bytes(head):
                     with open(file_path, "r", encoding="utf-8-sig", errors="replace") as f:
-                        reader = csv.reader(f)
+                        sample = f.read(4096)
+                        f.seek(0)
+                        try:
+                            dialect = csv.Sniffer().sniff(sample, delimiters=",\t;|")
+                            delim = dialect.delimiter
+                        except Exception:
+                            pass
+                        reader = csv.reader(f, delimiter=delim)
                         for r in reader:
                             rows.append(r)
             except Exception as e:
                 logger.warning(f"Error reading CSV {file_path}: {e}")
         elif fallback_content:
-            reader = csv.reader(io.StringIO(fallback_content))
+            reader = csv.reader(io.StringIO(fallback_content), delimiter=delim)
             for r in reader:
                 rows.append(r)
 
         if not rows:
-            rows = [["", "", "", "", ""], ["", "", "", "", ""], ["", "", "", "", ""]]
-        max_cols = max((len(r) for r in rows), default=5)
+            rows = [[""] * 8 for _ in range(15)]
+        max_cols = max(max((len(r) for r in rows), default=8), 8)
         for r in rows:
             if len(r) < max_cols:
                 r.extend([""] * (max_cols - len(r)))
 
         return {
             "type": "spreadsheet",
-            "file_type": "CSV",
+            "file_type": "TSV" if lower_path.endswith(".tsv") else "CSV",
             "title": fallback_title,
             "sheets": [
                 {
                     "name": "Sheet1",
                     "rows_count": len(rows),
                     "cols_count": max_cols,
-                    "data": rows
+                    "data": rows,
+                    "styles": {},
+                    "merges": [],
+                    "col_widths": {},
+                    "freeze_rows": 1 if len(rows) > 1 else 0,
                 }
             ]
         }
 
-    # 5. XLSX / XLS handling
+    # 5. XLSX / XLS handling (preserving formulas, cell styling, merges, column widths, frozen panes)
     if "XLS" in ft or "SHEET" in ft or lower_path.endswith((".xlsx", ".xls")):
         sheets_data = []
         if file_path and os.path.exists(file_path) and openpyxl:
@@ -810,10 +1289,11 @@ def parse_file_to_sheets(
                 wb = openpyxl.load_workbook(file_path, data_only=False)
                 for sheet_name in wb.sheetnames:
                     ws = wb[sheet_name]
-                    s_rows = []
-                    for row in ws.iter_rows(values_only=False):
+                    s_rows: List[List[str]] = []
+                    styles_map: Dict[str, Dict[str, Any]] = {}
+                    for r_idx, row in enumerate(ws.iter_rows(values_only=False)):
                         r_vals = []
-                        for cell in row:
+                        for c_idx, cell in enumerate(row):
                             val = cell.value
                             if val is None:
                                 r_vals.append("")
@@ -821,19 +1301,73 @@ def parse_file_to_sheets(
                                 r_vals.append(val.isoformat())
                             else:
                                 r_vals.append(str(val))
+
+                            # Capture cell styles cleanly
+                            c_style: Dict[str, Any] = {}
+                            try:
+                                if cell.font:
+                                    if cell.font.bold:
+                                        c_style["b"] = 1
+                                    if cell.font.italic:
+                                        c_style["i"] = 1
+                                    if cell.font.underline:
+                                        c_style["u"] = 1
+                                    fg = _xlsx_color_hex(cell.font.color)
+                                    if fg:
+                                        c_style["fg"] = fg
+                                if cell.fill and getattr(cell.fill, "fill_type", None) == "solid":
+                                    bg = _xlsx_color_hex(cell.fill.fgColor)
+                                    if bg and bg.lower() != "#000000":
+                                        c_style["bg"] = bg
+                                if cell.alignment and cell.alignment.horizontal in ("left", "center", "right"):
+                                    c_style["align"] = cell.alignment.horizontal
+                            except Exception:
+                                pass
+                            if c_style:
+                                styles_map[f"{r_idx},{c_idx}"] = c_style
                         s_rows.append(r_vals)
 
                     if not s_rows:
-                        s_rows = [[""] * 8 for _ in range(15)]
-                    max_cols = max((len(r) for r in s_rows), default=8)
+                        s_rows = [[""] * 10 for _ in range(20)]
+                    max_cols = max(max((len(r) for r in s_rows), default=10), 10)
                     for r in s_rows:
                         if len(r) < max_cols:
                             r.extend([""] * (max_cols - len(r)))
+
+                    merges: List[List[int]] = []
+                    try:
+                        for rng in ws.merged_cells.ranges:
+                            merges.append([rng.min_row - 1, rng.min_col - 1, rng.max_row - 1, rng.max_col - 1])
+                    except Exception:
+                        pass
+
+                    col_widths: Dict[str, int] = {}
+                    try:
+                        for col_letter, dim in ws.column_dimensions.items():
+                            if dim and dim.width:
+                                col_idx = openpyxl.utils.column_index_from_string(col_letter) - 1
+                                col_widths[str(col_idx)] = max(80, min(360, int(dim.width * 8)))
+                    except Exception:
+                        pass
+
+                    freeze_rows = 0
+                    try:
+                        if ws.freeze_panes:
+                            m_fp = re.match(r"^[A-Z]+(\d+)$", str(ws.freeze_panes).replace("$", ""))
+                            if m_fp:
+                                freeze_rows = max(0, int(m_fp.group(1)) - 1)
+                    except Exception:
+                        pass
+
                     sheets_data.append({
                         "name": sheet_name,
                         "rows_count": len(s_rows),
                         "cols_count": max_cols,
-                        "data": s_rows
+                        "data": s_rows,
+                        "styles": styles_map,
+                        "merges": merges,
+                        "col_widths": col_widths,
+                        "freeze_rows": freeze_rows,
                     })
             except Exception as e:
                 logger.warning(f"Error reading XLSX {file_path}: {e}")
@@ -845,7 +1379,11 @@ def parse_file_to_sheets(
                 "name": "Sheet1",
                 "rows_count": len(default_grid),
                 "cols_count": 10,
-                "data": default_grid
+                "data": default_grid,
+                "styles": {},
+                "merges": [],
+                "col_widths": {},
+                "freeze_rows": 0,
             }]
 
         return {
@@ -877,77 +1415,122 @@ def parse_file_to_sheets(
 # ============================================================================
 
 def _html_to_docx_file(html: str, output_path: str, title: str = "Document"):
-    """Compile rich HTML paragraphs, headings, bullet lists, and tables into a valid Word .docx file."""
+    """Compile rich HTML (headings, ordered/unordered lists, tables, formatting, and embedded images) into .docx."""
     if not docx:
-        # Fallback to plain text writing
-        clean_text = re.sub(r'<[^>]+>', '', html)
+        clean_text = re.sub(r"<[^>]+>", "", html)
         with open(output_path, "w", encoding="utf-8") as f:
             f.write(clean_text)
         return
 
     doc = docx.Document()
-    html = html.replace('&nbsp;', ' ').replace('&amp;', '&').replace('&lt;', '<').replace('&gt;', '>')
-    blocks = re.findall(r'<(h[1-4]|p|li|blockquote|table)[^>]*>(.*?)</\1>', html, re.DOTALL | re.IGNORECASE)
+    norm_html = html.replace("&nbsp;", " ").replace("&amp;", "&").replace("&lt;", "<").replace("&gt;", ">")
+    # Walk block-level elements in document order, including <ol>/<ul> lists & standalone <img>
+    token_pattern = re.compile(
+        r"(<h[1-4][^>]*>.*?</h[1-4]>|<blockquote[^>]*>.*?</blockquote>|<table[^>]*>.*?</table>|<ol[^>]*>.*?</ol>|<ul[^>]*>.*?</ul>|<p[^>]*>.*?</p>)",
+        re.DOTALL | re.IGNORECASE,
+    )
+    blocks = token_pattern.findall(norm_html)
+
+    def _add_inline_or_images(paragraph, inner_html: str):
+        img_parts = re.split(r'(<img\b[^>]*>)', inner_html, flags=re.IGNORECASE)
+        for seg in img_parts:
+            if not seg:
+                continue
+            if seg.lower().startswith("<img"):
+                m_src = re.search(r'src=["\'](data:image/[^;]+;base64,([^"\']+))["\']', seg, re.IGNORECASE)
+                if m_src:
+                    try:
+                        img_bytes = base64.b64decode(m_src.group(2))
+                        run = paragraph.add_run()
+                        if _docx_shared:
+                            run.add_picture(io.BytesIO(img_bytes), width=_docx_shared.Inches(6.2))
+                        else:
+                            run.add_picture(io.BytesIO(img_bytes))
+                    except Exception:
+                        pass
+            else:
+                _add_formatted_runs_to_paragraph(paragraph, seg)
 
     if not blocks:
-        doc.add_paragraph(re.sub(r'<[^>]+>', '', html).strip())
+        _add_inline_or_images(doc.add_paragraph(), norm_html)
         doc.save(output_path)
         return
 
-    for tag, content in blocks:
-        tag = tag.lower()
-        if tag == 'table':
-            row_matches = re.findall(r'<tr[^>]*>(.*?)</tr>', content, re.DOTALL | re.IGNORECASE)
+    for block in blocks:
+        low = block.lstrip().lower()
+        if low.startswith("<table"):
+            row_matches = re.findall(r"<tr[^>]*>(.*?)</tr>", block, re.DOTALL | re.IGNORECASE)
             if row_matches:
-                first_cells = re.findall(r'<t[dh][^>]*>(.*?)</t[dh]>', row_matches[0], re.DOTALL | re.IGNORECASE)
+                first_cells = re.findall(r"<t[dh][^>]*>(.*?)</t[dh]>", row_matches[0], re.DOTALL | re.IGNORECASE)
                 num_cols = max(len(first_cells), 1)
                 tbl = doc.add_table(rows=len(row_matches), cols=num_cols)
                 try:
-                    tbl.style = 'Table Grid'
+                    tbl.style = "Table Grid"
                 except Exception:
                     pass
                 for r_idx, r_html in enumerate(row_matches):
-                    cell_matches = re.findall(r'<t[dh][^>]*>(.*?)</t[dh]>', r_html, re.DOTALL | re.IGNORECASE)
+                    cell_matches = re.findall(r"<t[dh][^>]*>(.*?)</t[dh]>", r_html, re.DOTALL | re.IGNORECASE)
                     for c_idx, c_html in enumerate(cell_matches):
                         if c_idx < num_cols:
-                            tbl.cell(r_idx, c_idx).text = re.sub(r'<[^>]+>', '', c_html).strip()
+                            tbl.cell(r_idx, c_idx).text = re.sub(r"<[^>]+>", "", c_html).strip()
             continue
 
-        raw_text = re.sub(r'<[^>]+>', '', content).strip()
-        if not raw_text:
+        if low.startswith("<ol"):
+            for li_html in re.findall(r"<li[^>]*>(.*?)</li>", block, re.DOTALL | re.IGNORECASE):
+                p = doc.add_paragraph(style="List Number")
+                _add_inline_or_images(p, li_html)
             continue
 
-        if tag == 'h1':
+        if low.startswith("<ul"):
+            for li_html in re.findall(r"<li[^>]*>(.*?)</li>", block, re.DOTALL | re.IGNORECASE):
+                p = doc.add_paragraph(style="List Bullet")
+                _add_inline_or_images(p, li_html)
+            continue
+
+        m_blk = re.match(r"^<(h[1-4]|p|blockquote)[^>]*>(.*)</\1>$", block.strip(), re.DOTALL | re.IGNORECASE)
+        if not m_blk:
+            continue
+        tag = m_blk.group(1).lower()
+        content = m_blk.group(2)
+        raw_text = re.sub(r"<[^>]+>", "", content).strip()
+        has_img = "<img" in content.lower()
+        if not raw_text and not has_img:
+            continue
+
+        if tag == "h1":
             doc.add_heading(raw_text, level=1)
-        elif tag == 'h2':
+        elif tag == "h2":
             doc.add_heading(raw_text, level=2)
-        elif tag == 'h3':
+        elif tag == "h3":
             doc.add_heading(raw_text, level=3)
-        elif tag == 'h4':
+        elif tag == "h4":
             doc.add_heading(raw_text, level=4)
-        elif tag == 'li':
-            p = doc.add_paragraph(style='List Bullet')
-            _add_formatted_runs_to_paragraph(p, content)
-        elif tag == 'blockquote':
-            p = doc.add_paragraph(style='Intense Quote')
-            _add_formatted_runs_to_paragraph(p, content)
+        elif tag == "blockquote":
+            p = doc.add_paragraph(style="Intense Quote")
+            _add_inline_or_images(p, content)
         else:
             p = doc.add_paragraph()
-            _add_formatted_runs_to_paragraph(p, content)
+            _add_inline_or_images(p, content)
 
     doc.save(output_path)
 
 
 def _add_formatted_runs_to_paragraph(paragraph, inner_html: str):
-    """Tokenize HTML inline tags (<b>, <i>, <u>) and add formatted runs."""
-    tokens = re.split(r'(<b[^>]*>.*?</b>|<strong[^>]*>.*?</strong>|<i[^>]*>.*?</i>|<em[^>]*>.*?</em>|<u[^>]*>.*?</u>)', inner_html, flags=re.DOTALL | re.IGNORECASE)
+    """Tokenize HTML inline tags (<b>, <i>, <u>, <s>, <br>) and add formatted runs."""
+    clean_br = re.sub(r"<br\s*/?>", "\n", inner_html, flags=re.IGNORECASE)
+    tokens = re.split(
+        r"(<b[^>]*>.*?</b>|<strong[^>]*>.*?</strong>|<i[^>]*>.*?</i>|<em[^>]*>.*?</em>|<u[^>]*>.*?</u>|<s[^>]*>.*?</s>)",
+        clean_br,
+        flags=re.DOTALL | re.IGNORECASE,
+    )
     for tok in tokens:
         if not tok:
             continue
-        is_bold = bool(re.match(r'<(b|strong)[^>]*>', tok, re.I))
-        is_italic = bool(re.match(r'<(i|em)[^>]*>', tok, re.I))
-        is_under = bool(re.match(r'<u[^>]*>', tok, re.I))
-        text = re.sub(r'<[^>]+>', '', tok)
+        is_bold = bool(re.match(r"<(b|strong)[^>]*>", tok, re.I))
+        is_italic = bool(re.match(r"<(i|em)[^>]*>", tok, re.I))
+        is_under = bool(re.match(r"<u[^>]*>", tok, re.I))
+        is_strike = bool(re.match(r"<s[^>]*>", tok, re.I))
+        text = re.sub(r"<[^>]+>", "", tok)
         if text:
             run = paragraph.add_run(text)
             if is_bold:
@@ -956,10 +1539,12 @@ def _add_formatted_runs_to_paragraph(paragraph, inner_html: str):
                 run.italic = True
             if is_under:
                 run.underline = True
+            if is_strike:
+                run.font.strike = True
 
 
 def _slides_to_pptx_file(slides_list: List[Dict[str, Any]], output_path: str, title: str = "Presentation"):
-    """Compile structured slide list into a valid 16:9 widescreen PowerPoint .pptx presentation file."""
+    """Compile structured slides (title, subtitle, bullets, tables, embedded images, speaker notes) into a 16:9 .pptx file."""
     if not pptx:
         with open(output_path, "w", encoding="utf-8") as f:
             f.write(json.dumps(slides_list, indent=2))
@@ -970,7 +1555,8 @@ def _slides_to_pptx_file(slides_list: List[Dict[str, Any]], output_path: str, ti
     prs.slide_height = pptx.util.Inches(7.5)
 
     for idx, s in enumerate(slides_list):
-        layout = 0 if idx == 0 else 1
+        has_extras = bool(s.get("images") or s.get("tables"))
+        layout = 0 if (idx == 0 and not has_extras) else 1
         slide = prs.slides.add_slide(prs.slide_layouts[layout])
         if slide.shapes.title:
             slide.shapes.title.text = s.get("title") or f"Slide {idx + 1}"
@@ -981,7 +1567,7 @@ def _slides_to_pptx_file(slides_list: List[Dict[str, Any]], output_path: str, ti
 
         if layout == 0:
             if len(slide.placeholders) > 1:
-                slide.placeholders[1].text = subtitle or body_text or "EduSHAMIIT Presentation"
+                slide.placeholders[1].text = subtitle or body_text or "SHAMIIT Presentation"
         else:
             if len(slide.placeholders) > 1:
                 tf = slide.placeholders[1].text_frame
@@ -994,6 +1580,34 @@ def _slides_to_pptx_file(slides_list: List[Dict[str, Any]], output_path: str, ti
                 elif body_text:
                     tf.paragraphs[0].text = body_text
 
+        for img_idx, img_obj in enumerate((s.get("images") or [])[:4]):
+            duri = img_obj if isinstance(img_obj, str) else (img_obj.get("data_uri") if isinstance(img_obj, dict) else "")
+            if duri and "," in duri:
+                try:
+                    raw = base64.b64decode(duri.split(",", 1)[1])
+                    left = pptx.util.Inches(7.5 + (img_idx % 2) * 2.6)
+                    top = pptx.util.Inches(1.8 + (img_idx // 2) * 2.5)
+                    slide.shapes.add_picture(io.BytesIO(raw), left, top, width=pptx.util.Inches(2.4))
+                except Exception:
+                    pass
+
+        for tbl_data in (s.get("tables") or [])[:2]:
+            if tbl_data and tbl_data[0]:
+                try:
+                    rows_n = len(tbl_data)
+                    cols_n = max(len(r) for r in tbl_data)
+                    tbl_shape = slide.shapes.add_table(
+                        rows_n, cols_n,
+                        pptx.util.Inches(0.8), pptx.util.Inches(4.2),
+                        pptx.util.Inches(6.2), pptx.util.Inches(2.2),
+                    )
+                    for r_i, row_vals in enumerate(tbl_data):
+                        for c_i, val in enumerate(row_vals):
+                            if c_i < cols_n:
+                                tbl_shape.table.cell(r_i, c_i).text = str(val)
+                except Exception:
+                    pass
+
         notes = s.get("notes") or ""
         if notes and slide.has_notes_slide:
             slide.notes_slide.notes_text_frame.text = notes
@@ -1002,7 +1616,7 @@ def _slides_to_pptx_file(slides_list: List[Dict[str, Any]], output_path: str, ti
 
 
 def save_sheets_to_disk(file_path: str, file_type: str, payload_data: Dict[str, Any], title: str = "Document") -> Tuple[int, str]:
-    """Write updated sheet matrix, presentation slides, or document content back to disk, returning (size, sha256)."""
+    """Write updated sheet matrix (with styles/merges), presentation slides, or document content back to disk."""
     os.makedirs(os.path.dirname(file_path), exist_ok=True)
     ft = (file_type or "").upper()
     data_type = payload_data.get("type") or ""
@@ -1011,9 +1625,9 @@ def save_sheets_to_disk(file_path: str, file_type: str, payload_data: Dict[str, 
     if "TXT" in ft or "MD" in ft or file_path.lower().endswith((".txt", ".md", ".log", ".json")):
         content = payload_data.get("content") or ""
         import html as html_lib
-        plain_text = re.sub(r'</?(p|div|h[1-6]|li|blockquote)[^>]*>', '\n', content, flags=re.IGNORECASE)
-        plain_text = re.sub(r'<br\s*/?>', '\n', plain_text, flags=re.IGNORECASE)
-        plain_text = re.sub(r'<[^>]+>', '', plain_text)
+        plain_text = re.sub(r"</?(p|div|h[1-6]|li|blockquote)[^>]*>", "\n", content, flags=re.IGNORECASE)
+        plain_text = re.sub(r"<br\s*/?>", "\n", plain_text, flags=re.IGNORECASE)
+        plain_text = re.sub(r"<[^>]+>", "", plain_text)
         plain_text = html_lib.unescape(plain_text).strip()
         with open(file_path, "w", encoding="utf-8") as f:
             f.write(plain_text)
@@ -1028,16 +1642,16 @@ def save_sheets_to_disk(file_path: str, file_type: str, payload_data: Dict[str, 
         content = payload_data.get("content") or "<p></p>"
         _html_to_docx_file(content, file_path, title)
 
-    # 4. CSV Save
-    elif "CSV" in ft or file_path.lower().endswith(".csv"):
+    # 4. CSV / TSV Save
+    elif "CSV" in ft or "TSV" in ft or file_path.lower().endswith((".csv", ".tsv")):
         sheets = payload_data.get("sheets") or []
         first_sheet_data = sheets[0].get("data") if sheets else []
         with open(file_path, "w", encoding="utf-8", newline="") as f:
-            writer = csv.writer(f)
+            writer = SafeCsvWriter(f)
             for row in first_sheet_data:
                 writer.writerow(row)
 
-    # 5. XLSX Save
+    # 5. XLSX Save (with bold/italic/color/fill/alignment/merges preserved)
     elif ("XLS" in ft or file_path.lower().endswith(".xlsx")) and openpyxl:
         wb = openpyxl.Workbook()
         default_sheet = wb.active
@@ -1047,6 +1661,32 @@ def save_sheets_to_disk(file_path: str, file_type: str, payload_data: Dict[str, 
             ws = wb.create_sheet(title=s_name[:31])
             for r in s.get("data", []):
                 ws.append(r)
+            s_styles = s.get("styles") or {}
+            if isinstance(s_styles, dict):
+                for key, st in s_styles.items():
+                    try:
+                        r_i, c_i = [int(x) for x in key.split(",")]
+                        cell = ws.cell(row=r_i + 1, column=c_i + 1)
+                        fg_hex = str(st.get("fg") or "").lstrip("#")
+                        if st.get("b") or st.get("i") or st.get("u") or (len(fg_hex) == 6):
+                            cell.font = openpyxl.styles.Font(
+                                bold=bool(st.get("b")),
+                                italic=bool(st.get("i")),
+                                underline="single" if st.get("u") else None,
+                                color=fg_hex if len(fg_hex) == 6 else None,
+                            )
+                        bg_hex = str(st.get("bg") or "").lstrip("#")
+                        if len(bg_hex) == 6:
+                            cell.fill = openpyxl.styles.PatternFill(start_color=bg_hex, end_color=bg_hex, fill_type="solid")
+                        if st.get("align") in ("left", "center", "right"):
+                            cell.alignment = openpyxl.styles.Alignment(horizontal=st["align"])
+                    except Exception:
+                        continue
+            for m in (s.get("merges") or []):
+                try:
+                    ws.merge_cells(start_row=m[0] + 1, start_column=m[1] + 1, end_row=m[2] + 1, end_column=m[3] + 1)
+                except Exception:
+                    continue
         if default_sheet and len(wb.sheetnames) > 1:
             wb.remove(default_sheet)
         wb.save(file_path)
@@ -1496,7 +2136,7 @@ def render_access_denied_html(title: str, reason: str, error_code: int = 403) ->
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>{title} • EduSHAMIIT Security</title>
+  <title>{title} • SHAMIIT Security</title>
   <style>
     body {{
       background: #0B132B;
@@ -1572,2108 +2212,16 @@ def render_access_denied_html(title: str, reason: str, error_code: int = 403) ->
     <h1>{title}</h1>
     <p>{reason}</p>
     <a href="javascript:if(window.history.length>1){{history.back();}}else{{window.location.href='/';}}" class="btn">Go Back</a>
-    <div class="security-note">EduSHAMIIT Unified Security &amp; Access Control Protocol</div>
+    <div class="security-note">SHAMIIT Unified Security &amp; Access Control Protocol</div>
   </div>
 </body>
 </html>"""
 
-
-def render_collaborative_editor_html(
-    doc: Dict[str, Any],
-    initial_data: Dict[str, Any],
-    current_user: Dict[str, Any],
-    token: str,
-    can_edit: bool = True,
-    access_level: str = "editor"
-) -> str:
-    """Dispatch to format-specific collaborative editor application."""
-    doc_type = initial_data.get("type", "document")
-    file_type = (doc.get("file_type") or "DOCX").upper()
-
-    if doc_type == "presentation" or "PPT" in file_type:
-        return render_collaborative_presentation_html(doc, initial_data, current_user, token, can_edit, access_level)
-    elif doc_type == "image" or any(k in file_type for k in ("PNG", "JPG", "JPEG", "WEBP", "GIF", "IMAGE")):
-        return render_collaborative_image_html(doc, initial_data, current_user, token)
-    elif doc_type == "pdf" or "PDF" in file_type:
-        return render_collaborative_pdf_html(doc, initial_data, current_user, token)
-    elif doc_type == "document" or "DOC" in file_type or "TXT" in file_type or "MD" in file_type or "RTF" in file_type:
-        return render_collaborative_document_html(doc, initial_data, current_user, token, can_edit, access_level)
-    else:
-        return render_collaborative_spreadsheet_html(doc, initial_data, current_user, token, can_edit, access_level)
-
-
-# ────────────────────────────────────────────────────────────────────────────
-# 1. COLLABORATIVE WORD / DOCUMENT EDITOR (Google Docs / MS Word Style)
-# ────────────────────────────────────────────────────────────────────────────
-
-def render_collaborative_document_html(
-    doc: Dict[str, Any],
-    initial_data: Dict[str, Any],
-    current_user: Dict[str, Any],
-    token: str,
-    can_edit: bool = True,
-    access_level: str = "editor"
-) -> str:
-    doc_id = str(doc.get("id"))
-    doc_title = str(doc.get("title") or doc.get("file_name") or "Document")
-    file_name = str(doc.get("file_name") or f"{doc_title}.docx")
-    safe_title = _html.escape(doc_title)
-    safe_file_name = _html.escape(file_name)
-    file_type = (doc.get("file_type") or "DOCX").upper()
-    version_num = f"v{doc.get('version_number') or 1}.0"
-    content_html = initial_data.get("content") or "<p></p>"
-
-    save_btn_html = '<button class="btn btn-primary" onclick="saveDocument()">💾 Save &amp; Version</button>' if can_edit else '<span style="background: rgba(59, 130, 246, 0.15); color: #60A5FA; border: 1px solid rgba(59, 130, 246, 0.3); padding: 6px 14px; border-radius: 8px; font-size: 12px; font-weight: 700; display: inline-flex; align-items: center; gap: 6px;">👁️ View Only</span>'
-    toolbar_style = "" if can_edit else 'style="display: none;"'
-    editable_attr = 'contenteditable="true"' if can_edit else 'contenteditable="false"'
-    status_text = 'All changes saved to EduSHAMIIT' if can_edit else 'View Only Mode • Read Access'
-    footer_text = 'EduSHAMIIT Unified Collaborative Word Suite • Live Autosave Active' if can_edit else 'EduSHAMIIT Unified Collaborative Word Suite • View Only Mode'
-
-    user_json = json.dumps(current_user).replace("</script>", "<\\/script>")
-    token_json = json.dumps(token or "").replace("</script>", "<\\/script>")
-    doc_json = json.dumps({
-        "id": doc_id,
-        "institute_id": str(doc.get("institute_id") or ""),
-        "title": doc_title,
-        "file_name": file_name,
-        "file_type": file_type,
-        "version_number": version_num,
-        "can_edit": can_edit,
-        "access_level": access_level
-    }).replace("</script>", "<\\/script>")
-
-    return f"""<!DOCTYPE html>
-<html lang="en">
-<head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>{safe_title} - EduSHAMIIT Live Document Editor</title>
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
-  <style>
-    :root {{
-      --bg-page: #0B1120;
-      --bg-panel: #1E293B;
-      --bg-subtle: #0F172A;
-      --border-color: #334155;
-      --text-primary: #F8FAFC;
-      --text-secondary: #94A3B8;
-      --primary: #2563EB;
-      --primary-hover: #1D4ED8;
-      --font-main: 'Plus Jakarta Sans', system-ui, sans-serif;
-    }}
-    * {{ box-sizing: border-box; margin: 0; padding: 0; }}
-    body {{
-      font-family: var(--font-main);
-      background-color: var(--bg-page);
-      color: var(--text-primary);
-      height: 100vh;
-      overflow: hidden;
-      display: flex;
-      flex-direction: column;
-    }}
-    .editor-header {{
-      background: var(--bg-panel);
-      border-bottom: 1px solid var(--border-color);
-      padding: 10px 20px;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 16px;
-      flex-shrink: 0;
-      z-index: 100;
-    }}
-    .header-left {{ display: flex; align-items: center; gap: 12px; min-width: 0; }}
-    .brand-icon {{
-      width: 38px; height: 38px;
-      background: linear-gradient(135deg, #2563EB, #1D4ED8);
-      border-radius: 10px;
-      display: flex; align-items: center; justify-content: center;
-      color: #fff; font-size: 18px; font-weight: 800;
-      box-shadow: 0 4px 12px rgba(37, 99, 235, 0.35);
-      flex-shrink: 0;
-    }}
-    .doc-meta {{ display: flex; flex-direction: column; min-width: 0; }}
-    .doc-title-row {{ display: flex; align-items: center; gap: 8px; }}
-    .doc-title {{
-      font-size: 15px; font-weight: 800; color: #fff;
-      white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 320px;
-    }}
-    .badge-type {{
-      background: #2563EB; color: #fff; font-size: 10px; font-weight: 800;
-      padding: 2px 7px; border-radius: 4px; letter-spacing: 0.5px;
-    }}
-    .badge-ver {{
-      background: rgba(37, 99, 235, 0.2); border: 1px solid rgba(37, 99, 235, 0.4);
-      color: #93C5FD; font-size: 10px; font-weight: 700; padding: 2px 6px; border-radius: 4px;
-    }}
-    .save-status {{ display: flex; align-items: center; gap: 6px; font-size: 11px; color: var(--text-secondary); margin-top: 2px; }}
-    .status-dot {{ width: 7px; height: 7px; border-radius: 50%; background: #10B981; }}
-    .status-dot.dirty {{ background: #F59E0B; }}
-
-    .header-right {{ display: flex; align-items: center; gap: 10px; flex-shrink: 0; }}
-    .collab-group {{ display: flex; align-items: center; gap: -6px; }}
-    .collab-avatar {{
-      width: 30px; height: 30px; border-radius: 50%;
-      display: flex; align-items: center; justify-content: center;
-      font-weight: 700; font-size: 11.5px; color: #fff;
-      border: 2px solid var(--bg-panel);
-    }}
-    .online-counter {{
-      background: rgba(37, 99, 235, 0.18); border: 1px solid rgba(37, 99, 235, 0.4);
-      color: #93C5FD; font-size: 11px; font-weight: 600; padding: 4px 10px; border-radius: 20px;
-      display: flex; align-items: center; gap: 5px;
-    }}
-    .btn {{
-      font-family: var(--font-main); font-size: 12px; font-weight: 600;
-      padding: 6px 12px; border-radius: 8px; border: 1px solid transparent;
-      cursor: pointer; display: inline-flex; align-items: center; gap: 6px;
-      transition: all 0.2s ease;
-    }}
-    .btn-primary {{ background: var(--primary); color: #fff; }}
-    .btn-primary:hover {{ background: var(--primary-hover); }}
-    .btn-outline {{ background: transparent; border-color: var(--border-color); color: var(--text-primary); }}
-    .btn-outline:hover {{ background: rgba(255, 255, 255, 0.05); }}
-
-    /* ─── Rich Toolbar ─── */
-    .editor-toolbar {{
-      background: var(--bg-subtle);
-      border-bottom: 1px solid var(--border-color);
-      padding: 6px 20px;
-      display: flex;
-      align-items: center;
-      gap: 6px;
-      overflow-x: auto;
-      flex-shrink: 0;
-    }}
-    .tool-btn {{
-      background: transparent; border: 1px solid transparent; color: var(--text-secondary);
-      width: 30px; height: 30px; border-radius: 6px; font-size: 13px; font-weight: 700;
-      cursor: pointer; display: flex; align-items: center; justify-content: center;
-    }}
-    .tool-btn:hover {{ background: rgba(255, 255, 255, 0.08); color: #fff; }}
-    .tool-btn.active {{ background: rgba(37, 99, 235, 0.25); color: #93C5FD; border-color: rgba(37, 99, 235, 0.4); }}
-    .tool-select {{
-      background: var(--bg-panel); color: var(--text-primary); border: 1px solid var(--border-color);
-      border-radius: 6px; padding: 4px 8px; font-size: 12px; font-family: var(--font-main); outline: none;
-    }}
-    .tool-divider {{ width: 1px; height: 20px; background: var(--border-color); margin: 0 4px; }}
-
-    /* ─── Document Canvas (Google Docs Sheet View) ─── */
-    .document-viewport {{
-      flex: 1;
-      overflow-y: auto;
-      background: var(--bg-page);
-      padding: 30px 16px 80px;
-      display: flex;
-      justify-content: center;
-    }}
-    .document-page {{
-      width: 816px;
-      min-height: 1056px;
-      background: #FFFFFF;
-      color: #0F172A;
-      box-shadow: 0 10px 40px rgba(0, 0, 0, 0.45);
-      border-radius: 4px;
-      padding: 64px 72px;
-      outline: none;
-      font-size: 14px;
-      line-height: 1.7;
-    }}
-    .document-page h1 {{ font-size: 28px; font-weight: 800; color: #0F172A; margin: 0 0 16px; line-height: 1.3; }}
-    .document-page h2 {{ font-size: 20px; font-weight: 700; color: #1E293B; margin: 24px 0 12px; }}
-    .document-page h3 {{ font-size: 16px; font-weight: 700; color: #334155; margin: 18px 0 8px; }}
-    .document-page p {{ margin: 0 0 12px; }}
-    .document-page ul, .document-page ol {{ margin: 0 0 14px; padding-left: 24px; }}
-    .document-page li {{ margin-bottom: 4px; }}
-    .document-page blockquote {{
-      border-left: 4px solid var(--primary);
-      padding: 10px 16px;
-      background: #F1F5F9;
-      color: #475569;
-      font-style: italic;
-      margin: 14px 0;
-      border-radius: 0 6px 6px 0;
-    }}
-    .document-page table.doc-table {{
-      width: 100%;
-      border-collapse: collapse;
-      margin: 16px 0;
-      font-size: 13px;
-    }}
-    .document-page table.doc-table th, .document-page table.doc-table td {{
-      border: 1px solid #CBD5E1;
-      padding: 8px 12px;
-      text-align: left;
-    }}
-    .document-page table.doc-table th {{
-      background: #F8FAFC;
-      font-weight: 700;
-      color: #1E293B;
-    }}
-
-    .editor-footer {{
-      background: var(--bg-panel);
-      border-top: 1px solid var(--border-color);
-      padding: 6px 20px;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      flex-shrink: 0;
-      font-size: 11.5px;
-      color: var(--text-secondary);
-    }}
-    .toast {{
-      position: fixed; bottom: 24px; right: 24px;
-      background: var(--bg-panel); border: 1px solid var(--border-color);
-      padding: 12px 18px; border-radius: 10px; color: #fff;
-      font-size: 13px; font-weight: 600; box-shadow: 0 10px 25px rgba(0,0,0,0.5);
-      display: flex; align-items: center; gap: 10px;
-      transform: translateY(100px); opacity: 0; transition: all 0.3s ease; z-index: 1000;
-    }}
-    .toast.show {{ transform: translateY(0); opacity: 1; }}
-
-    @media print {{
-      body {{ background: #fff; color: #000; overflow: visible; height: auto; }}
-      .editor-header, .editor-toolbar, .editor-footer, .toast {{ display: none !important; }}
-      .document-viewport {{ padding: 0; background: #fff; overflow: visible; }}
-      .document-page {{ box-shadow: none; width: 100%; min-height: auto; padding: 0; margin: 0; }}
-    }}
-  </style>
-</head>
-<body>
-
-  <!-- Top Header -->
-  <header class="editor-header">
-    <div class="header-left">
-      <div class="brand-icon">E</div>
-      <div class="doc-meta">
-        <div class="doc-title-row">
-          <span class="doc-title" id="doc-title" title="{safe_file_name}">{safe_title}</span>
-          <span class="badge-type">{_html.escape(file_type)}</span>
-          <span class="badge-ver" id="version-badge">{_html.escape(version_num)}</span>
-        </div>
-        <div class="save-status">
-          <span class="status-dot" id="status-dot"></span>
-          <span id="status-text">{status_text}</span>
-        </div>
-      </div>
-    </div>
-
-    <div class="header-right">
-      <div class="collab-group" id="collab-avatars"></div>
-      <div class="online-counter" id="online-counter">
-        <span>🟢</span> <span id="online-count">1</span> Editing Live
-      </div>
-      <button class="btn btn-outline" onclick="window.print()">🖨️ Print / PDF</button>
-      <button class="btn btn-outline" onclick="exportDocx()">📥 Export (.docx)</button>
-      <button class="btn btn-outline" onclick="copyCollabLink()">🔗 Share Link</button>
-      {save_btn_html}
-    </div>
-  </header>
-
-  <!-- Formatting Toolbar -->
-  <div class="editor-toolbar" {toolbar_style}>
-    <select class="tool-select" onchange="formatBlock(this.value)">
-      <option value="p">Normal Text</option>
-      <option value="h1">Heading 1</option>
-      <option value="h2">Heading 2</option>
-      <option value="h3">Heading 3</option>
-      <option value="blockquote">Quote</option>
-      <option value="pre">Code Block</option>
-    </select>
-    <div class="tool-divider"></div>
-    <button class="tool-btn" onclick="execCmd('bold')" title="Bold (Ctrl+B)"><b>B</b></button>
-    <button class="tool-btn" onclick="execCmd('italic')" title="Italic (Ctrl+I)"><i>I</i></button>
-    <button class="tool-btn" onclick="execCmd('underline')" title="Underline (Ctrl+U)"><u>U</u></button>
-    <button class="tool-btn" onclick="execCmd('strikeThrough')" title="Strikethrough"><s>S</s></button>
-    <div class="tool-divider"></div>
-    <button class="tool-btn" onclick="execCmd('justifyLeft')" title="Align Left">≡</button>
-    <button class="tool-btn" onclick="execCmd('justifyCenter')" title="Align Center">⫘</button>
-    <button class="tool-btn" onclick="execCmd('justifyRight')" title="Align Right">≡</button>
-    <button class="tool-btn" onclick="execCmd('justifyFull')" title="Justify">☰</button>
-    <div class="tool-divider"></div>
-    <button class="tool-btn" onclick="execCmd('insertUnorderedList')" title="Bullet List">• ≡</button>
-    <button class="tool-btn" onclick="execCmd('insertOrderedList')" title="Numbered List">1. ≡</button>
-    <div class="tool-divider"></div>
-    <button class="tool-btn" onclick="insertTable()" title="Insert Table">▦</button>
-    <button class="tool-btn" onclick="execCmd('insertHorizontalRule')" title="Divider Line">—</button>
-    <button class="tool-btn" onclick="execCmd('removeFormat')" title="Clear Formatting">⌫</button>
-    <div class="tool-divider"></div>
-    <span style="font-size: 11.5px; color: var(--text-secondary); margin-left: auto;" id="stat-words">
-      Words: 0 • Chars: 0
-    </span>
-  </div>
-
-  <!-- Document Viewport -->
-  <div class="document-viewport">
-    <div class="document-page" id="editor" {editable_attr} spellcheck="true">
-      {content_html}
-    </div>
-  </div>
-
-  <!-- Footer -->
-  <footer class="editor-footer">
-    <div>{footer_text}</div>
-    <div id="footer-save-time">Last saved: Just now</div>
-  </footer>
-
-  <div class="toast" id="toast">
-    <span id="toast-message">Document saved</span>
-  </div>
-
-  <script>
-    const CAN_EDIT = {"true" if can_edit else "false"};
-    const CURRENT_USER = {user_json};
-    const DOC_INFO = {doc_json};
-    const AUTH_TOKEN = {token_json};
-    const AUTH_QS = AUTH_TOKEN ? `?token=${{encodeURIComponent(AUTH_TOKEN)}}` : '';
-    const BASE_HEADERS = {{
-      ...(AUTH_TOKEN ? {{ 'Authorization': `Bearer ${{AUTH_TOKEN}}` }} : {{}}),
-      ...(DOC_INFO.institute_id ? {{ 'X-Institute-Id': DOC_INFO.institute_id }} : {{}})
-    }};
-    let isDirty = false;
-    let autoSaveTimer = null;
-    let ws = null;
-    const editor = document.getElementById('editor');
-
-    function execCmd(command, value = null) {{
-      if (!CAN_EDIT) return;
-      document.execCommand(command, false, value);
-      editor.focus();
-      triggerDirty();
-    }}
-
-    function formatBlock(tag) {{
-      if (!CAN_EDIT) return;
-      document.execCommand('formatBlock', false, tag);
-      editor.focus();
-      triggerDirty();
-    }}
-
-    function insertTable() {{
-      if (!CAN_EDIT) return;
-      const tbl = '<table class="doc-table"><tr><th>Header 1</th><th>Header 2</th><th>Header 3</th></tr><tr><td>Data 1</td><td>Data 2</td><td>Data 3</td></tr><tr><td>Data 4</td><td>Data 5</td><td>Data 6</td></tr></table><p></p>';
-      document.execCommand('insertHTML', false, tbl);
-      triggerDirty();
-    }}
-
-    function updateWordCount() {{
-      const text = editor.innerText || '';
-      const words = text.trim() ? text.trim().split(/\\s+/).length : 0;
-      const chars = text.length;
-      document.getElementById('stat-words').innerText = `Words: ${{words}} • Chars: ${{chars}}`;
-    }}
-
-    function triggerDirty() {{
-      if (!CAN_EDIT) return;
-      isDirty = true;
-      document.getElementById('status-dot').className = 'status-dot dirty';
-      document.getElementById('status-text').innerText = 'Unsaved changes...';
-      updateWordCount();
-      if (autoSaveTimer) clearTimeout(autoSaveTimer);
-      autoSaveTimer = setTimeout(saveDocument, 4000);
-      broadcastEdit();
-    }}
-
-    if (CAN_EDIT) {{
-      editor.addEventListener('input', triggerDirty);
-    }} else {{
-      editor.setAttribute('contenteditable', 'false');
-    }}
-    updateWordCount();
-
-    function showToast(msg) {{
-      const t = document.getElementById('toast');
-      document.getElementById('toast-message').innerText = msg;
-      t.className = 'toast show';
-      setTimeout(() => {{ t.className = 'toast'; }}, 3000);
-    }}
-
-    async function saveDocument() {{
-      if (!CAN_EDIT) return;
-      if (autoSaveTimer) clearTimeout(autoSaveTimer);
-      document.getElementById('status-text').innerText = 'Saving version...';
-      try {{
-        const res = await fetch(`/api/documents/${{DOC_INFO.id}}/collab/save${{AUTH_QS}}`, {{
-          method: 'POST',
-          headers: {{ 'Content-Type': 'application/json', ...BASE_HEADERS }},
-          body: JSON.stringify({{ content: editor.innerHTML }})
-        }});
-        const data = await res.json();
-        if (res.ok && data.success) {{
-          isDirty = false;
-          document.getElementById('status-dot').className = 'status-dot';
-          document.getElementById('status-text').innerText = `Saved ${{data.version_number || ''}}`;
-          if (data.version_number) document.getElementById('version-badge').innerText = data.version_number;
-          document.getElementById('footer-save-time').innerText = `Last saved: ${{new Date().toLocaleTimeString()}}`;
-          showToast(`Saved version ${{data.version_number || ''}} successfully`);
-        }} else {{
-          document.getElementById('status-text').innerText = data.detail || 'Save error';
-        }}
-      }} catch (e) {{
-        document.getElementById('status-text').innerText = 'Save error';
-      }}
-    }}
-
-    function exportDocx() {{
-      window.location.href = `/api/documents/${{DOC_INFO.id}}/download${{AUTH_QS}}`;
-    }}
-
-    function copyCollabLink() {{
-      navigator.clipboard.writeText(window.location.href).then(() => {{
-        showToast('Live collaborative link copied to clipboard!');
-      }});
-    }}
-
-    // ─── Caret Preservation for Real-Time Content Sync ───
-    function getCaretOffset(element) {{
-      let caretOffset = 0;
-      const sel = window.getSelection();
-      if (sel && sel.rangeCount > 0) {{
-        const range = sel.getRangeAt(0);
-        const preCaretRange = range.cloneRange();
-        preCaretRange.selectNodeContents(element);
-        preCaretRange.setEnd(range.endContainer, range.endOffset);
-        caretOffset = preCaretRange.toString().length;
-      }}
-      return caretOffset;
-    }}
-
-    function setCaretOffset(element, offset) {{
-      const range = document.createRange();
-      const sel = window.getSelection();
-      let currentOffset = 0;
-      let found = false;
-
-      function walk(node) {{
-        if (found) return;
-        if (node.nodeType === Node.TEXT_NODE) {{
-          const nextOffset = currentOffset + node.length;
-          if (offset >= currentOffset && offset <= nextOffset) {{
-            range.setStart(node, offset - currentOffset);
-            range.collapse(true);
-            found = true;
-            return;
-          }}
-          currentOffset = nextOffset;
-        }} else {{
-          for (let i = 0; i < node.childNodes.length; i++) {{
-            walk(node.childNodes[i]);
-            if (found) return;
-          }}
-        }}
-      }}
-
-      walk(element);
-      if (!found) {{
-        range.selectNodeContents(element);
-        range.collapse(false);
-      }}
-      sel.removeAllRanges();
-      sel.addRange(range);
-    }}
-
-    let broadcastDebounceTimer = null;
-    function broadcastEdit() {{
-      if (!CAN_EDIT) return;
-      if (broadcastDebounceTimer) clearTimeout(broadcastDebounceTimer);
-      broadcastDebounceTimer = setTimeout(() => {{
-        if (ws && ws.readyState === WebSocket.OPEN) {{
-          ws.send(JSON.stringify({{
-            type: 'content_edit',
-            content: editor.innerHTML,
-            cursor_pos: getCaretOffset(editor)
-          }}));
-        }}
-      }}, 40);
-    }}
-
-    // ─── WebSocket Multi-User Presence & Real-Time Sync ───
-    let MY_CONN_ID = null;
-    let lastKnownVersion = 0;
-
-    function initWebSocket() {{
-      const proto = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
-      const wsUrl = `${{proto}}//${{window.location.host}}/api/ws/documents/${{DOC_INFO.id}}?token=${{AUTH_TOKEN}}&client_id=${{encodeURIComponent(CURRENT_USER.id)}}&name=${{encodeURIComponent(CURRENT_USER.name || CURRENT_USER.full_name || 'Collaborator')}}`;
-      try {{
-        ws = new WebSocket(wsUrl);
-        ws.onopen = () => {{
-          ws.send(JSON.stringify({{ type: 'join', user: CURRENT_USER }}));
-        }};
-        ws.onmessage = (event) => {{
-          try {{
-            const msg = JSON.parse(event.data);
-            if (msg.type === 'init') {{
-              MY_CONN_ID = msg.my_user ? msg.my_user.conn_id : null;
-              updateUsers(msg.users || []);
-              if (msg.version) lastKnownVersion = msg.version;
-            }} else if (msg.type === 'user_joined' || msg.type === 'user_left') {{
-              updateUsers(msg.users || []);
-            }} else if (msg.type === 'content_updated') {{
-              if (msg.conn_id !== MY_CONN_ID && msg.author_id !== CURRENT_USER.id) {{
-                if (editor.innerHTML !== msg.content) {{
-                  const isFocused = (document.activeElement === editor);
-                  if (isFocused) {{
-                    const savedOffset = getCaretOffset(editor);
-                    editor.innerHTML = msg.content;
-                    setCaretOffset(editor, savedOffset);
-                  }} else {{
-                    editor.innerHTML = msg.content;
-                  }}
-                  updateWordCount();
-                  const statusDot = document.getElementById('status-dot');
-                  const statusText = document.getElementById('status-text');
-                  statusDot.className = 'status-dot';
-                  statusText.innerText = `Live synced with ${{msg.author_name || 'Collaborator'}}`;
-                }}
-              }}
-            }} else if (msg.type === 'saved') {{
-              if (msg.version) {{
-                document.getElementById('version-badge').innerText = `v${{msg.version}}.0`;
-                document.getElementById('status-text').innerText = `Saved v${{msg.version}}.0`;
-                document.getElementById('status-dot').className = 'status-dot';
-              }}
-            }}
-          }} catch (_) {{}}
-        }};
-        ws.onclose = () => {{
-          setTimeout(initWebSocket, 2000);
-        }};
-      }} catch (_) {{
-        setTimeout(initWebSocket, 2000);
-      }}
-    }}
-
-    async function pollCollabFallback() {{
-      if (ws && ws.readyState === WebSocket.OPEN) return;
-      try {{
-        const sep = AUTH_QS ? '&' : '?';
-        const res = await fetch(`/api/documents/${{DOC_INFO.id}}/collab/poll${{AUTH_QS}}${{sep}}since_version=${{lastKnownVersion}}`, {{
-          headers: BASE_HEADERS
-        }});
-        if (res.ok) {{
-          const pollData = await res.json();
-          if (pollData.users) updateUsers(pollData.users);
-          if (pollData.events && pollData.events.length) {{
-            pollData.events.forEach(ev => {{
-              if (ev.type === 'content_updated' && ev.author_id !== CURRENT_USER.id) {{
-                if (editor.innerHTML !== ev.content) {{
-                  const isFocused = (document.activeElement === editor);
-                  if (isFocused) {{
-                    const off = getCaretOffset(editor);
-                    editor.innerHTML = ev.content;
-                    setCaretOffset(editor, off);
-                  }} else {{
-                    editor.innerHTML = ev.content;
-                  }}
-                  updateWordCount();
-                }}
-              }}
-            }});
-            lastKnownVersion = pollData.version || lastKnownVersion;
-          }}
-        }}
-      }} catch (_) {{}}
-    }}
-    setInterval(pollCollabFallback, 2500);
-
-    function updateUsers(users) {{
-      const avatars = document.getElementById('collab-avatars');
-      avatars.innerHTML = '';
-      (users || []).slice(0, 5).forEach(u => {{
-        const d = document.createElement('div');
-        d.className = 'collab-avatar';
-        d.style.backgroundColor = u.color || '#2563EB';
-        d.title = `${{u.name}} (${{u.role}})`;
-        d.innerText = (u.name || 'U').charAt(0).toUpperCase();
-        avatars.appendChild(d);
-      }});
-      document.getElementById('online-count').innerText = Math.max(1, (users || []).length);
-    }}
-
-    initWebSocket();
-  </script>
-</body>
-</html>"""
-
-
-# ────────────────────────────────────────────────────────────────────────────
-# 2. COLLABORATIVE PRESENTATION / SLIDE DECK EDITOR (PowerPoint Style)
-# ────────────────────────────────────────────────────────────────────────────
-
-def render_collaborative_presentation_html(
-    doc: Dict[str, Any],
-    initial_data: Dict[str, Any],
-    current_user: Dict[str, Any],
-    token: str,
-    can_edit: bool = True,
-    access_level: str = "editor"
-) -> str:
-    doc_id = str(doc.get("id"))
-    doc_title = str(doc.get("title") or doc.get("file_name") or "Presentation")
-    file_name = str(doc.get("file_name") or f"{doc_title}.pptx")
-    safe_title = _html.escape(doc_title)
-    safe_file_name = _html.escape(file_name)
-    file_type = (doc.get("file_type") or "PPTX").upper()
-    version_num = f"v{doc.get('version_number') or 1}.0"
-    slides = initial_data.get("slides") or []
-
-    save_btn_html = '<button class="btn btn-primary" onclick="savePresentation()">💾 Save &amp; Version</button>' if can_edit else '<span style="background: rgba(59, 130, 246, 0.15); color: #60A5FA; border: 1px solid rgba(59, 130, 246, 0.3); padding: 6px 14px; border-radius: 8px; font-size: 12px; font-weight: 700; display: inline-flex; align-items: center; gap: 6px;">👁️ View Only</span>'
-    add_slide_btn_html = '<button class="btn btn-outline" onclick="addSlide()">➕ Add Slide</button>' if can_edit else ''
-    del_slide_btn_html = '<button class="btn btn-outline" onclick="deleteCurrentSlide()">🗑️ Delete Slide</button>' if can_edit else ''
-    status_text = 'All changes saved to EduSHAMIIT' if can_edit else 'View Only Mode • Read Access'
-    editable_attr = 'contenteditable="true"' if can_edit else 'contenteditable="false"'
-    notes_readonly = '' if can_edit else 'readonly'
-
-    initial_slides_json = json.dumps(slides).replace("</script>", "<\\/script>")
-    user_json = json.dumps(current_user).replace("</script>", "<\\/script>")
-    token_json = json.dumps(token or "").replace("</script>", "<\\/script>")
-    doc_json = json.dumps({
-        "id": doc_id,
-        "institute_id": str(doc.get("institute_id") or ""),
-        "title": doc_title,
-        "file_name": file_name,
-        "file_type": file_type,
-        "version_number": version_num,
-        "can_edit": can_edit,
-        "access_level": access_level
-    }).replace("</script>", "<\\/script>")
-
-    return f"""<!DOCTYPE html>
-<html lang="en">
-<head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>{safe_title} - EduEduSHAMIIT Presentation Studio</title>
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
-  <style>
-    :root {{
-      --bg-page: #050811;
-      --bg-panel: #0F172A;
-      --bg-subtle: #1E293B;
-      --border-color: #334155;
-      --text-primary: #F8FAFC;
-      --text-secondary: #94A3B8;
-      --primary: #F59E0B;
-      --primary-hover: #D97706;
-      --font-main: 'Plus Jakarta Sans', system-ui, sans-serif;
-    }}
-    * {{ box-sizing: border-box; margin: 0; padding: 0; }}
-    body {{
-      font-family: var(--font-main);
-      background-color: var(--bg-page);
-      color: var(--text-primary);
-      height: 100vh;
-      overflow: hidden;
-      display: flex;
-      flex-direction: column;
-    }}
-    .editor-header {{
-      background: var(--bg-panel);
-      border-bottom: 1px solid var(--border-color);
-      padding: 10px 20px;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 16px;
-      flex-shrink: 0;
-      z-index: 100;
-    }}
-    .header-left {{ display: flex; align-items: center; gap: 12px; min-width: 0; }}
-    .brand-icon {{
-      width: 38px; height: 38px;
-      background: linear-gradient(135deg, #F59E0B, #EA580C);
-      border-radius: 10px;
-      display: flex; align-items: center; justify-content: center;
-      color: #fff; font-size: 18px; font-weight: 800;
-      box-shadow: 0 4px 12px rgba(245, 158, 11, 0.35);
-      flex-shrink: 0;
-    }}
-    .doc-meta {{ display: flex; flex-direction: column; min-width: 0; }}
-    .doc-title-row {{ display: flex; align-items: center; gap: 8px; }}
-    .doc-title {{ font-size: 15px; font-weight: 800; color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 320px; }}
-    .badge-type {{ background: #F59E0B; color: #fff; font-size: 10px; font-weight: 800; padding: 2px 7px; border-radius: 4px; }}
-    .badge-ver {{ background: rgba(245, 158, 11, 0.2); border: 1px solid rgba(245, 158, 11, 0.4); color: #FCD34D; font-size: 10px; font-weight: 700; padding: 2px 6px; border-radius: 4px; }}
-    .save-status {{ display: flex; align-items: center; gap: 6px; font-size: 11px; color: var(--text-secondary); margin-top: 2px; }}
-    .status-dot {{ width: 7px; height: 7px; border-radius: 50%; background: #10B981; }}
-    .status-dot.dirty {{ background: #F59E0B; }}
-
-    .header-right {{ display: flex; align-items: center; gap: 10px; flex-shrink: 0; }}
-    .collab-group {{ display: flex; align-items: center; gap: -6px; }}
-    .collab-avatar {{
-      width: 30px; height: 30px; border-radius: 50%;
-      display: flex; align-items: center; justify-content: center;
-      font-weight: 700; font-size: 11.5px; color: #fff;
-      border: 2px solid var(--bg-panel);
-    }}
-    .btn {{
-      font-family: var(--font-main); font-size: 12px; font-weight: 600;
-      padding: 6px 12px; border-radius: 8px; border: 1px solid transparent;
-      cursor: pointer; display: inline-flex; align-items: center; gap: 6px;
-      transition: all 0.2s ease;
-    }}
-    .btn-present {{
-      background: linear-gradient(135deg, #F59E0B, #EA580C);
-      color: #fff; font-weight: 700; box-shadow: 0 4px 12px rgba(245, 158, 11, 0.3);
-    }}
-    .btn-present:hover {{ transform: translateY(-1px); }}
-    .btn-primary {{ background: #2563EB; color: #fff; }}
-    .btn-outline {{ background: transparent; border-color: var(--border-color); color: var(--text-primary); }}
-    .btn-outline:hover {{ background: rgba(255, 255, 255, 0.05); }}
-
-    /* ─── Main Workspace (Sidebar + Canvas) ─── */
-    .studio-body {{
-      flex: 1;
-      display: flex;
-      overflow: hidden;
-    }}
-    .slide-sidebar {{
-      width: 240px;
-      background: var(--bg-panel);
-      border-right: 1px solid var(--border-color);
-      overflow-y: auto;
-      padding: 14px 10px;
-      display: flex;
-      flex-direction: column;
-      gap: 12px;
-      flex-shrink: 0;
-    }}
-    .thumb-card {{
-      background: var(--bg-subtle);
-      border: 2px solid var(--border-color);
-      border-radius: 8px;
-      padding: 10px;
-      cursor: pointer;
-      position: relative;
-      transition: all 0.15s ease;
-    }}
-    .thumb-card:hover {{ border-color: #64748B; }}
-    .thumb-card.active {{
-      border-color: var(--primary);
-      box-shadow: 0 0 12px rgba(245, 158, 11, 0.35);
-      background: rgba(245, 158, 11, 0.08);
-    }}
-    .thumb-num {{
-      position: absolute; top: 6px; left: 8px;
-      font-size: 10px; font-weight: 800; color: var(--text-secondary);
-    }}
-    .thumb-title {{
-      font-size: 11.5px; font-weight: 700; color: #fff;
-      margin: 14px 0 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
-    }}
-    .thumb-bullets {{
-      font-size: 9.5px; color: var(--text-secondary); line-height: 1.3;
-      max-height: 26px; overflow: hidden;
-    }}
-
-    .canvas-stage {{
-      flex: 1;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: center;
-      padding: 24px;
-      overflow: auto;
-      background: var(--bg-page);
-    }}
-    .stage-nav {{
-      display: flex; align-items: center; gap: 14px; margin-bottom: 16px;
-    }}
-    .nav-btn {{
-      background: var(--bg-panel); border: 1px solid var(--border-color); color: #fff;
-      padding: 6px 14px; border-radius: 8px; font-size: 12px; font-weight: 700; cursor: pointer;
-    }}
-    .nav-btn:hover {{ background: var(--bg-subtle); }}
-
-    /* ─── 16:9 Slide Canvas ─── */
-    .slide-canvas {{
-      width: 960px;
-      height: 540px;
-      background: linear-gradient(135deg, #1E293B 0%, #0F172A 100%);
-      border: 1px solid var(--border-color);
-      border-radius: 12px;
-      box-shadow: 0 16px 48px rgba(0,0,0,0.7);
-      padding: 48px 60px;
-      display: flex;
-      flex-direction: column;
-      justify-content: space-between;
-      position: relative;
-    }}
-    .slide-canvas.title-layout {{
-      justify-content: center; text-align: center;
-    }}
-    .canvas-title {{
-      font-size: 36px; font-weight: 800; color: #FFFFFF;
-      outline: none; margin-bottom: 12px; line-height: 1.25;
-    }}
-    .canvas-subtitle {{
-      font-size: 18px; font-weight: 600; color: #F59E0B;
-      outline: none; margin-bottom: 24px; line-height: 1.4;
-    }}
-    .canvas-bullets {{
-      display: flex; flex-direction: column; gap: 12px; flex: 1;
-    }}
-    .bullet-row {{
-      display: flex; align-items: flex-start; gap: 12px; font-size: 16px; color: #E2E8F0;
-    }}
-    .bullet-dot {{
-      width: 8px; height: 8px; border-radius: 50%; background: #F59E0B; margin-top: 7px; flex-shrink: 0;
-    }}
-    .bullet-text {{
-      flex: 1; outline: none; border-bottom: 1px dashed transparent;
-    }}
-    .bullet-text:focus {{ border-color: #F59E0B; }}
-
-    /* ─── Speaker Notes Drawer ─── */
-    .notes-drawer {{
-      background: var(--bg-panel);
-      border-top: 1px solid var(--border-color);
-      padding: 8px 24px;
-      font-size: 12px;
-      display: flex;
-      align-items: center;
-      gap: 12px;
-      flex-shrink: 0;
-    }}
-    .notes-input {{
-      flex: 1; background: var(--bg-subtle); border: 1px solid var(--border-color);
-      color: #fff; padding: 6px 12px; border-radius: 6px; font-size: 12px; outline: none;
-    }}
-
-    /* ─── Theater Fullscreen Mode ─── */
-    .fullscreen-modal {{
-      display: none; position: fixed; top: 0; left: 0; width: 100vw; height: 100vh;
-      background: #020408; z-index: 9999; flex-direction: column; align-items: center; justify-content: center;
-    }}
-    .fullscreen-modal.active {{ display: flex; }}
-    .fullscreen-slide {{
-      width: 92vw; max-width: 1280px; height: 52vw; max-height: 720px;
-      background: linear-gradient(135deg, #1E293B 0%, #0F172A 100%);
-      border-radius: 16px; padding: 60px 80px; display: flex; flex-direction: column;
-      justify-content: space-between; box-shadow: 0 0 60px rgba(0,0,0,0.9);
-    }}
-    .fs-pill {{
-      position: fixed; bottom: 20px;
-      background: rgba(15, 23, 42, 0.85); border: 1px solid #334155;
-      padding: 6px 16px; border-radius: 20px; font-size: 12px; color: #CBD5E1;
-      display: flex; align-items: center; gap: 12px;
-    }}
-
-    .toast {{
-      position: fixed; bottom: 24px; right: 24px;
-      background: var(--bg-panel); border: 1px solid var(--border-color);
-      padding: 12px 18px; border-radius: 10px; color: #fff; font-size: 13px; font-weight: 600;
-      display: flex; align-items: center; gap: 10px; transform: translateY(100px); opacity: 0;
-      transition: all 0.3s ease; z-index: 1000;
-    }}
-    .toast.show {{ transform: translateY(0); opacity: 1; }}
-  </style>
-</head>
-<body>
-
-  <!-- Top Header -->
-  <header class="editor-header">
-    <div class="header-left">
-      <div class="brand-icon">E</div>
-      <div class="doc-meta">
-        <div class="doc-title-row">
-          <span class="doc-title" title="{safe_file_name}">{safe_title}</span>
-          <span class="badge-type">{_html.escape(file_type)}</span>
-          <span class="badge-ver" id="version-badge">{_html.escape(version_num)}</span>
-        </div>
-        <div class="save-status">
-          <span class="status-dot" id="status-dot"></span>
-          <span id="status-text">All changes saved to EduSHAMIIT</span>
-        </div>
-      </div>
-    </div>
-
-    <div class="header-right">
-      <div class="collab-group" id="collab-avatars"></div>
-      <button class="btn btn-present" onclick="startSlideshow()">📽️ Present Slideshow (F5)</button>
-      {add_slide_btn_html}
-      {del_slide_btn_html}
-      <button class="btn btn-outline" onclick="exportPPTX()">📥 Export (.pptx)</button>
-      <button class="btn btn-outline" onclick="copyCollabLink()">🔗 Share Link</button>
-      {save_btn_html}
-    </div>
-  </header>
-
-  <!-- Studio Body (Thumbnails + Canvas) -->
-  <div class="studio-body">
-    <!-- Sidebar Thumbnails -->
-    <div class="slide-sidebar" id="slide-sidebar"></div>
-
-    <!-- Center Canvas Stage -->
-    <div class="canvas-stage">
-      <div class="stage-nav">
-        <button class="nav-btn" onclick="prevSlide()">◀ Prev Slide</button>
-        <span style="font-weight: 700; font-size: 13px;" id="slide-indicator">Slide 1 of 4</span>
-        <button class="nav-btn" onclick="nextSlide()">Next Slide ▶</button>
-      </div>
-
-      <div class="slide-canvas" id="slide-canvas">
-        <div>
-          <div class="canvas-title" id="canvas-title" {editable_attr} spellcheck="false" oninput="onSlideTitleChange(this.innerText)">Title</div>
-          <div class="canvas-subtitle" id="canvas-subtitle" {editable_attr} spellcheck="false" oninput="onSlideSubtitleChange(this.innerText)">Subtitle</div>
-        </div>
-        <div class="canvas-bullets" id="canvas-bullets"></div>
-      </div>
-    </div>
-  </div>
-
-  <!-- Speaker Notes Drawer -->
-  <div class="notes-drawer">
-    <span style="font-weight: 700; color: var(--primary);">📝 Speaker Notes:</span>
-    <input type="text" class="notes-input" id="notes-input" {notes_readonly} placeholder="Type private notes or speaking cues..." oninput="onSlideNotesChange(this.value)" />
-  </div>
-
-  <!-- Fullscreen Slideshow Theater -->
-  <div class="fullscreen-modal" id="fs-modal">
-    <div class="fullscreen-slide" id="fs-slide">
-      <div>
-        <h1 id="fs-title" style="font-size: 46px; font-weight: 800; color: #fff; margin-bottom: 14px;"></h1>
-        <h3 id="fs-subtitle" style="font-size: 24px; color: #F59E0B; margin-bottom: 30px;"></h3>
-      </div>
-      <div id="fs-bullets" style="display: flex; flex-direction: column; gap: 18px; font-size: 22px; color: #F1F5F9;"></div>
-    </div>
-    <div class="fs-pill">
-      <span id="fs-counter">Slide 1 / 4</span>
-      <span>•</span>
-      <span>[Arrow Keys] Navigate • [ESC] Exit</span>
-    </div>
-  </div>
-
-  <div class="toast" id="toast">
-    <span id="toast-message">Presentation saved</span>
-  </div>
-
-  <script>
-    const CAN_EDIT = {"true" if can_edit else "false"};
-    let slides = {initial_slides_json};
-    const CURRENT_USER = {user_json};
-    const DOC_INFO = {doc_json};
-    const AUTH_TOKEN = {token_json};
-    const AUTH_QS = AUTH_TOKEN ? `?token=${{encodeURIComponent(AUTH_TOKEN)}}` : '';
-    const BASE_HEADERS = {{
-      ...(AUTH_TOKEN ? {{ 'Authorization': `Bearer ${{AUTH_TOKEN}}` }} : {{}}),
-      ...(DOC_INFO.institute_id ? {{ 'X-Institute-Id': DOC_INFO.institute_id }} : {{}})
-    }};
-    let activeSlideIdx = 0;
-    let isDirty = false;
-    let autoSaveTimer = null;
-    let ws = null;
-
-    if (!slides || !slides.length) {{
-      slides = [{{ id: 1, title: 'Annual Institute Keynote', subtitle: 'EduSHAMIIT Presentation', bullets: ['Key objective', 'Summary notes'], notes: '' }}];
-    }}
-
-    function renderSidebar() {{
-      const sidebar = document.getElementById('slide-sidebar');
-      sidebar.innerHTML = '';
-      slides.forEach((s, idx) => {{
-        const card = document.createElement('div');
-        card.className = `thumb-card ${{idx === activeSlideIdx ? 'active' : ''}}`;
-        card.onclick = () => switchSlide(idx);
-        card.innerHTML = `
-          <div class="thumb-num">${{idx + 1}}</div>
-          <div class="thumb-title">${{s.title || 'Untitled Slide'}}</div>
-          <div class="thumb-bullets">${{(s.bullets || []).join(' • ') || s.subtitle || ''}}</div>
-        `;
-        sidebar.appendChild(card);
-      }});
-    }}
-
-    function renderActiveSlide() {{
-      const s = slides[activeSlideIdx];
-      document.getElementById('slide-indicator').innerText = `Slide ${{activeSlideIdx + 1}} of ${{slides.length}}`;
-      document.getElementById('canvas-title').innerText = s.title || '';
-      document.getElementById('canvas-subtitle').innerText = s.subtitle || '';
-      document.getElementById('notes-input').value = s.notes || '';
-      if (!CAN_EDIT) {{
-        document.getElementById('canvas-title').contentEditable = "false";
-        document.getElementById('canvas-subtitle').contentEditable = "false";
-        document.getElementById('notes-input').readOnly = true;
-      }}
-
-      const canvas = document.getElementById('slide-canvas');
-      if (s.layout === 'title' || (!s.bullets || !s.bullets.length)) {{
-        canvas.className = 'slide-canvas title-layout';
-      }} else {{
-        canvas.className = 'slide-canvas';
-      }}
-
-      const bulletsContainer = document.getElementById('canvas-bullets');
-      bulletsContainer.innerHTML = '';
-      (s.bullets || []).forEach((b, bIdx) => {{
-        const row = document.createElement('div');
-        row.className = 'bullet-row';
-        const bEditable = CAN_EDIT ? `contenteditable="true" oninput="onBulletChange(${{bIdx}}, this.innerText)"` : `contenteditable="false"`;
-        row.innerHTML = `
-          <div class="bullet-dot"></div>
-          <div class="bullet-text" ${{bEditable}}>${{b}}</div>
-        `;
-        bulletsContainer.appendChild(row);
-      }});
-
-      renderSidebar();
-    }}
-
-    function switchSlide(idx) {{
-      if (idx >= 0 && idx < slides.length) {{
-        activeSlideIdx = idx;
-        renderActiveSlide();
-      }}
-    }}
-
-    function prevSlide() {{ if (activeSlideIdx > 0) switchSlide(activeSlideIdx - 1); }}
-    function nextSlide() {{ if (activeSlideIdx < slides.length - 1) switchSlide(activeSlideIdx + 1); }}
-
-    function onSlideTitleChange(val) {{
-      if (!CAN_EDIT) return;
-      slides[activeSlideIdx].title = val;
-      triggerDirty();
-    }}
-    function onSlideSubtitleChange(val) {{
-      if (!CAN_EDIT) return;
-      slides[activeSlideIdx].subtitle = val;
-      triggerDirty();
-    }}
-    function onSlideNotesChange(val) {{
-      if (!CAN_EDIT) return;
-      slides[activeSlideIdx].notes = val;
-      triggerDirty();
-    }}
-    function onBulletChange(bIdx, val) {{
-      if (!CAN_EDIT) return;
-      if (slides[activeSlideIdx].bullets) {{
-        slides[activeSlideIdx].bullets[bIdx] = val;
-        triggerDirty();
-      }}
-    }}
-
-    function addSlide() {{
-      if (!CAN_EDIT) return;
-      const newId = slides.length + 1;
-      slides.push({{
-        id: newId,
-        title: `Slide ${{newId}} Topic`,
-        subtitle: 'Key points and milestones',
-        bullets: ['First strategic priority', 'Operational milestone'],
-        notes: '',
-        layout: 'bullets'
-      }});
-      switchSlide(slides.length - 1);
-      triggerDirty();
-    }}
-
-    function deleteCurrentSlide() {{
-      if (!CAN_EDIT) return;
-      if (slides.length <= 1) return;
-      slides.splice(activeSlideIdx, 1);
-      activeSlideIdx = Math.max(0, activeSlideIdx - 1);
-      renderActiveSlide();
-      triggerDirty();
-    }}
-
-    function triggerDirty() {{
-      if (!CAN_EDIT) return;
-      isDirty = true;
-      document.getElementById('status-dot').className = 'status-dot dirty';
-      document.getElementById('status-text').innerText = 'Unsaved changes...';
-      if (autoSaveTimer) clearTimeout(autoSaveTimer);
-      autoSaveTimer = setTimeout(savePresentation, 4000);
-      broadcastEdit();
-    }}
-
-    async function savePresentation() {{
-      if (!CAN_EDIT) return;
-      if (autoSaveTimer) clearTimeout(autoSaveTimer);
-      document.getElementById('status-text').innerText = 'Saving version...';
-      try {{
-        const res = await fetch(`/api/documents/${{DOC_INFO.id}}/collab/save${{AUTH_QS}}`, {{
-          method: 'POST',
-          headers: {{ 'Content-Type': 'application/json', ...BASE_HEADERS }},
-          body: JSON.stringify({{ slides: slides }})
-        }});
-        const data = await res.json();
-        if (res.ok && data.success) {{
-          isDirty = false;
-          document.getElementById('status-dot').className = 'status-dot';
-          document.getElementById('status-text').innerText = `Saved ${{data.version_number || ''}}`;
-          if (data.version_number) document.getElementById('version-badge').innerText = data.version_number;
-          showToast(`Saved version ${{data.version_number || ''}} successfully`);
-        }} else {{
-          document.getElementById('status-text').innerText = data.detail || 'Save error';
-        }}
-      }} catch (e) {{
-        document.getElementById('status-text').innerText = 'Save error';
-      }}
-    }}
-
-    function showToast(msg) {{
-      const t = document.getElementById('toast');
-      document.getElementById('toast-message').innerText = msg;
-      t.className = 'toast show';
-      setTimeout(() => {{ t.className = 'toast'; }}, 3000);
-    }}
-
-    function exportPPTX() {{
-      window.location.href = `/api/documents/${{DOC_INFO.id}}/download${{AUTH_QS}}`;
-    }}
-
-    function copyCollabLink() {{
-      navigator.clipboard.writeText(window.location.href).then(() => {{
-        showToast('Presentation live link copied to clipboard!');
-      }});
-    }}
-
-    // ─── Theater Slideshow Mode ───
-    function startSlideshow() {{
-      const modal = document.getElementById('fs-modal');
-      modal.className = 'fullscreen-modal active';
-      renderFullscreenSlide();
-    }}
-
-    function closeSlideshow() {{
-      document.getElementById('fs-modal').className = 'fullscreen-modal';
-    }}
-
-    function renderFullscreenSlide() {{
-      const s = slides[activeSlideIdx];
-      document.getElementById('fs-counter').innerText = `Slide ${{activeSlideIdx + 1}} / ${{slides.length}}`;
-      document.getElementById('fs-title').innerText = s.title || '';
-      document.getElementById('fs-subtitle').innerText = s.subtitle || '';
-      const bContainer = document.getElementById('fs-bullets');
-      bContainer.innerHTML = '';
-      (s.bullets || []).forEach(b => {{
-        const div = document.createElement('div');
-        div.style.display = 'flex';
-        div.style.alignItems = 'center';
-        div.style.gap = '14px';
-        div.innerHTML = `<span style="color: #F59E0B;">•</span> <span>${{b}}</span>`;
-        bContainer.appendChild(div);
-      }});
-    }}
-
-    window.addEventListener('keydown', (e) => {{
-      const inFs = document.getElementById('fs-modal').classList.contains('active');
-      if (e.key === 'F5') {{
-        e.preventDefault();
-        startSlideshow();
-      }} else if (inFs) {{
-        if (e.key === 'Escape') closeSlideshow();
-        else if (e.key === 'ArrowRight' || e.key === ' ') {{ nextSlide(); renderFullscreenSlide(); }}
-        else if (e.key === 'ArrowLeft') {{ prevSlide(); renderFullscreenSlide(); }}
-      }}
-    }});
-
-    let broadcastDebounceTimer = null;
-    function broadcastEdit() {{
-      if (!CAN_EDIT) return;
-      if (broadcastDebounceTimer) clearTimeout(broadcastDebounceTimer);
-      broadcastDebounceTimer = setTimeout(() => {{
-        if (ws && ws.readyState === WebSocket.OPEN) {{
-          ws.send(JSON.stringify({{
-            type: 'presentation_edit',
-            action: 'update_slide',
-            slides: slides,
-            active_slide: activeSlideIdx
-          }}));
-        }}
-      }}, 40);
-    }}
-
-    let MY_CONN_ID = null;
-    function initWebSocket() {{
-      const proto = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
-      const wsUrl = `${{proto}}//${{window.location.host}}/api/ws/documents/${{DOC_INFO.id}}?token=${{AUTH_TOKEN}}&client_id=${{encodeURIComponent(CURRENT_USER.id)}}&name=${{encodeURIComponent(CURRENT_USER.name || CURRENT_USER.full_name || 'Collaborator')}}`;
-      try {{
-        ws = new WebSocket(wsUrl);
-        ws.onopen = () => ws.send(JSON.stringify({{ type: 'join', user: CURRENT_USER }}));
-        ws.onmessage = (event) => {{
-          try {{
-            const msg = JSON.parse(event.data);
-            if (msg.type === 'init') {{
-              MY_CONN_ID = msg.my_user ? msg.my_user.conn_id : null;
-              updateUsers(msg.users || []);
-            }} else if (msg.type === 'user_joined' || msg.type === 'user_left') {{
-              updateUsers(msg.users || []);
-            }} else if (msg.type === 'presentation_updated') {{
-              if (msg.conn_id !== MY_CONN_ID && msg.author_id !== CURRENT_USER.id) {{
-                if (msg.slides) {{
-                  slides = msg.slides;
-                  renderActiveSlide();
-                  if (document.getElementById('fs-modal').classList.contains('active')) {{
-                    renderFullscreenSlide();
-                  }}
-                  const statusDot = document.getElementById('status-dot');
-                  const statusText = document.getElementById('status-text');
-                  statusDot.className = 'status-dot';
-                  statusText.innerText = `Synced with ${{msg.author_name || 'Collaborator'}}`;
-                }}
-              }}
-            }} else if (msg.type === 'saved') {{
-              if (msg.version) {{
-                document.getElementById('version-badge').innerText = `v${{msg.version}}.0`;
-                document.getElementById('status-text').innerText = `Saved v${{msg.version}}.0`;
-                document.getElementById('status-dot').className = 'status-dot';
-              }}
-            }}
-          }} catch (_) {{}}
-        }};
-        ws.onclose = () => {{
-          setTimeout(initWebSocket, 2000);
-        }};
-      }} catch (_) {{
-        setTimeout(initWebSocket, 2000);
-      }}
-    }}
-
-    function updateUsers(users) {{
-      const avatars = document.getElementById('collab-avatars');
-      if (!avatars) return;
-      avatars.innerHTML = '';
-      (users || []).slice(0, 5).forEach(u => {{
-        const d = document.createElement('div');
-        d.className = 'collab-avatar';
-        d.style.backgroundColor = u.color || '#2563EB';
-        d.title = `${{u.name}} (${{u.role}})`;
-        d.innerText = (u.name || 'U').charAt(0).toUpperCase();
-        avatars.appendChild(d);
-      }});
-      const onlineEl = document.getElementById('online-count');
-      if (onlineEl) onlineEl.innerText = Math.max(1, (users || []).length);
-    }}
-
-    renderActiveSlide();
-    initWebSocket();
-  </script>
-</body>
-</html>"""
-
-
-# ────────────────────────────────────────────────────────────────────────────
-# 3. INTERACTIVE PDF & IMAGE VIEWERS
-# ────────────────────────────────────────────────────────────────────────────
-
-def render_collaborative_image_html(
-    doc: Dict[str, Any],
-    initial_data: Dict[str, Any],
-    current_user: Dict[str, Any],
-    token: str
-) -> str:
-    doc_id = str(doc.get("id"))
-    doc_title = str(doc.get("title") or doc.get("file_name") or "Image")
-    file_name = str(doc.get("file_name") or doc_title)
-    safe_title = _html.escape(doc_title)
-    safe_file_name = _html.escape(file_name)
-    file_type = _html.escape((doc.get("file_type") or "IMAGE").upper())
-    tok_qs = f"?token={urllib.parse.quote(token)}" if token else ""
-    preview_url = f"/api/documents/{doc_id}/preview{tok_qs}"
-    download_url = f"/api/documents/{doc_id}/download{tok_qs}"
-
-    return f"""<!DOCTYPE html>
-<html lang="en">
-<head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>{safe_title} - EduSHAMIIT Media Viewer</title>
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;700;800&display=swap" rel="stylesheet">
-  <style>
-    * {{ box-sizing: border-box; margin: 0; padding: 0; }}
-    body {{
-      font-family: 'Plus Jakarta Sans', system-ui, sans-serif;
-      background: #0B1120; color: #F8FAFC; height: 100vh; display: flex; flex-direction: column;
-    }}
-    .media-header {{
-      background: #1E293B; border-bottom: 1px solid #334155; padding: 10px 20px;
-      display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-shrink: 0;
-    }}
-    .media-stage {{
-      flex: 1; overflow: auto; display: flex; align-items: center; justify-content: center;
-      padding: 24px; background: radial-gradient(circle at center, #111827 0%, #050811 100%);
-    }}
-    .media-stage img {{
-      max-width: 100%; max-height: calc(100vh - 110px); border-radius: 10px;
-      box-shadow: 0 20px 60px rgba(0, 0, 0, 0.65); transition: transform 0.15s ease;
-    }}
-    .btn {{
-      padding: 6px 12px; border-radius: 8px; font-size: 12px; font-weight: 600;
-      cursor: pointer; border: 1px solid #334155; background: transparent; color: #fff;
-    }}
-    .btn:hover {{ background: rgba(255,255,255,0.06); }}
-    .btn-primary {{ background: #2563EB; border-color: #2563EB; }}
-  </style>
-</head>
-<body>
-  <div class="media-header">
-    <div style="display: flex; align-items: center; gap: 10px; min-width: 0;">
-      <span style="font-size: 18px;">🖼️</span>
-      <span style="font-weight: 800; font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;" title="{safe_file_name}">{safe_title}</span>
-      <span style="background: #2563EB; color: #fff; font-size: 10px; font-weight: 800; padding: 2px 6px; border-radius: 4px;">{file_type}</span>
-    </div>
-    <div style="display: flex; gap: 8px; flex-shrink: 0;">
-      <button class="btn" onclick="zoomImage(-0.15)">🔍-</button>
-      <button class="btn" onclick="zoomImage(0.15)">🔍+</button>
-      <button class="btn btn-primary" onclick="window.open('{preview_url}', '_blank')">↗ Open Original</button>
-      <button class="btn" onclick="window.location.href='{download_url}'">📥 Download</button>
-    </div>
-  </div>
-  <div class="media-stage">
-    <img id="viewer-img" src="{preview_url}" alt="{safe_title}" />
-  </div>
-  <script>
-    let scale = 1.0;
-    function zoomImage(delta) {{
-      scale = Math.max(0.25, Math.min(4.0, scale + delta));
-      document.getElementById('viewer-img').style.transform = `scale(${{scale}})`;
-    }}
-  </script>
-</body>
-</html>"""
-
-
-def render_collaborative_pdf_html(
-    doc: Dict[str, Any],
-    initial_data: Dict[str, Any],
-    current_user: Dict[str, Any],
-    token: str
-) -> str:
-    doc_id = str(doc.get("id"))
-    doc_title = str(doc.get("title") or doc.get("file_name") or "Document")
-    file_name = str(doc.get("file_name") or f"{doc_title}.pdf")
-    safe_title = _html.escape(doc_title)
-    safe_file_name = _html.escape(file_name)
-    tok_qs = f"?token={urllib.parse.quote(token)}" if token else ""
-    preview_url = f"/api/documents/{doc_id}/preview{tok_qs}"
-    download_url = f"/api/documents/{doc_id}/download{tok_qs}"
-
-    return f"""<!DOCTYPE html>
-<html lang="en">
-<head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>{safe_title} - EduSHAMIIT Document Viewer</title>
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;700;800&display=swap" rel="stylesheet">
-  <style>
-    * {{ box-sizing: border-box; margin: 0; padding: 0; }}
-    body {{
-      font-family: 'Plus Jakarta Sans', system-ui, sans-serif;
-      background: #0B1120; color: #F8FAFC; height: 100vh; display: flex; flex-direction: column;
-    }}
-    .pdf-header {{
-      background: #1E293B; border-bottom: 1px solid #334155; padding: 10px 20px;
-      display: flex; align-items: center; justify-content: space-between;
-    }}
-    .pdf-frame {{ flex: 1; border: none; width: 100%; height: 100%; }}
-    .btn {{
-      padding: 6px 12px; border-radius: 8px; font-size: 12px; font-weight: 600;
-      cursor: pointer; border: 1px solid #334155; background: transparent; color: #fff;
-    }}
-    .btn-primary {{ background: #2563EB; border-color: #2563EB; }}
-  </style>
-</head>
-<body>
-  <div class="pdf-header">
-    <div style="display: flex; align-items: center; gap: 10px;">
-      <span style="font-size: 18px;">📄</span>
-      <span style="font-weight: 800; font-size: 14px;" title="{safe_file_name}">{safe_title}</span>
-      <span style="background: #EF4444; color: #fff; font-size: 10px; font-weight: 800; padding: 2px 6px; border-radius: 4px;">PDF</span>
-    </div>
-    <div style="display: flex; gap: 8px;">
-      <button class="btn btn-primary" onclick="window.open('{preview_url}', '_blank')">↗ Open Full Screen</button>
-      <button class="btn" onclick="window.location.href='{download_url}'">📥 Download</button>
-    </div>
-  </div>
-  <iframe class="pdf-frame" src="{preview_url}"></iframe>
-</body>
-</html>"""
-
-
-# ────────────────────────────────────────────────────────────────────────────
-# 4. COLLABORATIVE SPREADSHEET EDITOR (Preserving Full Working Implementation)
-# ────────────────────────────────────────────────────────────────────────────
-
-def render_collaborative_spreadsheet_html(
-    doc: Dict[str, Any],
-    initial_data: Dict[str, Any],
-    current_user: Dict[str, Any],
-    token: str,
-    can_edit: bool = True,
-    access_level: str = "editor"
-) -> str:
-    """Render the full responsive, self-hosted web spreadsheet editor."""
-    doc_id = str(doc.get("id"))
-    doc_title = str(doc.get("title") or doc.get("file_name") or "Document")
-    file_name = str(doc.get("file_name") or f"{doc_title}.csv")
-    safe_title = _html.escape(doc_title)
-    safe_file_name = _html.escape(file_name)
-    file_type = (doc.get("file_type") or "CSV").upper()
-    version_num = f"v{doc.get('version_number') or 1}.0"
-
-    save_btn_html = '<button class="btn btn-primary" onclick="saveDocument()">💾 Save &amp; Version</button>' if can_edit else '<span style="background: rgba(59, 130, 246, 0.15); color: #60A5FA; border: 1px solid rgba(59, 130, 246, 0.3); padding: 6px 14px; border-radius: 8px; font-size: 12px; font-weight: 700; display: inline-flex; align-items: center; gap: 6px;">👁️ View Only</span>'
-    row_col_tools_html = '''
-    <button class="tool-btn" onclick="addRow()">➕ Add Row</button>
-    <button class="tool-btn" onclick="addCol()">➕ Add Column</button>
-    <button class="tool-btn" onclick="deleteRow()">🗑️ Delete Row</button>
-    <div class="tool-divider"></div>
-    ''' if can_edit else ''
-    formula_readonly = '' if can_edit else 'readonly'
-    status_text = 'All changes saved to EduSHAMIIT' if can_edit else 'View Only Mode • Read Access'
-    footer_text = 'EduSHAMIIT Unified Collaboration Engine • Autosave Active' if can_edit else 'EduSHAMIIT Unified Collaboration Engine • View Only Mode'
-    
-    initial_data_json = json.dumps(initial_data).replace("</script>", "<\\/script>")
-    user_json = json.dumps(current_user).replace("</script>", "<\\/script>")
-    token_json = json.dumps(token or "").replace("</script>", "<\\/script>")
-    doc_json = json.dumps({
-        "id": doc_id,
-        "institute_id": str(doc.get("institute_id") or ""),
-        "title": doc_title,
-        "file_name": file_name,
-        "file_type": file_type,
-        "version_number": version_num,
-        "can_edit": can_edit,
-        "access_level": access_level
-    }).replace("</script>", "<\\/script>")
-
-    return f"""<!DOCTYPE html>
-<html lang="en">
-<head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>{safe_title} - EduSHAMIIT Collaborative Live Editor</title>
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
-  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
-  <style>
-    :root {{
-      --bg-page: #0B1120;
-      --bg-panel: #1E293B;
-      --bg-subtle: #0F172A;
-      --border-color: #334155;
-      --text-primary: #F8FAFC;
-      --text-secondary: #94A3B8;
-      --primary: #2563EB;
-      --primary-hover: #1D4ED8;
-      --emerald: #10B981;
-      --amber: #F59E0B;
-      --rose: #F43F5E;
-      --cell-selected: rgba(37, 99, 235, 0.25);
-      --font-main: 'Plus Jakarta Sans', system-ui, sans-serif;
-      --font-mono: 'JetBrains Mono', monospace;
-    }}
-    * {{ box-sizing: border-box; margin: 0; padding: 0; }}
-    body {{
-      font-family: var(--font-main);
-      background-color: var(--bg-page);
-      color: var(--text-primary);
-      height: 100vh;
-      overflow: hidden;
-      display: flex;
-      flex-direction: column;
-    }}
-    .editor-header {{
-      background: var(--bg-panel);
-      border-bottom: 1px solid var(--border-color);
-      padding: 10px 20px;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 16px;
-      flex-shrink: 0;
-      z-index: 100;
-    }}
-    .header-left {{ display: flex; align-items: center; gap: 12px; min-width: 0; }}
-    .brand-icon {{
-      width: 38px; height: 38px;
-      background: linear-gradient(135deg, #10B981, #059669);
-      border-radius: 10px;
-      display: flex; align-items: center; justify-content: center;
-      color: #fff; font-size: 18px; font-weight: 800;
-      box-shadow: 0 4px 12px rgba(16, 185, 129, 0.35);
-      flex-shrink: 0;
-    }}
-    .doc-meta {{ display: flex; flex-direction: column; min-width: 0; }}
-    .doc-title-row {{ display: flex; align-items: center; gap: 8px; }}
-    .doc-title {{
-      font-size: 15px; font-weight: 800; color: #fff;
-      white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 320px;
-    }}
-    .badge-type {{
-      background: #10B981; color: #fff; font-size: 10px; font-weight: 800;
-      padding: 2px 7px; border-radius: 4px; letter-spacing: 0.5px;
-    }}
-    .badge-ver {{
-      background: rgba(37, 99, 235, 0.2); border: 1px solid rgba(37, 99, 235, 0.4);
-      color: #93C5FD; font-size: 10px; font-weight: 700; padding: 2px 6px; border-radius: 4px;
-    }}
-    .save-status {{ display: flex; align-items: center; gap: 6px; font-size: 11px; color: var(--text-secondary); margin-top: 2px; }}
-    .status-dot {{ width: 7px; height: 7px; border-radius: 50%; background: var(--emerald); }}
-    .status-dot.dirty {{ background: var(--amber); }}
-    .header-right {{ display: flex; align-items: center; gap: 12px; flex-shrink: 0; }}
-    .collab-group {{ display: flex; align-items: center; gap: -8px; }}
-    .collab-avatar {{
-      width: 32px; height: 32px; border-radius: 50%;
-      display: flex; align-items: center; justify-content: center;
-      font-weight: 700; font-size: 12px; color: #fff;
-      border: 2px solid var(--bg-panel);
-    }}
-    .online-counter {{
-      background: rgba(37, 99, 235, 0.2); border: 1px solid rgba(37, 99, 235, 0.4);
-      color: #93C5FD; font-size: 11px; font-weight: 600; padding: 4px 10px; border-radius: 20px;
-      display: flex; align-items: center; gap: 5px;
-    }}
-    .btn {{
-      font-family: var(--font-main); font-size: 12.5px; font-weight: 600;
-      padding: 7px 14px; border-radius: 8px; border: 1px solid transparent;
-      cursor: pointer; display: inline-flex; align-items: center; gap: 6px;
-      transition: all 0.2s ease;
-    }}
-    .btn-primary {{ background: var(--primary); color: #fff; }}
-    .btn-primary:hover {{ background: var(--primary-hover); }}
-    .btn-outline {{ background: transparent; border-color: var(--border-color); color: var(--text-primary); }}
-    .btn-outline:hover {{ background: rgba(255, 255, 255, 0.05); border-color: #64748B; }}
-
-    .editor-toolbar {{
-      background: var(--bg-subtle); border-bottom: 1px solid var(--border-color);
-      padding: 6px 20px; display: flex; align-items: center; gap: 12px;
-      overflow-x: auto; flex-shrink: 0;
-    }}
-    .tool-btn {{
-      background: transparent; border: 1px solid transparent; color: var(--text-secondary);
-      padding: 5px 9px; border-radius: 6px; font-size: 12px; font-weight: 600;
-      cursor: pointer; display: flex; align-items: center; gap: 5px;
-    }}
-    .tool-btn:hover {{ background: rgba(255, 255, 255, 0.08); color: var(--text-primary); }}
-    .tool-divider {{ width: 1px; height: 20px; background: var(--border-color); }}
-
-    .formula-bar {{
-      background: var(--bg-panel); border-bottom: 1px solid var(--border-color);
-      padding: 6px 20px; display: flex; align-items: center; gap: 10px; flex-shrink: 0;
-    }}
-    .cell-ref {{
-      width: 60px; padding: 4px 8px; background: var(--bg-subtle);
-      border: 1px solid var(--border-color); border-radius: 6px;
-      font-family: var(--font-mono); font-size: 12px; font-weight: 700;
-      color: var(--text-primary); text-align: center;
-    }}
-    .fx-symbol {{ font-family: var(--font-mono); font-size: 14px; font-weight: 700; color: var(--primary); }}
-    .formula-input {{
-      flex: 1; padding: 5px 12px; background: var(--bg-subtle);
-      border: 1px solid var(--border-color); border-radius: 6px;
-      font-family: var(--font-mono); font-size: 13px; color: var(--text-primary); outline: none;
-    }}
-
-    .grid-container {{ flex: 1; overflow: auto; position: relative; background: var(--bg-page); }}
-    .sheet-table {{
-      border-collapse: separate; border-spacing: 0; table-layout: fixed;
-      font-size: 12.5px; width: max-content;
-    }}
-    .sheet-table th, .sheet-table td {{
-      border-right: 1px solid var(--border-color); border-bottom: 1px solid var(--border-color);
-      padding: 6px 10px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
-    }}
-    .sheet-table thead th {{
-      background: var(--bg-panel); color: var(--text-secondary); font-weight: 700;
-      text-align: center; position: sticky; top: 0; z-index: 20; min-width: 110px;
-    }}
-    .sheet-table thead th:first-child {{ min-width: 50px; width: 50px; left: 0; z-index: 30; background: #111827; }}
-    .sheet-table tbody th {{
-      background: var(--bg-panel); color: var(--text-secondary); font-weight: 600;
-      text-align: center; position: sticky; left: 0; z-index: 10; min-width: 50px; width: 50px;
-    }}
-    .sheet-table td {{
-      background: var(--bg-page); color: var(--text-primary); outline: none;
-      min-width: 110px; height: 32px; position: relative;
-    }}
-    .sheet-table td:focus {{
-      background: var(--cell-selected); box-shadow: inset 0 0 0 2px var(--primary); z-index: 5;
-    }}
-    .collab-cursor {{
-      position: absolute; top: 0; left: 0; right: 0; bottom: 0;
-      pointer-events: none; border: 2px solid; z-index: 8;
-    }}
-    .collab-tag {{
-      position: absolute; top: -20px; left: -2px; font-size: 10px; font-weight: 700;
-      color: #fff; padding: 1px 6px; border-radius: 4px 4px 0 0; white-space: nowrap; pointer-events: none;
-    }}
-
-    .editor-footer {{
-      background: var(--bg-panel); border-top: 1px solid var(--border-color);
-      padding: 6px 20px; display: flex; align-items: center; justify-content: space-between; flex-shrink: 0;
-    }}
-    .sheet-tabs {{ display: flex; align-items: center; gap: 4px; }}
-    .sheet-tab {{
-      padding: 5px 14px; background: var(--bg-subtle); border: 1px solid var(--border-color);
-      border-radius: 6px; font-size: 11.5px; font-weight: 600; color: var(--text-secondary); cursor: pointer;
-    }}
-    .sheet-tab.active {{ background: var(--primary); color: #fff; border-color: var(--primary); }}
-
-    .toast {{
-      position: fixed; bottom: 24px; right: 24px; background: var(--bg-panel);
-      border: 1px solid var(--border-color); padding: 12px 18px; border-radius: 10px;
-      color: var(--text-primary); font-size: 13px; font-weight: 600; box-shadow: 0 10px 25px rgba(0,0,0,0.5);
-      display: flex; align-items: center; gap: 10px; transform: translateY(100px); opacity: 0;
-      transition: all 0.3s ease; z-index: 1000;
-    }}
-    .toast.show {{ transform: translateY(0); opacity: 1; }}
-  </style>
-</head>
-<body>
-
-  <!-- Top Header -->
-  <header class="editor-header">
-    <div class="header-left">
-      <div class="brand-icon">E</div>
-      <div class="doc-meta">
-        <div class="doc-title-row">
-          <span class="doc-title" id="doc-title" title="{safe_file_name}">{safe_title}</span>
-          <span class="badge-type">{_html.escape(file_type)}</span>
-          <span class="badge-ver" id="version-badge">{_html.escape(version_num)}</span>
-        </div>
-        <div class="save-status">
-          <span class="status-dot" id="status-dot"></span>
-          <span id="status-text">{status_text}</span>
-        </div>
-      </div>
-    </div>
-
-    <div class="header-right">
-      <div class="collab-group" id="collab-avatars"></div>
-      <div class="online-counter" id="online-counter">
-        <span>🟢</span> <span id="online-count">1</span> Editing Live
-      </div>
-      <button class="btn btn-outline" onclick="copyCollabLink()">🔗 Share Link</button>
-      {save_btn_html}
-    </div>
-  </header>
-
-  <!-- Toolbar -->
-  <div class="editor-toolbar">
-    {row_col_tools_html}
-    <button class="tool-btn" onclick="exportXLSX()">📥 Export Excel (.xlsx)</button>
-    <button class="tool-btn" onclick="exportCSV()">📥 Export CSV</button>
-    <div class="tool-divider"></div>
-    <span style="font-size: 11.5px; color: var(--text-secondary); margin-left: auto;">
-      Institute Multi-User Real-Time Sync Enabled • Autosaves Every 4s
-    </span>
-  </div>
-
-  <!-- Formula Bar -->
-  <div class="formula-bar">
-    <div class="cell-ref" id="active-cell-ref">A1</div>
-    <div class="fx-symbol">ƒx</div>
-    <input type="text" class="formula-input" id="formula-input" {formula_readonly} placeholder="Type text or formula (e.g. =SUM(A1:A5), =AVERAGE(B1:B10))" />
-  </div>
-
-  <!-- Grid View -->
-  <div class="grid-container" id="grid-container">
-    <table class="sheet-table" id="sheet-table">
-      <thead id="sheet-head"></thead>
-      <tbody id="sheet-body"></tbody>
-    </table>
-  </div>
-
-  <!-- Footer Sheet Tabs -->
-  <footer class="editor-footer">
-    <div class="sheet-tabs" id="sheet-tabs">
-      <div class="sheet-tab active">Sheet 1</div>
-    </div>
-    <div style="font-size: 11.5px; color: var(--text-secondary);">
-      {footer_text}
-    </div>
-  </footer>
-
-  <div class="toast" id="toast">
-    <span id="toast-icon">✓</span>
-    <span id="toast-message">Notification</span>
-  </div>
-
-  <script>
-    const CAN_EDIT = {"true" if can_edit else "false"};
-    const INITIAL_DATA = {initial_data_json};
-    const CURRENT_USER = {user_json};
-    const DOC_INFO = {doc_json};
-    const AUTH_TOKEN = {token_json};
-    const AUTH_QS = AUTH_TOKEN ? `?token=${{encodeURIComponent(AUTH_TOKEN)}}` : '';
-    const BASE_HEADERS = {{
-      ...(AUTH_TOKEN ? {{ 'Authorization': `Bearer ${{AUTH_TOKEN}}` }} : {{}}),
-      ...(DOC_INFO.institute_id ? {{ 'X-Institute-Id': DOC_INFO.institute_id }} : {{}})
-    }};
-
-    let activeSheetIdx = 0;
-    let selectedRow = 0;
-    let selectedCol = 0;
-    let currentData = INITIAL_DATA.sheets || [{{ name: "Sheet1", data: [[""]] }}];
-    let isDirty = false;
-    let autoSaveTimer = null;
-    let ws = null;
-    let activeCollaborators = [];
-
-    function colToLetter(col) {{
-      let temp, letter = '';
-      while (col >= 0) {{
-        temp = col % 26;
-        letter = String.fromCharCode(temp + 65) + letter;
-        col = Math.floor(col / 26) - 1;
-      }}
-      return letter;
-    }}
-
-    function letterToCol(letter) {{
-      let col = 0;
-      for (let i = 0; i < letter.length; i++) {{
-        col = col * 26 + (letter.charCodeAt(i) - 64);
-      }}
-      return col - 1;
-    }}
-
-    function evaluateFormula(val, grid) {{
-      if (typeof val !== 'string' || !val.startsWith('=')) return val;
-      const expr = val.substring(1).trim().toUpperCase();
-      try {{
-        const sumMatch = expr.match(/^SUM\\(([A-Z]+)(\\d+):([A-Z]+)(\\d+)\\)$/);
-        if (sumMatch) {{
-          const c1 = letterToCol(sumMatch[1]);
-          const r1 = parseInt(sumMatch[2], 10) - 1;
-          const c2 = letterToCol(sumMatch[3]);
-          const r2 = parseInt(sumMatch[4], 10) - 1;
-          let sum = 0;
-          for (let r = Math.min(r1, r2); r <= Math.max(r1, r2); r++) {{
-            for (let c = Math.min(c1, c2); c <= Math.max(c1, c2); c++) {{
-              if (grid[r] && grid[r][c]) {{
-                const num = parseFloat(grid[r][c]);
-                if (!isNaN(num)) sum += num;
-              }}
-            }}
-          }}
-          return sum;
-        }}
-        const avgMatch = expr.match(/^AVERAGE\\(([A-Z]+)(\\d+):([A-Z]+)(\\d+)\\)$/);
-        if (avgMatch) {{
-          const c1 = letterToCol(avgMatch[1]);
-          const r1 = parseInt(avgMatch[2], 10) - 1;
-          const c2 = letterToCol(avgMatch[3]);
-          const r2 = parseInt(avgMatch[4], 10) - 1;
-          let sum = 0, count = 0;
-          for (let r = Math.min(r1, r2); r <= Math.max(r1, r2); r++) {{
-            for (let c = Math.min(c1, c2); c <= Math.max(c1, c2); c++) {{
-              if (grid[r] && grid[r][c]) {{
-                const num = parseFloat(grid[r][c]);
-                if (!isNaN(num)) {{ sum += num; count++; }}
-              }}
-            }}
-          }}
-          return count > 0 ? (sum / count).toFixed(2) : 0;
-        }}
-        const cellRefRegex = /[A-Z]+\\d+/g;
-        const resolvedExpr = expr.replace(cellRefRegex, (match) => {{
-          const colLetters = match.match(/[A-Z]+/)[0];
-          const rowNum = parseInt(match.match(/\\d+/)[0], 10) - 1;
-          const c = letterToCol(colLetters);
-          if (grid[rowNum] && grid[rowNum][c]) {{
-            const n = parseFloat(grid[rowNum][c]);
-            return isNaN(n) ? 0 : n;
-          }}
-          return 0;
-        }});
-        if (/^[0-9+\\-*/().\\s]+$/.test(resolvedExpr)) {{
-          return Function(`"use strict"; return (${{resolvedExpr}})`)();
-        }}
-      }} catch (err) {{
-        return "#ERROR!";
-      }}
-      return val;
-    }}
-
-    function renderGrid() {{
-      const sheet = currentData[activeSheetIdx] || {{ data: [[""]] }};
-      const grid = sheet.data || [[""]];
-      const maxCols = Math.max(grid[0]?.length || 1, 8);
-      const rowsCount = grid.length;
-
-      const thead = document.getElementById('sheet-head');
-      let headHtml = '<tr><th>#</th>';
-      for (let c = 0; c < maxCols; c++) {{
-        headHtml += `<th>${{colToLetter(c)}}</th>`;
-      }}
-      headHtml += '</tr>';
-      thead.innerHTML = headHtml;
-
-      const tbody = document.getElementById('sheet-body');
-      let bodyHtml = '';
-      const cellEditable = CAN_EDIT ? 'contenteditable="true"' : 'contenteditable="false"';
-      for (let r = 0; r < rowsCount; r++) {{
-        bodyHtml += `<tr><th>${{r + 1}}</th>`;
-        for (let c = 0; c < maxCols; c++) {{
-          const rawVal = (grid[r] && grid[r][c] !== undefined) ? grid[r][c] : '';
-          const displayVal = evaluateFormula(rawVal, grid);
-          bodyHtml += `<td ${{cellEditable}} data-row="${{r}}" data-col="${{c}}" data-raw="${{escapeHtml(rawVal)}}">${{escapeHtml(String(displayVal))}}</td>`;
-        }}
-        bodyHtml += '</tr>';
-      }}
-      tbody.innerHTML = bodyHtml;
-      attachCellEvents();
-      renderTabs();
-    }}
-
-    function escapeHtml(str) {{
-      return String(str).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
-    }}
-
-    function renderTabs() {{
-      const container = document.getElementById('sheet-tabs');
-      container.innerHTML = '';
-      currentData.forEach((s, idx) => {{
-        const btn = document.createElement('div');
-        btn.className = `sheet-tab ${{idx === activeSheetIdx ? 'active' : ''}}`;
-        btn.innerText = s.name || `Sheet${{idx+1}}`;
-        btn.onclick = () => {{ activeSheetIdx = idx; renderGrid(); }};
-        container.appendChild(btn);
-      }});
-    }}
-
-    function attachCellEvents() {{
-      const cells = document.querySelectorAll('.sheet-table td');
-      cells.forEach(td => {{
-        td.addEventListener('focus', () => {{
-          selectedRow = parseInt(td.getAttribute('data-row'), 10);
-          selectedCol = parseInt(td.getAttribute('data-col'), 10);
-          const rawVal = td.getAttribute('data-raw') || td.innerText;
-          document.getElementById('active-cell-ref').innerText = `${{colToLetter(selectedCol)}}${{selectedRow + 1}}`;
-          const fInput = document.getElementById('formula-input');
-          fInput.value = rawVal;
-          if (CAN_EDIT && rawVal.startsWith('=')) td.innerText = rawVal;
-          broadcastCursor(selectedRow, selectedCol);
-        }});
-
-        if (CAN_EDIT) {{
-          td.addEventListener('blur', () => {{
-            const newVal = td.innerText;
-            td.setAttribute('data-raw', newVal);
-            updateCellValue(selectedRow, selectedCol, newVal);
-          }});
-
-          td.addEventListener('keydown', (e) => {{
-            if (e.key === 'Enter') {{
-              e.preventDefault();
-              td.blur();
-              const nextRow = document.querySelector(`td[data-row="${{selectedRow + 1}}"][data-col="${{selectedCol}}"]`);
-              if (nextRow) nextRow.focus();
-            }} else if (e.key === 'Tab') {{
-              e.preventDefault();
-              td.blur();
-              const nextCol = document.querySelector(`td[data-row="${{selectedRow}}"][data-col="${{selectedCol + 1}}"]`);
-              if (nextCol) nextCol.focus();
-            }}
-          }});
-        }}
-      }});
-    }}
-
-    if (CAN_EDIT) {{
-      document.getElementById('formula-input').addEventListener('input', (e) => {{
-        const val = e.target.value;
-        const td = document.querySelector(`td[data-row="${{selectedRow}}"][data-col="${{selectedCol}}"]`);
-        if (td) {{
-          td.innerText = val;
-          td.setAttribute('data-raw', val);
-          updateCellValue(selectedRow, selectedCol, val);
-        }}
-      }});
-    }}
-
-    function updateCellValue(r, c, val) {{
-      if (!CAN_EDIT) return;
-      const grid = currentData[activeSheetIdx].data;
-      while (grid.length <= r) grid.push([]);
-      while (grid[r].length <= c) grid[r].push('');
-      if (grid[r][c] === val) return;
-      grid[r][c] = val;
-      triggerDirty();
-
-      if (ws && ws.readyState === WebSocket.OPEN) {{
-        ws.send(JSON.stringify({{
-          type: "cell_edit", sheet: activeSheetIdx, row: r, col: c, value: val
-        }}));
-      }} else {{
-        fetch(`/api/documents/${{DOC_INFO.id}}/collab/edit${{AUTH_QS}}`, {{
-          method: 'POST',
-          headers: {{ 'Content-Type': 'application/json', ...BASE_HEADERS }},
-          body: JSON.stringify({{ sheet: activeSheetIdx, row: r, col: c, value: val }})
-        }}).catch(() => {{}});
-      }}
-    }}
-
-    function triggerDirty() {{
-      if (!CAN_EDIT) return;
-      isDirty = true;
-      document.getElementById('status-dot').className = 'status-dot dirty';
-      document.getElementById('status-text').innerText = 'Unsaved changes...';
-      if (autoSaveTimer) clearTimeout(autoSaveTimer);
-      autoSaveTimer = setTimeout(saveDocument, 4000);
-    }}
-
-    async function saveDocument() {{
-      if (!CAN_EDIT) return;
-      if (autoSaveTimer) clearTimeout(autoSaveTimer);
-      document.getElementById('status-text').innerText = 'Saving version...';
-      try {{
-        const res = await fetch(`/api/documents/${{DOC_INFO.id}}/collab/save${{AUTH_QS}}`, {{
-          method: 'POST',
-          headers: {{ 'Content-Type': 'application/json', ...BASE_HEADERS }},
-          body: JSON.stringify({{ sheets: currentData }})
-        }});
-        const data = await res.json();
-        if (res.ok && data.success) {{
-          isDirty = false;
-          document.getElementById('status-dot').className = 'status-dot';
-          document.getElementById('status-text').innerText = `Saved ${{data.version_number || ''}}`;
-          if (data.version_number) document.getElementById('version-badge').innerText = data.version_number;
-          showToast(`Saved version ${{data.version_number || ''}} successfully`);
-        }} else {{
-          document.getElementById('status-text').innerText = data.detail || 'Save error';
-        }}
-      }} catch (e) {{
-        document.getElementById('status-text').innerText = 'Save error';
-      }}
-    }}
-
-    function addRow() {{
-      if (!CAN_EDIT) return;
-      const grid = currentData[activeSheetIdx].data;
-      const cols = grid[0]?.length || 8;
-      grid.push(new Array(cols).fill(''));
-      renderGrid();
-      triggerDirty();
-    }}
-
-    function addCol() {{
-      if (!CAN_EDIT) return;
-      const grid = currentData[activeSheetIdx].data;
-      grid.forEach(row => row.push(''));
-      renderGrid();
-      triggerDirty();
-    }}
-
-    function deleteRow() {{
-      if (!CAN_EDIT) return;
-      const grid = currentData[activeSheetIdx].data;
-      if (grid.length > 1) {{
-        grid.splice(selectedRow, 1);
-        selectedRow = Math.max(0, selectedRow - 1);
-        renderGrid();
-        triggerDirty();
-      }}
-    }}
-
-    function exportXLSX() {{
-      const wb = XLSX.utils.book_new();
-      currentData.forEach(sheet => {{
-        const ws = XLSX.utils.aoa_to_sheet(sheet.data);
-        XLSX.utils.book_append_sheet(wb, ws, sheet.name || 'Sheet1');
-      }});
-      XLSX.writeFile(wb, `${{DOC_INFO.title || 'document'}}.xlsx`);
-    }}
-
-    function exportCSV() {{
-      const grid = currentData[activeSheetIdx].data;
-      const csv = grid.map(r => r.map(c => `"${{String(c).replace(/"/g, '""')}}"`).join(',')).join('\\n');
-      const blob = new Blob([csv], {{ type: 'text/csv;charset=utf-8;' }});
-      const link = document.createElement('a');
-      link.href = URL.createObjectURL(blob);
-      link.download = `${{DOC_INFO.title || 'document'}}.csv`;
-      link.click();
-    }}
-
-    function copyCollabLink() {{
-      navigator.clipboard.writeText(window.location.href).then(() => {{
-        showToast('Collaborative live link copied to clipboard!');
-      }});
-    }}
-
-    function showToast(msg) {{
-      const t = document.getElementById('toast');
-      document.getElementById('toast-message').innerText = msg;
-      t.className = 'toast show';
-      setTimeout(() => {{ t.className = 'toast'; }}, 3000);
-    }}
-
-    function broadcastCursor(r, c) {{
-      if (ws && ws.readyState === WebSocket.OPEN) {{
-        ws.send(JSON.stringify({{ type: "cursor_move", row: r, col: c, sheet: activeSheetIdx }}));
-      }}
-    }}
-
-    let MY_CONN_ID = null;
-    function initWebSocket() {{
-      const proto = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
-      const wsUrl = `${{proto}}//${{window.location.host}}/api/ws/documents/${{DOC_INFO.id}}?token=${{AUTH_TOKEN}}&client_id=${{encodeURIComponent(CURRENT_USER.id)}}&name=${{encodeURIComponent(CURRENT_USER.name || CURRENT_USER.full_name || 'Collaborator')}}`;
-      try {{
-        ws = new WebSocket(wsUrl);
-        ws.onopen = () => ws.send(JSON.stringify({{ type: 'join', user: CURRENT_USER }}));
-        ws.onmessage = (event) => {{
-          try {{
-            const msg = JSON.parse(event.data);
-            if (msg.type === 'init') {{
-              MY_CONN_ID = msg.my_user ? msg.my_user.conn_id : null;
-              updateUsers(msg.users || []);
-            }} else if (msg.type === 'user_joined' || msg.type === 'user_left') {{
-              updateUsers(msg.users || []);
-            }} else if (msg.type === 'cell_updated' && msg.author_id !== CURRENT_USER.id) {{
-              if (currentData[msg.sheet]) {{
-                currentData[msg.sheet].data[msg.row][msg.col] = msg.value;
-                const td = document.querySelector(`td[data-row="${{msg.row}}"][data-col="${{msg.col}}"]`);
-                if (td) {{
-                  td.innerText = evaluateFormula(msg.value, currentData[msg.sheet].data);
-                  td.setAttribute('data-raw', msg.value);
-                }}
-              }}
-            }} else if (msg.type === 'saved') {{
-              if (msg.version) {{
-                document.getElementById('version-badge').innerText = `v${{msg.version}}.0`;
-                document.getElementById('status-text').innerText = `Saved v${{msg.version}}.0`;
-                document.getElementById('status-dot').className = 'status-dot';
-              }}
-            }}
-          }} catch (_) {{}}
-        }};
-        ws.onclose = () => {{
-          setTimeout(initWebSocket, 2000);
-        }};
-      }} catch (_) {{
-        setTimeout(initWebSocket, 2000);
-      }}
-    }}
-
-    function updateUsers(users) {{
-      const avatars = document.getElementById('collab-avatars');
-      if (!avatars) return;
-      avatars.innerHTML = '';
-      (users || []).slice(0, 5).forEach(u => {{
-        const d = document.createElement('div');
-        d.className = 'collab-avatar';
-        d.style.backgroundColor = u.color || '#2563EB';
-        d.title = `${{u.name}} (${{u.role}})`;
-        d.innerText = (u.name || 'U').charAt(0).toUpperCase();
-        avatars.appendChild(d);
-      }});
-      const onlineEl = document.getElementById('online-count');
-      if (onlineEl) onlineEl.innerText = Math.max(1, (users || []).length);
-    }}
-
-    renderGrid();
-    initWebSocket();
-  </script>
-</body>
-</html>"""
+from .collab_editor_views import (
+    render_collaborative_editor_html,
+    render_collaborative_document_html,
+    render_collaborative_presentation_html,
+    render_collaborative_image_html,
+    render_collaborative_pdf_html,
+    render_collaborative_spreadsheet_html,
+)

@@ -51,7 +51,7 @@ router = APIRouter(dependencies=[Depends(require_module_rbac(
         create_keys=("documents.screen.main.create", "academic_teacher_portal.screen.documents.create", "academic_student_portal.screen.documents.create"),
         update_keys=("documents.screen.main.update", "academic_teacher_portal.screen.documents.update", "academic_student_portal.screen.documents.update"),
         delete_keys=("documents.screen.main.delete", "academic_teacher_portal.screen.documents.delete", "academic_student_portal.screen.documents.delete"),
-        public_path_suffixes=("/live-editor", "/editor", "/collab/data", "/collab/edit", "/collab/save", "/collab/poll", "/collab/collaborators"),
+        public_path_suffixes=("/live-editor", "/editor", "/collab/data", "/collab/edit", "/collab/save", "/collab/poll", "/collab/collaborators", "/collab/info", "/collab/comments", "/resolve", "/collab/versions", "/restore", "/collab/shares", "/collab/share"),
     ))])
 ALLOWED_CATEGORIES = {
     "academic",
@@ -966,13 +966,14 @@ async def resolve_document_user_and_access(
                 share = share_res[0]
                 perm = (share.get("permission_level") or "Viewer").lower()
                 is_ed = perm in ("editor", "manager", "edit", "write")
+                acc_lvl = "editor" if is_ed else ("commenter" if perm in ("commenter", "comment") else "viewer")
                 guest_user = {
                     "id": f"guest_{str(uuid.uuid4())[:8]}",
                     "full_name": "Shared Guest User",
                     "role": "Guest",
                     "institute_id": doc_institute_id
                 }
-                return (guest_user, doc, is_ed, "editor" if is_ed else "viewer", "")
+                return (guest_user, doc, is_ed, acc_lvl, "")
         return (None, doc, False, "unauthorized", "You must sign in to your EduSHAMIIT institute account to view or edit this document.")
 
     from app.middleware.auth import is_cross_institution_caller
@@ -997,6 +998,8 @@ async def resolve_document_user_and_access(
             return (user, doc, True, "owner", "")
         if perm_level in ("manager", "editor", "edit", "write"):
             return (user, doc, True, "editor", "")
+        if perm_level in ("commenter", "comment"):
+            return (user, doc, False, "commenter", "")
         return (user, doc, False, "viewer", "")
 
     return (user, doc, False, "forbidden_no_access", "You do not have permission to access this document. Please request access from the document owner.")
@@ -1194,6 +1197,283 @@ async def get_collab_collaborators(doc_id: str, request: Request):
     room = collab_hub.get_room(doc_id)
     users = list(room.users.values()) if room else []
     return {"success": True, "count": len(users), "collaborators": users}
+
+
+@router.get("/{doc_id}/collab/info")
+async def get_collab_info(doc_id: str, request: Request, token: Optional[str] = Query(None)):
+    """Return file metadata & current user's effective access level inside the workspace."""
+    user, doc, can_edit, access_level, denial_reason = await resolve_document_user_and_access(doc_id=doc_id, request=request, token=token)
+    if access_level in ("unauthorized", "forbidden_institute", "forbidden_no_access"):
+        raise HTTPException(status_code=401 if access_level == "unauthorized" else 403, detail=denial_reason)
+    if not doc:
+        raise HTTPException(status_code=404, detail="Document not found")
+
+    owner_id = doc.get("owner_id") or doc.get("created_by")
+    author_name = "Organization Member"
+    if owner_id:
+        try:
+            p_rows = await exec_sql("SELECT full_name FROM profiles WHERE id = %s::uuid LIMIT 1;", (str(owner_id),))
+            if p_rows and p_rows[0].get("full_name"):
+                author_name = p_rows[0]["full_name"]
+        except Exception:
+            pass
+
+    return {
+        "success": True,
+        "id": str(doc.get("id")),
+        "title": doc.get("title") or doc.get("file_name"),
+        "file_name": doc.get("file_name"),
+        "file_type": doc.get("file_type"),
+        "mime_type": doc.get("mime_type"),
+        "file_size_bytes": int(doc.get("file_size") or 0),
+        "version_number": doc.get("version_number") or 1,
+        "approval_status": doc.get("approval_status") or "approved",
+        "access_level": access_level,
+        "can_edit": can_edit,
+        "author_name": author_name,
+        "description": doc.get("description") or "",
+        "updated_at": str(doc.get("updated_at") or ""),
+    }
+
+
+def _normalize_comment_row(c: dict) -> dict:
+    item = dict(c or {})
+    item["comment_text"] = item.get("comment_text") or item.get("content") or ""
+    item["quote_text"] = item.get("quote_text") or item.get("anchor_quote") or ""
+    return item
+
+
+@router.get("/{doc_id}/collab/comments")
+async def get_collab_comments(doc_id: str, request: Request, token: Optional[str] = Query(None)):
+    """List inline review comments for a document using stored procedure."""
+    user, doc, can_edit, access_level, denial_reason = await resolve_document_user_and_access(doc_id=doc_id, request=request, token=token)
+    if access_level in ("unauthorized", "forbidden_institute", "forbidden_no_access"):
+        raise HTTPException(status_code=401 if access_level == "unauthorized" else 403, detail=denial_reason)
+    if not doc:
+        raise HTTPException(status_code=404, detail="Document not found")
+
+    target_institute = str(doc.get("institute_id") or (user.get("institute_id") if user else "") or "")
+    res = await exec_sql(
+        "SELECT public.fn_doc_list_comments(%s::uuid, %s) AS comments;",
+        (doc_id, target_institute),
+    )
+    raw_comments = (res[0].get("comments") if res else None) or []
+    if isinstance(raw_comments, str):
+        import json as _json
+        raw_comments = _json.loads(raw_comments)
+    return {"success": True, "comments": [_normalize_comment_row(c) for c in raw_comments]}
+
+
+@router.post("/{doc_id}/collab/comments")
+async def post_collab_comment(doc_id: str, payload: dict, request: Request, token: Optional[str] = Query(None)):
+    """Add a review comment to a document (Commenter, Editor, or Owner)."""
+    user, doc, can_edit, access_level, denial_reason = await resolve_document_user_and_access(doc_id=doc_id, request=request, token=token)
+    if access_level in ("unauthorized", "forbidden_institute", "forbidden_no_access"):
+        raise HTTPException(status_code=401 if access_level == "unauthorized" else 403, detail=denial_reason)
+    if not can_edit and access_level not in ("owner", "editor", "commenter"):
+        raise HTTPException(status_code=403, detail="View-only access cannot post comments.")
+    if not doc:
+        raise HTTPException(status_code=404, detail="Document not found")
+
+    text = str(payload.get("comment_text") or payload.get("content") or "").strip()
+    quote = str(payload.get("quote_text") or payload.get("anchor_quote") or "").strip()
+    if not text:
+        raise HTTPException(status_code=400, detail="Comment text is required")
+
+    target_institute = str(doc.get("institute_id") or (user.get("institute_id") if user else "") or "")
+    raw_uid = str((user or {}).get("id") or "")
+    actor_uuid = None
+    try:
+        actor_uuid = str(uuid.UUID(raw_uid))
+    except Exception:
+        actor_uuid = None
+    author_name = (user or {}).get("full_name") or (user or {}).get("name") or "Collaborator"
+    author_role = (user or {}).get("role") or "User"
+
+    res = await exec_sql(
+        "SELECT public.fn_doc_add_comment(%s::uuid, %s, %s::uuid, %s, %s, %s, %s) AS result;",
+        (doc_id, target_institute, actor_uuid, author_name, author_role, text, quote),
+    )
+    out = (res[0].get("result") if res else None) or {}
+    if isinstance(out, str):
+        import json as _json
+        out = _json.loads(out)
+    if not out.get("success"):
+        raise HTTPException(status_code=400, detail=out.get("error") or "Failed to post comment")
+    return {"success": True, "comment": _normalize_comment_row(out.get("comment") or {})}
+
+
+@router.patch("/{doc_id}/collab/comments/{comment_id}/resolve")
+async def patch_collab_resolve_comment(doc_id: str, comment_id: str, payload: dict, request: Request, token: Optional[str] = Query(None)):
+    """Resolve or reopen a document comment using stored procedure."""
+    user, doc, can_edit, access_level, denial_reason = await resolve_document_user_and_access(doc_id=doc_id, request=request, token=token)
+    if access_level in ("unauthorized", "forbidden_institute", "forbidden_no_access"):
+        raise HTTPException(status_code=401 if access_level == "unauthorized" else 403, detail=denial_reason)
+    if not can_edit and access_level not in ("owner", "editor", "commenter"):
+        raise HTTPException(status_code=403, detail="View-only access cannot resolve comments.")
+    if not doc:
+        raise HTTPException(status_code=404, detail="Document not found")
+
+    target_institute = str(doc.get("institute_id") or (user.get("institute_id") if user else "") or "")
+    raw_uid = str((user or {}).get("id") or "")
+    actor_uuid = None
+    try:
+        actor_uuid = str(uuid.UUID(raw_uid))
+    except Exception:
+        actor_uuid = None
+    resolved_val = bool(payload.get("resolved", True))
+
+    res = await exec_sql(
+        "SELECT public.fn_doc_resolve_comment(%s::uuid, %s::uuid, %s, %s::uuid, %s) AS result;",
+        (_clean_uuid_or_none(comment_id, "comment_id"), doc_id, target_institute, actor_uuid, resolved_val),
+    )
+    out = (res[0].get("result") if res else None) or {}
+    if isinstance(out, str):
+        import json as _json
+        out = _json.loads(out)
+    if not out.get("success"):
+        raise HTTPException(status_code=404, detail=out.get("error") or "Comment not found")
+    return {"success": True, "comment": _normalize_comment_row(out.get("comment") or {})}
+
+
+@router.get("/{doc_id}/collab/versions")
+async def get_collab_versions(doc_id: str, request: Request, token: Optional[str] = Query(None)):
+    """List saved versions inside the collaborative studio."""
+    user, doc, can_edit, access_level, denial_reason = await resolve_document_user_and_access(doc_id=doc_id, request=request, token=token)
+    if access_level in ("unauthorized", "forbidden_institute", "forbidden_no_access"):
+        raise HTTPException(status_code=401 if access_level == "unauthorized" else 403, detail=denial_reason)
+    if not doc:
+        raise HTTPException(status_code=404, detail="Document not found")
+
+    rows = await exec_sql("""
+        SELECT v.id::text AS id, v.version_number, v.file_name, v.file_size, v.change_summary AS change_notes,
+               v.created_at, COALESCE(p.full_name, 'Collaborator') AS created_by_name
+        FROM document_versions v
+        LEFT JOIN profiles p ON p.id = v.uploaded_by_id
+        WHERE v.document_id = %s::uuid
+        ORDER BY v.version_number DESC;
+    """, (doc_id,))
+    return {"success": True, "versions": [_serialize_datetime(r) for r in rows]}
+
+
+@router.post("/{doc_id}/collab/versions/{version_id}/restore")
+async def post_collab_restore_version(doc_id: str, version_id: str, request: Request, token: Optional[str] = Query(None)):
+    """Restore a historical document version directly from the collaborative studio."""
+    user, doc, can_edit, access_level, denial_reason = await resolve_document_user_and_access(doc_id=doc_id, request=request, token=token)
+    if access_level in ("unauthorized", "forbidden_institute", "forbidden_no_access"):
+        raise HTTPException(status_code=401 if access_level == "unauthorized" else 403, detail=denial_reason)
+    if not can_edit:
+        raise HTTPException(status_code=403, detail="Only Editors or Owners can restore document versions.")
+    if not doc:
+        raise HTTPException(status_code=404, detail="Document not found")
+
+    clean_vid = _clean_uuid_or_none(version_id, "version_id")
+    v_res = await exec_sql("SELECT * FROM document_versions WHERE id = %s::uuid AND document_id = %s::uuid;", (clean_vid, doc_id))
+    if not v_res:
+        raise HTTPException(status_code=404, detail="Version not found")
+
+    target_ver = v_res[0]
+    target_institute = str(doc.get("institute_id") or "")
+    actor_id = str((user or {}).get("id") or "")
+    await exec_sql("""
+        UPDATE user_documents
+        SET current_version_id = %s::uuid, version_number = %s, file_url = %s, file_name = %s, file_size = %s,
+            mime_type = %s, storage_path = %s, updated_by = %s::uuid, updated_at = NOW()
+        WHERE id = %s::uuid;
+    """, (
+        clean_vid, target_ver["version_number"], target_ver["file_url"], target_ver["file_name"],
+        target_ver["file_size"], target_ver["mime_type"], target_ver["storage_path"], actor_id, doc_id
+    ), fetch=False)
+    await collab_hub.invalidate_room(doc_id)
+    await log_document_activity(
+        institute_id=target_institute,
+        document_id=doc_id,
+        user_id=actor_id,
+        action="version_restore",
+        action_details={"restored_version": target_ver["version_number"]},
+    )
+    return {"success": True, "version_number": target_ver["version_number"]}
+
+
+@router.get("/{doc_id}/collab/shares")
+async def get_collab_shares(doc_id: str, request: Request, token: Optional[str] = Query(None)):
+    """List current shares and public links from inside the collaborative studio."""
+    user, doc, can_edit, access_level, denial_reason = await resolve_document_user_and_access(doc_id=doc_id, request=request, token=token)
+    if access_level in ("unauthorized", "forbidden_institute", "forbidden_no_access"):
+        raise HTTPException(status_code=401 if access_level == "unauthorized" else 403, detail=denial_reason)
+    if not doc:
+        raise HTTPException(status_code=404, detail="Document not found")
+
+    target_institute = str(doc.get("institute_id") or "")
+    rows = await exec_sql("""
+        SELECT s.id::text AS id, s.share_type, s.target_id, s.target_name, s.permission_level,
+               s.access_token, s.created_at, p.full_name AS shared_by_name
+        FROM document_shares s
+        LEFT JOIN profiles p ON p.id = s.shared_by_id
+        WHERE s.document_id = %s::uuid AND s.institute_id = %s
+        ORDER BY s.created_at DESC;
+    """, (doc_id, target_institute))
+    base = str(request.base_url).rstrip("/")
+    shares_out = []
+    for r in rows:
+        item = _serialize_datetime(r)
+        is_pub = (r.get("share_type") == "public")
+        item["is_public"] = is_pub
+        if not can_edit and r.get("access_token") and r.get("access_token") != token:
+            item.pop("access_token", None)
+        elif r.get("access_token"):
+            item["share_url"] = f"{base}/api/documents/{doc_id}/editor?token={urllib.parse.quote(str(r['access_token']))}"
+        item["shared_with_name"] = r.get("target_name") or ("Anyone with Link" if is_pub else r.get("target_id"))
+        item["shared_with_role"] = r.get("share_type")
+        shares_out.append(item)
+    return {"success": True, "shares": shares_out}
+
+
+@router.post("/{doc_id}/collab/share")
+async def post_collab_share(doc_id: str, payload: dict, request: Request, token: Optional[str] = Query(None)):
+    """Create a share invitation or public link directly from the collaborative studio."""
+    user, doc, can_edit, access_level, denial_reason = await resolve_document_user_and_access(doc_id=doc_id, request=request, token=token)
+    if access_level in ("unauthorized", "forbidden_institute", "forbidden_no_access"):
+        raise HTTPException(status_code=401 if access_level == "unauthorized" else 403, detail=denial_reason)
+    if not can_edit and access_level != "owner":
+        raise HTTPException(status_code=403, detail="Only Owners or Editors can create share links.")
+    if not doc:
+        raise HTTPException(status_code=404, detail="Document not found")
+
+    target_institute = str(doc.get("institute_id") or "")
+    actor_id = str((user or {}).get("id") or "")
+    perm_level = str(payload.get("permission_level") or "Viewer").strip().title()
+    if _perm_rank(perm_level) == 0:
+        raise HTTPException(status_code=400, detail="Invalid permission_level")
+
+    email = str(payload.get("email") or "").strip()
+    is_public = bool(payload.get("is_public", not bool(email)))
+    share_type = "public" if (is_public or not email) else "user"
+    target_id = None
+    target_name = "Anyone with Link"
+
+    if share_type == "user" and email:
+        u_rows = await exec_sql(
+            "SELECT id, full_name FROM profiles WHERE LOWER(email) = LOWER(%s) LIMIT 1;",
+            (email,),
+        )
+        if not u_rows:
+            raise HTTPException(status_code=404, detail=f"No registered user found for {email}. Leave email empty to generate a public link instead.")
+        target_id = str(u_rows[0]["id"])
+        target_name = u_rows[0].get("full_name") or email
+
+    share_id = str(uuid.uuid4())
+    access_token = str(uuid.uuid4()) if share_type == "public" else None
+    await exec_sql("""
+        INSERT INTO document_shares (
+            id, document_id, institute_id, shared_by_id, share_type, target_id, target_name,
+            permission_level, allow_download, allow_print, access_token, message
+        ) VALUES (%s, %s::uuid, %s, %s::uuid, %s, %s, %s, %s, TRUE, TRUE, %s, %s);
+    """, (share_id, doc_id, target_institute, actor_id, share_type, target_id, target_name, perm_level, access_token, "Shared from workspace"), fetch=False)
+
+    base = str(request.base_url).rstrip("/")
+    share_url = f"{base}/api/documents/{doc_id}/editor?token={urllib.parse.quote(access_token)}" if access_token else f"{base}/api/documents/{doc_id}/editor"
+    return {"success": True, "share_id": share_id, "share_url": share_url}
 
 
 async def handle_collab_websocket(websocket: WebSocket, doc_id: str):

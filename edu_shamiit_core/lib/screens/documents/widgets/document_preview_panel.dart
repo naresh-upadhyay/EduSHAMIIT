@@ -451,15 +451,26 @@ class DocumentPreviewPanel extends StatelessWidget {
                   ),
                 ],
 
-                // ─── Collaborative Office / Spreadsheet / Presentation Live Editor Banner ───
-                if (doc.fileType == 'DOCX' ||
-                    doc.fileType == 'DOC' ||
-                    doc.fileType == 'XLSX' ||
-                    doc.fileType == 'XLS' ||
-                    doc.fileType == 'CSV' ||
-                    doc.fileType == 'PPTX' ||
-                    doc.fileType == 'PPT' ||
-                    doc.fileType == 'TXT') ...[
+                // ─── Collaborative Workspace / Interactive Studio Banner (All Supported Formats) ───
+                if (const {
+                  'DOCX',
+                  'DOC',
+                  'XLSX',
+                  'XLS',
+                  'CSV',
+                  'TSV',
+                  'PPTX',
+                  'PPT',
+                  'TXT',
+                  'MD',
+                  'RTF',
+                  'PDF',
+                  'PNG',
+                  'JPG',
+                  'JPEG',
+                  'WEBP',
+                  'GIF',
+                }.contains(doc.fileType.toUpperCase())) ...[
                   const SizedBox(height: 12),
                   Container(
                     padding: const EdgeInsets.all(12),
@@ -487,9 +498,18 @@ class DocumentPreviewPanel extends StatelessWidget {
                                   ? Icons.slideshow_rounded
                                   : (doc.fileType == 'XLSX' ||
                                           doc.fileType == 'XLS' ||
-                                          doc.fileType == 'CSV')
+                                          doc.fileType == 'CSV' ||
+                                          doc.fileType == 'TSV')
                                       ? Icons.table_chart_rounded
-                                      : Icons.description_rounded,
+                                      : doc.fileType == 'PDF'
+                                          ? Icons.picture_as_pdf_rounded
+                                          : (doc.fileType == 'PNG' ||
+                                                  doc.fileType == 'JPG' ||
+                                                  doc.fileType == 'JPEG' ||
+                                                  doc.fileType == 'WEBP' ||
+                                                  doc.fileType == 'GIF')
+                                              ? Icons.image_rounded
+                                              : Icons.description_rounded,
                               size: 18,
                               color: (doc.fileType == 'PPTX' ||
                                       doc.fileType == 'PPT')
@@ -504,9 +524,18 @@ class DocumentPreviewPanel extends StatelessWidget {
                                     ? 'Collaborative Presentation'
                                     : (doc.fileType == 'XLSX' ||
                                             doc.fileType == 'XLS' ||
-                                            doc.fileType == 'CSV')
+                                            doc.fileType == 'CSV' ||
+                                            doc.fileType == 'TSV')
                                         ? 'Collaborative Spreadsheet'
-                                        : 'Collaborative Word Document',
+                                        : doc.fileType == 'PDF'
+                                            ? 'Interactive PDF Studio'
+                                            : (doc.fileType == 'PNG' ||
+                                                    doc.fileType == 'JPG' ||
+                                                    doc.fileType == 'JPEG' ||
+                                                    doc.fileType == 'WEBP' ||
+                                                    doc.fileType == 'GIF')
+                                                ? 'Interactive Media Studio'
+                                                : 'Collaborative Word Document',
                                 style: TextStyle(
                                   fontFamily: AppFonts.heading,
                                   fontWeight: FontWeight.w700,
@@ -545,8 +574,15 @@ class DocumentPreviewPanel extends StatelessWidget {
                         const SizedBox(height: 5),
                         Text(
                           (doc.fileType == 'PPTX' || doc.fileType == 'PPT')
-                              ? 'Open interactive slide deck in a new tab. Present fullscreen, edit slides simultaneously, and sync notes live across the institute.'
-                              : 'Open interactive live editor in a new tab. Multiple users can edit simultaneously with instant sync, auto-save & version history.',
+                              ? 'Open interactive slide deck in a new tab with presenter mode, comments, version history & instant sync.'
+                              : (doc.fileType == 'PDF' ||
+                                      doc.fileType == 'PNG' ||
+                                      doc.fileType == 'JPG' ||
+                                      doc.fileType == 'JPEG' ||
+                                      doc.fileType == 'WEBP' ||
+                                      doc.fileType == 'GIF')
+                                  ? 'Open in interactive studio with inline comments, version history, access sharing & zoom controls.'
+                                  : 'Open interactive workspace in a new tab with live collaboration, comments, auto-save & version history.',
                           style: TextStyle(fontSize: 10.5, color: textMuted),
                         ),
                         const SizedBox(height: 10),
@@ -566,7 +602,7 @@ class DocumentPreviewPanel extends StatelessWidget {
                           icon: Icon(
                             (doc.fileType == 'PPTX' || doc.fileType == 'PPT')
                                 ? Icons.slideshow_rounded
-                                : Icons.edit_note_rounded,
+                                : Icons.open_in_new_rounded,
                             size: 16,
                           ),
                           label: Text(
@@ -574,9 +610,17 @@ class DocumentPreviewPanel extends StatelessWidget {
                                 ? 'Open Slide Presentation'
                                 : (doc.fileType == 'XLSX' ||
                                         doc.fileType == 'XLS' ||
-                                        doc.fileType == 'CSV')
+                                        doc.fileType == 'CSV' ||
+                                        doc.fileType == 'TSV')
                                     ? 'Open Collaborative Sheet'
-                                    : 'Open Collaborative Document',
+                                    : (doc.fileType == 'PDF' ||
+                                            doc.fileType == 'PNG' ||
+                                            doc.fileType == 'JPG' ||
+                                            doc.fileType == 'JPEG' ||
+                                            doc.fileType == 'WEBP' ||
+                                            doc.fileType == 'GIF')
+                                        ? 'Open Interactive Studio'
+                                        : 'Open Collaborative Document',
                             style: const TextStyle(
                                 fontSize: 11.5, fontWeight: FontWeight.w700),
                           ),
