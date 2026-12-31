@@ -297,10 +297,11 @@ class _AiChatScreenState extends ConsumerState<AiChatScreen>
     bool showLeftMenuButton = false,
     bool showRightMenuButton = false,
   }) {
-    final isLaunchedOverlay =
-        widget.launchedFrom != null && widget.launchedFrom!.trim().isNotEmpty;
-    final showBack =
-        shouldShowScreenBackButton(context, isNestedScreen: isLaunchedOverlay);
+    final canPop = canPopRoute(context);
+    final showBack = shouldShowScreenBackButton(
+      context,
+      isNestedScreen: canPop,
+    );
     return Container(
       padding: EdgeInsets.fromLTRB(
           16,

@@ -187,11 +187,16 @@ class _SmartInsightsScreenState extends ConsumerState<SmartInsightsScreen> {
       appBar: AppBar(
         backgroundColor: isDark ? const Color(0xFF090B15) : Colors.white,
         elevation: 0,
-        leading: IconButton(
-          icon: Icon(Icons.arrow_back_rounded,
-              color: isDark ? Colors.white : Colors.black87),
-          onPressed: () => Navigator.of(context).pop(),
-        ),
+        automaticallyImplyLeading: false,
+        leading: (shouldShowScreenBackButton(context) && canPopRoute(context))
+            ? IconButton(
+                icon: Icon(Icons.arrow_back_rounded,
+                    color: isDark ? Colors.white : Colors.black87),
+                onPressed: () =>
+                    safeGoBack(context, dashboardFallback(context)),
+                tooltip: 'Back',
+              )
+            : null,
         title: Row(
           children: [
             Text(

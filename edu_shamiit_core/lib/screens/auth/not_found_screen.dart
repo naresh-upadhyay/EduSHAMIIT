@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:edu_shamiit_core/providers/auth_provider.dart';
 import 'package:edu_shamiit_core/providers/role_provider.dart';
+import 'package:edu_shamiit_core/services/api_service.dart';
 
 /// Clean, responsive, and friendly 404 / Route Not Found screen
 /// to prevent showing raw GoException errors to users.
@@ -100,7 +101,10 @@ class SharedNotFoundScreen extends ConsumerWidget {
                         height: 46,
                         child: ElevatedButton.icon(
                           onPressed: () {
-                            if (isAcademicApp) {
+                            if (ApiService.isPlatformMode ||
+                                (path != null && path!.startsWith('/platform'))) {
+                              _safeNavigate(context, '/platform/dashboard');
+                            } else if (isAcademicApp) {
                               if (role == UserRole.teacher) {
                                 _safeNavigate(context, '/teacher/dashboard');
                               } else if (role == UserRole.student || role == UserRole.parent) {

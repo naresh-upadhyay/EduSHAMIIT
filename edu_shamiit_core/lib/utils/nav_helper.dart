@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+import '../services/api_service.dart';
 
 /// Broadcasts whether the active shell provides a left navigation drawer/sidebar
 /// and whether the current route is a top-level item in that drawer.
@@ -8,6 +9,7 @@ class AppShellNavigationScope extends InheritedWidget {
   final bool isTopLevelDrawerRoute;
   final bool showShellTopBar;
   final String? activeScreenLabel;
+  final String? defaultDashboardRoute;
 
   const AppShellNavigationScope({
     super.key,
@@ -15,6 +17,7 @@ class AppShellNavigationScope extends InheritedWidget {
     required this.isTopLevelDrawerRoute,
     this.showShellTopBar = false,
     this.activeScreenLabel,
+    this.defaultDashboardRoute,
     required super.child,
   });
 
@@ -27,7 +30,8 @@ class AppShellNavigationScope extends InheritedWidget {
       hasLeftDrawer != oldWidget.hasLeftDrawer ||
       isTopLevelDrawerRoute != oldWidget.isTopLevelDrawerRoute ||
       showShellTopBar != oldWidget.showShellTopBar ||
-      activeScreenLabel != oldWidget.activeScreenLabel;
+      activeScreenLabel != oldWidget.activeScreenLabel ||
+      defaultDashboardRoute != oldWidget.defaultDashboardRoute;
 }
 
 /// Returns true if an accessible left drawer/sidebar wraps this screen.
@@ -37,19 +41,37 @@ bool hasAccessibleLeftDrawer(BuildContext context) {
   return Scaffold.maybeOf(context)?.hasDrawer == true;
 }
 
+/// Returns true if either Navigator or GoRouter has a previous route to pop to.
+bool canPopRoute(BuildContext context) {
+  try {
+    if (Navigator.of(context).canPop()) return true;
+  } catch (_) {}
+  try {
+    if (context.canPop()) return true;
+  } catch (_) {}
+  return false;
+}
+
 /// Returns true ONLY when a Go Back button is genuinely needed:
-/// - The screen is a nested child route not listed on the left drawer, OR
-/// - No left navigation drawer/sidebar is accessible from this context.
+/// - Inside a shell with a left sidebar/drawer: hidden for all top-level sidebar
+///   screens; shown only for genuine nested/pushed child screens.
+/// - Outside any shell drawer: shown ONLY when there is a previous route to pop
+///   to (or when [isNestedScreen] explicitly provides a parent screen jump).
 bool shouldShowScreenBackButton(
   BuildContext context, {
   bool isNestedScreen = false,
 }) {
-  if (isNestedScreen) return true;
   final scope = AppShellNavigationScope.maybeOf(context);
   if (scope != null) {
-    return !scope.hasLeftDrawer || !scope.isTopLevelDrawerRoute;
+    if (scope.hasLeftDrawer && scope.isTopLevelDrawerRoute) {
+      return false;
+    }
+    return isNestedScreen || canPopRoute(context);
   }
-  return Scaffold.maybeOf(context)?.hasDrawer != true;
+  if (Scaffold.maybeOf(context)?.hasDrawer == true) {
+    return false;
+  }
+  return isNestedScreen || canPopRoute(context);
 }
 
 /// Returns true when the surrounding shell already displays a top navigation bar
@@ -79,8 +101,13 @@ void safeGoBack(BuildContext context, String fallbackRoute) {
   context.go(fallbackRoute);
 }
 
-/// Returns the correct dashboard fallback route based on the current location.
+/// Returns the correct dashboard fallback route based on the active shell/location.
 String dashboardFallback(BuildContext context) {
+  final scopeDash =
+      AppShellNavigationScope.maybeOf(context)?.defaultDashboardRoute;
+  if (scopeDash != null && scopeDash.isNotEmpty) {
+    return scopeDash;
+  }
   String location = '';
   try {
     location = GoRouterState.of(context).uri.toString();
@@ -89,10 +116,20 @@ String dashboardFallback(BuildContext context) {
       location = GoRouter.of(context).routeInformationProvider.value.uri.toString();
     } catch (_) {}
   }
+  if (location.startsWith('/platform') || ApiService.isPlatformMode) {
+    return '/platform/dashboard';
+  }
+  if (location.startsWith('/driver')) {
+    return '/driver/dashboard';
+  }
   if (location.startsWith('/admin')) {
     return '/admin/dashboard';
-  } else if (location.startsWith('/teacher')) {
+  }
+  if (location.startsWith('/teacher')) {
     return '/teacher/dashboard';
   }
-  return '/student/dashboard';
+  if (location.startsWith('/student')) {
+    return '/student/dashboard';
+  }
+  return '/admin/dashboard';
 }

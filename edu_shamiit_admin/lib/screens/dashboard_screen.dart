@@ -3,9 +3,9 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:edu_shamiit_core/edu_shamiit_core.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
-import 'package:edu_shamiit_admin/core/admin_web_helper.dart';
 import 'package:edu_shamiit_admin/screens/admin_search_catalog.dart';
 import 'dart:async';
 
@@ -58,8 +58,13 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
   bool _isWebsiteCmsExpanded = false;
   bool _isFinanceExpanded = false;
   bool _isSidebarCollapsed = false;
+  final Set<String> _collapsedSections = {};
+  final List<String> _pinnedRoutes = [];
   String? _lastNavPath;
   String? _lastFullUri;
+
+  static const String _pinnedPrefsKey = 'edu_admin_sidebar_pinned_routes_v1';
+  static const String _collapsedSecPrefsKey = 'edu_admin_sidebar_collapsed_sections_v1';
 
   List<dynamic> _modules = [];
   Map<String, dynamic> _instituteToggles = {};
@@ -101,6 +106,49 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
     _tabSyncSubscription = tabSyncStream.listen((_) {
       if (mounted) setState(() {});
     });
+    _loadSidebarPreferences();
+  }
+
+  Future<void> _loadSidebarPreferences() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final pinned = prefs.getStringList(_pinnedPrefsKey);
+      final collapsed = prefs.getStringList(_collapsedSecPrefsKey);
+      if (!mounted) return;
+      setState(() {
+        if (pinned != null) {
+          _pinnedRoutes
+            ..clear()
+            ..addAll(pinned);
+        }
+        if (collapsed != null) {
+          _collapsedSections
+            ..clear()
+            ..addAll(collapsed);
+        }
+      });
+    } catch (_) {}
+  }
+
+  Future<void> _togglePinnedRoute(String route) async {
+    setState(() {
+      if (_pinnedRoutes.contains(route)) {
+        _pinnedRoutes.remove(route);
+      } else {
+        _pinnedRoutes.add(route);
+      }
+    });
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setStringList(_pinnedPrefsKey, _pinnedRoutes);
+    } catch (_) {}
+  }
+
+  Future<void> _saveCollapsedSections() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setStringList(_collapsedSecPrefsKey, _collapsedSections.toList());
+    } catch (_) {}
   }
 
   Future<void> _fetchAdminAlerts() async {
@@ -374,123 +422,115 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
     'exam_ctrl': 'Exam Controller',
   };
 
-  // Senior Enterprise ERP Navigation Architecture (Organized in 7 Logical Pillars)
+  // Enterprise ERP Navigation Architecture (Organized in 9 Logical Domains)
   static const _sidebarItems = [
-    // 1. EXECUTIVE HUB
+    // 1. WORKSPACE & COMMAND
     _NavItem(
         icon: Icons.dashboard_rounded,
         label: 'Dashboard',
         route: '/admin/dashboard',
-        section: NavSection.executive),
-    _NavItem(
-        icon: Icons.layers_rounded,
-        label: 'Work Management',
-        route: '/admin/work',
-        section: NavSection.executive),
+        section: NavSection.workspaceCommand),
     _NavItem(
         icon: Icons.approval_rounded,
         label: 'My Approvals',
         route: '/admin/approvals',
-        section: NavSection.executive),
-    _NavItem(
-        icon: Icons.calendar_month_rounded,
-        label: 'Calendar & Schedules',
-        route: '/admin/calendar',
-        section: NavSection.executive),
-    _NavItem(
-        icon: Icons.chat_bubble_outline_rounded,
-        label: 'Messages',
-        route: '/admin/messaging',
-        section: NavSection.executive),
+        section: NavSection.workspaceCommand),
     _NavItem(
         icon: Icons.smart_toy_outlined,
         label: 'AI Chat',
         route: '/admin/ai-chat',
-        section: NavSection.executive),
+        section: NavSection.workspaceCommand),
+    _NavItem(
+        icon: Icons.view_kanban_rounded,
+        label: 'Work Management',
+        route: '/admin/work',
+        section: NavSection.workspaceCommand),
+    _NavItem(
+        icon: Icons.calendar_month_rounded,
+        label: 'Calendar & Schedules',
+        route: '/admin/calendar',
+        section: NavSection.workspaceCommand),
+    _NavItem(
+        icon: Icons.chat_bubble_outline_rounded,
+        label: 'Messages',
+        route: '/admin/messaging',
+        section: NavSection.workspaceCommand),
     _NavItem(
         icon: Icons.folder_shared_outlined,
         label: 'My Documents',
         route: '/admin/documents',
-        section: NavSection.executive),
-    _NavItem(
-        icon: Icons.notifications_active_outlined,
-        label: 'Alerts & Notifications',
-        route: '/admin/alerts-notifications',
-        section: NavSection.executive),
+        section: NavSection.workspaceCommand),
     _NavItem(
         icon: Icons.shield_outlined,
         label: 'Emergency SOS Center',
         route: '/admin/emergency',
-        section: NavSection.executive),
-    _NavItem(
-        icon: Icons.person_outline_rounded,
-        label: 'My Profile',
-        route: '/admin/my-profile',
-        section: NavSection.executive),
+        section: NavSection.workspaceCommand),
 
-    // 2. ACADEMIC & CAMPUS
+    // 2. ACADEMICS & LEARNING
     _NavItem(
         icon: Icons.meeting_room_outlined,
         label: 'Classes & Facilities',
         route: '/admin/classes',
-        section: NavSection.academicsCampus),
+        section: NavSection.academicsLearning),
     _NavItem(
         icon: Icons.checklist_rounded,
         label: 'Attendance Hub',
         route: '/admin/attendance',
-        section: NavSection.academicsCampus),
+        section: NavSection.academicsLearning),
     _NavItem(
         icon: Icons.video_camera_front_rounded,
         label: 'Live Class Management',
         route: '/admin/live-classes',
-        section: NavSection.academicsCampus),
-    _NavItem(
-        icon: Icons.local_library_outlined,
-        label: 'Library Management',
-        route: '/admin/library',
-        section: NavSection.academicsCampus),
-    _NavItem(
-        icon: Icons.apartment_rounded,
-        label: 'Hostel Management',
-        route: '/admin/hostel',
-        section: NavSection.academicsCampus),
-    _NavItem(
-        icon: Icons.groups_rounded,
-        label: 'Visitors Management',
-        route: '/admin/visitors',
-        section: NavSection.academicsCampus),
-    _NavItem(
-        icon: Icons.inventory_2_rounded,
-        label: 'Inventory Management',
-        route: '/admin/inventory',
-        section: NavSection.academicsCampus),
-    _NavItem(
-        icon: Icons.domain_rounded,
-        label: 'Campus Management',
-        route: '/admin/campus',
-        section: NavSection.academicsCampus),
+        section: NavSection.academicsLearning),
     _NavItem(
         icon: Icons.auto_stories_rounded,
         label: 'LMS Management',
         route: '/admin/lms',
-        section: NavSection.academicsCampus),
+        section: NavSection.academicsLearning),
     _NavItem(
         icon: Icons.quiz_outlined,
         label: 'Exams Management',
         route: '/admin/exams',
-        section: NavSection.academicsCampus),
+        section: NavSection.academicsLearning),
     _NavItem(
         icon: Icons.fact_check_rounded,
         label: 'Results & Assessment',
         route: '/admin/results-assessment',
-        section: NavSection.academicsCampus),
+        section: NavSection.academicsLearning),
     _NavItem(
         icon: Icons.emoji_events_rounded,
         label: 'Leaderboard & XP',
         route: '/admin/leaderboard-xp',
-        section: NavSection.academicsCampus),
+        section: NavSection.academicsLearning),
 
-    // 3. TRANSPORTATION & FLEET
+    // 3. CAMPUS & FACILITIES
+    _NavItem(
+        icon: Icons.domain_rounded,
+        label: 'Campus Management',
+        route: '/admin/campus',
+        section: NavSection.campusOperations),
+    _NavItem(
+        icon: Icons.local_library_outlined,
+        label: 'Library Management',
+        route: '/admin/library',
+        section: NavSection.campusOperations),
+    _NavItem(
+        icon: Icons.apartment_rounded,
+        label: 'Hostel Management',
+        route: '/admin/hostel',
+        section: NavSection.campusOperations),
+    _NavItem(
+        icon: Icons.inventory_2_rounded,
+        label: 'Inventory Management',
+        route: '/admin/inventory',
+        section: NavSection.campusOperations),
+    _NavItem(
+        icon: Icons.person_pin_circle_outlined,
+        label: 'Visitors Management',
+        route: '/admin/visitors',
+        section: NavSection.campusOperations),
+
+    // 4. TRANSPORT & FLEET
     _NavItem(
         icon: Icons.insights_rounded,
         label: 'Live Tracking Dashboard',
@@ -502,7 +542,7 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
         route: '/admin/fleet',
         section: NavSection.transportFleet),
     _NavItem(
-        icon: Icons.person_outline_rounded,
+        icon: Icons.airline_seat_recline_normal_rounded,
         label: 'Driver Management',
         route: '/admin/driver-management',
         section: NavSection.transportFleet),
@@ -512,77 +552,82 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
         route: '/admin/route-management',
         section: NavSection.transportFleet),
 
-    // 4. HUMAN RESOURCES & ROLES
-    _NavItem(
-        icon: Icons.manage_accounts_rounded,
-        label: 'User Management',
-        route: '/admin/users',
-        section: NavSection.humanResources),
-    _NavItem(
-        icon: Icons.badge_outlined,
-        label: 'HR Suite',
-        route: '/admin/hr/overview',
-        section: NavSection.humanResources),
-    _NavItem(
-        icon: Icons.admin_panel_settings_outlined,
-        label: 'Roles & Permissions',
-        route: '/admin/roles',
-        section: NavSection.humanResources),
-
-    // 5. FINANCE & OPERATIONS
-    _NavItem(
-        icon: Icons.receipt_long_rounded,
-        label: 'Student Fee Management',
-        route: '/admin/student-fees',
-        section: NavSection.financeOperations),
-    _NavItem(
-        icon: Icons.payments_outlined,
-        label: 'Staff Salary Management',
-        route: '/admin/staff-salary',
-        section: NavSection.financeOperations),
+    // 5. FINANCE & PAYROLL
     _NavItem(
         icon: Icons.account_balance_wallet_outlined,
         label: 'Financial Suite',
         route: '/admin/finance',
-        section: NavSection.financeOperations),
+        section: NavSection.financePayroll),
+    _NavItem(
+        icon: Icons.receipt_long_rounded,
+        label: 'Student Fee Management',
+        route: '/admin/student-fees',
+        section: NavSection.financePayroll),
+    _NavItem(
+        icon: Icons.payments_outlined,
+        label: 'Staff Salary Management',
+        route: '/admin/staff-salary',
+        section: NavSection.financePayroll),
+
+    // 6. PEOPLE & GOVERNANCE
+    _NavItem(
+        icon: Icons.manage_accounts_rounded,
+        label: 'User Management',
+        route: '/admin/users',
+        section: NavSection.peopleAccess),
+    _NavItem(
+        icon: Icons.badge_outlined,
+        label: 'HR Suite',
+        route: '/admin/hr/overview',
+        section: NavSection.peopleAccess),
+    _NavItem(
+        icon: Icons.admin_panel_settings_outlined,
+        label: 'Roles & Permissions',
+        route: '/admin/roles',
+        section: NavSection.peopleAccess),
+    _NavItem(
+        icon: Icons.policy_outlined,
+        label: 'Security Audit Logs',
+        route: '/admin/audit-log',
+        section: NavSection.peopleAccess),
+
+    // 7. COMMUNICATION & WEBSITE
     _NavItem(
         icon: Icons.campaign_outlined,
         label: 'Announcements',
         route: '/admin/announcements',
-        section: NavSection.financeOperations),
+        section: NavSection.commsWebsite),
     _NavItem(
         icon: Icons.forum_outlined,
         label: 'Live Chat & AI Support',
         route: '/admin/live-chat',
-        section: NavSection.financeOperations),
+        section: NavSection.commsWebsite),
     _NavItem(
         icon: Icons.contact_mail_outlined,
         label: 'Contact Management',
         route: '/admin/contact-queries',
-        section: NavSection.financeOperations),
-
-    // 6. SECURITY & COMPLIANCE
+        section: NavSection.commsWebsite),
     _NavItem(
-        icon: Icons.lock_outline,
-        label: 'Security Audit Logs',
-        route: '/admin/audit-log',
-        section: NavSection.securityAudit),
-
-    // 7. SYSTEM ADMINISTRATION & DEV
+        icon: Icons.notifications_active_outlined,
+        label: 'Alerts & Notifications',
+        route: '/admin/alerts-notifications',
+        section: NavSection.commsWebsite),
     _NavItem(
-        icon: Icons.settings_outlined,
-        label: 'System Config',
-        route: '/admin/config',
-        section: NavSection.systemDeveloper),
-    _NavItem(
-        icon: Icons.web_outlined,
+        icon: Icons.public_rounded,
         label: 'Website CMS',
         route: '/admin/website',
-        section: NavSection.systemDeveloper),
+        section: NavSection.commsWebsite),
+
+    // 8. SYSTEM & INTEGRATIONS
     _NavItem(
         icon: Icons.tune_rounded,
         label: 'Lookup Management',
         route: '/admin/lookups',
+        section: NavSection.systemDeveloper),
+    _NavItem(
+        icon: Icons.settings_outlined,
+        label: 'System Config',
+        route: '/admin/config',
         section: NavSection.systemDeveloper),
     _NavItem(
         icon: Icons.lightbulb_outline,
@@ -594,6 +639,13 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
         label: 'Vault Secrets',
         route: '/admin/vault',
         section: NavSection.systemDeveloper),
+
+    // 9. ACCOUNT
+    _NavItem(
+        icon: Icons.person_outline_rounded,
+        label: 'My Profile',
+        route: '/admin/my-profile',
+        section: NavSection.account),
   ];
 
   Future<void> _fetchModules() async {
@@ -801,20 +853,47 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
 
   String _getSectionHeader(NavSection section) {
     switch (section) {
-      case NavSection.executive:
-        return 'EXECUTIVE HUB';
-      case NavSection.academicsCampus:
-        return 'ACADEMIC & CAMPUS';
+      case NavSection.workspaceCommand:
+        return 'WORKSPACE & COMMAND';
+      case NavSection.academicsLearning:
+        return 'ACADEMICS & LEARNING';
+      case NavSection.campusOperations:
+        return 'CAMPUS & FACILITIES';
       case NavSection.transportFleet:
-        return 'TRANSPORTATION & FLEET';
-      case NavSection.humanResources:
-        return 'HUMAN RESOURCES & ROLES';
-      case NavSection.financeOperations:
-        return 'FINANCE & OPERATIONS';
-      case NavSection.securityAudit:
-        return 'SECURITY & COMPLIANCE';
+        return 'TRANSPORT & FLEET';
+      case NavSection.financePayroll:
+        return 'FINANCE & PAYROLL';
+      case NavSection.peopleAccess:
+        return 'PEOPLE & GOVERNANCE';
+      case NavSection.commsWebsite:
+        return 'COMMUNICATION & WEBSITE';
       case NavSection.systemDeveloper:
-        return 'SYSTEM ADMINISTRATION & DEV';
+        return 'SYSTEM & INTEGRATIONS';
+      case NavSection.account:
+        return 'ACCOUNT';
+    }
+  }
+
+  IconData _getSectionIcon(NavSection section) {
+    switch (section) {
+      case NavSection.workspaceCommand:
+        return Icons.space_dashboard_rounded;
+      case NavSection.academicsLearning:
+        return Icons.school_rounded;
+      case NavSection.campusOperations:
+        return Icons.domain_rounded;
+      case NavSection.transportFleet:
+        return Icons.directions_bus_rounded;
+      case NavSection.financePayroll:
+        return Icons.account_balance_wallet_rounded;
+      case NavSection.peopleAccess:
+        return Icons.groups_rounded;
+      case NavSection.commsWebsite:
+        return Icons.campaign_rounded;
+      case NavSection.systemDeveloper:
+        return Icons.settings_suggest_rounded;
+      case NavSection.account:
+        return Icons.manage_accounts_rounded;
     }
   }
 
@@ -1090,11 +1169,20 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
           return itemPath == locPath;
         }) ||
         locPath == '/admin/dashboard' ||
+        locPath == '/admin/ai-chat' ||
         locPath == '/admin/documents' ||
         locPath == '/admin/my-profile' ||
         locPath == '/admin/alerts-notifications' ||
         locPath == '/admin/calendar' ||
-        locPath == '/admin/messaging';
+        locPath == '/admin/messaging' ||
+        locPath == '/admin/insights' ||
+        locPath == '/admin/smart-insights' ||
+        locPath == '/admin/apis' ||
+        locPath == '/admin/live-chat' ||
+        locPath == '/admin/lms' ||
+        locPath == '/admin/lms/studio' ||
+        locPath == '/driver/dashboard' ||
+        locPath == '/driver/timetable';
     final bool hideAiFab = locPath.contains('/ai-chat') ||
         locPath.contains('/messaging') ||
         locPath.contains('/live-chat') ||
@@ -1162,7 +1250,7 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
                     AnimatedContainer(
                       duration: const Duration(milliseconds: 200),
                       curve: Curves.easeOutQuad,
-                      width: _isSidebarCollapsed ? 76 : 260,
+                      width: _isSidebarCollapsed ? 76 : 268,
                       decoration: BoxDecoration(
                         color: theme.cardColor,
                         boxShadow: [
@@ -1213,6 +1301,9 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
                               isTopLevelDrawerRoute: isAdminTopLevelRoute,
                               showShellTopBar: true,
                               activeScreenLabel: desktopLabel,
+                              defaultDashboardRoute: role.toLowerCase() == 'driver'
+                                  ? '/driver/dashboard'
+                                  : '/admin/dashboard',
                               child: widget.child,
                             ),
                           ),
@@ -1303,6 +1394,9 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
                     isTopLevelDrawerRoute: isAdminTopLevelRoute,
                     showShellTopBar: true,
                     activeScreenLabel: currentLabel,
+                    defaultDashboardRoute: role.toLowerCase() == 'driver'
+                        ? '/driver/dashboard'
+                        : '/admin/dashboard',
                     child: widget.child,
                   ),
                 ),
@@ -1869,66 +1963,522 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
     required String location,
     required bool isDrawer,
   }) {
+    final primaryColor = Theme.of(context).colorScheme.primary;
+    final query = _navSearchQuery.trim();
+    final activeItem = (selected >= 0 && selected < filteredItems.length)
+        ? filteredItems[selected]
+        : null;
+    final activeSection = activeItem?.section;
+
+    final byRoute = <String, _NavItem>{
+      for (final it in filteredItems) it.route: it,
+    };
+    final pinnedItems = <_NavItem>[];
+    if (query.isEmpty && _pinnedRoutes.isNotEmpty) {
+      for (final pr in _pinnedRoutes) {
+        final match = byRoute[pr];
+        if (match != null) pinnedItems.add(match);
+      }
+    }
+
+    final grouped = <NavSection, List<_NavItem>>{};
+    for (final it in filteredItems) {
+      grouped.putIfAbsent(it.section, () => []).add(it);
+    }
+    final collapsibleSectionKeys =
+        grouped.keys.map((s) => s.name).toList(growable: false);
+    final allSectionsFolded = collapsibleSectionKeys.isNotEmpty &&
+        collapsibleSectionKeys.every((k) => _collapsedSections.contains(k));
+    final anyMenuExpanded = _anySubmenuExpanded();
+    final hasAnyExpandableInFiltered =
+        filteredItems.any((it) => _routeSubtopics.containsKey(it.route));
+
+    Widget buildSectionHeader({
+      required String title,
+      required IconData icon,
+      required int count,
+      required bool isPinnedSec,
+      required bool isSectionActive,
+      required bool sectionCollapsed,
+      VoidCallback? onTap,
+    }) {
+      return InkWell(
+        borderRadius: BorderRadius.circular(8),
+        onTap: onTap,
+        child: Container(
+          margin: const EdgeInsets.only(top: 10, bottom: 4),
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4.5),
+          decoration: BoxDecoration(
+            color: isPinnedSec
+                ? const Color(0xFFF59E0B).withValues(alpha: isDark ? 0.14 : 0.1)
+                : isSectionActive
+                    ? primaryColor.withValues(alpha: isDark ? 0.12 : 0.07)
+                    : Colors.transparent,
+            borderRadius: BorderRadius.circular(8),
+          ),
+          child: Row(
+            children: [
+              Icon(
+                icon,
+                size: 13,
+                color: isPinnedSec
+                    ? const Color(0xFFF59E0B)
+                    : isSectionActive
+                        ? primaryColor
+                        : (isDark
+                            ? const Color(0xFF64748B)
+                            : const Color(0xFF94A3B8)),
+              ),
+              const SizedBox(width: 6),
+              Expanded(
+                child: Text(
+                  title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: GoogleFonts.dmSans(
+                    fontSize: 10,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: 0.9,
+                    color: isPinnedSec
+                        ? const Color(0xFFD97706)
+                        : isSectionActive
+                            ? primaryColor
+                            : (isDark
+                                ? const Color(0xFF94A3B8)
+                                : const Color(0xFF64748B)),
+                  ),
+                ),
+              ),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
+                decoration: BoxDecoration(
+                  color: isDark
+                      ? const Color(0xFF1E293B)
+                      : const Color(0xFFF1F5F9),
+                  borderRadius: BorderRadius.circular(999),
+                ),
+                child: Text(
+                  '$count',
+                  style: GoogleFonts.dmSans(
+                    fontSize: 9.5,
+                    fontWeight: FontWeight.w700,
+                    color: isDark
+                        ? const Color(0xFF94A3B8)
+                        : const Color(0xFF64748B),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 4),
+              Icon(
+                isPinnedSec
+                    ? Icons.star_rounded
+                    : (sectionCollapsed
+                        ? Icons.keyboard_arrow_right_rounded
+                        : Icons.keyboard_arrow_down_rounded),
+                size: 14,
+                color: isPinnedSec
+                    ? const Color(0xFFF59E0B)
+                    : (isDark
+                        ? const Color(0xFF64748B)
+                        : const Color(0xFF94A3B8)),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+
+    Widget buildItemTile(_NavItem item, {bool inPinnedSection = false}) {
+      if (!inPinnedSection) {
+        switch (item.label) {
+          case 'Fleet Management':
+            return _buildExpandableFleetTile(isDark, showLabels, location, isDrawer);
+          case 'Driver Management':
+            return _buildExpandableDriverTile(isDark, showLabels, location, isDrawer);
+          case 'Route Management':
+            return _buildExpandableRouteTile(isDark, showLabels, location, isDrawer);
+          case 'Work Management':
+            return _buildExpandableWorkTile(isDark, showLabels, location, isDrawer);
+          case 'HR Suite':
+            return _buildExpandableHrTile(isDark, showLabels, location, isDrawer);
+          case 'Classes & Facilities':
+            return _buildExpandableClassesTile(isDark, showLabels, location, isDrawer);
+          case 'Library Management':
+            return _buildExpandableLibraryTile(isDark, showLabels, location, isDrawer);
+          case 'Hostel Management':
+            return _buildExpandableHostelTile(isDark, showLabels, location, isDrawer);
+          case 'Roles & Permissions':
+            return _buildExpandableRolesTile(isDark, showLabels, location, isDrawer);
+          case 'Attendance Hub':
+            return _buildExpandableAttendanceTile(isDark, showLabels, location, isDrawer);
+          case 'Live Class Management':
+            return _buildExpandableLiveClassTile(isDark, showLabels, location, isDrawer);
+          case 'Visitors Management':
+            return _buildExpandableVisitorsTile(isDark, showLabels, location, isDrawer);
+          case 'Inventory Management':
+            return _buildExpandableInventoryTile(isDark, showLabels, location, isDrawer);
+          case 'Campus Management':
+            return _buildExpandableCampusTile(isDark, showLabels, location, isDrawer);
+          case 'Exams Management':
+            return _buildExpandableExamsTile(isDark, showLabels, location, isDrawer);
+          case 'Results & Assessment':
+            return _buildExpandableResultsAssessmentTile(isDark, showLabels, location, isDrawer);
+          case 'Leaderboard & XP':
+            return _buildExpandableLeaderboardXpTile(isDark, showLabels, location, isDrawer);
+          case 'Announcements':
+            return _buildExpandableAnnouncementsTile(isDark, showLabels, location, isDrawer);
+          case 'Live Chat & AI Support':
+            return _buildExpandableLiveChatTile(isDark, showLabels, location, isDrawer);
+          case 'Contact Management':
+            return _buildExpandableContactManagementTile(isDark, showLabels, location, isDrawer);
+          case 'Financial Suite':
+            return _buildExpandableFinanceTile(isDark, showLabels, location, isDrawer);
+          case 'System Config':
+            return _buildExpandableSystemConfigTile(isDark, showLabels, location, isDrawer);
+          case 'Website CMS':
+            return _buildExpandableWebsiteCmsTile(isDark, showLabels, location, isDrawer);
+        }
+      }
+      final idxInFiltered = filteredItems.indexWhere((f) => f.route == item.route);
+      final isSelected = idxInFiltered >= 0 && idxInFiltered == selected;
+      return _buildSidebarTile(
+        item: item,
+        isSelected: isSelected,
+        isDark: isDark,
+        showLabels: showLabels,
+        onTap: () {
+          if (isDrawer) Navigator.of(context).pop();
+          setState(() => _collapseAllSections());
+          if (role == 'driver' && item.route == '/admin/dashboard') {
+            context.go('/driver/dashboard');
+          } else {
+            context.go(item.route);
+          }
+        },
+      );
+    }
+
+    final navWidgets = <Widget>[];
+    if (filteredItems.isEmpty && showLabels) {
+      navWidgets.add(
+        Padding(
+          padding: const EdgeInsets.symmetric(vertical: 28, horizontal: 12),
+          child: Column(
+            children: [
+              Icon(
+                Icons.search_off_rounded,
+                size: 28,
+                color: isDark ? const Color(0xFF475569) : const Color(0xFF94A3B8),
+              ),
+              const SizedBox(height: 8),
+              Text(
+                'No modules match "$query"',
+                textAlign: TextAlign.center,
+                style: GoogleFonts.dmSans(
+                  fontSize: 12,
+                  color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+    if (pinnedItems.isNotEmpty) {
+      if (showLabels) {
+        navWidgets.add(
+          buildSectionHeader(
+            title: 'PINNED',
+            icon: Icons.push_pin_rounded,
+            count: pinnedItems.length,
+            isPinnedSec: true,
+            isSectionActive: false,
+            sectionCollapsed: false,
+          ),
+        );
+      }
+      for (final pItem in pinnedItems) {
+        navWidgets.add(buildItemTile(pItem, inPinnedSection: true));
+      }
+    }
+    for (final entry in grouped.entries) {
+      final isSectionActive = entry.key == activeSection;
+      final sectionCollapsed = query.isEmpty &&
+          !isSectionActive &&
+          _collapsedSections.contains(entry.key.name);
+      if (showLabels) {
+        navWidgets.add(
+          buildSectionHeader(
+            title: _getSectionHeader(entry.key),
+            icon: _getSectionIcon(entry.key),
+            count: entry.value.length,
+            isPinnedSec: false,
+            isSectionActive: isSectionActive,
+            sectionCollapsed: sectionCollapsed,
+            onTap: () {
+              setState(() {
+                if (_collapsedSections.contains(entry.key.name)) {
+                  _collapsedSections.remove(entry.key.name);
+                } else {
+                  _collapsedSections.add(entry.key.name);
+                }
+              });
+              _saveCollapsedSections();
+            },
+          ),
+        );
+      } else {
+        navWidgets.add(
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 4, horizontal: 10),
+            child: Divider(
+              height: 1,
+              color: isDark ? const Color(0xFF1E293B) : const Color(0xFFE2E8F0),
+            ),
+          ),
+        );
+      }
+      if (!showLabels || !sectionCollapsed) {
+        for (final item in entry.value) {
+          navWidgets.add(buildItemTile(item));
+        }
+      }
+    }
+
     return Padding(
       padding: EdgeInsets.symmetric(
-        vertical: 16,
-        horizontal: showLabels ? 14 : 8,
+        vertical: 14,
+        horizontal: showLabels ? 12 : 8,
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           // Brand Header Section
           _buildBrandHeader(isDark, showLabels, isDrawer),
-          const SizedBox(height: 16),
+          const SizedBox(height: 12),
 
-          // Search Box (when expanded/drawer)
+          // Search Box & Section / Menu Controls (when expanded/drawer)
           if (showLabels) ...[
-            Container(
-              height: 36,
-              decoration: BoxDecoration(
-                color:
-                    isDark ? const Color(0xFF0F172A) : const Color(0xFFF1F5F9),
-                borderRadius: BorderRadius.circular(8),
-                border: Border.all(
+            TextField(
+              controller: _searchController,
+              onChanged: (val) {
+                setState(() {
+                  _navSearchQuery = val;
+                });
+              },
+              style: GoogleFonts.dmSans(fontSize: 12.5),
+              decoration: InputDecoration(
+                hintText: 'Search modules...',
+                hintStyle: GoogleFonts.dmSans(
+                  fontSize: 12,
                   color: isDark
-                      ? const Color(0xFF334155)
-                      : const Color(0xFFE2E8F0),
+                      ? const Color(0xFF64748B)
+                      : const Color(0xFF94A3B8),
+                ),
+                prefixIcon: Icon(
+                  Icons.search_rounded,
+                  size: 16,
+                  color: isDark
+                      ? const Color(0xFF64748B)
+                      : const Color(0xFF94A3B8),
+                ),
+                suffixIcon: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    if (_searchController.text.isNotEmpty)
+                      IconButton(
+                        tooltip: 'Clear search',
+                        icon: const Icon(Icons.close_rounded, size: 14),
+                        onPressed: () {
+                          _searchController.clear();
+                          setState(() => _navSearchQuery = '');
+                        },
+                      ),
+                    Padding(
+                      padding: const EdgeInsets.only(right: 6),
+                      child: InkWell(
+                        borderRadius: BorderRadius.circular(6),
+                        onTap: _openAdminGlobalSearch,
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 6, vertical: 3),
+                          decoration: BoxDecoration(
+                            color: isDark
+                                ? const Color(0xFF1E293B)
+                                : const Color(0xFFE2E8F0),
+                            borderRadius: BorderRadius.circular(6),
+                          ),
+                          child: Text(
+                            'Ctrl+K',
+                            style: GoogleFonts.jetBrainsMono(
+                              fontSize: 9.5,
+                              fontWeight: FontWeight.w700,
+                              color: isDark
+                                  ? const Color(0xFF94A3B8)
+                                  : const Color(0xFF475569),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                isDense: true,
+                contentPadding: const EdgeInsets.symmetric(vertical: 9),
+                filled: true,
+                fillColor:
+                    isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC),
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(10),
+                  borderSide: BorderSide(
+                    color: isDark
+                        ? const Color(0xFF1E293B)
+                        : const Color(0xFFE2E8F0),
+                  ),
+                ),
+                enabledBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(10),
+                  borderSide: BorderSide(
+                    color: isDark
+                        ? const Color(0xFF1E293B)
+                        : const Color(0xFFE2E8F0),
+                  ),
                 ),
               ),
-              child: TextField(
-                controller: _searchController,
-                onChanged: (val) {
-                  setState(() {
-                    _navSearchQuery = val;
-                  });
-                },
-                style: const TextStyle(fontSize: 12),
-                decoration: InputDecoration(
-                  hintText: 'Search modules...',
-                  hintStyle: TextStyle(
-                    fontSize: 11,
-                    color: isDark
-                        ? const Color(0xFF64748B)
-                        : const Color(0xFF94A3B8),
-                  ),
-                  prefixIcon: Icon(
-                    Icons.search_rounded,
-                    size: 16,
-                    color: isDark
-                        ? const Color(0xFF64748B)
-                        : const Color(0xFF94A3B8),
-                  ),
-                  suffixIcon: _searchController.text.isNotEmpty
-                      ? IconButton(
-                          icon: const Icon(Icons.clear, size: 14),
-                          onPressed: () {
-                            _searchController.clear();
-                            setState(() => _navSearchQuery = '');
-                          },
-                        )
-                      : null,
-                  contentPadding: EdgeInsets.zero,
-                  border: InputBorder.none,
+            ),
+            Padding(
+              padding: const EdgeInsets.only(top: 6),
+              child: SizedBox(
+                width: double.infinity,
+                child: Wrap(
+                  alignment: WrapAlignment.spaceBetween,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  spacing: 6,
+                  runSpacing: 4,
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 7, vertical: 2),
+                      decoration: BoxDecoration(
+                        color: isDark
+                            ? const Color(0xFF111827)
+                            : const Color(0xFFF1F5F9),
+                        borderRadius: BorderRadius.circular(999),
+                        border: Border.all(
+                          color: isDark
+                              ? const Color(0xFF1E293B)
+                              : const Color(0xFFE2E8F0),
+                        ),
+                      ),
+                      child: Text(
+                        '${filteredItems.length} modules',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: GoogleFonts.dmSans(
+                          fontSize: 10,
+                          fontWeight: FontWeight.w700,
+                          color: isDark
+                              ? const Color(0xFF94A3B8)
+                              : const Color(0xFF64748B),
+                        ),
+                      ),
+                    ),
+                    Wrap(
+                      spacing: 4,
+                      runSpacing: 4,
+                      children: [
+                        if (collapsibleSectionKeys.isNotEmpty)
+                          InkWell(
+                            borderRadius: BorderRadius.circular(6),
+                            onTap: () {
+                              setState(() {
+                                if (allSectionsFolded) {
+                                  _collapsedSections.clear();
+                                } else {
+                                  _collapsedSections
+                                    ..clear()
+                                    ..addAll(collapsibleSectionKeys);
+                                }
+                              });
+                              _saveCollapsedSections();
+                            },
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 5, vertical: 3),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Icon(
+                                    allSectionsFolded
+                                        ? Icons
+                                            .keyboard_double_arrow_down_rounded
+                                        : Icons
+                                            .keyboard_double_arrow_up_rounded,
+                                    size: 13,
+                                    color: isDark
+                                        ? const Color(0xFF94A3B8)
+                                        : const Color(0xFF64748B),
+                                  ),
+                                  const SizedBox(width: 3),
+                                  Text(
+                                    allSectionsFolded
+                                        ? 'Open Sections'
+                                        : 'Fold Sections',
+                                    style: GoogleFonts.dmSans(
+                                      fontSize: 10,
+                                      fontWeight: FontWeight.w700,
+                                      color: isDark
+                                          ? const Color(0xFF94A3B8)
+                                          : const Color(0xFF64748B),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                        if (hasAnyExpandableInFiltered)
+                          InkWell(
+                            borderRadius: BorderRadius.circular(6),
+                            onTap: () {
+                              setState(() {
+                                if (anyMenuExpanded) {
+                                  _collapseAllSections();
+                                } else {
+                                  _expandAllSubmenus();
+                                }
+                              });
+                            },
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 5, vertical: 3),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Icon(
+                                    anyMenuExpanded
+                                        ? Icons.unfold_less_rounded
+                                        : Icons.unfold_more_rounded,
+                                    size: 13,
+                                    color: primaryColor,
+                                  ),
+                                  const SizedBox(width: 3),
+                                  Text(
+                                    anyMenuExpanded
+                                        ? 'Collapse menus'
+                                        : 'Expand menus',
+                                    style: GoogleFonts.dmSans(
+                                      fontSize: 10,
+                                      fontWeight: FontWeight.w700,
+                                      color: primaryColor,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                      ],
+                    ),
+                  ],
                 ),
               ),
             ),
@@ -1938,350 +2488,16 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
                 child: ClipRRect(
                   borderRadius: BorderRadius.circular(2),
                   child: LinearProgressIndicator(
-                      minHeight: 2, color: Theme.of(context).colorScheme.primary),
+                      minHeight: 2, color: primaryColor),
                 ),
               ),
-            const SizedBox(height: 14),
+            const SizedBox(height: 6),
           ],
 
           // Navigation Items List
           Expanded(
-            child: ListView.builder(
-              itemCount: filteredItems.length,
-              itemBuilder: (context, index) {
-                final item = filteredItems[index];
-                final isSelected = index == selected;
-
-                // Section Headers
-                Widget? header;
-                final currentSection = item.section;
-                final prevSection =
-                    index > 0 ? filteredItems[index - 1].section : null;
-
-                if (prevSection != currentSection && showLabels) {
-                  final headerText = _getSectionHeader(currentSection);
-
-                  header = Padding(
-                    padding: EdgeInsets.only(
-                      left: 10,
-                      top: index == 0 ? 0 : 18,
-                      bottom: 6,
-                    ),
-                    child: Text(
-                      headerText,
-                      style: TextStyle(
-                        color: isDark
-                            ? const Color(0xFF64748B)
-                            : const Color(0xFF94A3B8),
-                        fontSize: 9.5,
-                        fontWeight: FontWeight.w800,
-                        letterSpacing: 1.1,
-                      ),
-                    ),
-                  );
-                }
-
-                // Expandable Option Tiles (Default collapsed)
-                if (item.label == 'Fleet Management') {
-                  final expandableTile = _buildExpandableFleetTile(
-                      isDark, showLabels, location, isDrawer);
-                  if (header != null) {
-                    return Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [header, expandableTile],
-                    );
-                  }
-                  return expandableTile;
-                }
-
-                if (item.label == 'Driver Management') {
-                  final expandableTile = _buildExpandableDriverTile(
-                      isDark, showLabels, location, isDrawer);
-                  if (header != null) {
-                    return Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [header, expandableTile],
-                    );
-                  }
-                  return expandableTile;
-                }
-
-                if (item.label == 'Route Management') {
-                  final expandableTile = _buildExpandableRouteTile(
-                      isDark, showLabels, location, isDrawer);
-                  if (header != null) {
-                    return Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [header, expandableTile],
-                    );
-                  }
-                  return expandableTile;
-                }
-
-                if (item.label == 'Work Management') {
-                  final expandableTile = _buildExpandableWorkTile(
-                      isDark, showLabels, location, isDrawer);
-                  if (header != null) {
-                    return Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [header, expandableTile],
-                    );
-                  }
-                  return expandableTile;
-                }
-
-                if (item.label == 'HR Suite') {
-                  final expandableTile = _buildExpandableHrTile(
-                      isDark, showLabels, location, isDrawer);
-                  if (header != null) {
-                    return Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [header, expandableTile],
-                    );
-                  }
-                  return expandableTile;
-                }
-
-                if (item.label == 'Classes & Facilities') {
-                  final expandableTile = _buildExpandableClassesTile(
-                      isDark, showLabels, location, isDrawer);
-                  if (header != null) {
-                    return Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [header, expandableTile],
-                    );
-                  }
-                  return expandableTile;
-                }
-
-                if (item.label == 'Library Management') {
-                  final expandableTile = _buildExpandableLibraryTile(
-                      isDark, showLabels, location, isDrawer);
-                  if (header != null) {
-                    return Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [header, expandableTile],
-                    );
-                  }
-                  return expandableTile;
-                }
-
-                if (item.label == 'Hostel Management') {
-                  final expandableTile = _buildExpandableHostelTile(
-                      isDark, showLabels, location, isDrawer);
-                  if (header != null) {
-                    return Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [header, expandableTile],
-                    );
-                  }
-                  return expandableTile;
-                }
-
-                if (item.label == 'Roles & Permissions') {
-                  final expandableTile = _buildExpandableRolesTile(
-                      isDark, showLabels, location, isDrawer);
-                  if (header != null) {
-                    return Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [header, expandableTile],
-                    );
-                  }
-                  return expandableTile;
-                }
-
-                if (item.label == 'Attendance Hub') {
-                  final expandableTile = _buildExpandableAttendanceTile(
-                      isDark, showLabels, location, isDrawer);
-                  if (header != null) {
-                    return Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [header, expandableTile],
-                    );
-                  }
-                  return expandableTile;
-                }
-
-                if (item.label == 'Live Class Management') {
-                  final expandableTile = _buildExpandableLiveClassTile(
-                      isDark, showLabels, location, isDrawer);
-                  if (header != null) {
-                    return Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [header, expandableTile],
-                    );
-                  }
-                  return expandableTile;
-                }
-
-                if (item.label == 'Visitors Management') {
-                  final expandableTile = _buildExpandableVisitorsTile(
-                      isDark, showLabels, location, isDrawer);
-                  if (header != null) {
-                    return Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [header, expandableTile],
-                    );
-                  }
-                  return expandableTile;
-                }
-
-                if (item.label == 'Inventory Management') {
-                  final expandableTile = _buildExpandableInventoryTile(
-                      isDark, showLabels, location, isDrawer);
-                  if (header != null) {
-                    return Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [header, expandableTile],
-                    );
-                  }
-                  return expandableTile;
-                }
-
-                if (item.label == 'Campus Management') {
-                  final expandableTile = _buildExpandableCampusTile(
-                      isDark, showLabels, location, isDrawer);
-                  if (header != null) {
-                    return Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [header, expandableTile],
-                    );
-                  }
-                  return expandableTile;
-                }
-
-                if (item.label == 'Exams Management') {
-                  final expandableTile = _buildExpandableExamsTile(
-                      isDark, showLabels, location, isDrawer);
-                  if (header != null) {
-                    return Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [header, expandableTile],
-                    );
-                  }
-                  return expandableTile;
-                }
-
-                if (item.label == 'Results & Assessment') {
-                  final expandableTile = _buildExpandableResultsAssessmentTile(
-                      isDark, showLabels, location, isDrawer);
-                  if (header != null) {
-                    return Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [header, expandableTile],
-                    );
-                  }
-                  return expandableTile;
-                }
-
-                if (item.label == 'Leaderboard & XP') {
-                  final expandableTile = _buildExpandableLeaderboardXpTile(
-                      isDark, showLabels, location, isDrawer);
-                  if (header != null) {
-                    return Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [header, expandableTile],
-                    );
-                  }
-                  return expandableTile;
-                }
-
-                if (item.label == 'Announcements') {
-                  final expandableTile = _buildExpandableAnnouncementsTile(
-                      isDark, showLabels, location, isDrawer);
-                  if (header != null) {
-                    return Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [header, expandableTile],
-                    );
-                  }
-                  return expandableTile;
-                }
-
-                if (item.label == 'Live Chat & AI Support') {
-                  final expandableTile = _buildExpandableLiveChatTile(
-                      isDark, showLabels, location, isDrawer);
-                  if (header != null) {
-                    return Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [header, expandableTile],
-                    );
-                  }
-                  return expandableTile;
-                }
-
-                if (item.label == 'Contact Management') {
-                  final expandableTile = _buildExpandableContactManagementTile(
-                      isDark, showLabels, location, isDrawer);
-                  if (header != null) {
-                    return Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [header, expandableTile],
-                    );
-                  }
-                  return expandableTile;
-                }
-
-                if (item.label == 'Financial Suite') {
-                  final expandableTile = _buildExpandableFinanceTile(
-                      isDark, showLabels, location, isDrawer);
-                  if (header != null) {
-                    return Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [header, expandableTile],
-                    );
-                  }
-                  return expandableTile;
-                }
-
-                if (item.label == 'System Config') {
-                  final expandableTile = _buildExpandableSystemConfigTile(
-                      isDark, showLabels, location, isDrawer);
-                  if (header != null) {
-                    return Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [header, expandableTile],
-                    );
-                  }
-                  return expandableTile;
-                }
-
-                if (item.label == 'Website CMS') {
-                  final expandableTile = _buildExpandableWebsiteCmsTile(
-                      isDark, showLabels, location, isDrawer);
-                  if (header != null) {
-                    return Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [header, expandableTile],
-                    );
-                  }
-                  return expandableTile;
-                }
-
-                final tile = _buildSidebarTile(
-                  item: item,
-                  isSelected: isSelected,
-                  isDark: isDark,
-                  showLabels: showLabels,
-                  onTap: () {
-                    if (isDrawer) Navigator.of(context).pop();
-                    setState(() => _collapseAllSections());
-                    if (role == 'driver' && item.route == '/admin/dashboard') {
-                      context.go('/driver/dashboard');
-                    } else {
-                      context.go(item.route);
-                    }
-                  },
-                );
-
-                if (header != null) {
-                  return Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [header, tile],
-                  );
-                }
-                return tile;
-              },
+            child: ListView(
+              children: navWidgets,
             ),
           ),
 
@@ -2426,113 +2642,70 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
     required VoidCallback onTap,
     Widget? trailing,
   }) {
-    final primaryColor = Theme.of(context).primaryColor;
-    if (!showLabels) {
-      return Tooltip(
-        message: item.label,
-        preferBelow: false,
-        child: Container(
-          margin: const EdgeInsets.symmetric(vertical: 3),
-          alignment: Alignment.center,
-          child: ShamiitRouteLink(
-            route: item.route,
-            onTapOverride: onTap,
-            child: Container(
-              width: 44,
-              height: 44,
-              decoration: BoxDecoration(
-                color: isSelected
-                    ? (isDark
-                        ? primaryColor.withValues(alpha: 0.15)
-                        : primaryColor.withValues(alpha: 0.1))
-                    : Colors.transparent,
-                borderRadius: BorderRadius.circular(8),
-              ),
-              child: Icon(
-                item.icon,
-                color: isSelected
-                    ? primaryColor
-                    : (isDark
-                        ? const Color(0xFF94A3B8)
-                        : const Color(0xFF64748B)),
-                size: 20,
-              ),
-            ),
-          ),
-        ),
-      );
-    } else {
-      return Container(
-        margin: const EdgeInsets.only(bottom: 3),
-        decoration: BoxDecoration(
-          color: isSelected
-              ? (isDark
-                  ? primaryColor.withValues(alpha: 0.15)
-                  : primaryColor.withValues(alpha: 0.1))
-              : Colors.transparent,
-          borderRadius: BorderRadius.circular(8),
-          border: isSelected
-              ? Border(
-                  left: BorderSide(
-                    color: primaryColor,
-                    width: 3,
-                  ),
-                )
-              : null,
-        ),
-        child: Row(
-          children: [
-            Expanded(
-              child: ShamiitRouteLink(
-                route: item.route,
-                onTapOverride: onTap,
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(
-                      vertical: 8.5, horizontal: 10),
-                  child: Row(
-                    children: [
-                      Icon(
-                        item.icon,
-                        color: isSelected
-                            ? primaryColor
-                            : (isDark
-                                ? const Color(0xFF94A3B8)
-                                : const Color(0xFF64748B)),
-                        size: 19,
-                      ),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: Text(
-                          item.label,
-                          style: TextStyle(
-                            color: isSelected
-                                ? primaryColor
-                                : (isDark
-                                    ? const Color(0xFFE2E8F0)
-                                    : const Color(0xFF475569)),
-                            fontWeight: isSelected
-                                ? FontWeight.w700
-                                : FontWeight.w500,
-                            fontSize: 12.5,
-                          ),
-                          overflow: TextOverflow.ellipsis,
-                          maxLines: 1,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ),
-            if (trailing != null)
-              Padding(
-                padding: const EdgeInsets.only(right: 6),
-                child: trailing,
-              ),
-          ],
-        ),
-      );
-    }
+    final isPinned = _pinnedRoutes.contains(item.route);
+    return _AdminSidebarTile(
+      item: item,
+      sectionTitle: _getSectionHeader(item.section),
+      isSelected: isSelected,
+      isDark: isDark,
+      showLabels: showLabels,
+      isPinned: isPinned,
+      onTogglePin: () => _togglePinnedRoute(item.route),
+      onTap: onTap,
+      trailing: trailing,
+    );
+  }
+
+  bool _anySubmenuExpanded() {
+    return _isWorkExpanded ||
+        _isFleetExpanded ||
+        _isDriverExpanded ||
+        _isRouteExpanded ||
+        _isHrExpanded ||
+        _isClassesExpanded ||
+        _isLibraryExpanded ||
+        _isHostelExpanded ||
+        _isRolesExpanded ||
+        _isAttendanceExpanded ||
+        _isLiveClassExpanded ||
+        _isVisitorsExpanded ||
+        _isInventoryExpanded ||
+        _isCampusExpanded ||
+        _isExamsExpanded ||
+        _isResultsAssessmentExpanded ||
+        _isLeaderboardXpExpanded ||
+        _isAnnouncementsExpanded ||
+        _isLiveChatExpanded ||
+        _isContactManagementExpanded ||
+        _isSystemConfigExpanded ||
+        _isWebsiteCmsExpanded ||
+        _isFinanceExpanded;
+  }
+
+  void _expandAllSubmenus() {
+    _isWorkExpanded = true;
+    _isFleetExpanded = true;
+    _isDriverExpanded = true;
+    _isRouteExpanded = true;
+    _isHrExpanded = true;
+    _isClassesExpanded = true;
+    _isLibraryExpanded = true;
+    _isHostelExpanded = true;
+    _isRolesExpanded = true;
+    _isAttendanceExpanded = true;
+    _isLiveClassExpanded = true;
+    _isVisitorsExpanded = true;
+    _isInventoryExpanded = true;
+    _isCampusExpanded = true;
+    _isExamsExpanded = true;
+    _isResultsAssessmentExpanded = true;
+    _isLeaderboardXpExpanded = true;
+    _isAnnouncementsExpanded = true;
+    _isLiveChatExpanded = true;
+    _isContactManagementExpanded = true;
+    _isSystemConfigExpanded = true;
+    _isWebsiteCmsExpanded = true;
+    _isFinanceExpanded = true;
   }
 
   void _collapseAllSections() {
@@ -3012,7 +3185,7 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
       children: [
         _buildSidebarTile(
           item: const _NavItem(
-            icon: Icons.person_outline_rounded,
+            icon: Icons.airline_seat_recline_normal_rounded,
             label: 'Driver Management',
             route: '/admin/driver-management',
             section: NavSection.transportFleet,
@@ -3127,7 +3300,7 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
             icon: Icons.account_balance_wallet_outlined,
             label: 'Financial Suite',
             route: '/admin/finance',
-            section: NavSection.financeOperations,
+            section: NavSection.financePayroll,
           ),
           isSelected: isFinanceRoute && !_isFinanceExpanded,
           isDark: isDark,
@@ -3211,7 +3384,7 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
             icon: Icons.badge_outlined,
             label: 'HR Suite',
             route: '/admin/hr/overview',
-            section: NavSection.humanResources,
+            section: NavSection.peopleAccess,
           ),
           isSelected: isHrRoute && !_isHrExpanded,
           isDark: isDark,
@@ -3268,7 +3441,7 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
             icon: Icons.meeting_room_outlined,
             label: 'Classes & Facilities',
             route: '/admin/classes',
-            section: NavSection.academicsCampus,
+            section: NavSection.academicsLearning,
           ),
           isSelected: isClassesRoute && !_isClassesExpanded,
           isDark: isDark,
@@ -3334,10 +3507,10 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
       children: [
         _buildSidebarTile(
           item: const _NavItem(
-            icon: Icons.layers_rounded,
+            icon: Icons.view_kanban_rounded,
             label: 'Work Management',
             route: '/admin/work',
-            section: NavSection.executive,
+            section: NavSection.workspaceCommand,
           ),
           isSelected: isWorkRoute && !_isWorkExpanded,
           isDark: isDark,
@@ -3394,7 +3567,7 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
             icon: Icons.local_library_outlined,
             label: 'Library Management',
             route: '/admin/library',
-            section: NavSection.academicsCampus,
+            section: NavSection.campusOperations,
           ),
           isSelected: isLibraryRoute && !_isLibraryExpanded,
           isDark: isDark,
@@ -3452,7 +3625,7 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
             icon: Icons.apartment_rounded,
             label: 'Hostel Management',
             route: '/admin/hostel',
-            section: NavSection.academicsCampus,
+            section: NavSection.campusOperations,
           ),
           isSelected: isHostelRoute && !_isHostelExpanded,
           isDark: isDark,
@@ -3514,7 +3687,7 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
             icon: Icons.admin_panel_settings_outlined,
             label: 'Roles & Permissions',
             route: '/admin/roles',
-            section: NavSection.humanResources,
+            section: NavSection.peopleAccess,
           ),
           isSelected: isRolesRoute && !_isRolesExpanded,
           isDark: isDark,
@@ -3567,10 +3740,10 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
       children: [
         _buildSidebarTile(
           item: const _NavItem(
-            icon: Icons.fact_check_outlined,
+            icon: Icons.checklist_rounded,
             label: 'Attendance Hub',
             route: '/admin/attendance',
-            section: NavSection.academicsCampus,
+            section: NavSection.academicsLearning,
           ),
           isSelected: isAttendanceRoute && !_isAttendanceExpanded,
           isDark: isDark,
@@ -3692,7 +3865,7 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
             icon: Icons.video_camera_front_rounded,
             label: 'Live Class Management',
             route: '/admin/live-classes',
-            section: NavSection.academicsCampus,
+            section: NavSection.academicsLearning,
           ),
           isSelected: isLiveClassRoute && !_isLiveClassExpanded,
           isDark: isDark,
@@ -3765,7 +3938,7 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
             icon: Icons.quiz_outlined,
             label: 'Exams Management',
             route: '/admin/exams',
-            section: NavSection.academicsCampus,
+            section: NavSection.academicsLearning,
           ),
           isSelected: isExamsRoute && !_isExamsExpanded,
           isDark: isDark,
@@ -3840,7 +4013,7 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
             icon: Icons.fact_check_rounded,
             label: 'Results & Assessment',
             route: '/admin/results-assessment',
-            section: NavSection.academicsCampus,
+            section: NavSection.academicsLearning,
           ),
           isSelected: isRaRoute && !_isResultsAssessmentExpanded,
           isDark: isDark,
@@ -3983,7 +4156,7 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
             icon: Icons.emoji_events_rounded,
             label: 'Leaderboard & XP',
             route: '/admin/leaderboard-xp',
-            section: NavSection.academicsCampus,
+            section: NavSection.academicsLearning,
           ),
           isSelected: isXpRoute && !_isLeaderboardXpExpanded,
           isDark: isDark,
@@ -4216,7 +4389,7 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
             icon: Icons.domain_rounded,
             label: 'Campus Management',
             route: '/admin/campus',
-            section: NavSection.academicsCampus,
+            section: NavSection.campusOperations,
           ),
           isSelected: isCampusRoute && !_isCampusExpanded,
           isDark: isDark,
@@ -4272,7 +4445,7 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
             icon: Icons.inventory_2_rounded,
             label: 'Inventory Management',
             route: '/admin/inventory',
-            section: NavSection.academicsCampus,
+            section: NavSection.campusOperations,
           ),
           isSelected: isInventoryRoute && !_isInventoryExpanded,
           isDark: isDark,
@@ -4351,7 +4524,7 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
             icon: Icons.person_pin_circle_outlined,
             label: 'Visitors Management',
             route: '/admin/visitors',
-            section: NavSection.academicsCampus,
+            section: NavSection.campusOperations,
           ),
           isSelected: isVisitorsRoute && !_isVisitorsExpanded,
           isDark: isDark,
@@ -4406,7 +4579,7 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
             icon: Icons.campaign_outlined,
             label: 'Announcements',
             route: '/admin/announcements',
-            section: NavSection.financeOperations,
+            section: NavSection.commsWebsite,
           ),
           isSelected: isAnnouncementsRoute && !_isAnnouncementsExpanded,
           isDark: isDark,
@@ -4532,7 +4705,7 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
             icon: Icons.forum_outlined,
             label: 'Live Chat & AI Support',
             route: '/admin/live-chat',
-            section: NavSection.financeOperations,
+            section: NavSection.commsWebsite,
           ),
           isSelected: isLiveChatRoute && !_isLiveChatExpanded,
           isDark: isDark,
@@ -4601,7 +4774,7 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
             icon: Icons.contact_mail_outlined,
             label: 'Contact Management',
             route: '/admin/contact-queries',
-            section: NavSection.financeOperations,
+            section: NavSection.commsWebsite,
           ),
           isSelected: isContactRoute && !_isContactManagementExpanded,
           isDark: isDark,
@@ -4780,10 +4953,10 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
       children: [
         _buildSidebarTile(
           item: const _NavItem(
-            icon: Icons.web_outlined,
+            icon: Icons.public_rounded,
             label: 'Website CMS',
             route: '/admin/website',
-            section: NavSection.systemDeveloper,
+            section: NavSection.commsWebsite,
           ),
           isSelected: isWebsiteCmsRoute && !_isWebsiteCmsExpanded,
           isDark: isDark,
@@ -5085,15 +5258,216 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
   }
 }
 
-// 7 Enterprise Pillars
+// 9 Enterprise Domains
 enum NavSection {
-  executive,
-  academicsCampus,
+  workspaceCommand,
+  academicsLearning,
+  campusOperations,
   transportFleet,
-  humanResources,
-  financeOperations,
-  securityAudit,
+  financePayroll,
+  peopleAccess,
+  commsWebsite,
   systemDeveloper,
+  account,
+}
+
+class _AdminSidebarTile extends StatefulWidget {
+  final _NavItem item;
+  final String sectionTitle;
+  final bool isSelected;
+  final bool isDark;
+  final bool showLabels;
+  final bool isPinned;
+  final VoidCallback onTogglePin;
+  final VoidCallback onTap;
+  final Widget? trailing;
+
+  const _AdminSidebarTile({
+    required this.item,
+    required this.sectionTitle,
+    required this.isSelected,
+    required this.isDark,
+    required this.showLabels,
+    required this.isPinned,
+    required this.onTogglePin,
+    required this.onTap,
+    this.trailing,
+  });
+
+  @override
+  State<_AdminSidebarTile> createState() => _AdminSidebarTileState();
+}
+
+class _AdminSidebarTileState extends State<_AdminSidebarTile> {
+  bool _hovered = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final primaryColor = Theme.of(context).primaryColor;
+    final isSelected = widget.isSelected;
+    final isDark = widget.isDark;
+    if (!widget.showLabels) {
+      return Tooltip(
+        message: '${widget.sectionTitle} → ${widget.item.label}',
+        preferBelow: false,
+        child: Container(
+          margin: const EdgeInsets.symmetric(vertical: 3),
+          alignment: Alignment.center,
+          child: ShamiitRouteLink(
+            route: widget.item.route,
+            onTapOverride: widget.onTap,
+            child: Container(
+              width: 44,
+              height: 44,
+              decoration: BoxDecoration(
+                gradient: isSelected
+                    ? LinearGradient(
+                        colors: [
+                          primaryColor.withValues(alpha: isDark ? 0.25 : 0.14),
+                          primaryColor.withValues(alpha: isDark ? 0.12 : 0.06),
+                        ],
+                      )
+                    : null,
+                borderRadius: BorderRadius.circular(10),
+                border: isSelected
+                    ? Border.all(color: primaryColor.withValues(alpha: 0.4))
+                    : null,
+              ),
+              child: Icon(
+                widget.item.icon,
+                color: isSelected
+                    ? primaryColor
+                    : (isDark
+                        ? const Color(0xFF94A3B8)
+                        : const Color(0xFF64748B)),
+                size: 20,
+              ),
+            ),
+          ),
+        ),
+      );
+    }
+
+    final showPin = widget.isPinned || _hovered;
+    return MouseRegion(
+      onEnter: (_) => setState(() => _hovered = true),
+      onExit: (_) => setState(() => _hovered = false),
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 140),
+        margin: const EdgeInsets.only(bottom: 3),
+        decoration: BoxDecoration(
+          gradient: isSelected
+              ? LinearGradient(
+                  colors: [
+                    primaryColor.withValues(alpha: isDark ? 0.25 : 0.13),
+                    primaryColor.withValues(alpha: isDark ? 0.12 : 0.05),
+                  ],
+                )
+              : null,
+          color: !isSelected && _hovered
+              ? (isDark ? Colors.white.withValues(alpha: 0.04) : const Color(0xFFF8FAFC))
+              : null,
+          borderRadius: BorderRadius.circular(10),
+          border: isSelected
+              ? Border.all(color: primaryColor.withValues(alpha: 0.4))
+              : (_hovered
+                  ? Border.all(
+                      color: isDark
+                          ? const Color(0xFF1E293B)
+                          : const Color(0xFFE2E8F0),
+                    )
+                  : null),
+        ),
+        child: Row(
+          children: [
+            Expanded(
+              child: ShamiitRouteLink(
+                route: widget.item.route,
+                onTapOverride: widget.onTap,
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                      vertical: 8.0, horizontal: 10),
+                  child: Row(
+                    children: [
+                      if (isSelected)
+                        Container(
+                          width: 3,
+                          height: 16,
+                          margin: const EdgeInsets.only(right: 8),
+                          decoration: BoxDecoration(
+                            color: primaryColor,
+                            borderRadius: BorderRadius.circular(2),
+                          ),
+                        ),
+                      Icon(
+                        widget.item.icon,
+                        color: isSelected
+                            ? primaryColor
+                            : (_hovered
+                                ? (isDark ? Colors.white : const Color(0xFF1E293B))
+                                : (isDark
+                                    ? const Color(0xFF94A3B8)
+                                    : const Color(0xFF64748B))),
+                        size: 18,
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Text(
+                          widget.item.label,
+                          style: GoogleFonts.dmSans(
+                            color: isSelected
+                                ? (isDark
+                                    ? Colors.white
+                                    : Color.lerp(primaryColor, Colors.black, 0.35))
+                                : (isDark
+                                    ? const Color(0xFFCBD5E1)
+                                    : const Color(0xFF334155)),
+                            fontWeight: isSelected
+                                ? FontWeight.w700
+                                : FontWeight.w500,
+                            fontSize: 12.5,
+                          ),
+                          overflow: TextOverflow.ellipsis,
+                          maxLines: 1,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+            if (showPin)
+              Tooltip(
+                message: widget.isPinned ? 'Unpin shortcut' : 'Pin to top shortcuts',
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(6),
+                  onTap: widget.onTogglePin,
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
+                    child: Icon(
+                      widget.isPinned
+                          ? Icons.star_rounded
+                          : Icons.star_outline_rounded,
+                      size: 14,
+                      color: widget.isPinned
+                          ? const Color(0xFFF59E0B)
+                          : (isDark
+                              ? const Color(0xFF64748B)
+                              : const Color(0xFF94A3B8)),
+                    ),
+                  ),
+                ),
+              ),
+            if (widget.trailing != null)
+              Padding(
+                padding: const EdgeInsets.only(right: 6),
+                child: widget.trailing!,
+              ),
+          ],
+        ),
+      ),
+    );
+  }
 }
 
 class _NavItem {

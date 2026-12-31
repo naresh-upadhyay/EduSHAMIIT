@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:edu_shamiit_core/edu_shamiit_core.dart';
 
 // Helper widget for a premium modular card wrapper
 class QuickAccessCard extends StatelessWidget {
@@ -84,6 +85,16 @@ class QuickAccessScaffold extends StatelessWidget {
     return Scaffold(
       backgroundColor: theme.scaffoldBackgroundColor,
       appBar: AppBar(
+        automaticallyImplyLeading: false,
+        leading: (shouldShowScreenBackButton(context) && canPopRoute(context))
+            ? IconButton(
+                icon: Icon(Icons.arrow_back_rounded,
+                    color: isDark ? Colors.white : const Color(0xFF0F172A)),
+                onPressed: () =>
+                    safeGoBack(context, dashboardFallback(context)),
+                tooltip: 'Back',
+              )
+            : null,
         title: Text(
           title,
           style: TextStyle(

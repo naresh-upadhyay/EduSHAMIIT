@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:edu_shamiit_admin/app_router.dart';
 import 'package:edu_shamiit_admin/screens/admin_search_catalog.dart';
 import 'package:edu_shamiit_admin/student/core/providers/student_providers.dart';
@@ -24,104 +25,169 @@ class StudentShellScaffold extends ConsumerStatefulWidget {
 
   const StudentShellScaffold({super.key, required this.child, this.location});
 
-  // Full sidebar items (all devices) — all routes with proper icons
+  // Organized Student / Parent Portal Navigation (5 Logical Domains)
   static const _sidebarItems = [
+    // 1. WORKSPACE & LEARNING
     _NavItem(
-        icon: Icons.dashboard_rounded,
-        emoji: '🏠',
-        label: 'Dashboard',
-        route: '/student/dashboard'),
+      icon: Icons.dashboard_rounded,
+      emoji: '🏠',
+      label: 'Dashboard',
+      route: '/student/dashboard',
+      section: _StudentNavSection.workspaceLearning,
+      keywords: 'home overview summary kpi',
+    ),
     _NavItem(
-        icon: Icons.auto_stories_rounded,
-        emoji: '🎓',
-        label: 'LMS (Learning)',
-        route: '/student/lms'),
+      icon: Icons.auto_stories_rounded,
+      emoji: '🎓',
+      label: 'LMS (Learning)',
+      route: '/student/lms',
+      section: _StudentNavSection.workspaceLearning,
+      keywords: 'courses lectures videos notes study',
+    ),
     _NavItem(
-        icon: Icons.calendar_month_rounded,
-        emoji: '📅',
-        label: 'Calendar',
-        route: '/student/calendar'),
+      icon: Icons.videocam_rounded,
+      emoji: '🔴',
+      label: 'Live Classes',
+      route: '/student/live-classes',
+      section: _StudentNavSection.workspaceLearning,
+      keywords: 'join stream class meeting video',
+    ),
     _NavItem(
-        icon: Icons.bar_chart_rounded,
-        emoji: '📊',
-        label: 'Results',
-        route: '/student/results'),
+      icon: Icons.assignment_rounded,
+      emoji: '📝',
+      label: 'Work Assignments',
+      route: '/student/homework',
+      section: _StudentNavSection.workspaceLearning,
+      keywords: 'homework tasks projects submit',
+    ),
     _NavItem(
-        icon: Icons.assignment_rounded,
-        emoji: '📝',
-        label: 'Work Assignments',
-        route: '/student/homework'),
-    _NavItem(
-        icon: Icons.fact_check_rounded,
-        emoji: '📋',
-        label: 'Attendance',
-        route: '/student/attendance'),
-    _NavItem(
-        icon: Icons.quiz_rounded,
-        emoji: '✍️',
-        label: 'Exams',
-        route: '/student/exams'),
-    _NavItem(
-        icon: Icons.payment_rounded,
-        emoji: '💳',
-        label: 'Fees',
-        route: '/student/fees'),
-    _NavItem(
-        icon: Icons.campaign_rounded,
-        emoji: '📢',
-        label: 'Notices',
-        route: '/student/notices'),
-    _NavItem(
-        icon: Icons.notifications_active_rounded,
-        emoji: '🔔',
-        label: 'Alerts & Notifications',
-        route: '/student/alerts-notifications'),
-    _NavItem(
-        icon: Icons.local_library_rounded,
-        emoji: '📖',
-        label: 'Library',
-        route: '/student/library'),
-    _NavItem(
-        icon: Icons.directions_bus_rounded,
-        emoji: '🚌',
-        label: 'Transport',
-        route: '/student/transport'),
+      icon: Icons.smart_toy_rounded,
+      emoji: '🤖',
+      label: 'AI Chat',
+      route: '/student/ai-chat',
+      section: _StudentNavSection.workspaceLearning,
+      keywords: 'tutor assistant help copilot',
+    ),
 
+    // 2. EXAMS & PROGRESS
     _NavItem(
-        icon: Icons.emoji_events_rounded,
-        emoji: '🏆',
-        label: 'Leaderboard & XP',
-        route: '/student/achievements'),
+      icon: Icons.calendar_month_rounded,
+      emoji: '📅',
+      label: 'Calendar',
+      route: '/student/calendar',
+      section: _StudentNavSection.examsProgress,
+      keywords: 'schedule timetable events dates',
+    ),
     _NavItem(
-        icon: Icons.videocam_rounded,
-        emoji: '🔴',
-        label: 'Live Classes',
-        route: '/student/live-classes'),
+      icon: Icons.fact_check_rounded,
+      emoji: '📋',
+      label: 'Attendance',
+      route: '/student/attendance',
+      section: _StudentNavSection.examsProgress,
+      keywords: 'present absent register percentage',
+    ),
     _NavItem(
-        icon: Icons.mail_rounded,
-        emoji: '✉️',
-        label: 'Leave',
-        route: '/student/leave-application'),
+      icon: Icons.quiz_rounded,
+      emoji: '✍️',
+      label: 'Exams',
+      route: '/student/exams',
+      section: _StudentNavSection.examsProgress,
+      keywords: 'test quiz mock assessment schedule',
+    ),
     _NavItem(
-        icon: Icons.chat_rounded,
-        emoji: '💬',
-        label: 'Messages',
-        route: '/student/messaging'),
+      icon: Icons.bar_chart_rounded,
+      emoji: '📊',
+      label: 'Results',
+      route: '/student/results',
+      section: _StudentNavSection.examsProgress,
+      keywords: 'marks grades report card gpa',
+    ),
     _NavItem(
-        icon: Icons.smart_toy_rounded,
-        emoji: '🤖',
-        label: 'AI Chat',
-        route: '/student/ai-chat'),
+      icon: Icons.emoji_events_rounded,
+      emoji: '🏆',
+      label: 'Leaderboard & XP',
+      route: '/student/achievements',
+      section: _StudentNavSection.examsProgress,
+      keywords: 'badges rewards xp rank streaks',
+    ),
+
+    // 3. FEES & CAMPUS LIFE
     _NavItem(
-        icon: Icons.folder_special_rounded,
-        emoji: '📁',
-        label: 'Documents',
-        route: '/student/documents'),
+      icon: Icons.payment_rounded,
+      emoji: '💳',
+      label: 'Fees',
+      route: '/student/fees',
+      section: _StudentNavSection.feesCampus,
+      keywords: 'dues receipts invoices pay online',
+    ),
     _NavItem(
-        icon: Icons.person_rounded,
-        emoji: '👤',
-        label: 'Profile',
-        route: '/student/profile'),
+      icon: Icons.local_library_rounded,
+      emoji: '📖',
+      label: 'Library',
+      route: '/student/library',
+      section: _StudentNavSection.feesCampus,
+      keywords: 'books issue return catalog',
+    ),
+    _NavItem(
+      icon: Icons.directions_bus_rounded,
+      emoji: '🚌',
+      label: 'Transport',
+      route: '/student/transport',
+      section: _StudentNavSection.feesCampus,
+      keywords: 'bus route stop live tracking',
+    ),
+    _NavItem(
+      icon: Icons.mail_rounded,
+      emoji: '✉️',
+      label: 'Leave',
+      route: '/student/leave-application',
+      section: _StudentNavSection.feesCampus,
+      keywords: 'absence request permission approval',
+    ),
+
+    // 4. COMMUNICATION
+    _NavItem(
+      icon: Icons.chat_rounded,
+      emoji: '💬',
+      label: 'Messages',
+      route: '/student/messaging',
+      section: _StudentNavSection.communication,
+      keywords: 'chat teachers peers inbox',
+    ),
+    _NavItem(
+      icon: Icons.campaign_rounded,
+      emoji: '📢',
+      label: 'Notices',
+      route: '/student/notices',
+      section: _StudentNavSection.communication,
+      keywords: 'circulars announcements board',
+    ),
+    _NavItem(
+      icon: Icons.notifications_active_rounded,
+      emoji: '🔔',
+      label: 'Alerts & Notifications',
+      route: '/student/alerts-notifications',
+      section: _StudentNavSection.communication,
+      keywords: 'alerts updates reminders',
+    ),
+
+    // 5. DOCUMENTS & ACCOUNT
+    _NavItem(
+      icon: Icons.folder_special_rounded,
+      emoji: '📁',
+      label: 'Documents',
+      route: '/student/documents',
+      section: _StudentNavSection.documentsAccount,
+      keywords: 'certificates id card downloads files',
+    ),
+    _NavItem(
+      icon: Icons.person_rounded,
+      emoji: '👤',
+      label: 'Profile',
+      route: '/student/profile',
+      section: _StudentNavSection.documentsAccount,
+      keywords: 'account settings password theme',
+    ),
   ];
 
   static int _selectedIndex(String location, List<_NavItem> items) {
@@ -376,7 +442,7 @@ class _StudentShellScaffoldState extends ConsumerState<StudentShellScaffold> {
       '/student/live-classes/recordings',
       '/student/live-classes/whiteboard',
     };
-    final bool isTopLevelDrawerRoute = !hasFromOverlayParam &&
+    final bool isTopLevelDrawerRoute = !(hasFromOverlayParam && canPopRoute(context)) &&
         (StudentShellScaffold._sidebarItems.any((i) => i.route == currentPath) ||
             topLevelAliases.contains(currentPath));
 
@@ -392,7 +458,7 @@ class _StudentShellScaffoldState extends ConsumerState<StudentShellScaffold> {
     final isDark = theme.brightness == Brightness.dark;
 
     final drawerWidget = Drawer(
-      width: 268,
+      width: 278,
       backgroundColor: theme.cardColor,
       surfaceTintColor: Colors.transparent,
       child: SafeArea(
@@ -402,6 +468,7 @@ class _StudentShellScaffoldState extends ConsumerState<StudentShellScaffold> {
           isExtended: true,
           isDrawer: true,
           onToggle: () => _scaffoldKey.currentState?.closeDrawer(),
+          onOpenGlobalSearch: _openStudentGlobalSearch,
           onItemTap: _navigateTo,
         ),
       ),
@@ -432,6 +499,7 @@ class _StudentShellScaffoldState extends ConsumerState<StudentShellScaffold> {
                   selectedIndex: selected,
                   isExtended: isSidebarExtended,
                   onToggle: _toggleExpandRail,
+                  onOpenGlobalSearch: _openStudentGlobalSearch,
                   onItemTap: _navigateTo,
                 ),
               ),
@@ -1062,13 +1130,15 @@ class _TopCornerNavBar extends ConsumerWidget {
   }
 }
 
-/// A flexible sidebar widget supporting expanded desktop, compact icon rail, and slide drawer.
-class _DesktopSidebar extends StatelessWidget {
+/// A flexible customizable sidebar widget supporting expanded desktop, compact icon rail,
+/// instant search filtering, pinned shortcuts, and foldable sections.
+class _DesktopSidebar extends StatefulWidget {
   final List<_NavItem> items;
   final int selectedIndex;
   final bool isExtended;
   final bool isDrawer;
   final VoidCallback? onToggle;
+  final VoidCallback? onOpenGlobalSearch;
   final void Function(_NavItem) onItemTap;
 
   const _DesktopSidebar({
@@ -1077,19 +1147,357 @@ class _DesktopSidebar extends StatelessWidget {
     required this.isExtended,
     this.isDrawer = false,
     this.onToggle,
+    this.onOpenGlobalSearch,
     required this.onItemTap,
   });
+
+  @override
+  State<_DesktopSidebar> createState() => _DesktopSidebarState();
+}
+
+class _DesktopSidebarState extends State<_DesktopSidebar> {
+  static const String _pinnedPrefsKey = 'edu_student_sidebar_pinned_routes_v1';
+  static const String _collapsedSecPrefsKey =
+      'edu_student_sidebar_collapsed_sections_v1';
+
+  final TextEditingController _searchCtrl = TextEditingController();
+  final List<String> _pinnedRoutes = [];
+  final Set<String> _collapsedSections = {};
+  String _query = '';
+
+  @override
+  void initState() {
+    super.initState();
+    _loadSidebarPrefs();
+  }
+
+  @override
+  void dispose() {
+    _searchCtrl.dispose();
+    super.dispose();
+  }
+
+  Future<void> _loadSidebarPrefs() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final pinned = prefs.getStringList(_pinnedPrefsKey);
+      final collapsed = prefs.getStringList(_collapsedSecPrefsKey);
+      if (!mounted) return;
+      setState(() {
+        if (pinned != null) {
+          _pinnedRoutes
+            ..clear()
+            ..addAll(pinned);
+        }
+        if (collapsed != null) {
+          _collapsedSections
+            ..clear()
+            ..addAll(collapsed);
+        }
+      });
+    } catch (_) {}
+  }
+
+  Future<void> _togglePinnedRoute(String route) async {
+    setState(() {
+      if (_pinnedRoutes.contains(route)) {
+        _pinnedRoutes.remove(route);
+      } else {
+        _pinnedRoutes.add(route);
+      }
+    });
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setStringList(_pinnedPrefsKey, _pinnedRoutes);
+    } catch (_) {}
+  }
+
+  Future<void> _saveCollapsedSections() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setStringList(_collapsedSecPrefsKey, _collapsedSections.toList());
+    } catch (_) {}
+  }
+
+  static String _sectionLabel(_StudentNavSection section) {
+    switch (section) {
+      case _StudentNavSection.workspaceLearning:
+        return 'WORKSPACE & LEARNING';
+      case _StudentNavSection.examsProgress:
+        return 'EXAMS & PROGRESS';
+      case _StudentNavSection.feesCampus:
+        return 'FEES & CAMPUS LIFE';
+      case _StudentNavSection.communication:
+        return 'COMMUNICATION';
+      case _StudentNavSection.documentsAccount:
+        return 'DOCUMENTS & ACCOUNT';
+    }
+  }
+
+  static IconData _sectionIcon(_StudentNavSection section) {
+    switch (section) {
+      case _StudentNavSection.workspaceLearning:
+        return Icons.auto_stories_rounded;
+      case _StudentNavSection.examsProgress:
+        return Icons.school_rounded;
+      case _StudentNavSection.feesCampus:
+        return Icons.account_balance_wallet_rounded;
+      case _StudentNavSection.communication:
+        return Icons.campaign_rounded;
+      case _StudentNavSection.documentsAccount:
+        return Icons.manage_accounts_rounded;
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
+    final primary = theme.colorScheme.primary;
+    final showExpanded = widget.isExtended || widget.isDrawer;
+    final q = _query.trim().toLowerCase();
+
+    final selectedItem = (widget.selectedIndex >= 0 &&
+            widget.selectedIndex < widget.items.length)
+        ? widget.items[widget.selectedIndex]
+        : null;
+    final activeRoute = selectedItem?.route;
+    final activeSection = selectedItem?.section;
+
+    final filteredItems = widget.items.where((it) {
+      if (q.isEmpty) return true;
+      return it.label.toLowerCase().contains(q) ||
+          it.keywords.toLowerCase().contains(q) ||
+          _sectionLabel(it.section).toLowerCase().contains(q);
+    }).toList();
+
+    final byRoute = <String, _NavItem>{
+      for (final it in filteredItems) it.route: it,
+    };
+    final pinnedItems = <_NavItem>[];
+    if (q.isEmpty && _pinnedRoutes.isNotEmpty) {
+      for (final pr in _pinnedRoutes) {
+        final match = byRoute[pr];
+        if (match != null) pinnedItems.add(match);
+      }
+    }
+
+    final grouped = <_StudentNavSection, List<_NavItem>>{};
+    for (final it in filteredItems) {
+      grouped.putIfAbsent(it.section, () => []).add(it);
+    }
+    final collapsibleKeys = grouped.keys.map((s) => s.name).toList(growable: false);
+    final allSectionsFolded = collapsibleKeys.isNotEmpty &&
+        collapsibleKeys.every((k) => _collapsedSections.contains(k));
+
+    Widget buildSectionHeader({
+      required String title,
+      required IconData icon,
+      required int count,
+      required bool isPinnedSec,
+      required bool isSectionActive,
+      required bool sectionCollapsed,
+      VoidCallback? onTap,
+    }) {
+      return InkWell(
+        borderRadius: BorderRadius.circular(8),
+        onTap: onTap,
+        child: Container(
+          margin: const EdgeInsets.only(top: 10, bottom: 4),
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4.5),
+          decoration: BoxDecoration(
+            color: isPinnedSec
+                ? const Color(0xFFF59E0B).withValues(alpha: isDark ? 0.14 : 0.1)
+                : isSectionActive
+                    ? primary.withValues(alpha: isDark ? 0.12 : 0.07)
+                    : Colors.transparent,
+            borderRadius: BorderRadius.circular(8),
+          ),
+          child: Row(
+            children: [
+              Icon(
+                icon,
+                size: 13,
+                color: isPinnedSec
+                    ? const Color(0xFFF59E0B)
+                    : isSectionActive
+                        ? primary
+                        : (isDark
+                            ? const Color(0xFF64748B)
+                            : const Color(0xFF94A3B8)),
+              ),
+              const SizedBox(width: 6),
+              Expanded(
+                child: Text(
+                  title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: GoogleFonts.dmSans(
+                    fontSize: 10,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: 0.9,
+                    color: isPinnedSec
+                        ? const Color(0xFFD97706)
+                        : isSectionActive
+                            ? primary
+                            : (isDark
+                                ? const Color(0xFF94A3B8)
+                                : const Color(0xFF64748B)),
+                  ),
+                ),
+              ),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
+                decoration: BoxDecoration(
+                  color: isDark
+                      ? const Color(0xFF1E293B)
+                      : const Color(0xFFF1F5F9),
+                  borderRadius: BorderRadius.circular(999),
+                ),
+                child: Text(
+                  '$count',
+                  style: GoogleFonts.dmSans(
+                    fontSize: 9.5,
+                    fontWeight: FontWeight.w700,
+                    color: isDark
+                        ? const Color(0xFF94A3B8)
+                        : const Color(0xFF64748B),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 4),
+              Icon(
+                isPinnedSec
+                    ? Icons.star_rounded
+                    : (sectionCollapsed
+                        ? Icons.keyboard_arrow_right_rounded
+                        : Icons.keyboard_arrow_down_rounded),
+                size: 14,
+                color: isPinnedSec
+                    ? const Color(0xFFF59E0B)
+                    : (isDark
+                        ? const Color(0xFF64748B)
+                        : const Color(0xFF94A3B8)),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+
+    final navWidgets = <Widget>[];
+    if (filteredItems.isEmpty && showExpanded) {
+      navWidgets.add(
+        Padding(
+          padding: const EdgeInsets.symmetric(vertical: 28, horizontal: 12),
+          child: Column(
+            children: [
+              Icon(
+                Icons.search_off_rounded,
+                size: 28,
+                color: isDark ? const Color(0xFF475569) : const Color(0xFF94A3B8),
+              ),
+              const SizedBox(height: 8),
+              Text(
+                'No modules match "$_query"',
+                textAlign: TextAlign.center,
+                style: GoogleFonts.dmSans(
+                  fontSize: 12,
+                  color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+    if (pinnedItems.isNotEmpty) {
+      if (showExpanded) {
+        navWidgets.add(
+          buildSectionHeader(
+            title: 'PINNED',
+            icon: Icons.push_pin_rounded,
+            count: pinnedItems.length,
+            isPinnedSec: true,
+            isSectionActive: false,
+            sectionCollapsed: false,
+          ),
+        );
+      }
+      for (final item in pinnedItems) {
+        navWidgets.add(
+          _SidebarItem(
+            item: item,
+            sectionTitle: _sectionLabel(item.section),
+            isSelected: item.route == activeRoute,
+            isExtended: showExpanded,
+            isPinned: true,
+            onTogglePin: () => _togglePinnedRoute(item.route),
+            onTap: () => widget.onItemTap(item),
+          ),
+        );
+      }
+    }
+    for (final entry in grouped.entries) {
+      final isSectionActive = entry.key == activeSection;
+      final sectionCollapsed = q.isEmpty &&
+          !isSectionActive &&
+          _collapsedSections.contains(entry.key.name);
+      if (showExpanded) {
+        navWidgets.add(
+          buildSectionHeader(
+            title: _sectionLabel(entry.key),
+            icon: _sectionIcon(entry.key),
+            count: entry.value.length,
+            isPinnedSec: false,
+            isSectionActive: isSectionActive,
+            sectionCollapsed: sectionCollapsed,
+            onTap: () {
+              setState(() {
+                if (_collapsedSections.contains(entry.key.name)) {
+                  _collapsedSections.remove(entry.key.name);
+                } else {
+                  _collapsedSections.add(entry.key.name);
+                }
+              });
+              _saveCollapsedSections();
+            },
+          ),
+        );
+      } else {
+        navWidgets.add(
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 4, horizontal: 10),
+            child: Divider(
+              height: 1,
+              color: isDark ? const Color(0xFF1E293B) : const Color(0xFFE2E8F0),
+            ),
+          ),
+        );
+      }
+      if (!showExpanded || !sectionCollapsed) {
+        for (final item in entry.value) {
+          navWidgets.add(
+            _SidebarItem(
+              item: item,
+              sectionTitle: _sectionLabel(item.section),
+              isSelected: item.route == activeRoute,
+              isExtended: showExpanded,
+              isPinned: _pinnedRoutes.contains(item.route),
+              onTogglePin: () => _togglePinnedRoute(item.route),
+              onTap: () => widget.onItemTap(item),
+            ),
+          );
+        }
+      }
+    }
+
     return AnimatedContainer(
       duration: const Duration(milliseconds: 200),
-      width: isDrawer ? double.infinity : (isExtended ? 236 : 72),
+      width: widget.isDrawer ? double.infinity : (widget.isExtended ? 258 : 74),
       decoration: BoxDecoration(
         color: theme.cardColor,
-        boxShadow: isDrawer
+        boxShadow: widget.isDrawer
             ? null
             : [
                 BoxShadow(
@@ -1104,10 +1512,10 @@ class _DesktopSidebar extends StatelessWidget {
           // App logo / brand + top-left corner flexible sidebar toggle
           LayoutBuilder(
             builder: (context, constraints) {
-              final canShowLabel = (isExtended || isDrawer) && constraints.maxWidth > 160;
+              final canShowLabel = showExpanded && constraints.maxWidth > 160;
               return Padding(
                 padding: EdgeInsets.symmetric(
-                  vertical: 14,
+                  vertical: 12,
                   horizontal: canShowLabel ? 12 : 8,
                 ),
                 child: Row(
@@ -1120,8 +1528,8 @@ class _DesktopSidebar extends StatelessWidget {
                         child: Row(
                           children: [
                             Container(
-                              width: 36,
-                              height: 36,
+                              width: 34,
+                              height: 34,
                               decoration: BoxDecoration(
                                 gradient: const LinearGradient(
                                   colors: [Color(0xFF4F46E5), Color(0xFF6366F1)],
@@ -1129,7 +1537,7 @@ class _DesktopSidebar extends StatelessWidget {
                                 borderRadius: BorderRadius.circular(10),
                               ),
                               child: const Center(
-                                child: Text('📖', style: TextStyle(fontSize: 18)),
+                                child: Text('📖', style: TextStyle(fontSize: 17)),
                               ),
                             ),
                             const SizedBox(width: 10),
@@ -1138,7 +1546,7 @@ class _DesktopSidebar extends StatelessWidget {
                                 'EduSHAMIIT',
                                 style: TextStyle(
                                   fontFamily: AppFonts.heading,
-                                  fontSize: 15.5,
+                                  fontSize: 15,
                                   fontWeight: FontWeight.w800,
                                   color: isDark ? Colors.white : const Color(0xFF0F172A),
                                 ),
@@ -1149,50 +1557,206 @@ class _DesktopSidebar extends StatelessWidget {
                           ],
                         ),
                       ),
-                    Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        if (onToggle != null)
-                          IconButton(
-                            onPressed: onToggle,
-                            visualDensity: VisualDensity.compact,
-                            tooltip: isDrawer
-                                ? 'Close Menu'
-                                : (isExtended ? 'Collapse to Icon Rail' : 'Expand Sidebar'),
-                            icon: Icon(
-                              isDrawer
-                                  ? Icons.close_rounded
-                                  : (isExtended
-                                      ? Icons.menu_open_rounded
-                                      : Icons.menu_rounded),
-                              size: 20,
-                              color: isDark ? const Color(0xFFCBD5E1) : const Color(0xFF475569),
-                            ),
-                          ),
-                      ],
-                    ),
+                    if (widget.onToggle != null)
+                      IconButton(
+                        onPressed: widget.onToggle,
+                        visualDensity: VisualDensity.compact,
+                        tooltip: widget.isDrawer
+                            ? 'Close Menu'
+                            : (widget.isExtended ? 'Collapse to Icon Rail' : 'Expand Sidebar'),
+                        icon: Icon(
+                          widget.isDrawer
+                              ? Icons.close_rounded
+                              : (widget.isExtended
+                                  ? Icons.menu_open_rounded
+                                  : Icons.menu_rounded),
+                          size: 20,
+                          color: isDark ? const Color(0xFFCBD5E1) : const Color(0xFF475569),
+                        ),
+                      ),
                   ],
                 ),
               );
             },
           ),
           Divider(height: 1, color: isDark ? Colors.white10 : const Color(0xFFE2E8F0)),
-          const SizedBox(height: 6),
+          if (showExpanded)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(12, 10, 12, 4),
+              child: Column(
+                children: [
+                  TextField(
+                    controller: _searchCtrl,
+                    onChanged: (v) => setState(() => _query = v),
+                    style: GoogleFonts.dmSans(fontSize: 12.5),
+                    decoration: InputDecoration(
+                      hintText: 'Search modules...',
+                      prefixIcon: const Icon(Icons.search_rounded, size: 16),
+                      suffixIcon: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          if (_query.isNotEmpty)
+                            IconButton(
+                              tooltip: 'Clear search',
+                              icon: const Icon(Icons.close_rounded, size: 14),
+                              onPressed: () {
+                                _searchCtrl.clear();
+                                setState(() => _query = '');
+                              },
+                            ),
+                          if (widget.onOpenGlobalSearch != null)
+                            Padding(
+                              padding: const EdgeInsets.only(right: 6),
+                              child: InkWell(
+                                borderRadius: BorderRadius.circular(6),
+                                onTap: widget.onOpenGlobalSearch,
+                                child: Container(
+                                  padding: const EdgeInsets.symmetric(
+                                      horizontal: 6, vertical: 3),
+                                  decoration: BoxDecoration(
+                                    color: isDark
+                                        ? const Color(0xFF1E293B)
+                                        : const Color(0xFFE2E8F0),
+                                    borderRadius: BorderRadius.circular(6),
+                                  ),
+                                  child: Text(
+                                    'Ctrl+K',
+                                    style: GoogleFonts.jetBrainsMono(
+                                      fontSize: 9.5,
+                                      fontWeight: FontWeight.w700,
+                                      color: isDark
+                                          ? const Color(0xFF94A3B8)
+                                          : const Color(0xFF475569),
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ),
+                        ],
+                      ),
+                      isDense: true,
+                      contentPadding: const EdgeInsets.symmetric(vertical: 9),
+                      filled: true,
+                      fillColor: isDark
+                          ? const Color(0xFF0F172A)
+                          : const Color(0xFFF8FAFC),
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(10),
+                        borderSide: BorderSide(
+                          color: isDark
+                              ? const Color(0xFF1E293B)
+                              : const Color(0xFFE2E8F0),
+                        ),
+                      ),
+                      enabledBorder: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(10),
+                        borderSide: BorderSide(
+                          color: isDark
+                              ? const Color(0xFF1E293B)
+                              : const Color(0xFFE2E8F0),
+                        ),
+                      ),
+                    ),
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.only(top: 6),
+                    child: SizedBox(
+                      width: double.infinity,
+                      child: Wrap(
+                        alignment: WrapAlignment.spaceBetween,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        spacing: 6,
+                        runSpacing: 4,
+                        children: [
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 7, vertical: 2),
+                            decoration: BoxDecoration(
+                              color: isDark
+                                  ? const Color(0xFF111827)
+                                  : const Color(0xFFF1F5F9),
+                              borderRadius: BorderRadius.circular(999),
+                              border: Border.all(
+                                color: isDark
+                                    ? const Color(0xFF1E293B)
+                                    : const Color(0xFFE2E8F0),
+                              ),
+                            ),
+                            child: Text(
+                              '${filteredItems.length} modules',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: GoogleFonts.dmSans(
+                                fontSize: 10,
+                                fontWeight: FontWeight.w700,
+                                color: isDark
+                                    ? const Color(0xFF94A3B8)
+                                    : const Color(0xFF64748B),
+                              ),
+                            ),
+                          ),
+                          if (collapsibleKeys.isNotEmpty)
+                            InkWell(
+                              borderRadius: BorderRadius.circular(6),
+                              onTap: () {
+                                setState(() {
+                                  if (allSectionsFolded) {
+                                    _collapsedSections.clear();
+                                  } else {
+                                    _collapsedSections
+                                      ..clear()
+                                      ..addAll(collapsibleKeys);
+                                  }
+                                });
+                                _saveCollapsedSections();
+                              },
+                              child: Padding(
+                                padding: const EdgeInsets.symmetric(
+                                    horizontal: 5, vertical: 3),
+                                child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Icon(
+                                      allSectionsFolded
+                                          ? Icons
+                                              .keyboard_double_arrow_down_rounded
+                                          : Icons
+                                              .keyboard_double_arrow_up_rounded,
+                                      size: 13,
+                                      color: isDark
+                                          ? const Color(0xFF94A3B8)
+                                          : const Color(0xFF64748B),
+                                    ),
+                                    const SizedBox(width: 3),
+                                    Text(
+                                      allSectionsFolded
+                                          ? 'Open Sections'
+                                          : 'Fold Sections',
+                                      style: GoogleFonts.dmSans(
+                                        fontSize: 10,
+                                        fontWeight: FontWeight.w700,
+                                        color: isDark
+                                            ? const Color(0xFF94A3B8)
+                                            : const Color(0xFF64748B),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          const SizedBox(height: 4),
           // Nav items (scrollable)
           Expanded(
-            child: ListView.builder(
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-              itemCount: items.length,
-              itemBuilder: (context, index) {
-                final item = items[index];
-                final isSelected = index == selectedIndex;
-                return _SidebarItem(
-                  item: item,
-                  isSelected: isSelected,
-                  isExtended: isExtended || isDrawer,
-                  onTap: () => onItemTap(item),
-                );
-              },
+            child: ListView(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+              children: navWidgets,
             ),
           ),
         ],
@@ -1201,77 +1765,169 @@ class _DesktopSidebar extends StatelessWidget {
   }
 }
 
-class _SidebarItem extends StatelessWidget {
+class _SidebarItem extends StatefulWidget {
   final _NavItem item;
+  final String sectionTitle;
   final bool isSelected;
   final bool isExtended;
+  final bool isPinned;
+  final VoidCallback onTogglePin;
   final VoidCallback onTap;
 
   const _SidebarItem({
     required this.item,
+    required this.sectionTitle,
     required this.isSelected,
     required this.isExtended,
+    required this.isPinned,
+    required this.onTogglePin,
     required this.onTap,
   });
 
   @override
+  State<_SidebarItem> createState() => _SidebarItemState();
+}
+
+class _SidebarItemState extends State<_SidebarItem> {
+  bool _hovered = false;
+
+  @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 2),
-      child: ShamiitRouteLink(
-        route: item.route,
-        onTapOverride: onTap,
-        child: AnimatedContainer(
-            duration: const Duration(milliseconds: 150),
-            padding: EdgeInsets.symmetric(
-              horizontal: isExtended ? 14 : 0,
-              vertical: 10,
-            ),
-            decoration: BoxDecoration(
-              color: isSelected
-                  ? (isDark
-                      ? const Color(0xFF4F46E5).withValues(alpha: 0.22)
-                      : const Color(0xFFEEF2FF))
-                  : Colors.transparent,
-              borderRadius: BorderRadius.circular(12),
-            ),
-            child: Row(
-              mainAxisAlignment: isExtended
-                  ? MainAxisAlignment.start
-                  : MainAxisAlignment.center,
-              children: [
-                Icon(
-                  item.icon,
-                  size: 20,
-                  color: isSelected
-                      ? (isDark ? const Color(0xFFA5B4FC) : const Color(0xFF4F46E5))
-                      : (isDark ? const Color(0xFF94A3B8) : const Color(0xFF94A3B8)),
-                ),
-                if (isExtended) ...[
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Text(
-                      item.label,
-                      style: TextStyle(
-                        fontFamily: AppFonts.body,
-                        fontSize: 13,
-                        fontWeight:
-                            isSelected ? FontWeight.w700 : FontWeight.w500,
-                        color: isSelected
-                            ? (isDark ? Colors.white : const Color(0xFF4F46E5))
-                            : (isDark ? const Color(0xFFCBD5E1) : const Color(0xFF64748B)),
+    final primary = Theme.of(context).colorScheme.primary;
+    final isSelected = widget.isSelected;
+    final isExtended = widget.isExtended;
+    final showPin = isExtended && (widget.isPinned || _hovered);
+
+    return Tooltip(
+      message: isExtended ? '' : '${widget.sectionTitle} → ${widget.item.label}',
+      child: MouseRegion(
+        onEnter: (_) => setState(() => _hovered = true),
+        onExit: (_) => setState(() => _hovered = false),
+        child: Padding(
+          padding: const EdgeInsets.only(bottom: 2),
+          child: ShamiitRouteLink(
+            route: widget.item.route,
+            onTapOverride: widget.onTap,
+            child: AnimatedContainer(
+              duration: const Duration(milliseconds: 140),
+              padding: EdgeInsets.symmetric(
+                horizontal: isExtended ? 10 : 0,
+                vertical: isExtended ? 8 : 10,
+              ),
+              decoration: BoxDecoration(
+                gradient: isSelected
+                    ? LinearGradient(
+                        colors: [
+                          primary.withValues(alpha: isDark ? 0.25 : 0.13),
+                          primary.withValues(alpha: isDark ? 0.12 : 0.05),
+                        ],
+                      )
+                    : null,
+                color: !isSelected && _hovered
+                    ? (isDark
+                        ? Colors.white.withValues(alpha: 0.04)
+                        : const Color(0xFFF8FAFC))
+                    : null,
+                borderRadius: BorderRadius.circular(10),
+                border: isSelected
+                    ? Border.all(color: primary.withValues(alpha: 0.4))
+                    : (_hovered
+                        ? Border.all(
+                            color: isDark
+                                ? const Color(0xFF1E293B)
+                                : const Color(0xFFE2E8F0),
+                          )
+                        : null),
+              ),
+              child: Row(
+                mainAxisAlignment: isExtended
+                    ? MainAxisAlignment.start
+                    : MainAxisAlignment.center,
+                children: [
+                  if (isExtended && isSelected)
+                    Container(
+                      width: 3,
+                      height: 16,
+                      margin: const EdgeInsets.only(right: 8),
+                      decoration: BoxDecoration(
+                        color: primary,
+                        borderRadius: BorderRadius.circular(2),
                       ),
-                      overflow: TextOverflow.ellipsis,
                     ),
+                  Icon(
+                    widget.item.icon,
+                    size: 19,
+                    color: isSelected
+                        ? primary
+                        : (_hovered
+                            ? (isDark ? Colors.white : const Color(0xFF1E293B))
+                            : (isDark
+                                ? const Color(0xFF94A3B8)
+                                : const Color(0xFF64748B))),
                   ),
+                  if (isExtended) ...[
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Text(
+                        widget.item.label,
+                        style: GoogleFonts.dmSans(
+                          fontSize: 12.8,
+                          fontWeight:
+                              isSelected ? FontWeight.w700 : FontWeight.w500,
+                          color: isSelected
+                              ? (isDark
+                                  ? Colors.white
+                                  : Color.lerp(primary, Colors.black, 0.35))
+                              : (isDark
+                                  ? const Color(0xFFCBD5E1)
+                                  : const Color(0xFF334155)),
+                        ),
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                    if (showPin)
+                      Tooltip(
+                        message: widget.isPinned
+                            ? 'Unpin shortcut'
+                            : 'Pin to top shortcuts',
+                        child: InkWell(
+                          borderRadius: BorderRadius.circular(6),
+                          onTap: widget.onTogglePin,
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 4, vertical: 2),
+                            child: Icon(
+                              widget.isPinned
+                                  ? Icons.star_rounded
+                                  : Icons.star_outline_rounded,
+                              size: 14,
+                              color: widget.isPinned
+                                  ? const Color(0xFFF59E0B)
+                                  : (isDark
+                                      ? const Color(0xFF64748B)
+                                      : const Color(0xFF94A3B8)),
+                            ),
+                          ),
+                        ),
+                      ),
+                  ],
                 ],
-              ],
+              ),
             ),
           ),
         ),
+      ),
     );
   }
+}
+
+enum _StudentNavSection {
+  workspaceLearning,
+  examsProgress,
+  feesCampus,
+  communication,
+  documentsAccount,
 }
 
 class _NavItem {
@@ -1279,9 +1935,14 @@ class _NavItem {
   final String emoji;
   final String label;
   final String route;
-  const _NavItem(
-      {required this.icon,
-      required this.emoji,
-      required this.label,
-      required this.route});
+  final _StudentNavSection section;
+  final String keywords;
+  const _NavItem({
+    required this.icon,
+    required this.emoji,
+    required this.label,
+    required this.route,
+    required this.section,
+    this.keywords = '',
+  });
 }

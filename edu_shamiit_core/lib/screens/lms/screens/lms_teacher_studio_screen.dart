@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+import '../../../utils/nav_helper.dart';
 import '../services/lms_api_service.dart';
 import '../studio/lms_content_health_view.dart';
 import '../studio/lms_content_hub_container.dart';
@@ -153,14 +154,22 @@ class _LmsTeacherStudioScreenState extends State<LmsTeacherStudioScreen> {
                   child: LayoutBuilder(
                     builder: (ctx, c) {
                       final isCompact = c.maxWidth < 860;
+                      final showStudioBack = shouldShowScreenBackButton(
+                        context,
+                        isNestedScreen:
+                            !(AppShellNavigationScope.maybeOf(context)?.isTopLevelDrawerRoute ?? false),
+                      );
                       final titleSection = Row(
                         mainAxisSize: isCompact ? MainAxisSize.max : MainAxisSize.min,
                         children: [
-                          IconButton(
-                            onPressed: () => context.go(widget.discoverRoute),
-                            icon: Icon(Icons.arrow_back_rounded, color: p.text),
-                            tooltip: 'Back to LMS Learning Hub',
-                          ),
+                          if (showStudioBack)
+                            IconButton(
+                              onPressed: () => canPopRoute(context)
+                                  ? safeGoBack(context, widget.discoverRoute)
+                                  : context.go(widget.discoverRoute),
+                              icon: Icon(Icons.arrow_back_rounded, color: p.text),
+                              tooltip: 'Back to LMS Learning Hub',
+                            ),
                           Container(
                             width: 48,
                             height: 48,

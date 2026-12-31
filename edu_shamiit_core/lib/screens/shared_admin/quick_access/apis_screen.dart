@@ -154,6 +154,15 @@ class _ApisScreenState extends ConsumerState<ApisScreen> {
       return Scaffold(
         backgroundColor: theme.scaffoldBackgroundColor,
         appBar: AppBar(
+          automaticallyImplyLeading: false,
+          leading: (shouldShowScreenBackButton(context) && canPopRoute(context))
+              ? IconButton(
+                  icon: Icon(Icons.arrow_back_rounded,
+                      color: isDark ? Colors.white : const Color(0xFF0F172A)),
+                  onPressed: () =>
+                      safeGoBack(context, dashboardFallback(context)),
+                )
+              : null,
           title: Text(
             'API Gateway',
             style: TextStyle(
@@ -196,6 +205,15 @@ class _ApisScreenState extends ConsumerState<ApisScreen> {
     return Scaffold(
       backgroundColor: theme.scaffoldBackgroundColor,
       appBar: AppBar(
+        automaticallyImplyLeading: false,
+        leading: (shouldShowScreenBackButton(context) && canPopRoute(context))
+            ? IconButton(
+                icon: Icon(Icons.arrow_back_rounded,
+                    color: isDark ? Colors.white : const Color(0xFF0F172A)),
+                onPressed: () =>
+                    safeGoBack(context, dashboardFallback(context)),
+              )
+            : null,
         title: Text(
           'API Gateway',
           style: TextStyle(

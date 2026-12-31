@@ -468,6 +468,7 @@ class _AdminInstitutesScreenState extends ConsumerState<AdminInstitutesScreen> {
       appBar: shellHasTopBar
           ? null
           : AppBar(
+              automaticallyImplyLeading: false,
               backgroundColor: theme.cardColor,
               elevation: 0,
               title: Text(

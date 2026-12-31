@@ -10,6 +10,7 @@ import '../widgets/lms_palette.dart';
 import '../widgets/lms_player_bottom_tabs.dart';
 import '../widgets/lms_quiz_player_widget.dart';
 
+import 'package:edu_shamiit_core/services/api_service.dart';
 import 'package:edu_shamiit_core/services/system_lookup_service.dart';
 /// Complete 3-Panel Responsive Course Learning Workspace matching
 /// Screenshots 2 (Video + Overview), 3 (Quiz), and 4 (Text Reading).
@@ -539,7 +540,24 @@ class _LmsCourseDetailScreenState extends State<LmsCourseDetailScreen> {
                         ),
                       ),
                     IconButton(
-                      onPressed: () => context.canPop() ? context.pop() : context.go('/student/lms'),
+                      onPressed: () {
+                        if (context.canPop()) {
+                          context.pop();
+                          return;
+                        }
+                        String loc = '';
+                        try {
+                          loc = GoRouterState.of(context).uri.path;
+                        } catch (_) {}
+                        final target = loc.startsWith('/platform')
+                            ? '/platform/lms'
+                            : loc.startsWith('/admin')
+                                ? '/admin/lms'
+                                : loc.startsWith('/teacher')
+                                    ? '/teacher/lms'
+                                    : (ApiService.isPlatformMode ? '/platform/lms' : '/student/lms');
+                        context.go(target);
+                      },
                       icon: Icon(Icons.arrow_back_rounded, color: p.text),
                       tooltip: 'Back to LMS',
                     ),

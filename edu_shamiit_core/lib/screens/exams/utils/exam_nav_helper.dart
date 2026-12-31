@@ -32,6 +32,12 @@ String dashboardFallback(BuildContext context) {
       location = GoRouter.of(context).routeInformationProvider.value.uri.toString();
     } catch (_) {}
   }
+  if (location.startsWith('/platform')) {
+    return '/platform/dashboard';
+  }
+  if (location.startsWith('/driver')) {
+    return '/driver/dashboard';
+  }
   if (location.startsWith('/admin')) {
     return '/admin/dashboard';
   }

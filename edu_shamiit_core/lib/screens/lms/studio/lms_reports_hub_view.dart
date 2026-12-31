@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:edu_shamiit_core/widgets/dropdowns/dropdowns.dart';
+import '../../../utils/nav_helper.dart';
 import '../services/lms_api_service.dart';
 import '../widgets/lms_palette.dart';
 import 'lms_course_editor_screen.dart';
@@ -150,7 +151,7 @@ class _LmsProgressReportsHubViewState extends State<LmsProgressReportsHubView> {
               Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  if (widget.isStandaloneRoute)
+                  if (widget.isStandaloneRoute && canPopRoute(context))
                     IconButton(onPressed: () => Navigator.of(context).maybePop(), icon: const Icon(Icons.arrow_back_rounded)),
                   Container(
                     width: 44,

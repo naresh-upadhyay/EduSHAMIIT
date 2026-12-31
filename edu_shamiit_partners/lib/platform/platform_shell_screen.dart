@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:edu_shamiit_core/edu_shamiit_core.dart';
 import 'partner_search_catalog.dart';
 import 'platform_providers.dart';
@@ -62,6 +63,7 @@ class _PlatformShellScreenState extends ConsumerState<PlatformShellScreen> {
   final Set<String> _expandedGroups = {};
   final Set<String> _manuallyCollapsedGroups = {};
   final Set<String> _collapsedSections = {};
+  final List<String> _pinnedRoutes = [];
   StreamSubscription? _tabChangeSub;
   StreamSubscription? _ctrlKSub;
   StreamSubscription<TabSyncEvent>? _tabSyncSub;
@@ -71,6 +73,20 @@ class _PlatformShellScreenState extends ConsumerState<PlatformShellScreen> {
   Timer? _alertsTimer;
   String? _lastPlatformRoute;
   String? _lastFullUri;
+
+  static const String _pinnedPrefsKey = 'edu_partners_sidebar_pinned_routes_v1';
+  static const String _collapsedSecPrefsKey = 'edu_partners_sidebar_collapsed_sections_v1';
+
+  static const Map<String, IconData> _sectionIcons = {
+    'PINNED': Icons.push_pin_rounded,
+    'COMMAND CENTER': Icons.space_dashboard_rounded,
+    'TENANTS & MODULES': Icons.domain_add_rounded,
+    'REVENUE & BILLING': Icons.receipt_long_rounded,
+    'SUPPORT & COMMS': Icons.support_agent_rounded,
+    'GOVERNANCE & SECURITY': Icons.shield_rounded,
+    'INFRASTRUCTURE & CONFIG': Icons.dns_rounded,
+    'ACCOUNT': Icons.manage_accounts_rounded,
+  };
 
   static const List<_PlatformNavItem> _items = [
     // 1. COMMAND CENTER
@@ -371,6 +387,7 @@ class _PlatformShellScreenState extends ConsumerState<PlatformShellScreen> {
     _tabSyncSub = tabSyncStream.listen((_) {
       if (mounted) setState(() {});
     });
+    _loadSidebarPreferences();
     Future.microtask(() {
       ref.read(platformLookupsProvider.notifier).load();
       SystemLookupService.instance.ensureLoaded(platformMode: true);
@@ -737,6 +754,48 @@ class _PlatformShellScreenState extends ConsumerState<PlatformShellScreen> {
     });
   }
 
+  Future<void> _loadSidebarPreferences() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final pinned = prefs.getStringList(_pinnedPrefsKey);
+      final collapsed = prefs.getStringList(_collapsedSecPrefsKey);
+      if (!mounted) return;
+      setState(() {
+        if (pinned != null) {
+          _pinnedRoutes
+            ..clear()
+            ..addAll(pinned);
+        }
+        if (collapsed != null) {
+          _collapsedSections
+            ..clear()
+            ..addAll(collapsed);
+        }
+      });
+    } catch (_) {}
+  }
+
+  Future<void> _togglePinnedRoute(String route) async {
+    setState(() {
+      if (_pinnedRoutes.contains(route)) {
+        _pinnedRoutes.remove(route);
+      } else {
+        _pinnedRoutes.add(route);
+      }
+    });
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setStringList(_pinnedPrefsKey, _pinnedRoutes);
+    } catch (_) {}
+  }
+
+  Future<void> _saveCollapsedSections() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setStringList(_collapsedSecPrefsKey, _collapsedSections.toList());
+    } catch (_) {}
+  }
+
   Future<void> _showCollapsedFlyout(
     BuildContext tileCtx,
     _PlatformNavItem item,
@@ -877,6 +936,65 @@ class _PlatformShellScreenState extends ConsumerState<PlatformShellScreen> {
     return 'Partners Console';
   }
 
+  static const Set<String> _persistentPlatformRoutes = {
+    '/platform/dashboard',
+    '/platform/approvals',
+    '/platform/ai-chat',
+    '/platform/work/board',
+    '/platform/work/list',
+    '/platform/work/backlog',
+    '/platform/work/sprints',
+    '/platform/work/team',
+    '/platform/calendar',
+    '/platform/messages',
+    '/platform/institutes',
+    '/platform/institutes/register',
+    '/platform/institutes/new',
+    '/platform/domains',
+    '/platform/modules',
+    '/platform/subscriptions',
+    '/platform/subscriptions/plans',
+    '/platform/billing',
+    '/platform/analytics',
+    '/platform/support-sessions',
+    '/platform/tickets',
+    '/platform/live-chat',
+    '/platform/announcements',
+    '/platform/notifications',
+    '/platform/users',
+    '/platform/roles',
+    '/platform/compliance/documents',
+    '/platform/compliance/agreements',
+    '/platform/compliance/data-requests',
+    '/platform/compliance/retention',
+    '/platform/compliance/governance',
+    '/platform/audit-logs',
+    '/platform/vault',
+    '/platform/infra',
+    '/platform/apis',
+    '/platform/data-management',
+    '/platform/backups',
+    '/platform/data-management/deletions',
+    '/platform/data-management/integrity',
+    '/platform/lookups',
+    '/platform/config',
+    '/platform/website',
+    '/platform/profile',
+  };
+
+  bool _isTopLevelSidebarRoute(
+      List<_PlatformNavItem> visibleItems, String fullUri, String location) {
+    final locPath = Uri.tryParse(location)?.path ?? location;
+    if (_persistentPlatformRoutes.contains(locPath)) return true;
+    for (final it in visibleItems) {
+      if (_matchesRoute(fullUri, location, it.route)) return true;
+      for (final c in it.children) {
+        if (_matchesRoute(fullUri, location, c.route)) return true;
+      }
+    }
+    return false;
+  }
+
   @override
   Widget build(BuildContext context) {
     final pAuth = ref.watch(platformAuthProvider);
@@ -955,9 +1073,26 @@ class _PlatformShellScreenState extends ConsumerState<PlatformShellScreen> {
     Widget buildSidebar({bool inDrawer = false}) {
       final targetWidth = inDrawer ? 284.0 : (_collapsed ? 74.0 : 272.0);
       final grouped = <String, List<_PlatformNavItem>>{};
+      if (_search.isEmpty && _pinnedRoutes.isNotEmpty) {
+        final byRoute = <String, _PlatformNavItem>{
+          for (final item in visibleItems) item.route: item,
+        };
+        final pinnedItems = <_PlatformNavItem>[];
+        for (final pr in _pinnedRoutes) {
+          final match = byRoute[pr];
+          if (match != null) pinnedItems.add(match);
+        }
+        if (pinnedItems.isNotEmpty) {
+          grouped['PINNED'] = pinnedItems;
+        }
+      }
       for (final item in visibleItems) {
         grouped.putIfAbsent(item.section, () => []).add(item);
       }
+      final collapsibleSections =
+          grouped.keys.where((k) => k != 'PINNED').toList(growable: false);
+      final allSectionsFolded = collapsibleSections.isNotEmpty &&
+          collapsibleSections.every((k) => _collapsedSections.contains(k));
 
       return AnimatedContainer(
         duration: const Duration(milliseconds: 200),
@@ -1129,18 +1264,44 @@ class _PlatformShellScreenState extends ConsumerState<PlatformShellScreen> {
                           onChanged: (v) => setState(() => _search = v),
                           style: GoogleFonts.dmSans(fontSize: 12.5),
                           decoration: InputDecoration(
-                            hintText: 'Search modules... (Ctrl+K)',
+                            hintText: 'Search modules...',
                             prefixIcon: const Icon(Icons.search_rounded, size: 16),
-                            suffixIcon: _search.isNotEmpty
-                                ? IconButton(
+                            suffixIcon: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                if (_search.isNotEmpty)
+                                  IconButton(
                                     tooltip: 'Clear search',
                                     icon: const Icon(Icons.close_rounded, size: 15),
                                     onPressed: () {
                                       _searchCtrl.clear();
                                       setState(() => _search = '');
                                     },
-                                  )
-                                : null,
+                                  ),
+                                Padding(
+                                  padding: const EdgeInsets.only(right: 6),
+                                  child: InkWell(
+                                    borderRadius: BorderRadius.circular(6),
+                                    onTap: _openGlobalSearch,
+                                    child: Container(
+                                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
+                                      decoration: BoxDecoration(
+                                        color: isDark ? const Color(0xFF1E293B) : const Color(0xFFE2E8F0),
+                                        borderRadius: BorderRadius.circular(6),
+                                      ),
+                                      child: Text(
+                                        'Ctrl+K',
+                                        style: GoogleFonts.jetBrainsMono(
+                                          fontSize: 9.5,
+                                          fontWeight: FontWeight.w700,
+                                          color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF475569),
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
                             isDense: true,
                             contentPadding: const EdgeInsets.symmetric(vertical: 9),
                             filled: true,
@@ -1159,63 +1320,123 @@ class _PlatformShellScreenState extends ConsumerState<PlatformShellScreen> {
                             ),
                           ),
                         ),
-                        if (visibleGroupLabels.isNotEmpty)
-                          Padding(
-                            padding: const EdgeInsets.only(top: 6),
-                            child: Row(
+                        Padding(
+                          padding: const EdgeInsets.only(top: 6),
+                          child: SizedBox(
+                            width: double.infinity,
+                            child: Wrap(
+                              alignment: WrapAlignment.spaceBetween,
+                              crossAxisAlignment: WrapCrossAlignment.center,
+                              spacing: 6,
+                              runSpacing: 4,
                               children: [
-                                Expanded(
+                                Container(
+                                  padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                                  decoration: BoxDecoration(
+                                    color: isDark ? const Color(0xFF111827) : const Color(0xFFF1F5F9),
+                                    borderRadius: BorderRadius.circular(999),
+                                    border: Border.all(
+                                      color: isDark ? const Color(0xFF1E293B) : const Color(0xFFE2E8F0),
+                                    ),
+                                  ),
                                   child: Text(
                                     '${visibleItems.length} modules',
                                     maxLines: 1,
                                     overflow: TextOverflow.ellipsis,
                                     style: GoogleFonts.dmSans(
-                                      fontSize: 10.5,
-                                      fontWeight: FontWeight.w600,
-                                      color: isDark ? const Color(0xFF64748B) : const Color(0xFF94A3B8),
+                                      fontSize: 10,
+                                      fontWeight: FontWeight.w700,
+                                      color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
                                     ),
                                   ),
                                 ),
-                                const SizedBox(width: 6),
-                                InkWell(
-                                  borderRadius: BorderRadius.circular(6),
-                                  onTap: () {
-                                    setState(() {
-                                      if (anyGroupExpanded) {
-                                        _expandedGroups.clear();
-                                        _manuallyCollapsedGroups.addAll(visibleGroupLabels);
-                                      } else {
-                                        _manuallyCollapsedGroups.clear();
-                                        _expandedGroups.addAll(visibleGroupLabels);
-                                      }
-                                    });
-                                  },
-                                  child: Padding(
-                                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
-                                    child: Row(
-                                      mainAxisSize: MainAxisSize.min,
-                                      children: [
-                                        Icon(
-                                          anyGroupExpanded ? Icons.unfold_less_rounded : Icons.unfold_more_rounded,
-                                          size: 13,
-                                          color: primary,
-                                        ),
-                                        const SizedBox(width: 4),
-                                        Text(
-                                          anyGroupExpanded ? 'Collapse menus' : 'Expand menus',
-                                          style: GoogleFonts.dmSans(
-                                            fontSize: 10.5,
-                                            fontWeight: FontWeight.w700,
-                                            color: primary,
+                                Wrap(
+                                  spacing: 4,
+                                  runSpacing: 4,
+                                  children: [
+                                    if (collapsibleSections.isNotEmpty)
+                                      InkWell(
+                                        borderRadius: BorderRadius.circular(6),
+                                        onTap: () {
+                                          setState(() {
+                                            if (allSectionsFolded) {
+                                              _collapsedSections.clear();
+                                            } else {
+                                              _collapsedSections
+                                                ..clear()
+                                                ..addAll(collapsibleSections);
+                                            }
+                                          });
+                                          _saveCollapsedSections();
+                                        },
+                                        child: Padding(
+                                          padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 3),
+                                          child: Row(
+                                            mainAxisSize: MainAxisSize.min,
+                                            children: [
+                                              Icon(
+                                                allSectionsFolded
+                                                    ? Icons.keyboard_double_arrow_down_rounded
+                                                    : Icons.keyboard_double_arrow_up_rounded,
+                                                size: 13,
+                                                color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
+                                              ),
+                                              const SizedBox(width: 3),
+                                              Text(
+                                                allSectionsFolded ? 'Open Sections' : 'Fold Sections',
+                                                style: GoogleFonts.dmSans(
+                                                  fontSize: 10,
+                                                  fontWeight: FontWeight.w700,
+                                                  color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
+                                                ),
+                                              ),
+                                            ],
                                           ),
                                         ),
-                                      ],
-                                    ),
-                                  ),
+                                      ),
+                                    if (visibleGroupLabels.isNotEmpty)
+                                      InkWell(
+                                        borderRadius: BorderRadius.circular(6),
+                                        onTap: () {
+                                          setState(() {
+                                            if (anyGroupExpanded) {
+                                              _expandedGroups.clear();
+                                              _manuallyCollapsedGroups.addAll(visibleGroupLabels);
+                                            } else {
+                                              _manuallyCollapsedGroups.clear();
+                                              _expandedGroups.addAll(visibleGroupLabels);
+                                            }
+                                          });
+                                        },
+                                        child: Padding(
+                                          padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 3),
+                                          child: Row(
+                                            mainAxisSize: MainAxisSize.min,
+                                            children: [
+                                              Icon(
+                                                anyGroupExpanded ? Icons.unfold_less_rounded : Icons.unfold_more_rounded,
+                                                size: 13,
+                                                color: primary,
+                                              ),
+                                              const SizedBox(width: 3),
+                                              Text(
+                                                anyGroupExpanded ? 'Collapse menus' : 'Expand menus',
+                                                style: GoogleFonts.dmSans(
+                                                  fontSize: 10,
+                                                  fontWeight: FontWeight.w700,
+                                                  color: primary,
+                                                ),
+                                              ),
+                                            ],
+                                          ),
+                                        ),
+                                      ),
+                                  ],
                                 ),
                               ],
                             ),
                           ),
+                        ),
                       ],
                     ),
                   ),
@@ -1247,229 +1468,277 @@ class _PlatformShellScreenState extends ConsumerState<PlatformShellScreen> {
                             ],
                           ),
                         ),
-                      for (final entry in grouped.entries) ...[
-                        if (!effectiveCollapsed)
-                          Builder(
-                            builder: (_) {
-                              final sectionCollapsed =
-                                  _search.isEmpty && _collapsedSections.contains(entry.key);
-                              final sectionActive =
-                                  entry.value.any((it) => _groupHasMatch(it, fullUri, location));
-                              return InkWell(
-                                borderRadius: BorderRadius.circular(6),
-                                onTap: () {
-                                  setState(() {
-                                    if (sectionCollapsed) {
-                                      _collapsedSections.remove(entry.key);
-                                    } else {
-                                      _collapsedSections.add(entry.key);
-                                    }
-                                  });
-                                },
-                                child: Padding(
-                                  padding: const EdgeInsets.fromLTRB(8, 10, 6, 4),
-                                  child: Row(
-                                    children: [
-                                      Expanded(
-                                        child: Text(
-                                          entry.key,
-                                          maxLines: 1,
-                                          overflow: TextOverflow.ellipsis,
-                                          style: GoogleFonts.dmSans(
-                                            fontSize: 10,
-                                            fontWeight: FontWeight.w700,
-                                            letterSpacing: 1.05,
-                                            color: sectionActive
-                                                ? primary
-                                                : (isDark ? const Color(0xFF64748B) : const Color(0xFF94A3B8)),
-                                          ),
+                      for (final entry in grouped.entries) ...() {
+                        final isPinnedSec = entry.key == 'PINNED';
+                        final sectionActive = entry.value.any((it) => _groupHasMatch(it, fullUri, location));
+                        final sectionCollapsed = !isPinnedSec &&
+                            _search.isEmpty &&
+                            !sectionActive &&
+                            _collapsedSections.contains(entry.key);
+                        final sectionIcon = _sectionIcons[entry.key] ?? Icons.folder_rounded;
+                        return <Widget>[
+                          if (!effectiveCollapsed)
+                            InkWell(
+                              borderRadius: BorderRadius.circular(8),
+                              onTap: isPinnedSec
+                                  ? null
+                                  : () {
+                                      setState(() {
+                                        if (_collapsedSections.contains(entry.key)) {
+                                          _collapsedSections.remove(entry.key);
+                                        } else {
+                                          _collapsedSections.add(entry.key);
+                                        }
+                                      });
+                                      _saveCollapsedSections();
+                                    },
+                              child: Container(
+                                margin: const EdgeInsets.only(top: 10, bottom: 4),
+                                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4.5),
+                                decoration: BoxDecoration(
+                                  color: isPinnedSec
+                                      ? const Color(0xFFF59E0B).withValues(alpha: isDark ? 0.14 : 0.1)
+                                      : sectionActive
+                                          ? primary.withValues(alpha: isDark ? 0.12 : 0.07)
+                                          : Colors.transparent,
+                                  borderRadius: BorderRadius.circular(8),
+                                ),
+                                child: Row(
+                                  children: [
+                                    Icon(
+                                      sectionIcon,
+                                      size: 13,
+                                      color: isPinnedSec
+                                          ? const Color(0xFFF59E0B)
+                                          : sectionActive
+                                              ? primary
+                                              : (isDark ? const Color(0xFF64748B) : const Color(0xFF94A3B8)),
+                                    ),
+                                    const SizedBox(width: 6),
+                                    Expanded(
+                                      child: Text(
+                                        entry.key,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: GoogleFonts.dmSans(
+                                          fontSize: 10,
+                                          fontWeight: FontWeight.w800,
+                                          letterSpacing: 0.95,
+                                          color: isPinnedSec
+                                              ? const Color(0xFFD97706)
+                                              : sectionActive
+                                                  ? primary
+                                                  : (isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B)),
                                         ),
                                       ),
-                                      Icon(
-                                        sectionCollapsed
-                                            ? Icons.keyboard_arrow_right_rounded
-                                            : Icons.keyboard_arrow_down_rounded,
-                                        size: 14,
-                                        color: isDark ? const Color(0xFF64748B) : const Color(0xFF94A3B8),
+                                    ),
+                                    Container(
+                                      padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
+                                      decoration: BoxDecoration(
+                                        color: isDark ? const Color(0xFF1E293B) : const Color(0xFFF1F5F9),
+                                        borderRadius: BorderRadius.circular(999),
                                       ),
-                                    ],
-                                  ),
-                                ),
-                              );
-                            },
-                          )
-                        else
-                          Padding(
-                            padding: const EdgeInsets.symmetric(vertical: 4, horizontal: 10),
-                            child: Divider(
-                              height: 1,
-                              color: isDark ? const Color(0xFF1E293B) : const Color(0xFFE2E8F0),
-                            ),
-                          ),
-                        if (effectiveCollapsed ||
-                            _search.isNotEmpty ||
-                            !_collapsedSections.contains(entry.key))
-                          for (final item in entry.value)
-                            if (item.children.isNotEmpty)
-                              Builder(builder: (tileCtx) {
-                                final groupActive = _groupHasMatch(item, fullUri, location);
-                                final isExpanded = _isGroupExpanded(item, groupActive);
-                                return Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Padding(
-                                      padding: const EdgeInsets.only(bottom: 2),
-                                      child: _NavTile(
-                                        item: item,
-                                        collapsed: effectiveCollapsed,
-                                        selected: groupActive && (!isExpanded || effectiveCollapsed),
-                                        trailing: !effectiveCollapsed
-                                            ? _GroupChevronButton(
-                                                isExpanded: isExpanded,
-                                                isActive: groupActive,
-                                                isDark: isDark,
-                                                primary: primary,
-                                                onToggle: () => _toggleGroup(item.label, isExpanded),
-                                              )
-                                            : null,
-                                        onTap: () {
-                                          if (effectiveCollapsed) {
-                                            _showCollapsedFlyout(
-                                              tileCtx,
-                                              item,
-                                              fullUri,
-                                              location,
-                                              primary,
-                                              isDark,
-                                            );
-                                            return;
-                                          }
-                                          if (_matchesRoute(fullUri, location, item.route)) {
-                                            _toggleGroup(item.label, isExpanded);
-                                          } else {
-                                            _manuallyCollapsedGroups.remove(item.label);
-                                            _expandedGroups.add(item.label);
-                                            if (item.route.contains('?tab=')) {
-                                              final u = Uri.parse(item.route);
-                                              final tIdx = int.tryParse(u.queryParameters['tab'] ?? '0') ?? 0;
-                                              syncAdminTabUrl(u.path, tIdx);
-                                            }
-                                            setState(() {});
-                                            context.go(item.route);
-                                          }
-                                        },
+                                      child: Text(
+                                        '${entry.value.length}',
+                                        style: GoogleFonts.dmSans(
+                                          fontSize: 9.5,
+                                          fontWeight: FontWeight.w700,
+                                          color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
+                                        ),
                                       ),
                                     ),
-                                    if (!effectiveCollapsed)
-                                      AnimatedSize(
-                                        duration: const Duration(milliseconds: 180),
-                                        curve: Curves.easeOutCubic,
-                                        alignment: Alignment.topCenter,
-                                        child: isExpanded
-                                            ? Container(
-                                                margin: const EdgeInsets.only(left: 19, bottom: 4),
-                                                padding: const EdgeInsets.only(left: 12),
-                                                decoration: BoxDecoration(
-                                                  border: Border(
-                                                    left: BorderSide(
-                                                      color: groupActive
-                                                          ? primary.withValues(alpha: 0.45)
-                                                          : (isDark ? Colors.white12 : const Color(0xFFE2E8F0)),
-                                                      width: 1.5,
-                                                    ),
-                                                  ),
-                                                ),
-                                                child: Column(
-                                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                                  children: [
-                                                    for (final sub in item.children)
-                                                      if (_search.isEmpty ||
-                                                          sub.label.toLowerCase().contains(_search.toLowerCase()) ||
-                                                          item.label.toLowerCase().contains(_search.toLowerCase()) ||
-                                                          item.keywords.toLowerCase().contains(_search.toLowerCase()))
-                                                        Builder(builder: (context) {
-                                                          final subSelected =
-                                                              _matchesRoute(fullUri, location, sub.route);
-                                                          return ShamiitRouteLink(
-                                                            route: sub.route,
-                                                            onTapOverride: () {
-                                                              if (inDrawer) Navigator.pop(context);
-                                                              _navigateSubRoute(item.label, sub.route);
-                                                            },
-                                                            child: Container(
-                                                              width: double.infinity,
-                                                              margin: const EdgeInsets.symmetric(vertical: 1.5),
-                                                              padding: const EdgeInsets.symmetric(
-                                                                  horizontal: 10, vertical: 7),
-                                                              decoration: BoxDecoration(
-                                                                color: subSelected
-                                                                    ? primary.withValues(alpha: isDark ? 0.2 : 0.1)
-                                                                    : Colors.transparent,
-                                                                borderRadius: BorderRadius.circular(8),
-                                                              ),
-                                                              child: Row(
-                                                                children: [
-                                                                  Container(
-                                                                    width: 5,
-                                                                    height: 5,
-                                                                    decoration: BoxDecoration(
-                                                                      shape: BoxShape.circle,
-                                                                      color: subSelected
-                                                                          ? primary
-                                                                          : (isDark
-                                                                              ? const Color(0xFF475569)
-                                                                              : const Color(0xFFCBD5E1)),
-                                                                    ),
-                                                                  ),
-                                                                  const SizedBox(width: 8),
-                                                                  Expanded(
-                                                                    child: Text(
-                                                                      sub.label,
-                                                                      maxLines: 1,
-                                                                      overflow: TextOverflow.ellipsis,
-                                                                      style: GoogleFonts.dmSans(
-                                                                        fontSize: 12.2,
-                                                                        fontWeight: subSelected
-                                                                            ? FontWeight.w700
-                                                                            : FontWeight.w500,
-                                                                        color: subSelected
-                                                                            ? (isDark
-                                                                                ? Colors.white
-                                                                                : Color.lerp(
-                                                                                    primary, Colors.black, 0.3))
-                                                                            : (isDark
-                                                                                ? const Color(0xFF94A3B8)
-                                                                                : const Color(0xFF475569)),
-                                                                      ),
-                                                                    ),
-                                                                  ),
-                                                                ],
-                                                              ),
-                                                            ),
-                                                          );
-                                                        }),
-                                                  ],
-                                                ),
-                                              )
-                                            : const SizedBox(width: double.infinity, height: 0),
-                                      ),
+                                    const SizedBox(width: 4),
+                                    Icon(
+                                      isPinnedSec
+                                          ? Icons.star_rounded
+                                          : (sectionCollapsed
+                                              ? Icons.keyboard_arrow_right_rounded
+                                              : Icons.keyboard_arrow_down_rounded),
+                                      size: 14,
+                                      color: isPinnedSec
+                                          ? const Color(0xFFF59E0B)
+                                          : (isDark ? const Color(0xFF64748B) : const Color(0xFF94A3B8)),
+                                    ),
                                   ],
-                                );
-                              })
-                            else
-                              Padding(
-                                padding: const EdgeInsets.only(bottom: 2),
-                                child: _NavTile(
-                                  item: item,
-                                  collapsed: effectiveCollapsed,
-                                  selected: _matchesRoute(fullUri, location, item.route),
-                                  onTap: () {
-                                    if (inDrawer) Navigator.pop(context);
-                                    context.go(item.route);
-                                  },
                                 ),
                               ),
-                      ],
+                            )
+                          else
+                            Padding(
+                              padding: const EdgeInsets.symmetric(vertical: 4, horizontal: 10),
+                              child: Divider(
+                                height: 1,
+                                color: isDark ? const Color(0xFF1E293B) : const Color(0xFFE2E8F0),
+                              ),
+                            ),
+                          if (effectiveCollapsed || !sectionCollapsed)
+                            for (final item in entry.value)
+                              if (!isPinnedSec && item.children.isNotEmpty)
+                                Builder(builder: (tileCtx) {
+                                  final groupActive = _groupHasMatch(item, fullUri, location);
+                                  final isExpanded = _isGroupExpanded(item, groupActive);
+                                  final isPinned = _pinnedRoutes.contains(item.route);
+                                  return Column(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    children: [
+                                      Padding(
+                                        padding: const EdgeInsets.only(bottom: 2),
+                                        child: _NavTile(
+                                          item: item,
+                                          collapsed: effectiveCollapsed,
+                                          selected: groupActive && (!isExpanded || effectiveCollapsed),
+                                          isPinned: isPinned,
+                                          onTogglePin: () => _togglePinnedRoute(item.route),
+                                          trailing: !effectiveCollapsed
+                                              ? _GroupChevronButton(
+                                                  isExpanded: isExpanded,
+                                                  isActive: groupActive,
+                                                  isDark: isDark,
+                                                  primary: primary,
+                                                  onToggle: () => _toggleGroup(item.label, isExpanded),
+                                                )
+                                              : null,
+                                          onTap: () {
+                                            if (effectiveCollapsed) {
+                                              _showCollapsedFlyout(
+                                                tileCtx,
+                                                item,
+                                                fullUri,
+                                                location,
+                                                primary,
+                                                isDark,
+                                              );
+                                              return;
+                                            }
+                                            if (_matchesRoute(fullUri, location, item.route)) {
+                                              _toggleGroup(item.label, isExpanded);
+                                            } else {
+                                              _manuallyCollapsedGroups.remove(item.label);
+                                              _expandedGroups.add(item.label);
+                                              if (item.route.contains('?tab=')) {
+                                                final u = Uri.parse(item.route);
+                                                final tIdx = int.tryParse(u.queryParameters['tab'] ?? '0') ?? 0;
+                                                syncAdminTabUrl(u.path, tIdx);
+                                              }
+                                              setState(() {});
+                                              context.go(item.route);
+                                            }
+                                          },
+                                        ),
+                                      ),
+                                      if (!effectiveCollapsed)
+                                        AnimatedSize(
+                                          duration: const Duration(milliseconds: 180),
+                                          curve: Curves.easeOutCubic,
+                                          alignment: Alignment.topCenter,
+                                          child: isExpanded
+                                              ? Container(
+                                                  margin: const EdgeInsets.only(left: 19, bottom: 4),
+                                                  padding: const EdgeInsets.only(left: 12),
+                                                  decoration: BoxDecoration(
+                                                    border: Border(
+                                                      left: BorderSide(
+                                                        color: groupActive
+                                                            ? primary.withValues(alpha: 0.45)
+                                                            : (isDark ? Colors.white12 : const Color(0xFFE2E8F0)),
+                                                        width: 1.5,
+                                                      ),
+                                                    ),
+                                                  ),
+                                                  child: Column(
+                                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                                    children: [
+                                                      for (final sub in item.children)
+                                                        if (_search.isEmpty ||
+                                                            sub.label.toLowerCase().contains(_search.toLowerCase()) ||
+                                                            item.label.toLowerCase().contains(_search.toLowerCase()) ||
+                                                            item.keywords.toLowerCase().contains(_search.toLowerCase()))
+                                                          Builder(builder: (context) {
+                                                            final subSelected =
+                                                                _matchesRoute(fullUri, location, sub.route);
+                                                            return ShamiitRouteLink(
+                                                              route: sub.route,
+                                                              onTapOverride: () {
+                                                                if (inDrawer) Navigator.pop(context);
+                                                                _navigateSubRoute(item.label, sub.route);
+                                                              },
+                                                              child: Container(
+                                                                width: double.infinity,
+                                                                margin: const EdgeInsets.symmetric(vertical: 1.5),
+                                                                padding: const EdgeInsets.symmetric(
+                                                                    horizontal: 10, vertical: 7),
+                                                                decoration: BoxDecoration(
+                                                                  color: subSelected
+                                                                      ? primary.withValues(alpha: isDark ? 0.2 : 0.1)
+                                                                      : Colors.transparent,
+                                                                  borderRadius: BorderRadius.circular(8),
+                                                                ),
+                                                                child: Row(
+                                                                  children: [
+                                                                    Container(
+                                                                      width: 5,
+                                                                      height: 5,
+                                                                      decoration: BoxDecoration(
+                                                                        shape: BoxShape.circle,
+                                                                        color: subSelected
+                                                                            ? primary
+                                                                            : (isDark
+                                                                                ? const Color(0xFF475569)
+                                                                                : const Color(0xFFCBD5E1)),
+                                                                      ),
+                                                                    ),
+                                                                    const SizedBox(width: 8),
+                                                                    Expanded(
+                                                                      child: Text(
+                                                                        sub.label,
+                                                                        maxLines: 1,
+                                                                        overflow: TextOverflow.ellipsis,
+                                                                        style: GoogleFonts.dmSans(
+                                                                          fontSize: 12.2,
+                                                                          fontWeight: subSelected
+                                                                              ? FontWeight.w700
+                                                                              : FontWeight.w500,
+                                                                          color: subSelected
+                                                                              ? (isDark
+                                                                                  ? Colors.white
+                                                                                  : Color.lerp(
+                                                                                      primary, Colors.black, 0.3))
+                                                                              : (isDark
+                                                                                  ? const Color(0xFF94A3B8)
+                                                                                  : const Color(0xFF475569)),
+                                                                        ),
+                                                                      ),
+                                                                    ),
+                                                                  ],
+                                                                ),
+                                                              ),
+                                                            );
+                                                          }),
+                                                    ],
+                                                  ),
+                                                )
+                                              : const SizedBox(width: double.infinity, height: 0),
+                                        ),
+                                    ],
+                                  );
+                                })
+                              else
+                                Padding(
+                                  padding: const EdgeInsets.only(bottom: 2),
+                                  child: _NavTile(
+                                    item: item,
+                                    collapsed: effectiveCollapsed,
+                                    selected: _matchesRoute(fullUri, location, item.route),
+                                    isPinned: _pinnedRoutes.contains(item.route),
+                                    onTogglePin: () => _togglePinnedRoute(item.route),
+                                    onTap: () {
+                                      if (inDrawer) Navigator.pop(context);
+                                      context.go(item.route);
+                                    },
+                                  ),
+                                ),
+                        ];
+                      }(),
                     ],
                   ),
                 ),
@@ -1920,7 +2189,18 @@ class _PlatformShellScreenState extends ConsumerState<PlatformShellScreen> {
                               child: Container(
                                 width: double.infinity,
                                 color: isDark ? const Color(0xFF070B14) : const Color(0xFFF8FAFC),
-                                child: widget.child,
+                                child: AppShellNavigationScope(
+                                  hasLeftDrawer: true,
+                                  isTopLevelDrawerRoute: _isTopLevelSidebarRoute(
+                                    visibleItems,
+                                    fullUri,
+                                    location,
+                                  ),
+                                  showShellTopBar: true,
+                                  activeScreenLabel: _currentPageLabel(fullUri, location),
+                                  defaultDashboardRoute: '/platform/dashboard',
+                                  child: widget.child,
+                                ),
                               ),
                             ),
                           ),
@@ -1992,11 +2272,13 @@ class _GroupChevronButton extends StatelessWidget {
   }
 }
 
-class _NavTile extends StatelessWidget {
+class _NavTile extends StatefulWidget {
   final _PlatformNavItem item;
   final bool collapsed;
   final bool selected;
+  final bool isPinned;
   final VoidCallback onTap;
+  final VoidCallback? onTogglePin;
   final Widget? trailing;
 
   const _NavTile({
@@ -2004,71 +2286,120 @@ class _NavTile extends StatelessWidget {
     required this.collapsed,
     required this.selected,
     required this.onTap,
+    this.isPinned = false,
+    this.onTogglePin,
     this.trailing,
   });
+
+  @override
+  State<_NavTile> createState() => _NavTileState();
+}
+
+class _NavTileState extends State<_NavTile> {
+  bool _hovered = false;
 
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final primary = Theme.of(context).colorScheme.primary;
+    final selected = widget.selected;
+    final collapsed = widget.collapsed;
+    final showPinBtn = !collapsed && widget.onTogglePin != null && (widget.isPinned || _hovered);
     return Tooltip(
-      message: collapsed ? item.label : '',
-      child: ShamiitRouteLink(
-        route: item.route,
-        onTapOverride: onTap,
-        child: Container(
-          padding: EdgeInsets.symmetric(
-            horizontal: collapsed ? 0 : 10,
-            vertical: collapsed ? 10 : 8,
-          ),
-          decoration: BoxDecoration(
-            color: selected
-                ? primary.withValues(alpha: isDark ? 0.22 : 0.11)
-                : Colors.transparent,
-            borderRadius: BorderRadius.circular(10),
-            border: selected
-                ? Border.all(color: primary.withValues(alpha: 0.4))
-                : null,
-          ),
-          child: Row(
-            mainAxisAlignment: collapsed ? MainAxisAlignment.center : MainAxisAlignment.start,
-            children: [
-              if (!collapsed && selected)
-                Container(
-                  width: 3,
-                  height: 16,
-                  margin: const EdgeInsets.only(right: 8),
-                  decoration: BoxDecoration(
-                    color: primary,
-                    borderRadius: BorderRadius.circular(2),
-                  ),
-                ),
-              Icon(
-                item.icon,
-                size: 18,
-                color: selected
-                    ? primary
-                    : (isDark ? const Color(0xFF94A3B8) : const Color(0xFF475569)),
-              ),
-              if (!collapsed) ...[
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Text(
-                    item.label,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: GoogleFonts.dmSans(
-                      fontSize: 13,
-                      fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
-                      color: selected
-                          ? (isDark ? Colors.white : Color.lerp(primary, Colors.black, 0.35))
-                          : (isDark ? const Color(0xFFCBD5E1) : const Color(0xFF334155)),
+      message: collapsed ? '${widget.item.section} → ${widget.item.label}' : '',
+      child: MouseRegion(
+        onEnter: (_) => setState(() => _hovered = true),
+        onExit: (_) => setState(() => _hovered = false),
+        child: ShamiitRouteLink(
+          route: widget.item.route,
+          onTapOverride: widget.onTap,
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 140),
+            padding: EdgeInsets.symmetric(
+              horizontal: collapsed ? 0 : 10,
+              vertical: collapsed ? 10 : 8,
+            ),
+            decoration: BoxDecoration(
+              gradient: selected
+                  ? LinearGradient(
+                      colors: [
+                        primary.withValues(alpha: isDark ? 0.25 : 0.13),
+                        primary.withValues(alpha: isDark ? 0.12 : 0.05),
+                      ],
+                    )
+                  : null,
+              color: !selected && _hovered
+                  ? (isDark ? Colors.white.withValues(alpha: 0.04) : const Color(0xFFF8FAFC))
+                  : null,
+              borderRadius: BorderRadius.circular(10),
+              border: selected
+                  ? Border.all(color: primary.withValues(alpha: 0.4))
+                  : (_hovered
+                      ? Border.all(
+                          color: isDark ? const Color(0xFF1E293B) : const Color(0xFFE2E8F0),
+                        )
+                      : null),
+            ),
+            child: Row(
+              mainAxisAlignment: collapsed ? MainAxisAlignment.center : MainAxisAlignment.start,
+              children: [
+                if (!collapsed && selected)
+                  Container(
+                    width: 3,
+                    height: 16,
+                    margin: const EdgeInsets.only(right: 8),
+                    decoration: BoxDecoration(
+                      color: primary,
+                      borderRadius: BorderRadius.circular(2),
                     ),
                   ),
+                Icon(
+                  widget.item.icon,
+                  size: 18,
+                  color: selected
+                      ? primary
+                      : (_hovered
+                          ? (isDark ? Colors.white : const Color(0xFF1E293B))
+                          : (isDark ? const Color(0xFF94A3B8) : const Color(0xFF475569))),
                 ),
-                if (trailing != null) trailing!,
+                if (!collapsed) ...[
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Text(
+                      widget.item.label,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: GoogleFonts.dmSans(
+                        fontSize: 13,
+                        fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+                        color: selected
+                            ? (isDark ? Colors.white : Color.lerp(primary, Colors.black, 0.35))
+                            : (isDark ? const Color(0xFFCBD5E1) : const Color(0xFF334155)),
+                      ),
+                    ),
+                  ),
+                  if (showPinBtn)
+                    Tooltip(
+                      message: widget.isPinned ? 'Unpin shortcut' : 'Pin to top shortcuts',
+                      child: InkWell(
+                        borderRadius: BorderRadius.circular(6),
+                        onTap: widget.onTogglePin,
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
+                          child: Icon(
+                            widget.isPinned ? Icons.star_rounded : Icons.star_outline_rounded,
+                            size: 14,
+                            color: widget.isPinned
+                                ? const Color(0xFFF59E0B)
+                                : (isDark ? const Color(0xFF64748B) : const Color(0xFF94A3B8)),
+                          ),
+                        ),
+                      ),
+                    ),
+                  if (widget.trailing != null) widget.trailing!,
+                ],
               ],
-            ],
+            ),
           ),
         ),
       ),
