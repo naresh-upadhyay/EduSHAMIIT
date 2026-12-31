@@ -970,6 +970,24 @@ final partnersRouterProvider = Provider<GoRouter>((ref) {
             ),
           ),
           GoRoute(
+            path: '/platform/live-chat',
+            pageBuilder: (_, state) {
+              final tab =
+                  int.tryParse(state.uri.queryParameters['tab'] ?? '') ?? 0;
+              final convId = state.uri.queryParameters['conv'] ??
+                  state.uri.queryParameters['conv_id'];
+              return NoTransitionPage(
+                key: const ValueKey('plat_live_chat'),
+                child: LiveChatSupportScreen(
+                  initialTab: tab,
+                  initialConversationId: convId,
+                  basePath: '/platform/live-chat',
+                  contactQueriesRoute: null,
+                ),
+              );
+            },
+          ),
+          GoRoute(
             path: '/platform/security',
             redirect: (_, __) => '/platform/profile',
           ),

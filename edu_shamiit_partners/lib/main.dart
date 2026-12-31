@@ -81,6 +81,8 @@ void main() async {
   );
 }
 
+String _syncedPartnerLiveChatRingKey = '';
+
 class EduShamiitPartnersApp extends ConsumerWidget {
   const EduShamiitPartnersApp({super.key});
 
@@ -88,6 +90,29 @@ class EduShamiitPartnersApp extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final router = ref.watch(partnersRouterProvider);
     final userAppearance = ref.watch(userAppearanceProvider);
+    final pAuth = ref.watch(platformAuthProvider);
+    final ringUser = pAuth.user;
+    final ringUserId =
+        (ringUser?['id'] ?? ringUser?['user_id'] ?? '').toString().trim();
+    final ringRole = (ringUser?['role'] ??
+            (pAuth.isPlatformOwner ? 'platform_owner' : 'partner_admin'))
+        .toString()
+        .trim();
+    final nextRingKey =
+        (pAuth.isAuthenticated && ringUserId.isNotEmpty) ? '$ringUserId|$ringRole' : '';
+    if (nextRingKey != _syncedPartnerLiveChatRingKey) {
+      _syncedPartnerLiveChatRingKey = nextRingKey;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (nextRingKey.isNotEmpty) {
+          LiveChatRingService.instance.initialize(
+            userId: ringUserId,
+            role: ringRole,
+          );
+        } else {
+          LiveChatRingService.instance.dispose();
+        }
+      });
+    }
 
     ApiService.isPlatformMode = true;
     ApiService().onUnauthorized ??= () {
@@ -145,7 +170,12 @@ class EduShamiitPartnersApp extends ConsumerWidget {
               scale: userAppearance.desktopZoomScale,
               child: CallNotificationOverlay(
                 navigatorKey: partnersRootNavigatorKey,
-                child: child ?? const SizedBox.shrink(),
+                child: LiveChatRingOverlay(
+                  onOpenConversation: (convId) {
+                    router.go('/platform/live-chat?tab=0&conv=$convId');
+                  },
+                  child: child ?? const SizedBox.shrink(),
+                ),
               ),
             ),
           ),

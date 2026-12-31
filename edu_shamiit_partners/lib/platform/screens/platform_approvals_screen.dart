@@ -180,15 +180,165 @@ class _PlatformApprovalsScreenState
     );
   }
 
-  Future<void> _decideItem(Map<String, dynamic> item, bool approve) async {
+  Future<bool> _dispatchDecision(
+    ApiService api,
+    Map<String, dynamic> item,
+    bool approve,
+    String? reason,
+  ) async {
     final rawDomain = '${item['domain'] ?? ''}'.trim();
-    final label = _domainLabelOf(item);
     final id = '${item['id'] ?? ''}'.trim();
+    if (id.isEmpty) return false;
     final instId = '${item['institute_id'] ?? ''}'.trim();
     final extraHeaders = instId.isNotEmpty ? {'X-Institute-Id': instId} : null;
     final meta = item['metadata'] is Map
         ? Map<String, dynamic>.from(item['metadata'] as Map)
         : const <String, dynamic>{};
+
+    switch (rawDomain) {
+      case 'support_session':
+      case 'Support Sessions':
+      case 'Support Access':
+        await api.post('/platform/support-sessions/$id/decide', {
+          'decision': approve ? 'approve' : 'reject',
+          if (reason != null) 'note': reason,
+        });
+        return true;
+      case 'module_request':
+      case 'Module Requests':
+      case 'Module Request':
+        await api.put('/platform/modules/requests/$id', {
+          'status': approve ? 'Approved' : 'Rejected',
+          if (reason != null) 'rejection_reason': reason,
+        });
+        return true;
+      case 'dpdp_deletion':
+      case 'DPDP Deletions':
+      case 'DPDP Erasure':
+        await api.post('/platform/data-storage/deletion-requests/$id/process', {
+          'action': approve ? 'approve' : 'reject',
+          'legal_hold': false,
+          if (reason != null) 'legal_hold_reason': reason,
+        });
+        return true;
+      case 'finance_voucher':
+      case 'Finance Vouchers':
+      case 'Voucher Approval':
+        await api.post(
+          '/finance/vouchers/$id/decide',
+          {
+            if (instId.isNotEmpty) 'institute_id': instId,
+            'decision': approve ? 'approve' : 'reject',
+            if (reason != null) 'reason': reason,
+          },
+          extraHeaders: extraHeaders,
+        );
+        return true;
+      case 'hr_policy':
+      case 'HR Policies':
+      case 'HR Policy':
+        await api.post(
+          '/hr/policies/$id/${approve ? 'approve' : 'reject'}',
+          approve
+              ? {'comments': 'Approved via My Approvals inbox'}
+              : {'rejection_reason': reason},
+          extraHeaders: extraHeaders,
+        );
+        return true;
+      case 'leave_application':
+      case 'Leave Approval':
+      case 'Leave Requests':
+        await api.post(
+          '/attendance/leave-requests/$id/action',
+          {
+            'action': approve ? 'APPROVE' : 'REJECT',
+            'remarks': approve ? 'Approved via My Approvals inbox' : reason,
+          },
+          extraHeaders: extraHeaders,
+        );
+        return true;
+      case 'work_review':
+      case 'Work Reviews':
+      case 'Work Review':
+        final workScope = '${meta['work_scope'] ?? 'platform'}'.toLowerCase();
+        if (workScope == 'institute') {
+          await api.post(
+            '/work-management/items/$id/transition',
+            {
+              'new_status': approve ? 'DONE' : 'IN_PROGRESS',
+              if (reason != null) 'notes': reason,
+            },
+            extraHeaders: extraHeaders,
+          );
+        } else {
+          await api.post('/v1/work/items/$id/transition', {
+            'new_status': approve ? 'DONE' : 'IN_PROGRESS',
+            if (reason != null) 'notes': reason,
+          });
+        }
+        return true;
+      case 'notice_approval':
+      case 'Notices':
+      case 'Notice Approval':
+        await api.post(
+          '/notices/$id/${approve ? 'approve' : 'reject'}',
+          approve ? {} : {'reason': reason},
+          extraHeaders: extraHeaders,
+        );
+        return true;
+      case 'document_approval':
+        await api.post(
+          '/documents/$id/${approve ? 'approve' : 'reject'}',
+          approve
+              ? {'comments': 'Approved via My Approvals inbox'}
+              : {'reason': reason},
+          extraHeaders: extraHeaders,
+        );
+        return true;
+      case 'space_booking':
+        await api.post(
+          '/space-bookings/decision/$id',
+          {
+            'action': approve ? 'APPROVE' : 'REJECT',
+            if (reason != null) 'comments': reason,
+          },
+          extraHeaders: extraHeaders,
+        );
+        return true;
+      case 'schedule_approval':
+        await api.post(
+          '/schedules/$id/decision',
+          {
+            'decision': approve ? 'approve' : 'reject',
+            if (reason != null) 'reason': reason,
+          },
+          extraHeaders: extraHeaders,
+        );
+        return true;
+      case 'xp_transaction':
+        await api.post(
+          '/v1/xp/transactions/$id/${approve ? 'approve' : 'reject'}',
+          {'comments': approve ? 'Approved via My Approvals inbox' : reason},
+          extraHeaders: extraHeaders,
+        );
+        return true;
+      case 'xp_goal_milestone':
+        final goalId = '${meta['goal_id'] ?? ''}'.trim();
+        if (goalId.isEmpty) return false;
+        await api.post(
+          '/v1/xp/goals/$goalId/milestones/$id/${approve ? 'approve' : 'reject'}',
+          approve ? {} : {'reason': reason, 'comments': reason},
+          extraHeaders: extraHeaders,
+        );
+        return true;
+      default:
+        return false;
+    }
+  }
+
+  Future<void> _decideItem(Map<String, dynamic> item, bool approve) async {
+    final label = _domainLabelOf(item);
+    final id = '${item['id'] ?? ''}'.trim();
     if (id.isEmpty) return;
 
     String? reason;
@@ -203,148 +353,13 @@ class _PlatformApprovalsScreenState
     setState(() => _busy = true);
     try {
       final api = ApiService();
-      switch (rawDomain) {
-        case 'support_session':
-        case 'Support Sessions':
-        case 'Support Access':
-          await api.post('/platform/support-sessions/$id/decide', {
-            'decision': approve ? 'approve' : 'reject',
-            if (reason != null) 'note': reason,
-          });
-          break;
-        case 'module_request':
-        case 'Module Requests':
-        case 'Module Request':
-          await api.put('/platform/modules/requests/$id', {
-            'status': approve ? 'Approved' : 'Rejected',
-            if (reason != null) 'rejection_reason': reason,
-          });
-          break;
-        case 'dpdp_deletion':
-        case 'DPDP Deletions':
-        case 'DPDP Erasure':
-          await api.post('/platform/data-storage/deletion-requests/$id/process', {
-            'action': approve ? 'approve' : 'reject',
-            'legal_hold': false,
-            if (reason != null) 'legal_hold_reason': reason,
-          });
-          break;
-        case 'finance_voucher':
-        case 'Finance Vouchers':
-        case 'Voucher Approval':
-          await api.post(
-            '/finance/vouchers/$id/decide',
-            {
-              if (instId.isNotEmpty) 'institute_id': instId,
-              'decision': approve ? 'approve' : 'reject',
-              if (reason != null) 'reason': reason,
-            },
-            extraHeaders: extraHeaders,
-          );
-          break;
-        case 'hr_policy':
-        case 'HR Policies':
-        case 'HR Policy':
-          await api.post(
-            '/hr/policies/$id/${approve ? 'approve' : 'reject'}',
-            approve
-                ? {'comments': 'Approved via My Approvals inbox'}
-                : {'rejection_reason': reason},
-            extraHeaders: extraHeaders,
-          );
-          break;
-        case 'leave_application':
-        case 'Leave Approval':
-        case 'Leave Requests':
-          await api.post(
-            '/attendance/leave-requests/$id/action',
-            {
-              'action': approve ? 'APPROVE' : 'REJECT',
-              'remarks': approve ? 'Approved via My Approvals inbox' : reason,
-            },
-            extraHeaders: extraHeaders,
-          );
-          break;
-        case 'work_review':
-        case 'Work Reviews':
-        case 'Work Review':
-          final workScope = '${meta['work_scope'] ?? 'platform'}'.toLowerCase();
-          if (workScope == 'institute') {
-            await api.post(
-              '/work-management/items/$id/transition',
-              {
-                'new_status': approve ? 'DONE' : 'IN_PROGRESS',
-                if (reason != null) 'notes': reason,
-              },
-              extraHeaders: extraHeaders,
-            );
-          } else {
-            await api.post('/v1/work/items/$id/transition', {
-              'new_status': approve ? 'DONE' : 'IN_PROGRESS',
-              if (reason != null) 'notes': reason,
-            });
-          }
-          break;
-        case 'notice_approval':
-        case 'Notices':
-        case 'Notice Approval':
-          await api.post(
-            '/notices/$id/${approve ? 'approve' : 'reject'}',
-            approve ? {} : {'reason': reason},
-            extraHeaders: extraHeaders,
-          );
-          break;
-        case 'document_approval':
-          await api.post(
-            '/documents/$id/${approve ? 'approve' : 'reject'}',
-            approve
-                ? {'comments': 'Approved via My Approvals inbox'}
-                : {'reason': reason},
-            extraHeaders: extraHeaders,
-          );
-          break;
-        case 'space_booking':
-          await api.post(
-            '/space-bookings/decision/$id',
-            {
-              'action': approve ? 'APPROVE' : 'REJECT',
-              if (reason != null) 'comments': reason,
-            },
-            extraHeaders: extraHeaders,
-          );
-          break;
-        case 'schedule_approval':
-          await api.post(
-            '/schedules/$id/decision',
-            {
-              'decision': approve ? 'approve' : 'reject',
-              if (reason != null) 'reason': reason,
-            },
-            extraHeaders: extraHeaders,
-          );
-          break;
-        case 'xp_transaction':
-          await api.post(
-            '/v1/xp/transactions/$id/${approve ? 'approve' : 'reject'}',
-            {'comments': approve ? 'Approved via My Approvals inbox' : reason},
-            extraHeaders: extraHeaders,
-          );
-          break;
-        case 'xp_goal_milestone':
-          final goalId = '${meta['goal_id'] ?? ''}'.trim();
-          if (goalId.isEmpty) {
-            _inspectItem(item);
-            return;
-          }
-          await api.post(
-            '/v1/xp/goals/$goalId/milestones/$id/${approve ? 'approve' : 'reject'}',
-            approve ? {} : {'reason': reason, 'comments': reason},
-            extraHeaders: extraHeaders,
-          );
-          break;
-        default:
+      final dispatched = await _dispatchDecision(api, item, approve, reason);
+      if (!dispatched) {
+        if (mounted) {
+          setState(() => _busy = false);
           _inspectItem(item);
-          return;
+        }
+        return;
       }
       if (mounted) {
         showPlatformToast(
@@ -355,6 +370,58 @@ class _PlatformApprovalsScreenState
       await _load();
     } catch (e) {
       if (mounted) showPlatformToast(context, e.toString(), isError: true);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _bulkDecideItems(
+    List<Map<String, dynamic>> targets,
+    bool approve,
+    String? reason,
+  ) async {
+    if (targets.isEmpty) return;
+    var effectiveReason = reason?.trim();
+    if (!approve && (effectiveReason == null || effectiveReason.isEmpty)) {
+      effectiveReason = await showApprovalRejectReasonDialog(
+        context,
+        domainLabel: '${targets.length} selected items',
+      );
+      if (effectiveReason == null || effectiveReason.trim().isEmpty) return;
+    }
+
+    setState(() => _busy = true);
+    var succeeded = 0;
+    var skipped = 0;
+    var failed = 0;
+    try {
+      final api = ApiService();
+      for (final item in targets) {
+        try {
+          final ok = await _dispatchDecision(api, item, approve, effectiveReason);
+          if (ok) {
+            succeeded++;
+          } else {
+            skipped++;
+          }
+        } catch (_) {
+          failed++;
+        }
+      }
+      await _load();
+      if (mounted) {
+        final actionLabel = approve ? 'Approved' : 'Rejected';
+        final notes = <String>[
+          '$actionLabel $succeeded item${succeeded == 1 ? '' : 's'}',
+          if (skipped > 0) '$skipped require manual inspection',
+          if (failed > 0) '$failed failed',
+        ];
+        showPlatformToast(
+          context,
+          notes.join(' • '),
+          isError: failed > 0 && succeeded == 0,
+        );
+      }
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -418,6 +485,7 @@ class _PlatformApprovalsScreenState
       onInspect: _inspectItem,
       onApprove: (it) => _decideItem(it, true),
       onReject: (it) => _decideItem(it, false),
+      onBulkDecide: _bulkDecideItems,
     );
   }
 }

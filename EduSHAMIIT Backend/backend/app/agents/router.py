@@ -99,6 +99,17 @@ def get_smart_secret(
     except Exception:
         pass
 
+    if os.environ.get("TESTING") != "1" and not resolved_secrets:
+        try:
+            from app.services.supabase_client import resolve_runtime_ai_vault_secrets_sync
+            vault_map = resolve_runtime_ai_vault_secrets_sync(user_id=user_id)
+            upper = secret_name.upper()
+            for k in (secret_name, upper):
+                if k in vault_map and str(vault_map[k]).strip():
+                    return str(vault_map[k]).strip().strip("'\"")
+        except Exception:
+            pass
+
     return ""
 
 
@@ -397,11 +408,23 @@ def get_candidate_chain(
     preferred_model: Optional[str] = None,
     force_openrouter: bool = False,
     resolved_secrets: Optional[Dict[str, str]] = None,
+    partner_id: Optional[str] = None,
 ) -> List[Dict[str, Any]]:
     """
     Construct the sequential multi-provider candidate chain using configured keys only:
     Groq, Gemini, xAI Grok, OpenAI, Cloudflare Workers AI, OpenRouter.
     """
+    if os.environ.get("TESTING") != "1":
+        try:
+            from app.services.supabase_client import resolve_runtime_ai_vault_secrets_sync
+            runtime_vault = resolve_runtime_ai_vault_secrets_sync(user_id=user_id, partner_id=partner_id)
+            if runtime_vault:
+                merged = dict(runtime_vault)
+                if resolved_secrets:
+                    merged.update({k: v for k, v in resolved_secrets.items() if v is not None and str(v).strip()})
+                resolved_secrets = merged
+        except Exception:
+            pass
     candidates = []
 
     if preferred_model:

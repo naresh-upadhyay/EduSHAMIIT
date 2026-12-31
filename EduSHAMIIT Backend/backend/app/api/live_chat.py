@@ -44,10 +44,10 @@ from app.services.live_chat_ws import live_chat_ws_manager
 
 logger = logging.getLogger(__name__)
 router = APIRouter(dependencies=[Depends(require_module_rbac(
-        read_keys=("live_chat.screen.main.view", "live_chat.screen.main.read"),
-        create_keys=("live_chat.screen.main.create", "live_chat.feature.reply"),
-        update_keys=("live_chat.screen.main.update", "live_chat.feature.reply", "live_chat.feature.assign_agent"),
-        delete_keys=("live_chat.screen.main.delete",),
+        read_keys=("live_chat.screen.main.view", "live_chat.screen.main.read", "platform.live_chat.crud.read", "platform.tickets.screen.main.view"),
+        create_keys=("live_chat.screen.main.create", "live_chat.feature.reply", "platform.live_chat.crud.create", "platform.tickets.screen.main.create"),
+        update_keys=("live_chat.screen.main.update", "live_chat.feature.reply", "live_chat.feature.assign_agent", "platform.live_chat.crud.update", "platform.tickets.screen.main.update"),
+        delete_keys=("live_chat.screen.main.delete", "platform.live_chat.crud.delete"),
         public_path_prefixes=("/api/live-chat/public/",),
         public_path_suffixes=("/download",),
     ))])
@@ -74,7 +74,10 @@ async def call_sp(fn_name: str, arg_casts: str = "", params: tuple = ()) -> Any:
 def _check_lc_permission(user: dict, permission: str):
     from app.services.rbac_service import has_permission
 
-    if user.get("is_system_root") or has_permission(user, permission):
+    if user.get("is_system_root") or user.get("is_platform_user") or has_permission(user, permission):
+        return
+    alt = permission.replace("live_chat.", "platform.live_chat.")
+    if has_permission(user, alt, "platform.tickets.screen.main.view", "platform.tickets.manage"):
         return
     raise HTTPException(status_code=403, detail=f"Missing required permission: {permission}")
 
@@ -90,14 +93,40 @@ def _resolve_institute_id(user: Optional[dict], requested: Optional[str] = None)
     return None
 
 
+def _resolve_partner_scope_id(user: Optional[dict]) -> Optional[str]:
+    if not isinstance(user, dict):
+        return None
+    pid = str(user.get("partner_id") or "").strip()
+    return pid or None
+
+
 async def _resolve_effective_institute_or_default(user: Optional[dict], requested: Optional[str] = None) -> Optional[str]:
     sid = _resolve_institute_id(user, requested)
     if sid:
         return sid
+    if _resolve_partner_scope_id(user) or (isinstance(user, dict) and user.get("is_platform_user")):
+        return None
     uid = str(user["id"]) if user and user.get("id") else None
     info = await call_sp("fn_lc_resolve_institute_and_profile", "%s::UUID", (uid,)) or {}
     eff = info.get("institute_id")
     return str(eff) if eff else None
+
+
+async def _resolve_conv_broadcast_scope(conversation_id: str, res: Optional[Dict[str, Any]] = None) -> str:
+    if isinstance(res, dict) and res.get("institute_id"):
+        return str(res["institute_id"])
+    if isinstance(res, dict) and res.get("partner_id"):
+        return str(res["partner_id"])
+    try:
+        rows = await exec_sql(
+            "SELECT institute_id::text, partner_id::text FROM public.live_chat_conversations WHERE id = %s::uuid LIMIT 1;",
+            (conversation_id,),
+        )
+        if rows:
+            return str(rows[0].get("institute_id") or rows[0].get("partner_id") or "global")
+    except Exception:
+        pass
+    return "global"
 
 
 async def _resolve_agent_name(user: dict) -> str:
@@ -347,6 +376,131 @@ class AiPlaygroundPayload(BaseModel):
 # ============================================================================
 # PUBLIC LIVE CHAT & AI ENDPOINTS (No login required)
 # ============================================================================
+async def _evaluate_partner_support_availability(partner_id: str) -> Dict[str, Any]:
+    """Evaluate working hours and available Partner staff responders cleanly from platform_users."""
+    now_local = datetime.now(ZoneInfo("Asia/Kolkata"))
+    within_hours = 9 <= now_local.hour < 21
+    agent_ids: List[str] = []
+    try:
+        rows = await exec_sql(
+            """
+            SELECT id::text AS id
+            FROM public.platform_users
+            WHERE partner_id = %s::uuid
+              AND LOWER(COALESCE(status, 'active')) IN ('active', 'approved')
+            ORDER BY created_at ASC
+            LIMIT 25;
+            """,
+            (partner_id,),
+        )
+        agent_ids = [str(r["id"]) for r in (rows or []) if r.get("id")]
+    except Exception:
+        agent_ids = []
+
+    if not within_hours:
+        return {
+            "support_available": False,
+            "availability_status": "OUTSIDE_HOURS",
+            "availability_reason": "Our live partner advisors are available 09:00 AM - 09:00 PM (IST). Our AI Assistant is active 24/7 to help you right now!",
+            "is_holiday": False,
+            "holiday_name": None,
+            "within_working_hours": False,
+            "timezone": "Asia/Kolkata",
+            "today_hours_text": "09:00 - 21:00 (Asia/Kolkata)",
+            "ring_timeout_seconds": 300,
+            "ring_all_selected_agents": True,
+            "available_agents_count": len(agent_ids),
+            "selected_agent_ids": agent_ids,
+            "schedule": {},
+        }
+    if not agent_ids:
+        return {
+            "support_available": False,
+            "availability_status": "NO_AGENTS",
+            "availability_reason": "No partner advisor is online at the moment. Ask me anything right now or leave a contact enquiry!",
+            "is_holiday": False,
+            "holiday_name": None,
+            "within_working_hours": True,
+            "timezone": "Asia/Kolkata",
+            "today_hours_text": "09:00 - 21:00 (Asia/Kolkata)",
+            "ring_timeout_seconds": 300,
+            "ring_all_selected_agents": True,
+            "available_agents_count": 0,
+            "selected_agent_ids": [],
+            "schedule": {},
+        }
+    return {
+        "support_available": True,
+        "availability_status": "ONLINE",
+        "availability_reason": "Partner advisors are online (09:00 - 21:00 Asia/Kolkata).",
+        "is_holiday": False,
+        "holiday_name": None,
+        "within_working_hours": True,
+        "timezone": "Asia/Kolkata",
+        "today_hours_text": "09:00 - 21:00 (Asia/Kolkata)",
+        "ring_timeout_seconds": 300,
+        "ring_all_selected_agents": True,
+        "available_agents_count": len(agent_ids),
+        "selected_agent_ids": agent_ids,
+        "schedule": {},
+    }
+
+
+async def _build_edu_public_portal_facts(institute_id: Optional[str], partner_id: Optional[str]) -> tuple[str, str, Optional[str]]:
+    """Build strictly public portal facts (portal_scope, facts_text, resolved_partner_id) with zero private data."""
+    if not institute_id and partner_id:
+        facts = [
+            "Portal Type: SaaS Education Partner Platform (EduSHAMIIT).",
+            "Key Capabilities: End-to-end Institute Automation covering Student Fee Collection & Automated Links, Staff Payroll & Salary Management, Inventory & Asset Tracking, Hostel & Library Automation, Live Classes, Online Exams & Quizzes, GPS/Transport Tracking, Public Website CMS, Staff Work Management (Tasks/Sprints), and Performance Leaderboards.",
+            "Value: Gives school/college/coaching owners complete mental peace, eliminates manual chaos, cuts admin costs, measures staff & student performance, and scales smoothly across multi-campus institutions.",
+        ]
+        try:
+            row = (await exec_sql(
+                "SELECT company_name, website_url FROM public.federated_partners WHERE id = %s::uuid LIMIT 1;",
+                (partner_id,),
+            ) or [{}])[0]
+            if row.get("company_name"):
+                facts.insert(0, f"Partner Brand: {row['company_name']}")
+        except Exception:
+            pass
+        return "partner", "\n".join(facts), partner_id
+
+    resolved_pid = partner_id
+    facts = [
+        "Portal Type: Official Institute Website & Admissions Concierge.",
+        "Student & Parent Highlights: Dedicated campus facilities, LMS for self-paced student improvement, Live Exams & Quizzes, Performance Leaderboards for continuous growth, Real-Time Student Progress & Parent Portal visibility, and streamlined online admissions (/admissions/apply).",
+    ]
+    if institute_id:
+        try:
+            inst_rows = await exec_sql(
+                "SELECT name, address, phone, owner_email, partner_id::text AS pid FROM public.institutes WHERE id = %s::uuid LIMIT 1;",
+                (institute_id,),
+            )
+            if inst_rows:
+                ir = inst_rows[0]
+                if ir.get("pid"):
+                    resolved_pid = str(ir["pid"])
+                if ir.get("name"):
+                    facts.insert(0, f"Institute Name: {ir['name']}")
+                if ir.get("address"):
+                    facts.append(f"Primary Address: {ir['address']}")
+            campuses = await exec_sql(
+                "SELECT name, city FROM public.campuses WHERE institute_id = %s::uuid AND COALESCE(is_active, TRUE) = TRUE LIMIT 8;",
+                (institute_id,),
+            )
+            if campuses:
+                facts.append("Campuses: " + ", ".join(f"{c.get('name')} ({c.get('city') or ''})".strip() for c in campuses if c.get("name")))
+            pw = await exec_sql(
+                "SELECT brand_name, tagline, hero_title, hero_subtitle FROM public.public_website_configs WHERE scope_type = 'institute' AND scope_id = %s::uuid LIMIT 1;",
+                (institute_id,),
+            )
+            if pw and pw[0].get("tagline"):
+                facts.append(f"Institute Motto/Tagline: {pw[0]['tagline']}")
+        except Exception:
+            pass
+    return "institute", "\n".join(facts), resolved_pid
+
+
 async def _evaluate_support_availability(institute_id: str, cfg: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
     """Evaluate real-time human support schedule, holidays, working hours, and eligible responders."""
     ctx = await call_sp("fn_lc_get_availability_context", "%s::UUID", (institute_id,)) or {}
@@ -534,6 +688,18 @@ async def get_public_live_chat_bootstrap(
         ops["available_agents_count"] = avail["available_agents_count"]
         ops["schedule"] = avail["schedule"]
         res["availability"] = avail
+    elif isinstance(res, dict) and res.get("success") and res.get("partner_id"):
+        avail = await _evaluate_partner_support_availability(str(res["partner_id"]))
+        cfg = res.setdefault("config", {})
+        ops = cfg.setdefault("operations", {})
+        ops["live_chat_online"] = avail["support_available"]
+        ops["availability_status"] = avail["availability_status"]
+        ops["availability_reason"] = avail["availability_reason"]
+        ops["within_working_hours"] = avail["within_working_hours"]
+        ops["today_hours_text"] = avail["today_hours_text"]
+        ops["ring_timeout_seconds"] = avail["ring_timeout_seconds"]
+        ops["available_agents_count"] = avail["available_agents_count"]
+        res["availability"] = avail
     return res
 
 
@@ -609,21 +775,30 @@ async def get_public_conversation_messages(conversation_id: str, session_token: 
     conv = await _verify_visitor_conversation(conversation_id, session_token)
     msgs = await call_sp("fn_lc_get_public_messages", "%s::UUID", (conversation_id,)) or []
     avail_scope = str(conv["institute_id"]) if conv.get("institute_id") else None
-    avail = await _evaluate_support_availability(avail_scope) if avail_scope else {
-        "support_available": False,
-        "availability_status": "ONLINE",
-        "availability_reason": "AI Assistant is active 24/7. Leave an enquiry anytime to reach our partner support desk.",
-        "is_holiday": False,
-        "holiday_name": None,
-        "within_working_hours": True,
-        "timezone": "Asia/Kolkata",
-        "today_hours_text": "Mon - Sat: 9:00 AM - 6:00 PM (Asia/Kolkata)",
-        "ring_timeout_seconds": 300,
-        "ring_all_selected_agents": False,
-        "available_agents_count": 0,
-        "selected_agent_ids": [],
-        "schedule": {},
-    }
+    partner_scope = str(conv["partner_id"]) if conv.get("partner_id") else None
+    avail = (
+        await _evaluate_support_availability(avail_scope)
+        if avail_scope
+        else (
+            await _evaluate_partner_support_availability(partner_scope)
+            if partner_scope
+            else {
+                "support_available": False,
+                "availability_status": "ONLINE",
+                "availability_reason": "AI Assistant is active 24/7. Leave an enquiry anytime to reach our partner support desk.",
+                "is_holiday": False,
+                "holiday_name": None,
+                "within_working_hours": True,
+                "timezone": "Asia/Kolkata",
+                "today_hours_text": "09:00 - 21:00 (Asia/Kolkata)",
+                "ring_timeout_seconds": 300,
+                "ring_all_selected_agents": False,
+                "available_agents_count": 0,
+                "selected_agent_ids": [],
+                "schedule": {},
+            }
+        )
+    )
     return {
         "success": True,
         "conversation": {
@@ -846,15 +1021,25 @@ async def send_public_chat_message(conversation_id: str, payload: PublicMessageP
     inst_info = chat_ctx.get("institution") or {"name": "Platform Portal"}
 
     waiting_for_agent = str(conv.get("handover_status") or "") in ("WAITING_FOR_AGENT", "AGENT_ASSIGNED", "CONNECTING")
-    avail = await _evaluate_support_availability(institute_id, cfg) if institute_id else {"support_available": False, "availability_reason": "Please leave a formal enquiry via our Contact Us page if you need human follow-up."}
+    partner_id = str(conv["partner_id"]) if conv.get("partner_id") else None
+    avail = (
+        await _evaluate_support_availability(institute_id, cfg)
+        if institute_id
+        else (
+            await _evaluate_partner_support_availability(partner_id)
+            if partner_id
+            else {"support_available": False, "availability_reason": "AI Assistant is active 24/7 to help you!"}
+        )
+    )
     avail_note = "" if avail["support_available"] else avail["availability_reason"]
     visitor_name = (conv.get("visitor_full_name") or "").strip()
+    portal_scope, public_facts, resolved_pid = await _build_edu_public_portal_facts(institute_id, partner_id)
 
     chunks: List[str] = []
     meta_done: Dict[str, Any] = {}
     async for ev in process_public_support_message(
         question=ai_ctx["clean_text"],
-        institute_id=institute_id or str(conv.get("partner_id") or ""),
+        institute_id=institute_id or str(resolved_pid or ""),
         history=hist[:-1],
         knowledge_chunks=kb_chunks,
         ai_config=ai_cfg,
@@ -864,6 +1049,9 @@ async def send_public_chat_message(conversation_id: str, payload: PublicMessageP
         waiting_for_agent=waiting_for_agent,
         availability_note=avail_note,
         visitor_name=visitor_name,
+        portal_scope=portal_scope,
+        public_facts=public_facts,
+        partner_id=resolved_pid,
     ):
         if ev.get("type") == "text":
             chunks.append(ev.get("content") or "")
@@ -929,15 +1117,25 @@ async def stream_public_chat_message(conversation_id: str, payload: PublicMessag
         inst_info = chat_ctx.get("institution") or {"name": "Platform Portal"}
 
         waiting_for_agent = str(conv.get("handover_status") or "") in ("WAITING_FOR_AGENT", "AGENT_ASSIGNED", "CONNECTING")
-        avail = await _evaluate_support_availability(institute_id, cfg) if institute_id else {"support_available": False, "availability_reason": "Please leave a formal enquiry via our Contact Us page if you need human follow-up."}
+        partner_id = str(conv["partner_id"]) if conv.get("partner_id") else None
+        avail = (
+            await _evaluate_support_availability(institute_id, cfg)
+            if institute_id
+            else (
+                await _evaluate_partner_support_availability(partner_id)
+                if partner_id
+                else {"support_available": False, "availability_reason": "AI Assistant is active 24/7 to help you!"}
+            )
+        )
         avail_note = "" if avail["support_available"] else avail["availability_reason"]
         visitor_name = (conv.get("visitor_full_name") or "").strip()
+        portal_scope, public_facts, resolved_pid = await _build_edu_public_portal_facts(institute_id, partner_id)
 
         chunks: List[str] = []
         meta_done: Dict[str, Any] = {}
         async for ev in process_public_support_message(
             question=ai_ctx["clean_text"],
-            institute_id=institute_id or str(conv.get("partner_id") or ""),
+            institute_id=institute_id or str(resolved_pid or ""),
             history=hist[:-1],
             knowledge_chunks=kb_chunks,
             ai_config=ai_cfg,
@@ -947,6 +1145,9 @@ async def stream_public_chat_message(conversation_id: str, payload: PublicMessag
             waiting_for_agent=waiting_for_agent,
             availability_note=avail_note,
             visitor_name=visitor_name,
+            portal_scope=portal_scope,
+            public_facts=public_facts,
+            partner_id=resolved_pid,
         ):
             if ev.get("type") == "text":
                 chunks.append(ev.get("content") or "")
@@ -990,11 +1191,13 @@ async def stream_public_chat_message(conversation_id: str, payload: PublicMessag
 async def request_public_human_handover(conversation_id: str, payload: PublicHandoverPayload):
     conv = await _verify_visitor_conversation(conversation_id, payload.session_token)
     institute_id = str(conv["institute_id"]) if conv.get("institute_id") else None
+    partner_id = str(conv["partner_id"]) if conv.get("partner_id") else None
+    scope_id = institute_id or partner_id
     chat_ctx = await call_sp("fn_lc_get_ai_chat_context", "%s::UUID, %s::UUID, 24", (conversation_id, institute_id)) or {}
     hist = chat_ctx.get("history") or []
     ai_summary = await generate_public_support_summary(hist)
 
-    if not institute_id:
+    if not scope_id:
         notice_msg = "Our partner desk handles specialized requests via formal enquiry tickets so the right specialist responds promptly. Please submit an enquiry on our Contact page!"
         offline_res = {
             "success": True,
@@ -1008,7 +1211,7 @@ async def request_public_human_handover(conversation_id: str, payload: PublicHan
         await live_chat_ws_manager.broadcast_conversation(conversation_id, {"type": "handover_status", "data": offline_res})
         return offline_res
 
-    avail = await _evaluate_support_availability(institute_id)
+    avail = await (_evaluate_support_availability(institute_id) if institute_id else _evaluate_partner_support_availability(partner_id))
     if not avail["support_available"]:
         notice_msg = avail["availability_reason"]
         sys_msg = await call_sp(
@@ -1033,7 +1236,7 @@ async def request_public_human_handover(conversation_id: str, payload: PublicHan
             conversation_id,
             {"type": "new_message", "message": sys_msg},
         )
-        await live_chat_ws_manager.broadcast_inbox(institute_id, {"type": "inbox_refresh", "conversation_id": conversation_id})
+        await live_chat_ws_manager.broadcast_inbox(scope_id, {"type": "inbox_refresh", "conversation_id": conversation_id})
         return offline_res
 
     sp_payload = {
@@ -1084,15 +1287,16 @@ async def request_public_human_handover(conversation_id: str, payload: PublicHan
         or (conv.get("visitor_email") or "").strip()
     )
 
-    notify_targets = target_ids if target_ids else ([assigned_id] if assigned_id else [None])
-    for tid in notify_targets:
-        await _notify_agents_in_app(
-            institute_id,
-            f"Incoming Live Chat Ring [{res['reference_number']}]",
-            f"{visitor_name} requested a live support agent. EduAI is keeping them engaged while ringing.",
-            conversation_id,
-            target_agent_id=tid,
-        )
+    if institute_id:
+        notify_targets = target_ids if target_ids else ([assigned_id] if assigned_id else [None])
+        for tid in notify_targets:
+            await _notify_agents_in_app(
+                institute_id,
+                f"Incoming Live Chat Ring [{res['reference_number']}]",
+                f"{visitor_name} requested a live support agent. EduAI is keeping them engaged while ringing.",
+                conversation_id,
+                target_agent_id=tid,
+            )
 
     enriched_res = {
         **res,
@@ -1106,7 +1310,7 @@ async def request_public_human_handover(conversation_id: str, payload: PublicHan
         "ai_summary": ai_summary,
     }
     await live_chat_ws_manager.broadcast_inbox(
-        institute_id,
+        scope_id,
         {
             "type": "handover_ring_start",
             "conversation_id": str(conversation_id),
@@ -1126,8 +1330,8 @@ async def request_public_human_handover(conversation_id: str, payload: PublicHan
         conversation_id,
         {"type": "handover_status", "data": enriched_res},
     )
-    await live_chat_ws_manager.broadcast_inbox(institute_id, {"type": "inbox_refresh", "conversation_id": conversation_id})
-    asyncio.create_task(_schedule_ring_timeout(conversation_id, institute_id, ring_timeout_sec))
+    await live_chat_ws_manager.broadcast_inbox(scope_id, {"type": "inbox_refresh", "conversation_id": conversation_id})
+    asyncio.create_task(_schedule_ring_timeout(conversation_id, scope_id, ring_timeout_sec))
 
     return enriched_res
 
@@ -1212,12 +1416,14 @@ async def get_admin_lc_lookups(user=Depends(get_current_user)):
 async def get_admin_active_rings(user=Depends(get_current_user)):
     _check_lc_permission(user, "live_chat.view")
     eff_institute = await _resolve_effective_institute_or_default(user)
+    eff_partner = _resolve_partner_scope_id(user) if not eff_institute else None
     agent_id = str(user.get("profile_id") or user["id"])
-    res = await call_sp("fn_lc_admin_get_active_rings", "%s::UUID, %s::UUID", (eff_institute, agent_id)) or {}
-    if eff_institute:
+    res = await call_sp("fn_lc_admin_get_active_rings", "%s::UUID, %s::UUID, %s::UUID", (eff_institute, agent_id, eff_partner)) or {}
+    scope_id = eff_institute or eff_partner
+    if scope_id:
         for ex_id in res.get("expired_ids") or []:
             await live_chat_ws_manager.broadcast_inbox(
-                eff_institute,
+                scope_id,
                 {"type": "handover_ring_stop", "conversation_id": str(ex_id), "reason": "timeout"},
             )
     return {"success": True, "rings": res.get("rings") or []}
@@ -1237,12 +1443,18 @@ async def list_admin_conversations(
     user=Depends(get_current_user),
 ):
     _check_lc_permission(user, "live_chat.view")
-    eff_institute = _resolve_institute_id(user)
+    eff_institute = await _resolve_effective_institute_or_default(user)
+    eff_partner = _resolve_partner_scope_id(user) if not eff_institute else None
     eff_dir = "ASC" if (sort_order or sort_dir or "DESC").strip().upper() == "ASC" else "DESC"
     res = await call_sp(
         "fn_lc_admin_get_inbox",
         "%s::UUID, %s::UUID, %s, %s::JSONB",
-        (eff_institute, str(user["id"]), user.get("role") or "", json.dumps({"tab": tab, "status": status, "priority": priority, "search": search, "page": page, "page_size": page_size, "sort_by": sort_by or "last_activity_at", "sort_dir": eff_dir})),
+        (eff_institute, str(user["id"]), user.get("role") or "", json.dumps({
+            "tab": tab, "status": status, "priority": priority, "search": search,
+            "page": page, "page_size": page_size, "sort_by": sort_by or "last_activity_at",
+            "sort_dir": eff_dir,
+            **({"partner_id": eff_partner} if eff_partner else {}),
+        })),
     )
     return res or {"success": True, "kpis": {}, "data": [], "total": 0}
 
@@ -1250,8 +1462,9 @@ async def list_admin_conversations(
 @router.get("/admin/conversations/{conversation_id}")
 async def get_admin_conversation_detail(conversation_id: str, user=Depends(get_current_user)):
     _check_lc_permission(user, "live_chat.view")
-    eff_institute = _resolve_institute_id(user)
-    res = await call_sp("fn_lc_admin_get_detail", "%s::UUID, %s::UUID", (conversation_id, eff_institute)) or {"success": False}
+    eff_institute = await _resolve_effective_institute_or_default(user)
+    eff_partner = _resolve_partner_scope_id(user) if not eff_institute else None
+    res = await call_sp("fn_lc_admin_get_detail", "%s::UUID, %s::UUID, %s::UUID", (conversation_id, eff_institute, eff_partner)) or {"success": False}
     if not res.get("success"):
         raise HTTPException(status_code=404, detail=res.get("error") or "Conversation not found")
 
@@ -1267,11 +1480,11 @@ async def accept_agent_handover(conversation_id: str, user=Depends(get_current_u
     res = await call_sp("fn_lc_admin_accept_handover", "%s::UUID, %s::UUID, %s", (conversation_id, agent_id, agent_name)) or {"success": False}
     if not res.get("success"):
         raise HTTPException(status_code=404, detail=res.get("error") or "Conversation not found")
-    institute_id = str(res["institute_id"])
+    broadcast_scope = await _resolve_conv_broadcast_scope(conversation_id, res)
     sys_msg = res["message"]
 
     await live_chat_ws_manager.broadcast_inbox(
-        institute_id,
+        broadcast_scope,
         {
             "type": "handover_ring_stop",
             "conversation_id": str(conversation_id),
@@ -1284,12 +1497,13 @@ async def accept_agent_handover(conversation_id: str, user=Depends(get_current_u
         conversation_id,
         {"type": "agent_joined", "agent_name": agent_name, "message": sys_msg},
     )
-    await live_chat_ws_manager.broadcast_inbox(institute_id, {"type": "inbox_refresh", "conversation_id": conversation_id})
-    await _write_lc_audit_log(
-        institute_id, user, "AGENT_ACCEPT_CHAT", f"{agent_name} accepted live chat",
-        "live_chat_conversations", str(res.get("reference_number") or conversation_id),
-        {"conversation_id": conversation_id},
-    )
+    await live_chat_ws_manager.broadcast_inbox(broadcast_scope, {"type": "inbox_refresh", "conversation_id": conversation_id})
+    if res.get("institute_id"):
+        await _write_lc_audit_log(
+            str(res["institute_id"]), user, "AGENT_ACCEPT_CHAT", f"{agent_name} accepted live chat",
+            "live_chat_conversations", str(res.get("reference_number") or conversation_id),
+            {"conversation_id": conversation_id},
+        )
     return {"success": True, "handover_status": "AGENT_JOINED", "agent_name": agent_name, "message": sys_msg}
 
 
@@ -1310,12 +1524,14 @@ async def handover_conversation_to_ai(
     if not res.get("success"):
         raise HTTPException(status_code=404, detail=res.get("error") or "Conversation not found")
 
-    institute_id = str(res["institute_id"])
+    institute_id = str(res["institute_id"]) if res.get("institute_id") else None
+    partner_id = str(res["partner_id"]) if res.get("partner_id") else None
+    broadcast_scope = await _resolve_conv_broadcast_scope(conversation_id, res)
     assistant_name = res.get("assistant_name") or "EduAI"
     sys_msg = res["message"]
 
     await live_chat_ws_manager.broadcast_inbox(
-        institute_id,
+        broadcast_scope,
         {
             "type": "handover_ring_stop",
             "conversation_id": str(conversation_id),
@@ -1339,7 +1555,43 @@ async def handover_conversation_to_ai(
         conversation_id,
         {"type": "new_message", "message": sys_msg},
     )
-    await live_chat_ws_manager.broadcast_inbox(institute_id, {"type": "inbox_refresh", "conversation_id": conversation_id})
+
+    try:
+        from app.services.langchain_agent import generate_handover_to_ai_greeting
+        chat_ctx = await call_sp("fn_lc_get_ai_chat_context", "%s::UUID, %s::UUID, 24", (conversation_id, institute_id)) or {}
+        conv_row = await exec_sql(
+            "SELECT v.full_name AS visitor_name FROM public.live_chat_conversations c JOIN public.live_chat_visitors v ON v.id = c.visitor_id WHERE c.id = %s::uuid LIMIT 1;",
+            (conversation_id,),
+        )
+        v_name = str((conv_row[0] if conv_row else {}).get("visitor_name") or "")
+        hist = chat_ctx.get("history") or []
+        inst_info = chat_ctx.get("institution") or {"name": "EduSHAMIIT", "support_email": "", "support_phone": ""}
+        ai_cfg: Dict[str, Any] = {}
+        if institute_id:
+            cfg_ctx = await call_sp("fn_lc_get_availability_context", "%s::UUID", (institute_id,)) or {}
+            ai_cfg = (cfg_ctx.get("cfg") or {}).get("ai") or {}
+        portal_scope, public_facts, resolved_pid = await _build_edu_public_portal_facts(institute_id, partner_id)
+        ai_text, ai_model = await generate_handover_to_ai_greeting(
+            history=hist,
+            ai_config=ai_cfg,
+            institution_info=inst_info,
+            visitor_name=v_name,
+            agent_name=agent_name,
+            portal_scope=portal_scope,
+            public_facts=public_facts,
+            partner_id=resolved_pid,
+        )
+        if ai_text:
+            ai_msg = await call_sp(
+                "fn_lc_save_ai_message",
+                "%s::UUID, %s::UUID, %s, %s, %s::JSONB, %s::JSONB, %s, %s::INT, %s::INT, %s::INT, %s::BOOLEAN",
+                (conversation_id, institute_id, assistant_name, ai_text, "[]", "[]", ai_model, 0, 0, 0, False),
+            )
+            await live_chat_ws_manager.broadcast_conversation(conversation_id, {"type": "new_message", "message": ai_msg})
+    except Exception as _ai_hb_err:
+        logger.warning("Handover-to-AI contextual greeting failed: %s", _ai_hb_err)
+
+    await live_chat_ws_manager.broadcast_inbox(broadcast_scope, {"type": "inbox_refresh", "conversation_id": conversation_id})
     return {
         "success": True,
         "handover_status": "AI_ACTIVE",
@@ -1367,11 +1619,11 @@ async def post_admin_chat_reply_or_note(conversation_id: str, payload: AgentRepl
     if not res.get("success"):
         raise HTTPException(status_code=404, detail=res.get("error") or "Conversation not found")
 
-    institute_id = str(res["institute_id"])
+    broadcast_scope = await _resolve_conv_broadcast_scope(conversation_id, res)
     msg = res["message"]
     if res.get("stopped_ring"):
         await live_chat_ws_manager.broadcast_inbox(
-            institute_id,
+            broadcast_scope,
             {
                 "type": "handover_ring_stop",
                 "conversation_id": str(conversation_id),
@@ -1386,7 +1638,7 @@ async def post_admin_chat_reply_or_note(conversation_id: str, payload: AgentRepl
         {"type": "new_message", "message": msg},
         include_visitor=not payload.is_internal,
     )
-    await live_chat_ws_manager.broadcast_inbox(institute_id, {"type": "inbox_refresh", "conversation_id": conversation_id})
+    await live_chat_ws_manager.broadcast_inbox(broadcast_scope, {"type": "inbox_refresh", "conversation_id": conversation_id})
     return {"success": True, "message": msg}
 
 
@@ -1954,26 +2206,33 @@ async def ws_live_chat_admin_inbox(websocket: WebSocket):
 
     role = str(payload.get("role") or "").lower()
     institute_id = str(payload.get("institute_id") or "")
-    try:
-        info = await call_sp("fn_lc_resolve_institute_and_profile", "%s::UUID", (uid,))
-        if info:
-            role = str(info.get("role") or role).lower()
-            institute_id = str(info.get("profile_institute_id") or info.get("institute_id") or institute_id)
-    except Exception:
-        pass
+    partner_id = str(payload.get("partner_id") or "")
+    if not partner_id and not institute_id:
+        try:
+            info = await call_sp("fn_lc_resolve_institute_and_profile", "%s::UUID", (uid,))
+            if info and not info.get("is_platform_user"):
+                role = str(info.get("role") or role).lower()
+                institute_id = str(info.get("profile_institute_id") or info.get("institute_id") or institute_id)
+        except Exception:
+            pass
 
     from app.services.rbac_service import get_effective_permissions, has_permission
     from app.middleware.auth import is_cross_institution_caller
     eff = await get_effective_permissions(uid, institute_id, role_name=role or None)
     eff_with_home = {**eff, "institute_id": institute_id}
-    if role in ("student", "parent") or not (eff.get("is_system_root") or has_permission(eff, "live_chat.view", "live_chat.screen.main.view", "live_chat.manage")):
+    if role in ("student", "parent") or not (
+        eff.get("is_system_root")
+        or eff.get("is_platform_user")
+        or partner_id
+        or has_permission(eff, "live_chat.view", "live_chat.screen.main.view", "live_chat.manage", "platform.live_chat.crud.read", "platform.tickets.screen.main.view")
+    ):
         await websocket.close(code=4403)
         return
     is_cross_inst = is_cross_institution_caller(eff_with_home)
-    if not is_cross_inst and not institute_id:
+    if not is_cross_inst and not institute_id and not partner_id:
         await websocket.close(code=4403)
         return
-    inbox_key = "*" if is_cross_inst else institute_id
+    inbox_key = "*" if (is_cross_inst and not partner_id) else (institute_id or partner_id)
     await live_chat_ws_manager.connect_inbox(websocket, inbox_key, uid)
     try:
         while True:
@@ -2004,26 +2263,41 @@ async def ws_live_chat_conversation(conversation_id: str, websocket: WebSocket):
             return
         uid = str(payload.get("sub") or payload.get("user_id") or "")
         institute_id = str(payload.get("institute_id") or "")
-        if not uid or not institute_id:
+        partner_id = str(payload.get("partner_id") or "")
+        if not uid or (not institute_id and not partner_id):
             await websocket.close(code=4401)
             return
         try:
             from app.services.rbac_service import get_effective_permissions, has_permission
             conv_check = await exec_sql(
-                "SELECT institute_id::text FROM public.live_chat_conversations WHERE id = %s::uuid LIMIT 1;",
+                "SELECT institute_id::text, partner_id::text FROM public.live_chat_conversations WHERE id = %s::uuid LIMIT 1;",
                 (conversation_id,),
             )
-            if not conv_check or str(conv_check[0]["institute_id"]) != institute_id:
+            if not conv_check:
+                await websocket.close(code=4403)
+                return
+            c_inst = str(conv_check[0].get("institute_id") or "")
+            c_part = str(conv_check[0].get("partner_id") or "")
+            if institute_id and c_inst != institute_id:
+                await websocket.close(code=4403)
+                return
+            if not institute_id and partner_id and c_part != partner_id:
                 await websocket.close(code=4403)
                 return
             eff = await get_effective_permissions(uid, institute_id, role_name=str(payload.get("role") or "") or None)
-            if str(payload.get("role") or "").lower() in ("student", "parent") or not (eff.get("is_system_root") or has_permission(eff, "live_chat.view", "live_chat.screen.main.view", "live_chat.manage")):
+            if str(payload.get("role") or "").lower() in ("student", "parent") or not (
+                eff.get("is_system_root")
+                or eff.get("is_platform_user")
+                or partner_id
+                or has_permission(eff, "live_chat.view", "live_chat.screen.main.view", "live_chat.manage", "platform.live_chat.crud.read", "platform.tickets.screen.main.view")
+            ):
                 await websocket.close(code=4403)
                 return
         except Exception:
             await websocket.close(code=4403)
             return
         participant_type = "AGENT"
+        institute_id = c_inst or c_part or institute_id or partner_id
     elif session_token:
         try:
             conv = await _verify_visitor_conversation(conversation_id, session_token)

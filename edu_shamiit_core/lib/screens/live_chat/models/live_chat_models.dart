@@ -53,7 +53,7 @@ class LiveChatMessage {
   factory LiveChatMessage.fromJson(Map<String, dynamic> json) {
     return LiveChatMessage(
       id: (json['id'] ?? '').toString(),
-      senderType: (json['sender_type'] ?? 'VISITOR').toString(),
+      senderType: (json['sender_type'] ?? 'VISITOR').toString().trim().toUpperCase(),
       isInternal: json['is_internal'] == true,
       senderName: (json['sender_name'] ?? 'Visitor').toString(),
       bodyText: (json['body_text'] ?? '').toString(),

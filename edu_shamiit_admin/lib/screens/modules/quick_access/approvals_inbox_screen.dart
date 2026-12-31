@@ -133,13 +133,133 @@ class _AdminApprovalsInboxScreenState
     );
   }
 
-  Future<void> _decideItem(Map<String, dynamic> item, bool approve) async {
+  Future<bool> _dispatchDecision(
+    ApiService api,
+    Map<String, dynamic> item,
+    bool approve,
+    String? reason,
+  ) async {
     final rawDomain = '${item['domain'] ?? ''}'.trim();
-    final label = _domainLabelOf(item);
     final id = '${item['id'] ?? ''}'.trim();
+    if (id.isEmpty) return false;
     final meta = item['metadata'] is Map
         ? Map<String, dynamic>.from(item['metadata'] as Map)
         : const <String, dynamic>{};
+
+    switch (rawDomain) {
+      case 'finance_voucher':
+        await api.post('/finance/vouchers/$id/decide', {
+          'decision': approve ? 'approve' : 'reject',
+          if (reason != null) 'reason': reason,
+        });
+        return true;
+      case 'leave_application':
+        await api.post(
+          '/attendance/leave-requests/$id/action',
+          {
+            'action': approve ? 'APPROVE' : 'REJECT',
+            'remarks': approve ? 'Approved via My Approvals inbox' : reason,
+          },
+        );
+        return true;
+      case 'notice_approval':
+        await api.post(
+          '/notices/$id/${approve ? 'approve' : 'reject'}',
+          approve ? {} : {'reason': reason},
+        );
+        return true;
+      case 'hr_policy':
+        await api.post(
+          '/hr/policies/$id/${approve ? 'approve' : 'reject'}',
+          approve
+              ? {'comments': 'Approved via My Approvals inbox'}
+              : {'rejection_reason': reason},
+        );
+        return true;
+      case 'work_review':
+        await api.post('/work-management/items/$id/transition', {
+          'new_status': approve ? 'DONE' : 'IN_PROGRESS',
+          if (reason != null) 'notes': reason,
+        });
+        return true;
+      case 'document_approval':
+        await api.post(
+          '/documents/$id/${approve ? 'approve' : 'reject'}',
+          approve
+              ? {'comments': 'Approved via My Approvals inbox'}
+              : {'reason': reason},
+        );
+        return true;
+      case 'space_booking':
+        await api.post('/space-bookings/decision/$id', {
+          'action': approve ? 'APPROVE' : 'REJECT',
+          if (reason != null) 'comments': reason,
+        });
+        return true;
+      case 'schedule_approval':
+        await api.post('/schedules/$id/decision', {
+          'decision': approve ? 'approve' : 'reject',
+          if (reason != null) 'reason': reason,
+        });
+        return true;
+      case 'xp_transaction':
+        await api.post(
+          '/v1/xp/transactions/$id/${approve ? 'approve' : 'reject'}',
+          {
+            'comments': approve ? 'Approved via My Approvals inbox' : reason,
+          },
+        );
+        return true;
+      case 'xp_goal_milestone':
+        final goalId = '${meta['goal_id'] ?? ''}'.trim();
+        if (goalId.isEmpty) return false;
+        await api.post(
+          '/v1/xp/goals/$goalId/milestones/$id/${approve ? 'approve' : 'reject'}',
+          approve ? {} : {'reason': reason, 'comments': reason},
+        );
+        return true;
+      case 'inventory_po':
+        await api.post(
+          '/inventory/purchase-orders/$id/${approve ? 'approve' : 'reject'}',
+          approve
+              ? {'comments': 'Approved via My Approvals inbox'}
+              : {'reason': reason},
+        );
+        return true;
+      case 'hostel_outing':
+        await api.post(
+          '/hostel/leave-outing/$id/${approve ? 'approve' : 'reject'}',
+          approve
+              ? {'remarks': 'Approved via My Approvals inbox'}
+              : {'reason': reason},
+        );
+        return true;
+      case 'hostel_refund':
+        await api.patch('/hostel/refunds/$id/approve', {
+          'action': approve ? 'APPROVE' : 'REJECT',
+          if (!approve && reason != null) 'rejection_reason': reason,
+        });
+        return true;
+      case 'visitor_appointment':
+        await api.post(
+          '/visitors/appointments/$id/${approve ? 'approve' : 'reject'}',
+          {'reason': approve ? 'Approved via My Approvals inbox' : reason},
+        );
+        return true;
+      case 'library_request':
+        await api.post('/library/requests/$id/approve', {
+          'approved': approve,
+          'comments': approve ? 'Approved via My Approvals inbox' : reason,
+        });
+        return true;
+      default:
+        return false;
+    }
+  }
+
+  Future<void> _decideItem(Map<String, dynamic> item, bool approve) async {
+    final label = _domainLabelOf(item);
+    final id = '${item['id'] ?? ''}'.trim();
     if (id.isEmpty) return;
 
     String? reason;
@@ -154,118 +274,13 @@ class _AdminApprovalsInboxScreenState
     setState(() => _busy = true);
     try {
       final api = ApiService();
-      switch (rawDomain) {
-        case 'finance_voucher':
-          await api.post('/finance/vouchers/$id/decide', {
-            'decision': approve ? 'approve' : 'reject',
-            if (reason != null) 'reason': reason,
-          });
-          break;
-        case 'leave_application':
-          await api.post(
-            '/attendance/leave-requests/$id/action',
-            {
-              'action': approve ? 'APPROVE' : 'REJECT',
-              'remarks': approve ? 'Approved via My Approvals inbox' : reason,
-            },
-          );
-          break;
-        case 'notice_approval':
-          await api.post(
-            '/notices/$id/${approve ? 'approve' : 'reject'}',
-            approve ? {} : {'reason': reason},
-          );
-          break;
-        case 'hr_policy':
-          await api.post(
-            '/hr/policies/$id/${approve ? 'approve' : 'reject'}',
-            approve
-                ? {'comments': 'Approved via My Approvals inbox'}
-                : {'rejection_reason': reason},
-          );
-          break;
-        case 'work_review':
-          await api.post('/work-management/items/$id/transition', {
-            'new_status': approve ? 'DONE' : 'IN_PROGRESS',
-            if (reason != null) 'notes': reason,
-          });
-          break;
-        case 'document_approval':
-          await api.post(
-            '/documents/$id/${approve ? 'approve' : 'reject'}',
-            approve
-                ? {'comments': 'Approved via My Approvals inbox'}
-                : {'reason': reason},
-          );
-          break;
-        case 'space_booking':
-          await api.post('/space-bookings/decision/$id', {
-            'action': approve ? 'APPROVE' : 'REJECT',
-            if (reason != null) 'comments': reason,
-          });
-          break;
-        case 'schedule_approval':
-          await api.post('/schedules/$id/decision', {
-            'decision': approve ? 'approve' : 'reject',
-            if (reason != null) 'reason': reason,
-          });
-          break;
-        case 'xp_transaction':
-          await api.post(
-            '/v1/xp/transactions/$id/${approve ? 'approve' : 'reject'}',
-            {
-              'comments': approve ? 'Approved via My Approvals inbox' : reason,
-            },
-          );
-          break;
-        case 'xp_goal_milestone':
-          final goalId = '${meta['goal_id'] ?? ''}'.trim();
-          if (goalId.isEmpty) {
-            _inspectItem(item);
-            return;
-          }
-          await api.post(
-            '/v1/xp/goals/$goalId/milestones/$id/${approve ? 'approve' : 'reject'}',
-            approve ? {} : {'reason': reason, 'comments': reason},
-          );
-          break;
-        case 'inventory_po':
-          await api.post(
-            '/inventory/purchase-orders/$id/${approve ? 'approve' : 'reject'}',
-            approve
-                ? {'comments': 'Approved via My Approvals inbox'}
-                : {'reason': reason},
-          );
-          break;
-        case 'hostel_outing':
-          await api.post(
-            '/hostel/leave-outing/$id/${approve ? 'approve' : 'reject'}',
-            approve
-                ? {'remarks': 'Approved via My Approvals inbox'}
-                : {'reason': reason},
-          );
-          break;
-        case 'hostel_refund':
-          await api.patch('/hostel/refunds/$id/approve', {
-            'action': approve ? 'APPROVE' : 'REJECT',
-            if (!approve && reason != null) 'rejection_reason': reason,
-          });
-          break;
-        case 'visitor_appointment':
-          await api.post(
-            '/visitors/appointments/$id/${approve ? 'approve' : 'reject'}',
-            {'reason': approve ? 'Approved via My Approvals inbox' : reason},
-          );
-          break;
-        case 'library_request':
-          await api.post('/library/requests/$id/approve', {
-            'approved': approve,
-            'comments': approve ? 'Approved via My Approvals inbox' : reason,
-          });
-          break;
-        default:
+      final dispatched = await _dispatchDecision(api, item, approve, reason);
+      if (!dispatched) {
+        if (mounted) {
+          setState(() => _busy = false);
           _inspectItem(item);
-          return;
+        }
+        return;
       }
       if (mounted) {
         showPlatformToast(
@@ -276,6 +291,58 @@ class _AdminApprovalsInboxScreenState
       await _load();
     } catch (e) {
       if (mounted) showPlatformToast(context, e.toString(), isError: true);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _bulkDecideItems(
+    List<Map<String, dynamic>> targets,
+    bool approve,
+    String? reason,
+  ) async {
+    if (targets.isEmpty) return;
+    var effectiveReason = reason?.trim();
+    if (!approve && (effectiveReason == null || effectiveReason.isEmpty)) {
+      effectiveReason = await showApprovalRejectReasonDialog(
+        context,
+        domainLabel: '${targets.length} selected items',
+      );
+      if (effectiveReason == null || effectiveReason.trim().isEmpty) return;
+    }
+
+    setState(() => _busy = true);
+    var succeeded = 0;
+    var skipped = 0;
+    var failed = 0;
+    try {
+      final api = ApiService();
+      for (final item in targets) {
+        try {
+          final ok = await _dispatchDecision(api, item, approve, effectiveReason);
+          if (ok) {
+            succeeded++;
+          } else {
+            skipped++;
+          }
+        } catch (_) {
+          failed++;
+        }
+      }
+      await _load();
+      if (mounted) {
+        final actionLabel = approve ? 'Approved' : 'Rejected';
+        final notes = <String>[
+          '$actionLabel $succeeded item${succeeded == 1 ? '' : 's'}',
+          if (skipped > 0) '$skipped require manual inspection',
+          if (failed > 0) '$failed failed',
+        ];
+        showPlatformToast(
+          context,
+          notes.join(' • '),
+          isError: failed > 0 && succeeded == 0,
+        );
+      }
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -335,6 +402,7 @@ class _AdminApprovalsInboxScreenState
       onInspect: _inspectItem,
       onApprove: (it) => _decideItem(it, true),
       onReject: (it) => _decideItem(it, false),
+      onBulkDecide: _bulkDecideItems,
     );
   }
 }

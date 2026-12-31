@@ -103,6 +103,16 @@ class LiveChatRingService {
     'staff',
     'accountant',
     'hr',
+    'platform_owner',
+    'platform_super_admin',
+    'platform_admin',
+    'platform_support',
+    'platform_sales',
+    'platform_ops',
+    'technical_admin',
+    'company_owner',
+    'partner_owner',
+    'partner_admin',
   };
 
   Future<void> initialize({required String userId, String? role, bool connectNetwork = true}) async {

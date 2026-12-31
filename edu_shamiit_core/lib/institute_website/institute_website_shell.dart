@@ -9,6 +9,7 @@ import '../config/app_config.dart';
 import '../services/api_service.dart';
 import '../services/tenant_domain_service.dart';
 import 'institute_section_renderer.dart';
+import '../screens/live_chat/widgets/public_support_chat_widget.dart';
 import 'institute_website_models.dart';
 import 'institute_website_provider.dart';
 
@@ -478,27 +479,42 @@ class _InstituteWebsiteShellState extends ConsumerState<InstituteWebsiteShell> {
           _navigate(r);
         },
       ),
-      body: Column(
+      body: Stack(
         children: [
-          _TopUtilityBar(bundle: bundle, primaryDark: primaryDark, onNavigate: _navigate),
-          _StickyMainNavBar(
-            bundle: bundle,
-            navItems: navTree,
-            currentPath: widget.currentPath,
-            primary: primary,
-            primaryDark: primaryDark,
-            onNavigate: _navigate,
-            onOpenDrawer: () => _scaffoldKey.currentState?.openDrawer(),
+          Column(
+            children: [
+              _TopUtilityBar(bundle: bundle, primaryDark: primaryDark, onNavigate: _navigate),
+              _StickyMainNavBar(
+                bundle: bundle,
+                navItems: navTree,
+                currentPath: widget.currentPath,
+                primary: primary,
+                primaryDark: primaryDark,
+                onNavigate: _navigate,
+                onOpenDrawer: () => _scaffoldKey.currentState?.openDrawer(),
+              ),
+              Expanded(
+                child: SingleChildScrollView(
+                  controller: _scrollCtrl,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      widget.child,
+                      _WebsiteFooter(bundle: bundle, primary: primary, primaryDark: primaryDark, onNavigate: _navigate),
+                    ],
+                  ),
+                ),
+              ),
+            ],
           ),
-          Expanded(
-            child: SingleChildScrollView(
-              controller: _scrollCtrl,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  widget.child,
-                  _WebsiteFooter(bundle: bundle, primary: primary, primaryDark: primaryDark, onNavigate: _navigate),
-                ],
+          Positioned(
+            right: 20,
+            bottom: 20 + MediaQuery.viewInsetsOf(context).bottom,
+            child: Material(
+              type: MaterialType.transparency,
+              child: PublicSupportChatWidget(
+                currentPath: widget.currentPath,
+                previewMode: widget.overrideBundle != null,
               ),
             ),
           ),

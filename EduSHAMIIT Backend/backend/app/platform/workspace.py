@@ -358,8 +358,9 @@ async def create_platform_vault_secret(
     if not isinstance(res, dict) or not res.get("success"):
         raise HTTPException(status_code=400, detail=(res or {}).get("error", "Failed to store vault secret"))
     await record_platform_audit(actor, "VAULT_SECRET_CREATED", "platform_vault_secrets", str(res.get("id")), request=request)
+    from app.services.supabase_client import invalidate_vault_secret_cache, sync_vault_secrets_to_environ
+    invalidate_vault_secret_cache()
     if is_root:
-        from app.services.supabase_client import sync_vault_secrets_to_environ
         await sync_vault_secrets_to_environ()
     return {"success": True, "data": res}
 
@@ -392,8 +393,9 @@ async def rotate_platform_vault_secret(
     if not isinstance(res, dict) or not res.get("success"):
         raise HTTPException(status_code=400, detail=(res or {}).get("error", "Failed to rotate secret"))
     await record_platform_audit(actor, "VAULT_SECRET_UPDATED", "platform_vault_secrets", secret_id, request=request)
+    from app.services.supabase_client import invalidate_vault_secret_cache, sync_vault_secrets_to_environ
+    invalidate_vault_secret_cache()
     if is_root:
-        from app.services.supabase_client import sync_vault_secrets_to_environ
         await sync_vault_secrets_to_environ()
     return {"success": True, "data": res}
 
@@ -427,8 +429,9 @@ async def delete_platform_vault_secret(
     if not isinstance(res, dict) or not res.get("success"):
         raise HTTPException(status_code=404, detail=(res or {}).get("error", "Secret not found"))
     await record_platform_audit(actor, "VAULT_SECRET_DELETED", "platform_vault_secrets", secret_id, request=request)
+    from app.services.supabase_client import invalidate_vault_secret_cache, sync_vault_secrets_to_environ
+    invalidate_vault_secret_cache()
     if is_root:
-        from app.services.supabase_client import sync_vault_secrets_to_environ
         await sync_vault_secrets_to_environ()
     return {"success": True, "data": res}
 

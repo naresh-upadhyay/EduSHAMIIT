@@ -677,6 +677,39 @@ async def check_and_award_achievements(sb, institute_id: str, student_id: str, t
         print(f"Error checking achievements: {str(e)}", flush=True)
 
 
+import re as _re
+import time as _time
+
+_VAULT_SECRET_CACHE: dict = {}
+_VAULT_CACHE_TTL_SECONDS = 5.0
+
+
+def invalidate_vault_secret_cache():
+    """Clear in-process Vault secret resolution cache across subsequent AI/service lookups."""
+    _VAULT_SECRET_CACHE.clear()
+
+
+def _candidate_vault_decryption_keys() -> list:
+    """Return deduplicated candidate pgp_sym_decrypt passphrases in priority order."""
+    candidates = []
+    for attr in ("SUPABASE_JWT_SECRET", "JWT_SECRET", "APP_SECRET_KEY"):
+        val = (os.environ.get(attr) or getattr(settings, attr, "") or "").strip()
+        if val:
+            candidates.append(val[:64])
+    candidates.extend([
+        "edushamiit_platform_vault_key",
+        "shamiit-master-jwt-secret-2026",
+    ])
+    seen = set()
+    out = []
+    for k in candidates:
+        kk = (k or "").strip()
+        if kk and kk not in seen:
+            seen.add(kk)
+            out.append(kk)
+    return out
+
+
 def _normalize_vault_secret_map(entries):
     """Merge sorted (ts, name, val) entries into a canonical normalized secret dict."""
     resolved = {}
@@ -686,18 +719,32 @@ def _normalize_vault_secret_map(entries):
             continue
         name = str(raw_name).strip()
         val_str = str(raw_val).strip().strip("'\"")
+        if not val_str:
+            continue
         resolved[name] = val_str
-        upper = name.upper().replace(" ", "_")
+        upper = _re.sub(r"[^A-Z0-9]+", "_", name.upper()).strip("_")
 
         if upper in ("SMTP_PASS", "SMTP_PASSWORD"):
             resolved["SMTP_PASS"] = val_str
             resolved["SMTP_PASSWORD"] = val_str
-        elif upper in ("XAI_API_KEY", "GROK_API_KEY"):
+        elif upper in ("XAI_API_KEY", "GROK_API_KEY", "XAI_KEY", "GROK_KEY", "XAI_GROK_API_KEY", "XAI_GROK_KEY"):
             resolved["XAI_API_KEY"] = val_str
             resolved["GROK_API_KEY"] = val_str
-        elif upper in ("GEMINI_API_KEY", "GOOGLE_API_KEY"):
+        elif upper in ("GEMINI_API_KEY", "GOOGLE_API_KEY", "GOOGLE_GEMINI_API_KEY", "GEMINI_KEY", "GOOGLE_AI_API_KEY", "GOOGLE_AI_KEY"):
             resolved["GEMINI_API_KEY"] = val_str
             resolved["GOOGLE_API_KEY"] = val_str
+        elif upper in ("OPENAI_API_KEY", "OPENAI_KEY", "OPENAI_API_SECRET", "OPENAI_SECRET_KEY"):
+            resolved["OPENAI_API_KEY"] = val_str
+        elif upper in ("GROQ_API_KEY", "GROQ_KEY", "GROQ_CLOUD_API_KEY"):
+            resolved["GROQ_API_KEY"] = val_str
+        elif upper in ("OPENROUTER_API_KEY", "OPENROUTER_KEY"):
+            resolved["OPENROUTER_API_KEY"] = val_str
+        elif upper in ("CLOUDFLARE_API_KEY", "CLOUDFLARE_AI_API_KEY", "CLOUDFLARE_AI_TOKEN", "CLOUDFLARE_WORKERS_AI_TOKEN", "CF_AI_API_KEY"):
+            resolved["CLOUDFLARE_API_KEY"] = val_str
+        elif upper in ("CLOUDFLARE_ACCOUNT_ID", "CF_ACCOUNT_ID"):
+            resolved["CLOUDFLARE_ACCOUNT_ID"] = val_str
+        elif upper in ("AI_PROVIDER_PRIORITY", "AI_PRIORITY", "DEFAULT_AI_PROVIDER", "AI_PROVIDER"):
+            resolved["AI_PROVIDER_PRIORITY"] = val_str
         elif upper in (
             "SMTP_HOST", "SMTP_PORT", "SMTP_USER", "EMAIL_FROM",
             "SMTP_SENDER_NAME", "SMTP_ENCRYPTION",
@@ -743,8 +790,11 @@ def _normalize_vault_secret_map(entries):
     return resolved
 
 
-def load_active_vault_secrets_sync() -> dict:
-    """Synchronously load all active global secrets from both Supabase Vault and platform_vault_secrets."""
+def load_active_vault_secrets_sync(
+    partner_id: str = None,
+    user_id: str = None,
+) -> dict:
+    """Synchronously load active global + optional partner/user secrets from Supabase Vault & platform_vault_secrets."""
     if os.environ.get("TESTING") == "1":
         return {}
     try:
@@ -752,51 +802,97 @@ def load_active_vault_secrets_sync() -> dict:
     except Exception:
         return {}
 
-    enc_key = (
-        getattr(settings, "SUPABASE_JWT_SECRET", "")
-        or getattr(settings, "JWT_SECRET", "")
-        or "edushamiit_platform_vault_key"
-    )[:64]
-
+    dec_keys = _candidate_vault_decryption_keys()
     entries = []
+
     try:
         rows = exec_sql_sync(
             """
             SELECT COALESCE(m.secret_key_name, ds.name) AS key_name,
                    ds.decrypted_secret AS val,
-                   COALESCE(m.updated_at, ds.updated_at, ds.created_at) AS ts
+                   COALESCE(m.updated_at, ds.updated_at, ds.created_at)::text AS ts,
+                   m.user_id::text AS uid
             FROM vault.decrypted_secrets ds
             LEFT JOIN public.vault_secret_metadata m ON m.secret_id = ds.id
-            WHERE COALESCE(m.scope, 'global') = 'global'
+            WHERE (COALESCE(m.scope, 'global') = 'global' OR (%s::uuid IS NOT NULL AND m.user_id = %s::uuid))
               AND LOWER(COALESCE(m.status, 'active')) = 'active'
               AND ds.decrypted_secret IS NOT NULL;
-            """
+            """,
+            (user_id, user_id),
         )
         for r in rows or []:
-            entries.append((str(r.get("ts") or ""), r.get("key_name"), r.get("val")))
+            prio = "2" if (user_id and str(r.get("uid") or "") == str(user_id)) else "0"
+            entries.append((f"{prio}_{r.get('ts') or ''}", r.get("key_name"), r.get("val")))
     except Exception:
         pass
 
+    pvs_cond = "(partner_id IS NULL OR (%s::uuid IS NOT NULL AND partner_id = %s::uuid)) AND LOWER(COALESCE(status, 'active')) = 'active' AND encrypted_value IS NOT NULL"
+    dec_sp_ok = False
     try:
-        rows2 = exec_sql_sync(
-            """
+        rows_sp = exec_sql_sync(
+            f"""
             SELECT secret_name AS key_name,
-                   pgp_sym_decrypt(encrypted_value, COALESCE(NULLIF(%s, ''), 'edushamiit_platform_vault_key'))::text AS val,
-                   updated_at AS ts
+                   public.fn_try_decrypt_vault_value(encrypted_value, %s::text[]) AS val,
+                   updated_at::text AS ts,
+                   partner_id::text AS pid
             FROM public.platform_vault_secrets
-            WHERE partner_id IS NULL
-              AND LOWER(COALESCE(status, 'active')) = 'active'
-              AND encrypted_value IS NOT NULL;
+            WHERE {pvs_cond};
             """,
-            (enc_key,),
+            (dec_keys, partner_id, partner_id),
         )
-        for r in rows2 or []:
-            entries.append((str(r.get("ts") or ""), r.get("key_name"), r.get("val")))
+        for r in rows_sp or []:
+            if r.get("val") is not None:
+                prio = "1" if (partner_id and str(r.get("pid") or "") == str(partner_id)) else "0"
+                entries.append((f"{prio}_{r.get('ts') or ''}", r.get("key_name"), r.get("val")))
+        dec_sp_ok = True
     except Exception:
         pass
+
+    if not dec_sp_ok:
+        for k in dec_keys:
+            try:
+                rows2 = exec_sql_sync(
+                    f"""
+                    SELECT secret_name AS key_name,
+                           pgp_sym_decrypt(encrypted_value, %s)::text AS val,
+                           updated_at::text AS ts,
+                           partner_id::text AS pid
+                    FROM public.platform_vault_secrets
+                    WHERE {pvs_cond};
+                    """,
+                    (k, partner_id, partner_id),
+                )
+                for r in rows2 or []:
+                    if r.get("val") is not None:
+                        prio = "1" if (partner_id and str(r.get("pid") or "") == str(partner_id)) else "0"
+                        entries.append((f"{prio}_{r.get('ts') or ''}", r.get("key_name"), r.get("val")))
+                if rows2:
+                    break
+            except Exception:
+                continue
 
     entries.sort(key=lambda item: item[0])
     return _normalize_vault_secret_map(entries)
+
+
+def resolve_runtime_ai_vault_secrets_sync(
+    user_id: str = None,
+    partner_id: str = None,
+    force: bool = False,
+) -> dict:
+    """Short-TTL cached Vault secret map so all FastAPI workers pick up newly saved AI keys immediately."""
+    if os.environ.get("TESTING") == "1":
+        return {}
+    cache_key = f"{user_id or ''}|{partner_id or ''}"
+    now = _time.monotonic()
+    cached = _VAULT_SECRET_CACHE.get(cache_key)
+    if not force and cached and (now - cached[0]) < _VAULT_CACHE_TTL_SECONDS:
+        return dict(cached[1])
+    resolved = load_active_vault_secrets_sync(partner_id=partner_id, user_id=user_id)
+    _VAULT_SECRET_CACHE[cache_key] = (now, dict(resolved))
+    if not user_id and not partner_id and resolved:
+        apply_vault_secrets_to_env(resolved)
+    return resolved
 
 
 def apply_vault_secrets_to_env(secret_map: dict) -> int:
@@ -821,6 +917,7 @@ def apply_vault_secrets_to_env(secret_map: dict) -> int:
 async def sync_vault_secrets_to_environ():
     """Fetch decrypted secrets from both Supabase Vault and platform_vault_secrets into os.environ & settings."""
     import asyncio
+    invalidate_vault_secret_cache()
     try:
         resolved = await asyncio.to_thread(load_active_vault_secrets_sync)
         if not resolved:

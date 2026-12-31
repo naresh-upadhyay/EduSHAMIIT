@@ -104,6 +104,8 @@ class CommonGrid<T> extends StatefulWidget {
   final int selectionResetVersion;
   final bool enableColumnResize;
   final String? storageKey;
+  final double minRowHeight;
+  final double? rowHeight;
 
   const CommonGrid({
     super.key,
@@ -141,6 +143,8 @@ class CommonGrid<T> extends StatefulWidget {
     this.selectionResetVersion = 0,
     this.enableColumnResize = true,
     this.storageKey,
+    this.minRowHeight = 38.0,
+    this.rowHeight,
   });
 
   @override
@@ -1519,8 +1523,15 @@ class _CommonGridState<T> extends State<CommonGrid<T>> {
           },
           child: Container(
             color: rowColor,
-            height: 38, // dense height
+            height: widget.rowHeight,
+            constraints: widget.rowHeight == null
+                ? BoxConstraints(minHeight: widget.minRowHeight)
+                : null,
+            padding: widget.rowHeight == null
+                ? const EdgeInsets.symmetric(vertical: 6.0)
+                : EdgeInsets.zero,
             child: Row(
+              crossAxisAlignment: CrossAxisAlignment.center,
               children: [
                 // Row Checkbox
                 if (widget.enableSelection)

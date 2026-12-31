@@ -211,6 +211,14 @@ class _PlatformShellScreenState extends ConsumerState<PlatformShellScreen> {
       keywords: 'tickets sla issues support desk',
     ),
     _PlatformNavItem(
+      label: 'Live Chat Concierge',
+      route: '/platform/live-chat',
+      icon: Icons.support_rounded,
+      section: 'SUPPORT & COMMS',
+      permission: 'platform.tickets.screen.main.view',
+      keywords: 'live chat ai concierge handover ring support visitor',
+    ),
+    _PlatformNavItem(
       label: 'Announcements',
       route: '/platform/announcements',
       icon: Icons.campaign_rounded,
