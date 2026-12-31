@@ -31,6 +31,7 @@ class WebsiteCmsPageBuilderScreen extends ConsumerStatefulWidget {
 class _WebsiteCmsPageBuilderScreenState extends ConsumerState<WebsiteCmsPageBuilderScreen> with TickerProviderStateMixin {
   bool _loading = true;
   bool _saving = false;
+  bool _purgingCache = false;
   String? _error;
 
   List<Map<String, dynamic>> _allPages = [];
@@ -993,6 +994,30 @@ class _WebsiteCmsPageBuilderScreenState extends ConsumerState<WebsiteCmsPageBuil
     );
   }
 
+  Future<void> _purgeCache() async {
+    if (_purgingCache) return;
+    setState(() => _purgingCache = true);
+    try {
+      final res = await ref.read(websiteCmsRepositoryProvider).clearWebsiteCache();
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('${res['message'] ?? 'Public website cache cleared & re-warmed.'}'),
+            backgroundColor: const Color(0xFF059669),
+          ),
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Clear cache failed: $e'), backgroundColor: const Color(0xFFEF4444)),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _purgingCache = false);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     if (_loading) return const CMSLoadingState(label: 'Loading Visual Page Builder...');
@@ -1080,6 +1105,13 @@ class _WebsiteCmsPageBuilderScreenState extends ConsumerState<WebsiteCmsPageBuil
                       },
                       icon: const Icon(Icons.open_in_new_rounded, size: 16),
                       label: const Text('Live Preview'),
+                    ),
+                    OutlinedButton.icon(
+                      onPressed: (_saving || _purgingCache) ? null : _purgeCache,
+                      icon: _purgingCache
+                          ? const SizedBox(width: 15, height: 15, child: CircularProgressIndicator(strokeWidth: 2))
+                          : const Icon(Icons.cleaning_services_rounded, size: 16),
+                      label: Text(_purgingCache ? 'Clearing...' : 'Clear Cache'),
                     ),
                     OutlinedButton.icon(
                       onPressed: _saving ? null : () => _save(publish: false),

@@ -15,6 +15,7 @@ import hashlib
 import html
 import io
 import json
+import os
 import re
 import uuid
 from pathlib import Path
@@ -28,7 +29,10 @@ from reportlab.lib.units import mm
 from reportlab.pdfgen import canvas
 
 from app.api.contact import _sanitize_html
+from app.cache.public_response_cache import PUBLIC_CACHE_TTL_SECONDS, get_or_build_public_json
+from app.cache.redis_client import get_redis
 from app.services.db_pool import call_sp
+from app.services.seo_disk_cache import PUBLIC_CACHE_CONTROL, write_snapshot
 from app.services.domain_service import (
     extract_request_hostname,
     is_local_or_ip_host,
@@ -271,28 +275,32 @@ async def get_public_institute_website(
     ctx = await resolve_public_institute(request, host=host)
     inst_id = ctx["institute_id"]
     cid = _safe_uuid(campus_id)
-    await _ensure_seeded(inst_id)
 
-    bundle = await call_sp(
-        "fn_public_render_institute_website",
-        "%s::UUID, %s::UUID",
-        (inst_id, cid),
-    )
-    if not isinstance(bundle, dict) or not bundle.get("success"):
-        raise HTTPException(status_code=404, detail="Institute website not available")
+    async def _build() -> Dict[str, Any]:
+        await _ensure_seeded(inst_id)
+        bundle = await call_sp(
+            "fn_public_render_institute_website",
+            "%s::UUID, %s::UUID",
+            (inst_id, cid),
+        )
+        if not isinstance(bundle, dict) or not bundle.get("success"):
+            raise HTTPException(status_code=404, detail="Institute website not available")
 
-    hp = bundle.get("homepage") or {}
-    if isinstance(hp.get("sections"), list):
-        for s in hp["sections"]:
-            if isinstance(s, dict):
-                s["config"] = _sanitize_section_config(str(s.get("section_type") or ""), s.get("config"))
+        hp = bundle.get("homepage") or {}
+        if isinstance(hp.get("sections"), list):
+            for s in hp["sections"]:
+                if isinstance(s, dict):
+                    s["config"] = _sanitize_section_config(str(s.get("section_type") or ""), s.get("config"))
 
-    bundle["integrations"] = await call_sp("fn_public_get_integrations", "%s::UUID", (inst_id,)) or {}
-    bundle["host"] = ctx["host"]
-    bundle["active_campus_id"] = cid
-    inst_ctx = await call_sp("fn_public_institute_context", "%s::UUID, %s::UUID", (inst_id, cid)) or {}
-    bundle = _localize_payload_recursive(bundle, {str(k): str(v or "") for k, v in inst_ctx.items()})
-    return {"success": True, "data": bundle}
+        bundle["integrations"] = await call_sp("fn_public_get_integrations", "%s::UUID", (inst_id,)) or {}
+        bundle["host"] = ctx["host"]
+        bundle["active_campus_id"] = cid
+        inst_ctx = await call_sp("fn_public_institute_context", "%s::UUID, %s::UUID", (inst_id, cid)) or {}
+        bundle = _localize_payload_recursive(bundle, {str(k): str(v or "") for k, v in inst_ctx.items()})
+        return {"success": True, "data": bundle}
+
+    cache_key = f"pub_edu:{inst_id}:website:{ctx['host']}:{cid or 'all'}"
+    return await get_or_build_public_json(cache_key, _build, request=request)
 
 
 @router.get("/navigation")
@@ -305,14 +313,18 @@ async def get_public_navigation(
     ctx = await resolve_public_institute(request, host=host)
     inst_id = ctx["institute_id"]
     cid = _safe_uuid(campus_id)
-    await _ensure_seeded(inst_id)
 
-    data = await call_sp(
-        "fn_public_get_navigation",
-        "%s::UUID, %s::UUID, %s",
-        (inst_id, cid, menu_key),
-    )
-    return {"success": True, "data": data or {"menu_key": menu_key, "items": []}}
+    async def _build() -> Dict[str, Any]:
+        await _ensure_seeded(inst_id)
+        data = await call_sp(
+            "fn_public_get_navigation",
+            "%s::UUID, %s::UUID, %s",
+            (inst_id, cid, menu_key),
+        )
+        return {"success": True, "data": data or {"menu_key": menu_key, "items": []}}
+
+    cache_key = f"pub_edu:{inst_id}:nav:{menu_key}:{cid or 'all'}"
+    return await get_or_build_public_json(cache_key, _build, request=request)
 
 
 @router.get("/pages/{slug:path}")
@@ -325,25 +337,29 @@ async def get_public_page_by_slug(
     ctx = await resolve_public_institute(request, host=host)
     inst_id = ctx["institute_id"]
     cid = _safe_uuid(campus_id)
-    await _ensure_seeded(inst_id)
     clean_slug = slug.strip("/").lower() or "home"
 
-    redir = await call_sp("fn_public_get_redirect", "%s::UUID, %s", (inst_id, clean_slug))
-    if isinstance(redir, dict) and redir.get("to_path"):
-        return {"success": True, "redirect": redir}
+    async def _build() -> Dict[str, Any]:
+        await _ensure_seeded(inst_id)
+        redir = await call_sp("fn_public_get_redirect", "%s::UUID, %s", (inst_id, clean_slug))
+        if isinstance(redir, dict) and redir.get("to_path"):
+            return {"success": True, "redirect": redir}
 
-    res = await call_sp(
-        "fn_public_render_institute_page",
-        "%s::UUID, %s, %s::UUID, %s::BOOLEAN",
-        (inst_id, clean_slug, cid, False),
-    )
-    if not isinstance(res, dict) or not res.get("success"):
-        raise HTTPException(status_code=404, detail="Page not found")
+        res = await call_sp(
+            "fn_public_render_institute_page",
+            "%s::UUID, %s, %s::UUID, %s::BOOLEAN",
+            (inst_id, clean_slug, cid, False),
+        )
+        if not isinstance(res, dict) or not res.get("success"):
+            raise HTTPException(status_code=404, detail="Page not found")
 
-    for s in res.get("sections") or []:
-        if isinstance(s, dict):
-            s["config"] = _sanitize_section_config(str(s.get("section_type") or ""), s.get("config"))
-    return {"success": True, "data": res}
+        for s in res.get("sections") or []:
+            if isinstance(s, dict):
+                s["config"] = _sanitize_section_config(str(s.get("section_type") or ""), s.get("config"))
+        return {"success": True, "data": res}
+
+    cache_key = f"pub_edu:{inst_id}:page:{clean_slug}:{cid or 'all'}"
+    return await get_or_build_public_json(cache_key, _build, request=request)
 
 
 @router.get("/content/{content_type}")
@@ -363,14 +379,18 @@ async def get_public_content_list(
     ctx = await resolve_public_institute(request, host=host)
     inst_id = ctx["institute_id"]
     cid = _safe_uuid(campus_id)
-    await _ensure_seeded(inst_id)
+    q_sig = hashlib.sha1(f"{category or ''}|{search or ''}|{limit}".encode("utf-8")).hexdigest()[:12]
 
-    data = await call_sp(
-        "fn_public_get_content_list",
-        "%s::UUID, %s, %s::UUID, %s, %s, %s::INTEGER",
-        (inst_id, ctype, cid, category, search, limit),
-    )
-    return {"success": True, "data": data or {"items": [], "count": 0}}
+    async def _build() -> Dict[str, Any]:
+        await _ensure_seeded(inst_id)
+        data = await call_sp(
+            "fn_public_get_content_list",
+            "%s::UUID, %s, %s::UUID, %s, %s, %s::INTEGER",
+            (inst_id, ctype, cid, category, search, limit),
+        )
+        return {"success": True, "data": data or {"items": [], "count": 0}}
+
+    return await get_or_build_public_json(f"pub_edu:{inst_id}:content:{ctype}:{cid or 'all'}:{q_sig}", _build, request=request)
 
 
 @router.get("/news")
@@ -388,11 +408,17 @@ async def get_public_news(
 @router.get("/news/{slug}")
 async def get_public_news_detail(slug: str, request: Request, host: Optional[str] = Query(None)):
     ctx = await resolve_public_institute(request, host=host)
-    await _ensure_seeded(ctx["institute_id"])
-    row = await call_sp("fn_public_get_news_detail", "%s::UUID, %s", (ctx["institute_id"], slug))
-    if not row:
-        raise HTTPException(status_code=404, detail="Article not found")
-    return {"success": True, "data": row}
+    inst_id = ctx["institute_id"]
+    clean_slug = slug.strip().lower()
+
+    async def _build() -> Dict[str, Any]:
+        await _ensure_seeded(inst_id)
+        row = await call_sp("fn_public_get_news_detail", "%s::UUID, %s", (inst_id, slug))
+        if not row:
+            raise HTTPException(status_code=404, detail="Article not found")
+        return {"success": True, "data": row}
+
+    return await get_or_build_public_json(f"pub_edu:{inst_id}:news:{clean_slug}", _build, request=request)
 
 
 @router.get("/events")
@@ -403,13 +429,18 @@ async def get_public_events(
     limit: int = Query(50, ge=1, le=200),
 ):
     ctx = await resolve_public_institute(request, host=host)
-    await _ensure_seeded(ctx["institute_id"])
-    data = await call_sp(
-        "fn_public_get_events",
-        "%s::UUID, %s, %s::INTEGER",
-        (ctx["institute_id"], category, limit),
-    )
-    return {"success": True, "data": data or {"events": [], "count": 0}}
+    inst_id = ctx["institute_id"]
+
+    async def _build() -> Dict[str, Any]:
+        await _ensure_seeded(inst_id)
+        data = await call_sp(
+            "fn_public_get_events",
+            "%s::UUID, %s, %s::INTEGER",
+            (inst_id, category, limit),
+        )
+        return {"success": True, "data": data or {"events": [], "count": 0}}
+
+    return await get_or_build_public_json(f"pub_edu:{inst_id}:events:{(category or 'all').lower()}:{limit}", _build, request=request)
 
 
 @router.get("/academics")
@@ -419,13 +450,19 @@ async def get_public_academics(
     campus_id: Optional[str] = Query(None),
 ):
     ctx = await resolve_public_institute(request, host=host)
-    await _ensure_seeded(ctx["institute_id"])
-    data = await call_sp(
-        "fn_public_get_academics",
-        "%s::UUID, %s::UUID",
-        (ctx["institute_id"], _safe_uuid(campus_id)),
-    )
-    return {"success": True, "data": data or {}}
+    inst_id = ctx["institute_id"]
+    cid = _safe_uuid(campus_id)
+
+    async def _build() -> Dict[str, Any]:
+        await _ensure_seeded(inst_id)
+        data = await call_sp(
+            "fn_public_get_academics",
+            "%s::UUID, %s::UUID",
+            (inst_id, cid),
+        )
+        return {"success": True, "data": data or {}}
+
+    return await get_or_build_public_json(f"pub_edu:{inst_id}:academics:{cid or 'all'}", _build, request=request)
 
 
 @router.get("/admissions")
@@ -435,13 +472,19 @@ async def get_public_admissions_bundle(
     campus_id: Optional[str] = Query(None),
 ):
     ctx = await resolve_public_institute(request, host=host)
-    await _ensure_seeded(ctx["institute_id"])
-    data = await call_sp(
-        "fn_public_get_admissions",
-        "%s::UUID, %s::UUID",
-        (ctx["institute_id"], _safe_uuid(campus_id)),
-    )
-    return {"success": True, "data": data or {}}
+    inst_id = ctx["institute_id"]
+    cid = _safe_uuid(campus_id)
+
+    async def _build() -> Dict[str, Any]:
+        await _ensure_seeded(inst_id)
+        data = await call_sp(
+            "fn_public_get_admissions",
+            "%s::UUID, %s::UUID",
+            (inst_id, cid),
+        )
+        return {"success": True, "data": data or {}}
+
+    return await get_or_build_public_json(f"pub_edu:{inst_id}:admissions:{cid or 'all'}", _build, request=request)
 
 
 @router.get("/facilities")
@@ -452,13 +495,19 @@ async def get_public_facilities(
     category: Optional[str] = Query(None),
 ):
     ctx = await resolve_public_institute(request, host=host)
-    await _ensure_seeded(ctx["institute_id"])
-    data = await call_sp(
-        "fn_public_get_facilities",
-        "%s::UUID, %s::UUID, %s",
-        (ctx["institute_id"], _safe_uuid(campus_id), category),
-    )
-    return {"success": True, "data": data or {"facilities": [], "count": 0}}
+    inst_id = ctx["institute_id"]
+    cid = _safe_uuid(campus_id)
+
+    async def _build() -> Dict[str, Any]:
+        await _ensure_seeded(inst_id)
+        data = await call_sp(
+            "fn_public_get_facilities",
+            "%s::UUID, %s::UUID, %s",
+            (inst_id, cid, category),
+        )
+        return {"success": True, "data": data or {"facilities": [], "count": 0}}
+
+    return await get_or_build_public_json(f"pub_edu:{inst_id}:facilities:{cid or 'all'}:{(category or 'all').lower()}", _build, request=request)
 
 
 @router.get("/campus-life")
@@ -470,13 +519,23 @@ async def get_public_campus_life(
     category: Optional[str] = Query(None),
 ):
     ctx = await resolve_public_institute(request, host=host)
-    await _ensure_seeded(ctx["institute_id"])
-    data = await call_sp(
-        "fn_public_get_campus_life",
-        "%s::UUID, %s::UUID, %s, %s",
-        (ctx["institute_id"], _safe_uuid(campus_id), section_type, category),
+    inst_id = ctx["institute_id"]
+    cid = _safe_uuid(campus_id)
+
+    async def _build() -> Dict[str, Any]:
+        await _ensure_seeded(inst_id)
+        data = await call_sp(
+            "fn_public_get_campus_life",
+            "%s::UUID, %s::UUID, %s, %s",
+            (inst_id, cid, section_type, category),
+        )
+        return {"success": True, "data": data or {"items": [], "count": 0}}
+
+    return await get_or_build_public_json(
+        f"pub_edu:{inst_id}:campus_life:{cid or 'all'}:{(section_type or 'all').lower()}:{(category or 'all').lower()}",
+        _build,
+        request=request,
     )
-    return {"success": True, "data": data or {"items": [], "count": 0}}
 
 
 @router.get("/galleries")
@@ -488,31 +547,51 @@ async def get_public_galleries(
     academic_session: Optional[str] = Query(None),
 ):
     ctx = await resolve_public_institute(request, host=host)
-    await _ensure_seeded(ctx["institute_id"])
-    data = await call_sp(
-        "fn_public_get_galleries",
-        "%s::UUID, %s::UUID, %s, %s",
-        (ctx["institute_id"], _safe_uuid(campus_id), category, academic_session),
+    inst_id = ctx["institute_id"]
+    cid = _safe_uuid(campus_id)
+
+    async def _build() -> Dict[str, Any]:
+        await _ensure_seeded(inst_id)
+        data = await call_sp(
+            "fn_public_get_galleries",
+            "%s::UUID, %s::UUID, %s, %s",
+            (inst_id, cid, category, academic_session),
+        )
+        return {"success": True, "data": data or {"albums": []}}
+
+    return await get_or_build_public_json(
+        f"pub_edu:{inst_id}:galleries:{cid or 'all'}:{(category or 'all').lower()}:{(academic_session or 'all').lower()}",
+        _build,
+        request=request,
     )
-    return {"success": True, "data": data or {"albums": []}}
 
 
 @router.get("/galleries/{slug}")
 async def get_public_gallery_detail(slug: str, request: Request, host: Optional[str] = Query(None)):
     ctx = await resolve_public_institute(request, host=host)
-    await _ensure_seeded(ctx["institute_id"])
-    album = await call_sp("fn_public_get_gallery_detail", "%s::UUID, %s", (ctx["institute_id"], slug))
-    if not album:
-        raise HTTPException(status_code=404, detail="Album not found")
-    return {"success": True, "data": album}
+    inst_id = ctx["institute_id"]
+
+    async def _build() -> Dict[str, Any]:
+        await _ensure_seeded(inst_id)
+        album = await call_sp("fn_public_get_gallery_detail", "%s::UUID, %s", (inst_id, slug))
+        if not album:
+            raise HTTPException(status_code=404, detail="Album not found")
+        return {"success": True, "data": album}
+
+    return await get_or_build_public_json(f"pub_edu:{inst_id}:gallery:{slug.strip().lower()}", _build, request=request)
 
 
 @router.get("/contact")
 async def get_public_contact_info(request: Request, host: Optional[str] = Query(None)):
     ctx = await resolve_public_institute(request, host=host)
-    await _ensure_seeded(ctx["institute_id"])
-    data = await call_sp("fn_public_get_contact_info", "%s::UUID", (ctx["institute_id"],))
-    return {"success": True, "data": data or {}}
+    inst_id = ctx["institute_id"]
+
+    async def _build() -> Dict[str, Any]:
+        await _ensure_seeded(inst_id)
+        data = await call_sp("fn_public_get_contact_info", "%s::UUID", (inst_id,))
+        return {"success": True, "data": data or {}}
+
+    return await get_or_build_public_json(f"pub_edu:{inst_id}:contact", _build, request=request)
 
 
 class NewsletterIn(BaseModel):
@@ -615,6 +694,25 @@ async def get_public_sitemap_xml(request: Request, host: Optional[str] = Query(N
     from app.services.seo_ssr_service import site_origin
     ctx = await resolve_public_institute(request, host=host)
     inst_id = ctx["institute_id"]
+    cache_host = (ctx["host"] or "default").lower()
+    cache_key = f"seo_feed:v1:sitemap:{cache_host}"
+
+    if os.environ.get("TESTING") != "1":
+        try:
+            rc = get_redis()
+            if rc is not None:
+                cached = await rc.get(cache_key)
+                if cached:
+                    xml_str = cached.decode("utf-8") if isinstance(cached, bytes) else str(cached)
+                    etag = f'W/"{hashlib.sha1(xml_str.encode("utf-8")).hexdigest()[:20]}"'
+                    inm = (request.headers.get("if-none-match") or "").strip()
+                    hdrs = {"Cache-Control": PUBLIC_CACHE_CONTROL, "ETag": etag, "X-SEO-Cache": "HIT"}
+                    if inm and (inm == "*" or etag in inm or etag.replace("W/", "") in inm):
+                        return Response(status_code=304, headers=hdrs)
+                    return Response(content=xml_str, media_type="application/xml", headers=hdrs)
+        except Exception:
+            pass
+
     base = site_origin(request, ctx["host"]) or f"https://{ctx['host']}"
     pages = await call_sp("fn_public_get_sitemap_slugs", "%s::UUID", (inst_id,)) or []
 
@@ -640,15 +738,45 @@ async def get_public_sitemap_xml(request: Request, host: Optional[str] = Query(N
         + "\n".join(entries)
         + "\n</urlset>\n"
     )
-    return Response(content=xml, media_type="application/xml")
+    if os.environ.get("TESTING") != "1":
+        try:
+            rc = get_redis()
+            if rc is not None:
+                await rc.setex(cache_key, PUBLIC_CACHE_TTL_SECONDS, xml)
+        except Exception:
+            pass
+    write_snapshot(cache_host, "sitemap", xml)
+    etag = f'W/"{hashlib.sha1(xml.encode("utf-8")).hexdigest()[:20]}"'
+    hdrs = {"Cache-Control": PUBLIC_CACHE_CONTROL, "ETag": etag, "X-SEO-Cache": "MISS"}
+    inm = (request.headers.get("if-none-match") or "").strip()
+    if inm and (inm == "*" or etag in inm or etag.replace("W/", "") in inm):
+        return Response(status_code=304, headers=hdrs)
+    return Response(content=xml, media_type="application/xml", headers=hdrs)
 
 
 @router.get("/robots.txt", response_class=PlainTextResponse)
 async def get_public_robots_txt(request: Request, host: Optional[str] = Query(None)):
     from app.services.seo_ssr_service import site_origin
     ctx = await resolve_public_institute(request, host=host)
+    cache_host = (ctx["host"] or "default").lower()
+    cache_key = f"seo_feed:v1:robots:{cache_host}"
+
+    if os.environ.get("TESTING") != "1":
+        try:
+            rc = get_redis()
+            if rc is not None:
+                cached = await rc.get(cache_key)
+                if cached:
+                    txt = cached.decode("utf-8") if isinstance(cached, bytes) else str(cached)
+                    return PlainTextResponse(
+                        txt,
+                        headers={"Cache-Control": PUBLIC_CACHE_CONTROL, "X-SEO-Cache": "HIT"},
+                    )
+        except Exception:
+            pass
+
     base = site_origin(request, ctx["host"]) or f"https://{ctx['host']}"
-    return PlainTextResponse(
+    body = (
         "User-agent: *\n"
         "Allow: /\n"
         "Disallow: /admin/\n"
@@ -661,16 +789,51 @@ async def get_public_robots_txt(request: Request, host: Optional[str] = Query(No
         "Disallow: /api/\n"
         "Disallow: /auth/\n"
         "Disallow: /rest/\n\n"
+        "User-agent: AhrefsBot\nCrawl-delay: 10\n\n"
+        "User-agent: SemrushBot\nCrawl-delay: 10\n\n"
+        "User-agent: PetalBot\nCrawl-delay: 10\n\n"
+        "User-agent: MJ12bot\nCrawl-delay: 10\n\n"
+        "User-agent: DotBot\nCrawl-delay: 10\n\n"
         f"Sitemap: {base}/sitemap.xml\n"
+    )
+    if os.environ.get("TESTING") != "1":
+        try:
+            rc = get_redis()
+            if rc is not None:
+                await rc.setex(cache_key, PUBLIC_CACHE_TTL_SECONDS, body)
+        except Exception:
+            pass
+    write_snapshot(cache_host, "robots", body)
+    return PlainTextResponse(
+        body,
+        headers={"Cache-Control": PUBLIC_CACHE_CONTROL, "X-SEO-Cache": "MISS"},
     )
 
 
 @router.get("/rss.xml")
 async def get_public_rss_xml(request: Request, host: Optional[str] = Query(None)):
-    from email.utils import format_datetime
     from app.services.seo_ssr_service import site_origin
     ctx = await resolve_public_institute(request, host=host)
     inst_id = ctx["institute_id"]
+    cache_host = (ctx["host"] or "default").lower()
+    cache_key = f"seo_feed:v1:rss:{cache_host}"
+
+    if os.environ.get("TESTING") != "1":
+        try:
+            rc = get_redis()
+            if rc is not None:
+                cached = await rc.get(cache_key)
+                if cached:
+                    rss_str = cached.decode("utf-8") if isinstance(cached, bytes) else str(cached)
+                    etag = f'W/"{hashlib.sha1(rss_str.encode("utf-8")).hexdigest()[:20]}"'
+                    inm = (request.headers.get("if-none-match") or "").strip()
+                    hdrs = {"Cache-Control": PUBLIC_CACHE_CONTROL, "ETag": etag, "X-SEO-Cache": "HIT"}
+                    if inm and (inm == "*" or etag in inm or etag.replace("W/", "") in inm):
+                        return Response(status_code=304, headers=hdrs)
+                    return Response(content=rss_str, media_type="application/rss+xml", headers=hdrs)
+        except Exception:
+            pass
+
     base = site_origin(request, ctx["host"]) or f"https://{ctx['host']}"
     data = await call_sp("fn_public_seo_render_data", "%s::UUID, %s", (inst_id, "/")) or {}
     inst = data.get("institute") or {}
@@ -700,7 +863,20 @@ async def get_public_rss_xml(request: Request, host: Optional[str] = Query(None)
         + "\n".join(items_xml)
         + "\n</channel>\n</rss>\n"
     )
-    return Response(content=rss, media_type="application/rss+xml")
+    if os.environ.get("TESTING") != "1":
+        try:
+            rc = get_redis()
+            if rc is not None:
+                await rc.setex(cache_key, PUBLIC_CACHE_TTL_SECONDS, rss)
+        except Exception:
+            pass
+    write_snapshot(cache_host, "rss", rss)
+    etag = f'W/"{hashlib.sha1(rss.encode("utf-8")).hexdigest()[:20]}"'
+    hdrs = {"Cache-Control": PUBLIC_CACHE_CONTROL, "ETag": etag, "X-SEO-Cache": "MISS"}
+    inm = (request.headers.get("if-none-match") or "").strip()
+    if inm and (inm == "*" or etag in inm or etag.replace("W/", "") in inm):
+        return Response(status_code=304, headers=hdrs)
+    return Response(content=rss, media_type="application/rss+xml", headers=hdrs)
 
 
 @router.get("/indexnow-key.txt", response_class=PlainTextResponse)
@@ -717,7 +893,8 @@ async def get_public_indexnow_key(
         raise HTTPException(status_code=404, detail="IndexNow key not configured")
     if key_candidate and key_candidate.strip() != actual_key:
         raise HTTPException(status_code=404, detail="Not found")
-    return PlainTextResponse(actual_key)
+    write_snapshot(ctx["host"], "indexnow", actual_key)
+    return PlainTextResponse(actual_key, headers={"Cache-Control": PUBLIC_CACHE_CONTROL})
 
 
 @router.get("/seo-render")
@@ -764,15 +941,20 @@ async def get_public_announcements_listing(
 ):
     ctx = await resolve_public_institute(request, host=host)
     inst_id = ctx["institute_id"]
-    await _ensure_seeded(inst_id)
     cid = _safe_uuid(campus_id)
-    data = await call_sp(
-        "fn_public_list_announcements",
-        "%s::UUID, %s::UUID, %s, %s, %s::INTEGER, %s, %s, %s::INTEGER, %s::INTEGER",
-        (inst_id, cid, category, academic_session, month, search, sort, page, page_size),
-    ) or {}
-    localized = await _localize_public_data(inst_id, cid, data)
-    return {"success": True, "data": localized}
+    q_sig = hashlib.sha1(f"{category or ''}|{academic_session or ''}|{month or ''}|{search or ''}|{sort}|{page}|{page_size}".encode("utf-8")).hexdigest()[:12]
+
+    async def _build() -> Dict[str, Any]:
+        await _ensure_seeded(inst_id)
+        data = await call_sp(
+            "fn_public_list_announcements",
+            "%s::UUID, %s::UUID, %s, %s, %s::INTEGER, %s, %s, %s::INTEGER, %s::INTEGER",
+            (inst_id, cid, category, academic_session, month, search, sort, page, page_size),
+        ) or {}
+        localized = await _localize_public_data(inst_id, cid, data)
+        return {"success": True, "data": localized}
+
+    return await get_or_build_public_json(f"pub_edu:{inst_id}:ann_list:{cid or 'all'}:{q_sig}", _build, request=request)
 
 
 @router.get("/announcements/{slug}")
@@ -784,16 +966,21 @@ async def get_public_announcement_detail(
 ):
     ctx = await resolve_public_institute(request, host=host)
     inst_id = ctx["institute_id"]
-    await _ensure_seeded(inst_id)
-    data = await call_sp(
-        "fn_public_get_announcement_by_slug",
-        "%s::UUID, %s, %s::BOOLEAN",
-        (inst_id, slug, increment_view),
-    ) or {}
-    if not data.get("found"):
-        raise HTTPException(status_code=404, detail="Announcement not found")
-    localized = await _localize_public_data(inst_id, None, data)
-    return {"success": True, "data": localized}
+    clean_slug = slug.strip().lower()
+
+    async def _build() -> Dict[str, Any]:
+        await _ensure_seeded(inst_id)
+        data = await call_sp(
+            "fn_public_get_announcement_by_slug",
+            "%s::UUID, %s, %s::BOOLEAN",
+            (inst_id, slug, False),
+        ) or {}
+        if not data.get("found"):
+            raise HTTPException(status_code=404, detail="Announcement not found")
+        localized = await _localize_public_data(inst_id, None, data)
+        return {"success": True, "data": localized}
+
+    return await get_or_build_public_json(f"pub_edu:{inst_id}:ann_detail:{clean_slug}", _build, request=request)
 
 
 @router.get("/achievements/categories")
@@ -804,22 +991,26 @@ async def get_public_achievement_categories(
 ):
     ctx = await resolve_public_institute(request, host=host)
     inst_id = ctx["institute_id"]
-    await _ensure_seeded(inst_id)
     cid = _safe_uuid(campus_id)
-    data = await call_sp(
-        "fn_public_list_achievements",
-        "%s::UUID, %s::UUID, %s, %s, %s, %s, %s::INTEGER, %s::INTEGER, %s, %s, %s::INTEGER, %s::INTEGER",
-        (inst_id, cid, None, None, None, None, None, None, None, "latest", 1, 1),
-    ) or {}
-    return {
-        "success": True,
-        "data": {
-            "categories": data.get("categories", []),
-            "levels": data.get("levels", []),
-            "statistics": data.get("statistics", {}),
-            "academic_statistics": data.get("academic_statistics", {}),
-        },
-    }
+
+    async def _build() -> Dict[str, Any]:
+        await _ensure_seeded(inst_id)
+        data = await call_sp(
+            "fn_public_list_achievements",
+            "%s::UUID, %s::UUID, %s, %s, %s, %s, %s::INTEGER, %s::INTEGER, %s, %s, %s::INTEGER, %s::INTEGER",
+            (inst_id, cid, None, None, None, None, None, None, None, "latest", 1, 1),
+        ) or {}
+        return {
+            "success": True,
+            "data": {
+                "categories": data.get("categories", []),
+                "levels": data.get("levels", []),
+                "statistics": data.get("statistics", {}),
+                "academic_statistics": data.get("academic_statistics", {}),
+            },
+        }
+
+    return await get_or_build_public_json(f"pub_edu:{inst_id}:ach_cats:{cid or 'all'}", _build, request=request)
 
 
 @router.get("/achievements/statistics")
@@ -831,19 +1022,23 @@ async def get_public_achievement_statistics(
     ctx = await resolve_public_institute(request, host=host)
     inst_id = ctx["institute_id"]
     cid = _safe_uuid(campus_id)
-    data = await call_sp(
-        "fn_public_list_achievements",
-        "%s::UUID, %s::UUID, %s, %s, %s, %s, %s::INTEGER, %s::INTEGER, %s, %s, %s::INTEGER, %s::INTEGER",
-        (inst_id, cid, None, None, None, None, None, None, None, "latest", 1, 1),
-    ) or {}
-    return {
-        "success": True,
-        "data": {
-            "statistics": data.get("statistics", {}),
-            "academic_statistics": data.get("academic_statistics", {}),
-            "categories": data.get("categories", []),
-        },
-    }
+
+    async def _build() -> Dict[str, Any]:
+        data = await call_sp(
+            "fn_public_list_achievements",
+            "%s::UUID, %s::UUID, %s, %s, %s, %s, %s::INTEGER, %s::INTEGER, %s, %s, %s::INTEGER, %s::INTEGER",
+            (inst_id, cid, None, None, None, None, None, None, None, "latest", 1, 1),
+        ) or {}
+        return {
+            "success": True,
+            "data": {
+                "statistics": data.get("statistics", {}),
+                "academic_statistics": data.get("academic_statistics", {}),
+                "categories": data.get("categories", []),
+            },
+        }
+
+    return await get_or_build_public_json(f"pub_edu:{inst_id}:ach_stats:{cid or 'all'}", _build, request=request)
 
 
 @router.get("/achievements")
@@ -864,15 +1059,22 @@ async def get_public_achievements_listing(
 ):
     ctx = await resolve_public_institute(request, host=host)
     inst_id = ctx["institute_id"]
-    await _ensure_seeded(inst_id)
     cid = _safe_uuid(campus_id)
-    data = await call_sp(
-        "fn_public_list_achievements",
-        "%s::UUID, %s::UUID, %s, %s, %s, %s, %s::INTEGER, %s::INTEGER, %s, %s, %s::INTEGER, %s::INTEGER",
-        (inst_id, cid, category, level, class_grade, academic_session, month, year, search, sort, page, page_size),
-    ) or {}
-    localized = await _localize_public_data(inst_id, cid, data)
-    return {"success": True, "data": localized}
+    q_sig = hashlib.sha1(
+        f"{category or ''}|{level or ''}|{class_grade or ''}|{academic_session or ''}|{month or ''}|{year or ''}|{search or ''}|{sort}|{page}|{page_size}".encode("utf-8")
+    ).hexdigest()[:12]
+
+    async def _build() -> Dict[str, Any]:
+        await _ensure_seeded(inst_id)
+        data = await call_sp(
+            "fn_public_list_achievements",
+            "%s::UUID, %s::UUID, %s, %s, %s, %s, %s::INTEGER, %s::INTEGER, %s, %s, %s::INTEGER, %s::INTEGER",
+            (inst_id, cid, category, level, class_grade, academic_session, month, year, search, sort, page, page_size),
+        ) or {}
+        localized = await _localize_public_data(inst_id, cid, data)
+        return {"success": True, "data": localized}
+
+    return await get_or_build_public_json(f"pub_edu:{inst_id}:ach_list:{cid or 'all'}:{q_sig}", _build, request=request)
 
 
 @router.get("/achievements/{slug}")
@@ -884,16 +1086,21 @@ async def get_public_achievement_detail(
 ):
     ctx = await resolve_public_institute(request, host=host)
     inst_id = ctx["institute_id"]
-    await _ensure_seeded(inst_id)
-    data = await call_sp(
-        "fn_public_get_achievement_by_slug",
-        "%s::UUID, %s, %s::BOOLEAN",
-        (inst_id, slug, increment_view),
-    ) or {}
-    if not data.get("found"):
-        raise HTTPException(status_code=404, detail="Achievement not found")
-    localized = await _localize_public_data(inst_id, None, data)
-    return {"success": True, "data": localized}
+    clean_slug = slug.strip().lower()
+
+    async def _build() -> Dict[str, Any]:
+        await _ensure_seeded(inst_id)
+        data = await call_sp(
+            "fn_public_get_achievement_by_slug",
+            "%s::UUID, %s, %s::BOOLEAN",
+            (inst_id, slug, False),
+        ) or {}
+        if not data.get("found"):
+            raise HTTPException(status_code=404, detail="Achievement not found")
+        localized = await _localize_public_data(inst_id, None, data)
+        return {"success": True, "data": localized}
+
+    return await get_or_build_public_json(f"pub_edu:{inst_id}:ach_detail:{clean_slug}", _build, request=request)
 
 
 @router.get("/birthdays")
@@ -907,16 +1114,25 @@ async def get_public_birthdays(
 ):
     ctx = await resolve_public_institute(request, host=host)
     inst_id = ctx["institute_id"]
-    await _ensure_seeded(inst_id)
     cid = _safe_uuid(campus_id)
     safe_cdate = client_date if (client_date and re.match(r"^\d{4}-\d{2}-\d{2}$", client_date.strip())) else None
-    data = await call_sp(
-        "fn_public_get_birthdays",
-        "%s::UUID, %s::UUID, %s::INTEGER, %s::INTEGER, %s::DATE",
-        (inst_id, cid, month, year, safe_cdate),
-    ) or {}
-    localized = await _localize_public_data(inst_id, cid, data)
-    return {"success": True, "data": localized}
+
+    async def _build() -> Dict[str, Any]:
+        await _ensure_seeded(inst_id)
+        data = await call_sp(
+            "fn_public_get_birthdays",
+            "%s::UUID, %s::UUID, %s::INTEGER, %s::INTEGER, %s::DATE",
+            (inst_id, cid, month, year, safe_cdate),
+        ) or {}
+        localized = await _localize_public_data(inst_id, cid, data)
+        return {"success": True, "data": localized}
+
+    return await get_or_build_public_json(
+        f"pub_edu:{inst_id}:birthdays:{cid or 'all'}:{month or 'cur'}:{year or 'cur'}:{safe_cdate or 'today'}",
+        _build,
+        request=request,
+        redis_ttl=3600,
+    )
 
 
 @router.post("/birthdays/wishes")

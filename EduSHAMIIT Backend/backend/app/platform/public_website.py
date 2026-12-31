@@ -21,6 +21,7 @@ from typing import Any, Dict, Optional
 
 import httpx
 from fastapi import APIRouter, Depends, File, HTTPException, Query, Request, UploadFile
+from pydantic import BaseModel
 
 from app.config import settings
 from app.core.platform_security import (
@@ -32,6 +33,7 @@ from app.core.platform_security import (
 from app.middleware.auth import get_public_supabase_url
 from app.services.db_pool import call_sp, exec_sql
 from app.services.domain_service import invalidate_domain_cache
+from app.services.seo_ssr_service import invalidate_seo_ssr_cache, purge_scope_public_cache, resolve_scope_hosts
 
 router = APIRouter(prefix="/website", tags=["Platform Public Website CMS"])
 
@@ -145,6 +147,10 @@ async def save_platform_public_website_config(
         raise HTTPException(status_code=400, detail=(res or {}).get("error") or "Failed to save website configuration")
 
     invalidate_domain_cache()
+    await invalidate_seo_ssr_cache(
+        institute_id=eff_id if eff_scope == "institute" else None,
+        purge_cloudflare=True,
+    )
     await record_platform_audit(
         actor,
         "PUBLIC_WEBSITE_UPDATED",
@@ -180,6 +186,10 @@ async def reset_platform_public_website_config(
         fetch=False,
     )
     invalidate_domain_cache()
+    await invalidate_seo_ssr_cache(
+        institute_id=eff_id if eff_scope == "institute" else None,
+        purge_cloudflare=True,
+    )
     fresh = await call_sp("fn_get_public_website_config", "%s, %s::UUID", (eff_scope, eff_id))
     await record_platform_audit(
         actor,
@@ -261,3 +271,80 @@ async def upload_platform_website_asset(
     public_url_base = get_public_supabase_url(supabase_url)
     public_url = f"{public_url_base}/storage/v1/object/public/avatars/{storage_path}?t={ts}"
     return {"success": True, "data": {"url": public_url}}
+
+
+class PlatformWebsiteCachePurgeIn(BaseModel):
+    host: Optional[str] = None
+    purge_cloudflare: bool = True
+    warm_cache: bool = True
+
+
+@router.get("/cache/status")
+async def get_platform_website_cache_status(
+    scope_type: Optional[str] = Query(None),
+    scope_id: Optional[str] = Query(None),
+    actor: dict = Depends(
+        require_platform_permission(
+            "platform.website.screen.main.view",
+            "platform.website.read",
+            "platform.configuration.read",
+        )
+    ),
+):
+    eff_scope, eff_id = await _resolve_allowed_scope(actor, scope_type, scope_id)
+    from app.services.seo_disk_cache import get_snapshot_stats
+    from app.services.cloudflare_saas_service import get_cloudflare_saas_config
+
+    hosts = await resolve_scope_hosts(eff_scope, eff_id)
+    cf_cfg = get_cloudflare_saas_config()
+    if eff_scope == "global":
+        stats = get_snapshot_stats()
+        stats["hosts"] = hosts or stats.get("cached_hosts", [])
+    else:
+        per_host = [get_snapshot_stats(h) for h in hosts] if hosts else []
+        stats = {
+            "ttl_seconds": 86400,
+            "hosts": hosts,
+            "disk_snapshots_count": sum(s.get("disk_snapshots_count", 0) for s in per_host),
+            "disk_bytes": sum(s.get("disk_bytes", 0) for s in per_host),
+            "last_purged_at": per_host[0].get("last_purged_at") if per_host else None,
+            "last_warmed_at": per_host[0].get("last_warmed_at") if per_host else None,
+        }
+    stats["cloudflare_configured"] = bool(cf_cfg.get("token") and cf_cfg.get("zone_id"))
+    return {"success": True, "data": stats}
+
+
+@router.post("/cache/purge")
+async def purge_platform_website_cache(
+    request: Request,
+    payload: Optional[PlatformWebsiteCachePurgeIn] = None,
+    scope_type: Optional[str] = Query(None),
+    scope_id: Optional[str] = Query(None),
+    actor: dict = Depends(
+        require_platform_permission(
+            "platform.website.screen.main.update",
+            "platform.website.manage",
+            "platform.configuration.manage",
+        )
+    ),
+):
+    eff_scope, eff_id = await _resolve_allowed_scope(actor, scope_type, scope_id)
+    body = payload or PlatformWebsiteCachePurgeIn()
+    result = await purge_scope_public_cache(
+        eff_scope,
+        eff_id,
+        explicit_host=body.host,
+        purge_cloudflare=body.purge_cloudflare,
+        warm_cache=body.warm_cache,
+        request=request,
+    )
+    await record_platform_audit(
+        actor,
+        "PUBLIC_WEBSITE_CACHE_PURGED",
+        "public_website_configs",
+        f"{eff_scope}:{eff_id or 'global'}",
+        target_institute_id=eff_id if eff_scope == "institute" else None,
+        request=request,
+        metadata={"scope_type": eff_scope, "scope_id": eff_id, "hosts": result.get("hosts", [])},
+    )
+    return {"success": True, "data": result}

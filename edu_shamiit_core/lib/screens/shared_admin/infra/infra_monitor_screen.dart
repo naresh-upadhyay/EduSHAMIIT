@@ -155,6 +155,7 @@ class _AdminInfraMonitorScreenState extends ConsumerState<AdminInfraMonitorScree
   ];
   bool _runningCommand = false;
   Timer? _refreshTimer;
+  StreamSubscription<Map<String, dynamic>>? _infraRealtimeSub;
 
   @override
   void initState() {
@@ -162,15 +163,36 @@ class _AdminInfraMonitorScreenState extends ConsumerState<AdminInfraMonitorScree
     _activeTab = widget.initialTab.clamp(0, 3);
     _tabController = TabController(length: 4, vsync: this, initialIndex: _activeTab);
     _fetchStats(showLoading: true);
-    _refreshTimer = Timer.periodic(const Duration(seconds: 5), (_) {
-      if (mounted && _livePolling && !_isRefreshing) {
+    RealtimeEventService.instance.subscribeTopic('infra:stats');
+    unawaited(RealtimeEventService.instance.ensureConnected());
+    _infraRealtimeSub =
+        RealtimeEventService.instance.onPrefix('infra.').listen((event) {
+      if (!mounted || !_livePolling || !PageVisibilityService.instance.isVisible) {
+        return;
+      }
+      final raw = event['data'];
+      if (raw is Map && _selectedStack == 'All Stacks') {
+        _applyInfraSnapshot(Map<String, dynamic>.from(raw));
+      } else if (!_isRefreshing) {
         _fetchStats(showLoading: false);
       }
+    });
+    _refreshTimer = Timer.periodic(const Duration(seconds: 15), (_) {
+      if (!mounted ||
+          !_livePolling ||
+          _isRefreshing ||
+          RealtimeEventService.instance.isConnected ||
+          !PageVisibilityService.instance.isVisible) {
+        return;
+      }
+      _fetchStats(showLoading: false);
     });
   }
 
   @override
   void dispose() {
+    RealtimeEventService.instance.unsubscribeTopic('infra:stats');
+    _infraRealtimeSub?.cancel();
     _refreshTimer?.cancel();
     _tabController.dispose();
     _scrollController.dispose();
@@ -182,6 +204,53 @@ class _AdminInfraMonitorScreenState extends ConsumerState<AdminInfraMonitorScree
   List<Map<String, dynamic>> _asMapList(dynamic raw) {
     if (raw is! List) return const [];
     return raw.whereType<Map>().map((m) => Map<String, dynamic>.from(m)).toList();
+  }
+
+  void _applyInfraSnapshot(Map<String, dynamic> d) {
+    if (!mounted) return;
+    setState(() {
+      _data = d;
+      _metrics = Map<String, dynamic>.from(d['metrics'] as Map? ?? {});
+      _healthSummary =
+          Map<String, dynamic>.from(d['health_summary'] as Map? ?? {});
+      _gauges = Map<String, dynamic>.from(d['gauges'] as Map? ?? {});
+      _dockerInfo = Map<String, dynamic>.from(d['docker_info'] as Map? ?? {});
+      _pgHealth = Map<String, dynamic>.from(d['pg_health'] as Map? ?? {});
+      _redisHealth = Map<String, dynamic>.from(d['redis_health'] as Map? ?? {});
+      _backupsHealth =
+          Map<String, dynamic>.from(d['backups_health'] as Map? ?? {});
+      _containers = _asMapList(d['containers']);
+      _servers = _asMapList(d['servers']);
+      _alerts = _asMapList(d['alerts']);
+      _institutions =
+          _asMapList(d['institutions_overview'] ?? d['institutions']);
+      _dailyChart = _asMapList(d['response_time_chart'] ?? d['chart_data']);
+      _hourlyChart = _asMapList(d['hourly_chart']);
+      _services = _asMapList(d['services_status'] ?? d['services']);
+      _topEndpoints = _asMapList(d['top_endpoints']);
+      _recentErrors = _asMapList(d['recent_errors']);
+      _activeQueries = _asMapList(d['active_queries']);
+      _isLoading = false;
+      _error = null;
+
+      if (_selectedNode != null) {
+        final targetName = _selectedNode!['name'];
+        final updated = _containers.firstWhere(
+          (c) => c['name'] == targetName,
+          orElse: () => _servers.firstWhere(
+            (s) => s['name'] == targetName,
+            orElse: () => _selectedNode!,
+          ),
+        );
+        _selectedNode = updated;
+        final cpu = _num(updated['cpu_pct'] ?? updated['cpu_usage']);
+        final ram = _num(updated['memory_pct'] ?? updated['memory_usage']);
+        _selectedCpuHistory.add(cpu);
+        _selectedRamHistory.add(ram);
+        if (_selectedCpuHistory.length > 16) _selectedCpuHistory.removeAt(0);
+        if (_selectedRamHistory.length > 16) _selectedRamHistory.removeAt(0);
+      }
+    });
   }
 
   Future<void> _fetchStats({bool showLoading = true, bool force = false}) async {
@@ -214,47 +283,7 @@ class _AdminInfraMonitorScreenState extends ConsumerState<AdminInfraMonitorScree
       final q = params.isEmpty ? '' : '?${params.join('&')}';
       final res = await ApiService().get('/admin/institutes/infra/stats$q', useCache: false);
       if (res['success'] == true && res['data'] is Map) {
-        final d = Map<String, dynamic>.from(res['data'] as Map);
-        if (!mounted) return;
-        setState(() {
-          _data = d;
-          _metrics = Map<String, dynamic>.from(d['metrics'] as Map? ?? {});
-          _healthSummary = Map<String, dynamic>.from(d['health_summary'] as Map? ?? {});
-          _gauges = Map<String, dynamic>.from(d['gauges'] as Map? ?? {});
-          _dockerInfo = Map<String, dynamic>.from(d['docker_info'] as Map? ?? {});
-          _pgHealth = Map<String, dynamic>.from(d['pg_health'] as Map? ?? {});
-          _redisHealth = Map<String, dynamic>.from(d['redis_health'] as Map? ?? {});
-          _backupsHealth = Map<String, dynamic>.from(d['backups_health'] as Map? ?? {});
-          _containers = _asMapList(d['containers']);
-          _servers = _asMapList(d['servers']);
-          _alerts = _asMapList(d['alerts']);
-          _institutions = _asMapList(d['institutions_overview'] ?? d['institutions']);
-          _dailyChart = _asMapList(d['response_time_chart'] ?? d['chart_data']);
-          _hourlyChart = _asMapList(d['hourly_chart']);
-          _services = _asMapList(d['services_status'] ?? d['services']);
-          _topEndpoints = _asMapList(d['top_endpoints']);
-          _recentErrors = _asMapList(d['recent_errors']);
-          _activeQueries = _asMapList(d['active_queries']);
-          _error = null;
-
-          if (_selectedNode != null) {
-            final targetName = _selectedNode!['name'];
-            final updated = _containers.firstWhere(
-              (c) => c['name'] == targetName,
-              orElse: () => _servers.firstWhere(
-                (s) => s['name'] == targetName,
-                orElse: () => _selectedNode!,
-              ),
-            );
-            _selectedNode = updated;
-            final cpu = _num(updated['cpu_pct'] ?? updated['cpu_usage']);
-            final ram = _num(updated['memory_pct'] ?? updated['memory_usage']);
-            _selectedCpuHistory.add(cpu);
-            _selectedRamHistory.add(ram);
-            if (_selectedCpuHistory.length > 16) _selectedCpuHistory.removeAt(0);
-            if (_selectedRamHistory.length > 16) _selectedRamHistory.removeAt(0);
-          }
-        });
+        _applyInfraSnapshot(Map<String, dynamic>.from(res['data'] as Map));
       } else {
         throw Exception(res['detail'] ?? res['message'] ?? 'Failed to load telemetry');
       }

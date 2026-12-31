@@ -94,6 +94,48 @@ async def invalidate_cache(institute_id: str, resource: str = "*"):
         pass
 
 
+async def get_json_key(key: str):
+    """Fetch and decode JSON from an explicit Redis key cleanly."""
+    if os.environ.get("TESTING") == "1":
+        return None
+    try:
+        rc = get_redis()
+        if not rc:
+            return None
+        raw = await rc.get(key)
+        return json.loads(raw) if raw else None
+    except Exception:
+        return None
+
+
+async def set_json_key(key: str, data, ttl: int = 60) -> None:
+    """Serialize JSON to an explicit Redis key with TTL."""
+    if os.environ.get("TESTING") == "1" or ttl <= 0:
+        return
+    try:
+        rc = get_redis()
+        if not rc:
+            return
+        await rc.setex(key, ttl, json.dumps(data, default=str))
+    except Exception:
+        pass
+
+
+async def invalidate_prefix(prefix: str) -> None:
+    """Delete all Redis keys matching `prefix*` safely."""
+    if os.environ.get("TESTING") == "1":
+        return
+    try:
+        rc = get_redis()
+        if not rc:
+            return
+        keys = [k async for k in rc.scan_iter(match=f"{prefix}*", count=200)]
+        if keys:
+            await rc.delete(*keys)
+    except Exception:
+        pass
+
+
 async def invalidate_specific(institute_id: str, resource: str, resource_id: str):
     """Invalidate a specific cache key."""
     try:
@@ -221,5 +263,47 @@ async def invalidate_student_achievements(institute_id: str, student_id: str):
         pattern = f"{institute_id}:student_achievements:{student_id}:*"
         async for key in rc.scan_iter(match=pattern):
             await rc.delete(key)
+    except Exception:
+        pass
+
+
+async def get_json_key(key: str):
+    """Fetch and decode JSON from an explicit Redis key cleanly."""
+    if os.environ.get("TESTING") == "1":
+        return None
+    try:
+        rc = get_redis()
+        if not rc:
+            return None
+        raw = await rc.get(key)
+        return json.loads(raw) if raw else None
+    except Exception:
+        return None
+
+
+async def set_json_key(key: str, data, ttl: int = 60) -> None:
+    """Serialize JSON to an explicit Redis key with TTL."""
+    if os.environ.get("TESTING") == "1" or ttl <= 0:
+        return
+    try:
+        rc = get_redis()
+        if not rc:
+            return
+        await rc.setex(key, ttl, json.dumps(data, default=str))
+    except Exception:
+        pass
+
+
+async def invalidate_prefix(prefix: str) -> None:
+    """Delete all Redis keys matching `prefix*` safely."""
+    if os.environ.get("TESTING") == "1":
+        return
+    try:
+        rc = get_redis()
+        if not rc:
+            return
+        keys = [k async for k in rc.scan_iter(match=f"{prefix}*", count=200)]
+        if keys:
+            await rc.delete(*keys)
     except Exception:
         pass

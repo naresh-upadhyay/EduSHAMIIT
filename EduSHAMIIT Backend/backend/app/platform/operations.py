@@ -1797,6 +1797,11 @@ async def create_platform_inbox_notification(
         """,
         (pid, title, desc, desc, category, category, prio, status_val, is_read_val, explicit_url, actor["id"]),
     )
+    try:
+        from app.services.realtime_bus import publish_org_event
+        await publish_org_event(None, "notification.created", {"title": title, "category": category, "portal_scope": "platform"})
+    except Exception:
+        pass
     return {"success": True, "data": rows[0] if rows else {}}
 
 
@@ -1860,6 +1865,11 @@ async def mark_platform_inbox_notification_read(
         )
         if not updated:
             raise HTTPException(status_code=404, detail="Notification not found")
+        try:
+            from app.services.realtime_bus import publish_user_event
+            await publish_user_event([str(actor["id"])], "notification.updated", {"id": notification_id})
+        except Exception:
+            pass
         return {"success": True, "data": updated[0]}
 
     is_read = bool(payload.get("is_read", True))
@@ -1925,6 +1935,11 @@ async def bulk_update_platform_inbox_notifications(
             (ids, uid),
             fetch=False,
         )
+    try:
+        from app.services.realtime_bus import publish_user_event
+        await publish_user_event([uid], "notification.updated", {"ids": ids, "action": action})
+    except Exception:
+        pass
     return {"success": True}
 
 
@@ -1947,6 +1962,11 @@ async def dismiss_platform_inbox_notification(
         )
     else:
         await exec_sql("DELETE FROM public.notifications WHERE id = %s::uuid AND user_id = %s::uuid;", (notification_id, uid), fetch=False)
+    try:
+        from app.services.realtime_bus import publish_user_event
+        await publish_user_event([uid], "notification.updated", {"id": notification_id, "action": "dismiss"})
+    except Exception:
+        pass
     return {"success": True}
 
 
@@ -2014,6 +2034,12 @@ async def mark_all_platform_notifications_read(
             marked += len(rrows or [])
     except Exception:
         pass
+    if uid:
+        try:
+            from app.services.realtime_bus import publish_user_event
+            await publish_user_event([uid], "notification.updated", {"action": "mark_all_read"})
+        except Exception:
+            pass
     return {"success": True, "marked_read": marked}
 
 

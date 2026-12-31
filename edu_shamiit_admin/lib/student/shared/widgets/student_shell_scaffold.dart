@@ -162,6 +162,9 @@ class _StudentShellScaffoldState extends ConsumerState<StudentShellScaffold> {
   bool _desktopInitialized = false;
   bool _globalSearchOpen = false;
   StreamSubscription? _ctrlKSub;
+  StreamSubscription<Map<String, dynamic>>? _realtimeNotifSub;
+  StreamSubscription<bool>? _visibilitySub;
+  DateTime _lastAlertsFetchAt = DateTime.fromMillisecondsSinceEpoch(0);
   Timer? _alertsTimer;
 
   @override
@@ -173,12 +176,42 @@ class _StudentShellScaffoldState extends ConsumerState<StudentShellScaffold> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       try {
+        _lastAlertsFetchAt = DateTime.now();
         ref.read(notificationsProvider.notifier).fetchNotifications();
       } catch (_) {}
-      _alertsTimer?.cancel();
-      _alertsTimer = Timer.periodic(const Duration(seconds: 45), (_) {
+      unawaited(RealtimeEventService.instance.ensureConnected());
+      _realtimeNotifSub?.cancel();
+      _realtimeNotifSub =
+          RealtimeEventService.instance.onPrefix('notification.').listen((_) {
         if (!mounted) return;
         try {
+          _lastAlertsFetchAt = DateTime.now();
+          ref.read(notificationsProvider.notifier).fetchNotifications();
+        } catch (_) {}
+      });
+      _visibilitySub?.cancel();
+      _visibilitySub =
+          PageVisibilityService.instance.onVisibilityChanged.listen((visible) {
+        if (!mounted ||
+            !visible ||
+            RealtimeEventService.instance.isConnected ||
+            DateTime.now().difference(_lastAlertsFetchAt).inSeconds < 60) {
+          return;
+        }
+        try {
+          _lastAlertsFetchAt = DateTime.now();
+          ref.read(notificationsProvider.notifier).fetchNotifications();
+        } catch (_) {}
+      });
+      _alertsTimer?.cancel();
+      _alertsTimer = Timer.periodic(const Duration(seconds: 180), (_) {
+        if (!mounted ||
+            RealtimeEventService.instance.isConnected ||
+            !PageVisibilityService.instance.isVisible) {
+          return;
+        }
+        try {
+          _lastAlertsFetchAt = DateTime.now();
           ref.read(notificationsProvider.notifier).fetchNotifications();
         } catch (_) {}
       });
@@ -188,6 +221,8 @@ class _StudentShellScaffoldState extends ConsumerState<StudentShellScaffold> {
   @override
   void dispose() {
     _alertsTimer?.cancel();
+    _realtimeNotifSub?.cancel();
+    _visibilitySub?.cancel();
     _ctrlKSub?.cancel();
     super.dispose();
   }

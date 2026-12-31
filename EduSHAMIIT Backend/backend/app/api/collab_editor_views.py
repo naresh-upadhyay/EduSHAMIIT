@@ -1,4 +1,4 @@
-﻿"""
+"""
 SHAMIIT Unified Collaborative Workspace Views (Google Workspace & MS 365 Style)
 Provides responsive, high-fidelity collaborative studios for:
   1. Documents (DOCX / DOC / TXT / MD / RTF) - Word / Google Docs Studio

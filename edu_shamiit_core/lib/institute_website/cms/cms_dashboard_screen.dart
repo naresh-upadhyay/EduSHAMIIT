@@ -19,6 +19,7 @@ class WebsiteCmsDashboardScreen extends ConsumerStatefulWidget {
 class _WebsiteCmsDashboardScreenState extends ConsumerState<WebsiteCmsDashboardScreen> {
   bool _loading = true;
   bool _runningSeo = false;
+  bool _purgingCache = false;
   String? _error;
   Map<String, dynamic> _data = {};
 
@@ -42,6 +43,30 @@ class _WebsiteCmsDashboardScreenState extends ConsumerState<WebsiteCmsDashboardS
       if (mounted) setState(() => _error = e.toString());
     } finally {
       if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  Future<void> _purgeCache() async {
+    if (_purgingCache) return;
+    setState(() => _purgingCache = true);
+    try {
+      final res = await ref.read(websiteCmsRepositoryProvider).clearWebsiteCache();
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('${res['message'] ?? 'Public website cache cleared & re-warmed.'}'),
+            backgroundColor: const Color(0xFF059669),
+          ),
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Clear cache failed: $e'), backgroundColor: const Color(0xFFEF4444)),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _purgingCache = false);
     }
   }
 
@@ -88,6 +113,13 @@ class _WebsiteCmsDashboardScreenState extends ConsumerState<WebsiteCmsDashboardS
             title: 'Website CMS – Dashboard',
             subtitle: 'Manage, customize and monitor your institute\'s public website.',
             actions: [
+              OutlinedButton.icon(
+                onPressed: _purgingCache ? null : _purgeCache,
+                icon: _purgingCache
+                    ? const SizedBox(width: 15, height: 15, child: CircularProgressIndicator(strokeWidth: 2))
+                    : const Icon(Icons.cleaning_services_rounded, size: 16),
+                label: Text(_purgingCache ? 'Clearing...' : 'Clear Cache'),
+              ),
               OutlinedButton.icon(
                 onPressed: () => context.go('/'),
                 icon: const Icon(Icons.open_in_new_rounded, size: 16),

@@ -35,6 +35,22 @@ _NET_PREV_SAMPLE: Optional[Tuple[int, int, float]] = None
 _DOCKER_CACHE: Optional[Tuple[float, Dict[str, Any]]] = None
 _DF_CACHE: Optional[Tuple[float, Dict[str, Any]]] = None
 _OVERVIEW_CACHE: Dict[str, Tuple[float, Dict[str, Any]]] = {}
+_INFRA_INFLIGHT_LOCKS: Dict[str, asyncio.Lock] = {}
+
+
+def _infra_redis_key(cache_key: str) -> str:
+    import hashlib
+    return f"edu:infra:overview:v1:{hashlib.md5(cache_key.encode('utf-8')).hexdigest()}"
+
+
+def _infra_inflight_lock(cache_key: str) -> asyncio.Lock:
+    lk = _INFRA_INFLIGHT_LOCKS.get(cache_key)
+    if lk is None:
+        if len(_INFRA_INFLIGHT_LOCKS) > 128:
+            _INFRA_INFLIGHT_LOCKS.clear()
+        lk = asyncio.Lock()
+        _INFRA_INFLIGHT_LOCKS[cache_key] = lk
+    return lk
 
 # Prevent admins from locking out the control plane itself or primary services via "stop"
 _PROTECTED_STOP_CONTAINERS = {
@@ -179,7 +195,7 @@ def _compute_cpu_pct(cid: str, st: Dict[str, Any], host_cpus: int) -> float:
 def _collect_docker_snapshot_sync(force: bool = False) -> Dict[str, Any]:
     global _DOCKER_CACHE, _DF_CACHE
     now = time.monotonic()
-    if not force and _DOCKER_CACHE and (now - _DOCKER_CACHE[0]) < 3.0:
+    if not force and _DOCKER_CACHE and (now - _DOCKER_CACHE[0]) < 10.0:
         return _DOCKER_CACHE[1]
 
     if not DOCKER_PROXY_URL and not os.path.exists(DOCKER_SOCK_PATH):
@@ -390,19 +406,25 @@ def _collect_docker_snapshot_sync(force: bool = False) -> Dict[str, Any]:
 
 
 async def _get_redis_telemetry() -> Dict[str, Any]:
-    redis_url = os.getenv("REDIS_URL") or "redis://edushamiit-redis:6379"
     try:
-        import redis.asyncio as aioredis
+        from app.cache.redis_client import get_redis
+        client = get_redis()
+        ephemeral = False
+        if client is None:
+            redis_url = os.getenv("REDIS_URL") or "redis://edushamiit-redis:6379"
+            import redis.asyncio as aioredis
+            client = aioredis.from_url(redis_url, socket_connect_timeout=1.0, socket_timeout=1.0)
+            ephemeral = True
 
         t0 = time.monotonic()
-        client = aioredis.from_url(redis_url, socket_connect_timeout=1.0, socket_timeout=1.0)
         try:
             await client.ping()
             ping_ms = round((time.monotonic() - t0) * 1000.0, 2)
             info = await client.info()
             dbsize = await client.dbsize()
         finally:
-            await client.aclose()
+            if ephemeral:
+                await client.aclose()
 
         hits = int(info.get("keyspace_hits") or 0)
         misses = int(info.get("keyspace_misses") or 0)
@@ -559,10 +581,64 @@ async def build_infra_payload(
         f"{inst_sort_by or ''}:{inst_sort_dir}"
     )
     now = time.monotonic()
+    rkey = _infra_redis_key(cache_key)
     if not force_refresh:
         cached = _OVERVIEW_CACHE.get(cache_key)
-        if cached and (now - cached[0]) < 2.0:
+        if cached and (now - cached[0]) < 10.0:
             return cached[1]
+        try:
+            from app.cache.redis_client import get_json_key
+            rc_payload = await get_json_key(rkey)
+            if isinstance(rc_payload, dict) and rc_payload.get("success"):
+                _OVERVIEW_CACHE[cache_key] = (now, rc_payload)
+                return rc_payload
+        except Exception:
+            pass
+
+    async with _infra_inflight_lock(cache_key):
+        now = time.monotonic()
+        if not force_refresh:
+            cached = _OVERVIEW_CACHE.get(cache_key)
+            if cached and (now - cached[0]) < 10.0:
+                return cached[1]
+        return await _compute_infra_payload_uncached(
+            cache_key=cache_key,
+            rkey=rkey,
+            search=search,
+            status=status,
+            region=region,
+            stack=stack,
+            force_refresh=force_refresh,
+            c_sort_by=c_sort_by,
+            c_sort_dir=c_sort_dir,
+            ep_sort_by=ep_sort_by,
+            ep_sort_dir=ep_sort_dir,
+            inst_sort_by=inst_sort_by,
+            inst_sort_dir=inst_sort_dir,
+            partner_id=partner_id,
+            is_root=is_root,
+        )
+
+
+async def _compute_infra_payload_uncached(
+    *,
+    cache_key: str,
+    rkey: str,
+    search: Optional[str],
+    status: Optional[str],
+    region: Optional[str],
+    stack: Optional[str],
+    force_refresh: bool,
+    c_sort_by: Optional[str],
+    c_sort_dir: str,
+    ep_sort_by: Optional[str],
+    ep_sort_dir: str,
+    inst_sort_by: Optional[str],
+    inst_sort_dir: str,
+    partner_id: Optional[str],
+    is_root: bool,
+) -> Dict[str, Any]:
+    now = time.monotonic()
 
     loop = asyncio.get_running_loop()
 
@@ -938,8 +1014,31 @@ async def build_infra_payload(
         },
     }
 
-    _OVERVIEW_CACHE[cache_key] = (now, payload)
+    _OVERVIEW_CACHE[cache_key] = (time.monotonic(), payload)
+    try:
+        from app.cache.redis_client import set_json_key
+        await set_json_key(rkey, payload, ttl=15)
+    except Exception:
+        pass
     return payload
+
+
+def start_infra_realtime_publisher() -> asyncio.Task:
+    """Publish live infra snapshots over Redis Pub/Sub ONLY while infra subscribers exist."""
+    async def _loop():
+        while True:
+            try:
+                await asyncio.sleep(10.0)
+                from app.services.realtime_bus import realtime_bus
+                if not realtime_bus.has_subscribers("infra:stats"):
+                    continue
+                payload = await build_infra_payload(force_refresh=False)
+                await realtime_bus.publish_topics(["infra:stats"], "infra.updated", {"data": payload.get("data")})
+            except asyncio.CancelledError:
+                break
+            except Exception:
+                await asyncio.sleep(5.0)
+    return asyncio.create_task(_loop())
 
 
 def _resolve_container_name(target: str) -> str:

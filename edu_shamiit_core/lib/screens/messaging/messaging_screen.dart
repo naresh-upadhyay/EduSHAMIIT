@@ -17,6 +17,8 @@ import '../../providers/permission_provider.dart';
 import '../../providers/auth_provider.dart';
 import '../../services/api_service.dart';
 import '../../services/call_service.dart';
+import '../../services/realtime_event_service.dart';
+import '../../utils/page_visibility_service.dart';
 import '../../theme/responsive_dialog_padding.dart';
 import '../call/call_screen.dart';
 
@@ -1452,6 +1454,7 @@ class _ChatCenterPaneState extends ConsumerState<_ChatCenterPane> {
   Timer? _highlightTimer;
   RealtimeChannel? _realtimeChannel;
   bool _realtimeSubscribed = false;
+  StreamSubscription<Map<String, dynamic>>? _realtimeMsgSub;
   Timer? _pollTimer;
   String? _replyToId;
   String? _replyToText;
@@ -1532,6 +1535,8 @@ class _ChatCenterPaneState extends ConsumerState<_ChatCenterPane> {
     _pollTimer?.cancel();
     _highlightTimer?.cancel();
     _realtimeSubscribed = false;
+    _realtimeMsgSub?.cancel();
+    _realtimeMsgSub = null;
     if (_realtimeChannel != null) {
       try {
         Supabase.instance.client.removeChannel(_realtimeChannel!);
@@ -1553,8 +1558,13 @@ class _ChatCenterPaneState extends ConsumerState<_ChatCenterPane> {
 
   void _startPollTimer() {
     _pollTimer?.cancel();
-    _pollTimer = Timer.periodic(const Duration(seconds: 4), (_) async {
-      if (!mounted || _realtimeSubscribed) return;
+    _pollTimer = Timer.periodic(const Duration(seconds: 15), (_) async {
+      if (!mounted ||
+          _realtimeSubscribed ||
+          RealtimeEventService.instance.isConnected ||
+          !PageVisibilityService.instance.isVisible) {
+        return;
+      }
       await ref.read(messagingProvider.notifier).fetchChatHistory(
             widget.conversation.id,
             refreshConversations: false,
@@ -1563,6 +1573,24 @@ class _ChatCenterPaneState extends ConsumerState<_ChatCenterPane> {
   }
 
   void _setupRealtime() {
+    unawaited(RealtimeEventService.instance.ensureConnected());
+    _realtimeMsgSub?.cancel();
+    _realtimeMsgSub =
+        RealtimeEventService.instance.onPrefix('message.').listen((event) {
+      if (!mounted) return;
+      final evChatId = (event['chat_id'] ??
+              (event['data'] is Map ? event['data']['chat_id'] : null))
+          ?.toString();
+      if (evChatId == null ||
+          evChatId.isEmpty ||
+          evChatId == widget.conversation.id) {
+        ref.read(messagingProvider.notifier).fetchChatHistory(
+              widget.conversation.id,
+              refreshConversations: true,
+            );
+        _scrollToBottom();
+      }
+    });
     final currentUserId = (ApiService.isPlatformMode ? ApiService.platformUser : ref.read(authProvider).userData)?['id'] as String?;
     if (currentUserId == null) return;
 

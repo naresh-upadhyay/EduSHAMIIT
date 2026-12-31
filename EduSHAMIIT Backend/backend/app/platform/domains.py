@@ -225,6 +225,11 @@ async def bind_institute_domain(
 
     invalidate_domain_cache()
     await sync_nginx_portal_map()
+    try:
+        from app.services.seo_ssr_service import invalidate_seo_ssr_cache
+        await invalidate_seo_ssr_cache(host_prefix=clean_dom, purge_cloudflare=True)
+    except Exception:
+        pass
     hosting_info = get_dynamic_hosting_info(request)
     domain_row = dict(res.get("data") or {})
 
@@ -325,6 +330,13 @@ async def update_institute_domain(
 
     invalidate_domain_cache()
     await sync_nginx_portal_map()
+    try:
+        from app.services.seo_ssr_service import invalidate_seo_ssr_cache
+        if old_domain and old_domain != target_domain:
+            await invalidate_seo_ssr_cache(host_prefix=old_domain, purge_cloudflare=True)
+        await invalidate_seo_ssr_cache(host_prefix=target_domain, purge_cloudflare=True)
+    except Exception:
+        pass
     hosting_info = get_dynamic_hosting_info(request)
     domain_row = dict(res.get("data") or {})
 
@@ -475,6 +487,11 @@ async def remove_institute_domain(
     invalidate_domain_cache()
     await sync_nginx_portal_map()
     if res.get("domain"):
+        try:
+            from app.services.seo_ssr_service import invalidate_seo_ssr_cache
+            await invalidate_seo_ssr_cache(host_prefix=str(res["domain"]), purge_cloudflare=True)
+        except Exception:
+            pass
         try:
             await delete_custom_hostname(str(res["domain"]))
         except Exception:

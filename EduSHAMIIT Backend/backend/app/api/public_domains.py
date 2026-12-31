@@ -238,6 +238,13 @@ async def sync_federated_partner_domains(
         set_partner_manifest_cache(domains)
     invalidate_domain_cache()
     synced = await sync_nginx_portal_map()
+    try:
+        from app.services.seo_ssr_service import invalidate_seo_ssr_cache
+        for d in (domains if isinstance(domains, list) else []):
+            if isinstance(d, dict) and d.get("domain"):
+                await invalidate_seo_ssr_cache(host_prefix=str(d["domain"]), purge_cloudflare=False)
+    except Exception:
+        pass
     return {"success": True, "synced_count": len(domains), "nginx_synced": synced}
 
 
@@ -514,6 +521,14 @@ async def sync_federated_partner_tenant(
         set_partner_manifest_cache(domains_payload)
     invalidate_domain_cache()
     nginx_synced = await sync_nginx_portal_map()
+    try:
+        from app.services.seo_ssr_service import invalidate_seo_ssr_cache
+        if isinstance(domains_payload, list):
+            for d in domains_payload:
+                if isinstance(d, dict) and d.get("domain"):
+                    await invalidate_seo_ssr_cache(host_prefix=str(d["domain"]), purge_cloudflare=False)
+    except Exception:
+        pass
 
     credentials_action = "none"
     synced_user_id: Optional[str] = None

@@ -187,7 +187,28 @@ async def emit_notification(
             ),
         )
         if rows and rows[0].get("id"):
-            return str(rows[0]["id"])
+            nid = str(rows[0]["id"])
+            try:
+                from app.services.realtime_bus import publish_user_event, publish_org_event
+                evt_payload = {
+                    "id": nid,
+                    "title": title.strip(),
+                    "notif_type": notif_type or "general",
+                    "category": category or "General",
+                    "priority": (priority or "normal").lower(),
+                    "action_url": resolved_url,
+                    "portal_scope": portal_scope or "all",
+                }
+                uid_clean = _safe_uuid(user_id)
+                if uid_clean:
+                    await publish_user_event([uid_clean], "notification.created", evt_payload)
+                elif portal_scope == "platform":
+                    await publish_org_event(None, "notification.created", evt_payload)
+                elif _safe_uuid(institute_id):
+                    await publish_org_event(_safe_uuid(institute_id), "notification.created", evt_payload)
+            except Exception:
+                pass
+            return nid
     except Exception as exc:
         logger.warning("[NotificationHub] emit_notification failed (%s): %s", notif_type, exc)
     return None
@@ -247,7 +268,18 @@ async def emit_role_notifications(
                 _safe_uuid(partner_id),
             ),
         )
-        return int(rows[0]["cnt"]) if rows and rows[0].get("cnt") is not None else 0
+        cnt = int(rows[0]["cnt"]) if rows and rows[0].get("cnt") is not None else 0
+        if cnt > 0:
+            try:
+                from app.services.realtime_bus import publish_org_event
+                await publish_org_event(
+                    _safe_uuid(institute_id) if portal_scope != "platform" else None,
+                    "notification.created",
+                    {"title": title.strip(), "notif_type": notif_type, "action_url": resolved_url, "portal_scope": portal_scope},
+                )
+            except Exception:
+                pass
+        return cnt
     except Exception as exc:
         logger.warning("[NotificationHub] emit_role_notifications failed (%s): %s", notif_type, exc)
         return 0
@@ -317,7 +349,14 @@ async def mark_notification_read_for_user(
             "SELECT public.fn_mark_notification_read_for_user(%s::UUID, %s::UUID, %s::BOOLEAN, %s) AS ok;",
             (nid, uid, bool(is_read), status),
         )
-        return bool(rows and rows[0].get("ok"))
+        ok = bool(rows and rows[0].get("ok"))
+        if ok:
+            try:
+                from app.services.realtime_bus import publish_user_event
+                await publish_user_event([uid], "notification.updated", {"id": nid, "is_read": bool(is_read)})
+            except Exception:
+                pass
+        return ok
     except Exception as exc:
         logger.warning("[NotificationHub] mark_read failed: %s", exc)
         return False

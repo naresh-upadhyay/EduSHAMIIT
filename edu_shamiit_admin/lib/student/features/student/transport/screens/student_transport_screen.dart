@@ -12,6 +12,7 @@ import 'package:web_socket_channel/web_socket_channel.dart';
 import 'package:edu_shamiit_core/models/student_models.dart';
 import 'package:edu_shamiit_core/utils/nav_helper.dart';
 import 'package:edu_shamiit_core/utils/osm_routing_helper.dart';
+import 'package:edu_shamiit_core/utils/page_visibility_service.dart';
 import 'package:edu_shamiit_admin/student/core/services/student_api_service.dart';
 import 'package:edu_shamiit_admin/student/shared/providers/shell_topbar_provider.dart';
 import 'package:edu_shamiit_admin/student/features/student/transport/widgets/transport_header_and_tabs.dart';
@@ -69,8 +70,10 @@ class _StudentTransportState extends ConsumerState<StudentTransport> {
   void initState() {
     super.initState();
     _loadInitialData();
-    _fallbackPollTimer = Timer.periodic(const Duration(seconds: 20), (_) {
-      if (mounted) _silentRefresh();
+    _fallbackPollTimer = Timer.periodic(const Duration(seconds: 30), (_) {
+      if (!mounted || !PageVisibilityService.instance.isVisible) return;
+      if (_wsConnectedRouteId != null && _wsChannel != null) return;
+      _silentRefresh();
     });
   }
 

@@ -10,6 +10,7 @@ import 'share_meeting_dialog.dart';
 import '../../../providers/auth_provider.dart';
 import '../../../providers/role_provider.dart';
 import '../../../utils/date_formatter.dart';
+import '../../../utils/page_visibility_service.dart';
 
 class LiveClassChatPanel extends ConsumerStatefulWidget {
   final List<LiveParticipant>? participants;
@@ -68,9 +69,14 @@ class LiveClassChatPanelState extends ConsumerState<LiveClassChatPanel>
       initialIndex: widget.initialTabIndex.clamp(0, 2),
     );
 
-    _autoRefreshTimer = Timer.periodic(const Duration(seconds: 4), (_) {
+    _autoRefreshTimer = Timer.periodic(const Duration(seconds: 15), (_) {
       if (!mounted) return;
-      final roomSessId = ref.read(liveRoomServiceProvider).liveClassId;
+      final roomService = ref.read(liveRoomServiceProvider);
+      if (roomService.isBackendWsConnected ||
+          !PageVisibilityService.instance.isVisible) {
+        return;
+      }
+      final roomSessId = roomService.liveClassId;
       final sessId = roomSessId.isNotEmpty
           ? roomSessId
           : (ref.read(liveClassManagementProvider).currentConductSessionId ??

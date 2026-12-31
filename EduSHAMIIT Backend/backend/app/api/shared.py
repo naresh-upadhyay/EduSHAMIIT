@@ -375,7 +375,24 @@ async def send_message(request: dict, user=Depends(get_current_user), institute_
     message = await sb.table("messages").insert(payload).aexecute()
     if not message.data:
         raise HTTPException(status_code=500, detail="Failed to send message")
-        
+
+    try:
+        from app.services.realtime_bus import publish_org_event, publish_user_event
+        msg_row = message.data[0]
+        evt_data = {
+            "id": str(msg_row.get("id") or ""),
+            "chat_id": str(group_id or target_uuid or ""),
+            "sender_id": str(caller_id),
+            "receiver_id": str(payload.get("receiver_id") or "") or None,
+            "group_id": str(group_id) if group_id else None,
+        }
+        if group_id:
+            await publish_org_event(str(institute_id), "message.created", evt_data)
+        else:
+            await publish_user_event([str(caller_id), str(payload.get("receiver_id") or "")], "message.created", evt_data)
+    except Exception:
+        pass
+
     return {"success": True, "institute_id": institute_id, "data": {"message": message.data[0]}}
 
 

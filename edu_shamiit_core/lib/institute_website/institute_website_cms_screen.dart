@@ -19,6 +19,8 @@ class _InstituteWebsiteCmsScreenState extends ConsumerState<InstituteWebsiteCmsS
   String _tabSignature = '';
   final ApiService _api = ApiService();
   bool _loading = true;
+  bool _purgingCache = false;
+  Map<String, dynamic> _cacheStatus = {};
   String? _statusMsg;
 
   Map<String, dynamic> _dashboard = {};
@@ -85,6 +87,7 @@ class _InstituteWebsiteCmsScreenState extends ConsumerState<InstituteWebsiteCmsS
         _api.get('/v1/admin/website/navigation'),
         _api.get('/v1/admin/website/theme'),
         _api.get('/v1/admin/website/analytics'),
+        _api.get('/v1/admin/website/cache/status').catchError((_) => <String, dynamic>{}),
       ]);
       _dashboard = (results[0]['data'] as Map?)?.cast<String, dynamic>() ?? {};
       _pages = _castList(results[1]['data']);
@@ -94,6 +97,7 @@ class _InstituteWebsiteCmsScreenState extends ConsumerState<InstituteWebsiteCmsS
       _nav = _castList(results[5]['data']);
       _theme = (results[6]['data'] as Map?)?.cast<String, dynamic>() ?? {};
       _analytics = (results[7]['data'] as Map?)?.cast<String, dynamic>() ?? {};
+      _cacheStatus = (results[8]['data'] as Map?)?.cast<String, dynamic>() ?? {};
       if (_theme['primary_color'] != null) _primaryColorCtrl.text = _theme['primary_color'].toString();
       if (_theme['primary_dark_color'] != null) _darkColorCtrl.text = _theme['primary_dark_color'].toString();
       if (_theme['header_cta_label'] != null) _ctaLabelCtrl.text = _theme['header_cta_label'].toString();
@@ -107,6 +111,45 @@ class _InstituteWebsiteCmsScreenState extends ConsumerState<InstituteWebsiteCmsS
 
   List<Map<String, dynamic>> _castList(dynamic v) =>
       v is List ? v.whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList() : [];
+
+  Future<void> _purgePublicCache() async {
+    if (_purgingCache) return;
+    setState(() => _purgingCache = true);
+    try {
+      final res = await _api.post('/v1/admin/website/cache/purge', {
+        'purge_cloudflare': true,
+        'warm_cache': true,
+      });
+      final d = (res['data'] as Map?)?.cast<String, dynamic>() ?? {};
+      final diskCleared = d['disk_snapshots_cleared'] ?? 0;
+      final redisCleared = d['redis_keys_cleared'] ?? 0;
+      final stats = d['stats'];
+      if (mounted) {
+        if (stats is Map) {
+          setState(() => _cacheStatus = Map<String, dynamic>.from(stats));
+        }
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              'Public website cache cleared ($diskCleared disk snapshots, $redisCleared Redis keys) & re-warmed!',
+            ),
+            backgroundColor: const Color(0xFF059669),
+          ),
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Failed to clear cache: $e'),
+            backgroundColor: const Color(0xFFEF4444),
+          ),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _purgingCache = false);
+    }
+  }
 
   Future<void> _reloadContent() async {
     final res = await _api.get('/v1/admin/website/content/$_contentType');
@@ -151,6 +194,19 @@ class _InstituteWebsiteCmsScreenState extends ConsumerState<InstituteWebsiteCmsS
                           Text('Institute Public Website CMS', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800, color: Color(0xFF0B3A82))),
                           Text('Manage pages, theme, navigation, content, media, admissions & analytics.', style: TextStyle(fontSize: 12.5, color: Color(0xFF64748B))),
                         ],
+                      ),
+                    ),
+                    PermissionGate(
+                      permissionKey: 'website_cms.screen.main.update',
+                      child: Padding(
+                        padding: const EdgeInsets.only(right: 8),
+                        child: OutlinedButton.icon(
+                          onPressed: _purgingCache ? null : _purgePublicCache,
+                          icon: _purgingCache
+                              ? const SizedBox(width: 15, height: 15, child: CircularProgressIndicator(strokeWidth: 2))
+                              : const Icon(Icons.cleaning_services_rounded, size: 17),
+                          label: Text(_purgingCache ? 'Clearing...' : 'Clear Cache'),
+                        ),
                       ),
                     ),
                     IconButton(onPressed: _loadAll, icon: const Icon(Icons.refresh_rounded), tooltip: 'Refresh'),
@@ -232,6 +288,40 @@ class _InstituteWebsiteCmsScreenState extends ConsumerState<InstituteWebsiteCmsS
               )).toList(),
         ),
         const SizedBox(height: 20),
+        Container(
+          padding: const EdgeInsets.all(16),
+          decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(14), border: Border.all(color: Colors.blueGrey.shade100)),
+          child: Row(
+            children: [
+              const Icon(Icons.bolt_rounded, color: Color(0xFF1D63DC), size: 28),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text('24-Hour Public Cache & CDN Acceleration', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 15, color: Color(0xFF0B3A82))),
+                    const SizedBox(height: 3),
+                    Text(
+                      'Crawler HTML, sitemaps, feeds & public API responses are cached for 24h (${_cacheStatus['disk_snapshots_count'] ?? 0} disk snapshots cached).',
+                      style: const TextStyle(fontSize: 12.5, color: Color(0xFF64748B)),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 12),
+              PermissionGate(
+                permissionKey: 'website_cms.screen.main.update',
+                child: ElevatedButton.icon(
+                  onPressed: _purgingCache ? null : _purgePublicCache,
+                  icon: const Icon(Icons.cleaning_services_rounded, size: 17),
+                  label: Text(_purgingCache ? 'Clearing...' : 'Clear Public Cache'),
+                  style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF1D63DC), foregroundColor: Colors.white),
+                ),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 16),
         Container(
           padding: const EdgeInsets.all(16),
           decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(14), border: Border.all(color: Colors.blueGrey.shade100)),

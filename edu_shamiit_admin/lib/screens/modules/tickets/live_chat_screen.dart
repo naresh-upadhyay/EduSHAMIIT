@@ -156,8 +156,16 @@ class _LiveChatSupportScreenState extends ConsumerState<LiveChatSupportScreen> {
       } catch (_) {}
     });
     _syncTimer?.cancel();
-    _syncTimer = Timer.periodic(const Duration(seconds: 4), (_) {
-      if (!mounted || _activeSection != 0) return;
+    _syncTimer = Timer.periodic(const Duration(seconds: 15), (_) {
+      if (!mounted ||
+          _activeSection != 0 ||
+          !PageVisibilityService.instance.isVisible) {
+        return;
+      }
+      if (_inboxWsSub != null &&
+          (_detailConv == null || _convWsSub != null)) {
+        return;
+      }
       _fetchInbox(silent: true);
       final cid = _detailConv?['id']?.toString();
       if (cid != null && cid.isNotEmpty) {
@@ -191,12 +199,14 @@ class _LiveChatSupportScreenState extends ConsumerState<LiveChatSupportScreen> {
           }
         },
         onError: (_) {
+          _inboxWsSub = null;
           _inboxReconnectTimer?.cancel();
           if (mounted)
             _inboxReconnectTimer =
                 Timer(const Duration(seconds: 3), _connectInboxWs);
         },
         onDone: () {
+          _inboxWsSub = null;
           _inboxReconnectTimer?.cancel();
           if (mounted)
             _inboxReconnectTimer =

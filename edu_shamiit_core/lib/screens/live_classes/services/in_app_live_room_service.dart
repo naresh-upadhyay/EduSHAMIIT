@@ -10,6 +10,7 @@ import '../../../services/api_service.dart';
 import '../../../services/screen_share_service.dart';
 import '../../../utils/js_helper.dart';
 import '../../../utils/date_formatter.dart';
+import '../../../utils/page_visibility_service.dart';
 
 /// Class representing a chat message in the live meeting room
 class LiveRoomChatMessage {
@@ -395,6 +396,8 @@ class InAppLiveRoomService extends ChangeNotifier {
   StreamSubscription? _wsSub;
   String? _wsSessionId;
 
+  bool get isBackendWsConnected => _wsChannel != null && _wsSessionId == liveClassId;
+
   Future<void> _applyParticipantControl(Map<String, dynamic> decoded) async {
     if (_isDisposed) return;
     final action = decoded['action'] as String?;
@@ -450,7 +453,9 @@ class InAppLiveRoomService extends ChangeNotifier {
           try {
             final data = json.decode(raw.toString()) as Map<String, dynamic>;
             final type = data['type']?.toString();
-            if (type == 'chat' && data['message'] is Map) {
+            if (type == 'pong') {
+              return;
+            } else if (type == 'chat' && data['message'] is Map) {
               final msg = LiveRoomChatMessage.fromJson(
                 Map<String, dynamic>.from(data['message'] as Map),
               );
@@ -523,6 +528,8 @@ class InAppLiveRoomService extends ChangeNotifier {
           } catch (_) {}
         },
         onError: (_) {
+          _wsChannel = null;
+          _wsSessionId = null;
           _scheduleWsReconnect();
         },
         onDone: () {
@@ -533,15 +540,20 @@ class InAppLiveRoomService extends ChangeNotifier {
       );
     } catch (e) {
       debugPrint('[LiveRoomService] Backend WS connect notice: $e');
+      _wsChannel = null;
+      _wsSessionId = null;
       _scheduleWsReconnect();
     }
   }
 
   void _scheduleWsReconnect() {
-    if (_isDisposed || liveClassId.isEmpty) return;
+    if (_isDisposed || _sessionEndDispatched || liveClassId.isEmpty) return;
     _wsReconnectTimer?.cancel();
-    _wsReconnectTimer = Timer(const Duration(seconds: 3), () {
-      if (!_isDisposed && liveClassId.isNotEmpty) {
+    final delay = PageVisibilityService.instance.isVisible
+        ? const Duration(seconds: 3)
+        : const Duration(seconds: 15);
+    _wsReconnectTimer = Timer(delay, () {
+      if (!_isDisposed && !_sessionEndDispatched && liveClassId.isNotEmpty) {
         unawaited(_connectBackendWs());
       }
     });
@@ -597,13 +609,18 @@ class InAppLiveRoomService extends ChangeNotifier {
   }
 
   Future<void> _sendParticipantHeartbeat() async {
-    if (_isDisposed || liveClassId.isEmpty) return;
+    if (_isDisposed || _sessionEndDispatched || liveClassId.isEmpty) return;
     try {
       final res = await ApiService().post('/live-classes/$liveClassId/heartbeat', {});
       if (res['session_ended'] == true) {
         _dispatchSessionEnded(res['status']?.toString() ?? 'ended_by_host');
       }
-    } catch (_) {}
+    } catch (e) {
+      final msg = e.toString().toLowerCase();
+      if (msg.contains('404') || msg.contains('410') || msg.contains('not found')) {
+        _heartbeatTimer?.cancel();
+      }
+    }
   }
 
   Future<void> refreshChatHistory() async {
@@ -1058,8 +1075,22 @@ class InAppLiveRoomService extends ChangeNotifier {
       unawaited(_connectBackendWs());
       unawaited(_sendParticipantHeartbeat());
       _heartbeatTimer?.cancel();
-      _heartbeatTimer = Timer.periodic(const Duration(seconds: 10), (_) {
-        if (!_isDisposed && liveClassId.isNotEmpty) {
+      _heartbeatTimer = Timer.periodic(const Duration(seconds: 25), (_) {
+        if (_isDisposed || _sessionEndDispatched || liveClassId.isEmpty) {
+          _heartbeatTimer?.cancel();
+          return;
+        }
+        if (isBackendWsConnected) {
+          try {
+            _wsChannel?.sink.add(json.encode({'type': 'ping'}));
+          } catch (_) {
+            _wsChannel = null;
+            _wsSessionId = null;
+            _scheduleWsReconnect();
+          }
+          return;
+        }
+        if (PageVisibilityService.instance.isVisible) {
           unawaited(_sendParticipantHeartbeat());
         }
       });

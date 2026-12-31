@@ -238,7 +238,11 @@ class _LiveExamTakingScreenState extends ConsumerState<LiveExamTakingScreen>
         _startCountdown();
         _startAutoSave();
         _proctorSyncTimer =
-            Timer.periodic(const Duration(seconds: 3), (timer) async {
+            Timer.periodic(const Duration(seconds: 8), (timer) async {
+          if (!mounted) {
+            timer.cancel();
+            return;
+          }
           await _syncProctorSession();
         });
       }

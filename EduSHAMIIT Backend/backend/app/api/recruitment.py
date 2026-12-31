@@ -128,10 +128,45 @@ def check_recruitment_permissions(user: dict, require_admin: bool = False):
 # ============================================================================
 # AUDIT & ACTIVITY LOGGING
 # ============================================================================
+async def _rec_cache_get(institute_id: str, endpoint: str, params_key: str = ""):
+    try:
+        from app.cache.redis_client import get_json_key
+        import hashlib
+        suffix = hashlib.md5(params_key.encode("utf-8")).hexdigest()[:12] if params_key else "default"
+        return await get_json_key(f"edu:rec:v1:{institute_id}:{endpoint}:{suffix}")
+    except Exception:
+        return None
+
+
+async def _rec_cache_set(institute_id: str, endpoint: str, data: dict, params_key: str = "", ttl: int = 60) -> None:
+    try:
+        from app.cache.redis_client import set_json_key
+        import hashlib
+        suffix = hashlib.md5(params_key.encode("utf-8")).hexdigest()[:12] if params_key else "default"
+        await set_json_key(f"edu:rec:v1:{institute_id}:{endpoint}:{suffix}", data, ttl=ttl)
+    except Exception:
+        pass
+
+
+async def _invalidate_recruitment(institute_id: str, action: str = "updated") -> None:
+    if not institute_id:
+        return
+    try:
+        from app.cache.redis_client import invalidate_prefix
+        await invalidate_prefix(f"edu:rec:v1:{institute_id}:")
+    except Exception:
+        pass
+    try:
+        from app.services.realtime_bus import publish_org_event
+        await publish_org_event(str(institute_id), "recruitment.updated", {"action": action})
+    except Exception:
+        pass
+
+
 async def log_recruitment_activity(institute_id: str, action: str, entity: str, description: str,
                                    candidate_id: Optional[str] = None, job_id: Optional[str] = None,
                                    user_id: Optional[str] = None):
-    """Log recruitment activity event to public.recruitment_activities."""
+    """Log recruitment activity event to public.recruitment_activities and push live bus event."""
     try:
         await exec_sql(
             """
@@ -143,6 +178,7 @@ async def log_recruitment_activity(institute_id: str, action: str, entity: str, 
         )
     except Exception as e:
         logger.warning(f"Failed to log recruitment activity: {e}")
+    await _invalidate_recruitment(institute_id, action)
 
 
 def dispatch_background_email(send_fn, *args, **kwargs):
@@ -467,9 +503,13 @@ async def get_recruitment_stats(
     """Retrieve real-time KPI card statistics calculated strictly from the database."""
     check_recruitment_permissions(user)
 
+    cached = await _rec_cache_get(institute_id, "stats")
+    if isinstance(cached, dict):
+        return cached
+
     from app.services.db_pool import call_sp
     stats = await call_sp("fn_recruitment_get_stats", "%s::UUID", (institute_id,)) or {}
-    return {
+    payload = {
         "success": True,
         "data": {
             "active_positions": int(stats.get("active_positions", 0)),
@@ -496,6 +536,74 @@ async def get_recruitment_stats(
             }
         }
     }
+    await _rec_cache_set(institute_id, "stats", payload, ttl=60)
+    return payload
+
+
+@router.get("/bootstrap")
+async def get_recruitment_bootstrap(
+    institute_id: str = Depends(require_institute_id),
+    user: dict = Depends(get_current_user),
+    job_sort_by: str = Query("created_at"),
+    job_sort_dir: str = Query("DESC"),
+    interview_scope: str = Query("upcoming"),
+):
+    """Coalesce all 6 initial Recruitment Hub panels into one HTTP call backed by Redis."""
+    check_recruitment_permissions(user)
+    stats_res, pipeline_res, analytics_res, jobs_res, cands_res, interviews_res = await asyncio.gather(
+        get_recruitment_stats(institute_id=institute_id, user=user),
+        get_recruitment_pipeline(institute_id=institute_id, user=user),
+        get_recruitment_analytics(institute_id=institute_id, user=user),
+        list_jobs(
+            institute_id=institute_id,
+            user=user,
+            department=None,
+            status=None,
+            search=None,
+            page=1,
+            page_size=500,
+            limit=500,
+            sort_by=job_sort_by,
+            sort_dir=job_sort_dir,
+            sort_order=job_sort_dir,
+        ),
+        list_candidates(
+            institute_id=institute_id,
+            user=user,
+            search=None,
+            job_id=None,
+            stage=None,
+            source=None,
+            page=1,
+            page_size=6,
+            limit=6,
+            sort_by="created_at",
+            sort_dir=None,
+            sort_order="DESC",
+        ),
+        list_interviews(
+            institute_id=institute_id,
+            user=user,
+            date_from=None,
+            status=None,
+            scope=interview_scope,
+            limit=None,
+            sort_by=None,
+            sort_dir=None,
+            sort_order=None,
+        ),
+    )
+    return {
+        "success": True,
+        "data": {
+            "stats": stats_res.get("data") or stats_res,
+            "pipeline": pipeline_res.get("data") or pipeline_res,
+            "analytics": analytics_res.get("data") or analytics_res,
+            "jobs": jobs_res,
+            "candidates": cands_res,
+            "interviews": interviews_res,
+        },
+    }
 
 
 # ============================================================================
@@ -508,6 +616,10 @@ async def get_recruitment_analytics(
 ):
     """Retrieve comprehensive recruitment analytics for charts and progress indicators."""
     check_recruitment_permissions(user)
+
+    cached = await _rec_cache_get(institute_id, "analytics")
+    if isinstance(cached, dict):
+        return cached
 
     # 1. Applicants by Source
     source_res = await exec_sql(
@@ -603,7 +715,7 @@ async def get_recruitment_analytics(
         {"stage": "Hired", "count": c_hired, "conversion_rate": 88.7, "icon": "how_to_reg_outlined"}
     ]
 
-    return {
+    analytics_payload = {
         "success": True,
         "data": {
             "applicants_by_source": sources_data,
@@ -632,6 +744,8 @@ async def get_recruitment_analytics(
             ]
         }
     }
+    await _rec_cache_set(institute_id, "analytics", analytics_payload, ttl=60)
+    return analytics_payload
 
 
 # ============================================================================
@@ -644,6 +758,9 @@ async def get_recruitment_pipeline(
 ):
     """Get the full recruitment pipeline stage counts and summary."""
     check_recruitment_permissions(user)
+    cached = await _rec_cache_get(institute_id, "pipeline")
+    if isinstance(cached, dict):
+        return cached
     rows = await exec_sql(
         """
         SELECT a.current_stage, COUNT(*) as count
@@ -657,7 +774,9 @@ async def get_recruitment_pipeline(
     counts = {r["current_stage"]: int(r["count"]) for r in rows}
     counts["Applications"] = counts.get("Applied", 0)
     counts["Selected Candidates"] = counts.get("Selected", 0)
-    return {"success": True, "data": counts}
+    pipeline_payload = {"success": True, "data": counts}
+    await _rec_cache_set(institute_id, "pipeline", pipeline_payload, ttl=60)
+    return pipeline_payload
 
 
 @router.get("/pipeline/{stage}")
@@ -821,6 +940,10 @@ async def list_jobs(
     check_recruitment_permissions(user)
     if limit is not None:
         page_size = limit
+    rec_pkey = f"{department or ''}|{status or ''}|{search or ''}|{page}|{page_size}|{sort_by}|{sort_dir or sort_order}"
+    cached = await _rec_cache_get(institute_id, "jobs", rec_pkey)
+    if isinstance(cached, dict):
+        return cached
     offset = (page - 1) * page_size
 
     query_filters = ["j.institute_id = %s", "j.is_deleted = false"]
@@ -879,7 +1002,7 @@ async def list_jobs(
     params.extend([page_size, offset])
     jobs = await exec_sql(fetch_sql, tuple(params))
 
-    return {
+    jobs_payload = {
         "success": True,
         "pagination": {
             "total_records": total,
@@ -889,6 +1012,8 @@ async def list_jobs(
         },
         "data": _serialize_datetime(jobs)
     }
+    await _rec_cache_set(institute_id, "jobs", jobs_payload, params_key=rec_pkey, ttl=60)
+    return jobs_payload
 
 
 @router.post("/jobs")
@@ -1136,6 +1261,7 @@ async def duplicate_job(
             json.dumps(orig["custom_questions"]) if orig.get("custom_questions") else None
         )
     )
+    await _invalidate_recruitment(institute_id, "JOB_DUPLICATED")
     return {"success": True, "message": "Job opening duplicated successfully as Draft.", "data": _serialize_datetime(rows[0])}
 
 
@@ -1195,6 +1321,10 @@ async def list_candidates(
     check_recruitment_permissions(user)
     if limit is not None:
         page_size = limit
+    rec_pkey = f"{search or ''}|{job_id or ''}|{stage or ''}|{source or ''}|{page}|{page_size}|{sort_by}|{sort_dir or sort_order}"
+    cached = await _rec_cache_get(institute_id, "candidates", rec_pkey)
+    if isinstance(cached, dict):
+        return cached
     offset = (page - 1) * page_size
 
     query_filters = ["c.institute_id = %s", "c.is_deleted = false"]
@@ -1263,7 +1393,7 @@ async def list_candidates(
     params.extend([page_size, offset])
     candidates = await exec_sql(fetch_sql, tuple(params))
 
-    return {
+    cands_payload = {
         "success": True,
         "pagination": {
             "total_records": total,
@@ -1273,6 +1403,8 @@ async def list_candidates(
         },
         "data": _serialize_datetime(candidates)
     }
+    await _rec_cache_set(institute_id, "candidates", cands_payload, params_key=rec_pkey, ttl=60)
+    return cands_payload
 
 
 @router.post("/candidates")
@@ -1436,6 +1568,7 @@ async def update_candidate(
     if not rows:
         raise HTTPException(status_code=404, detail="Candidate not found.")
 
+    await _invalidate_recruitment(institute_id, "CANDIDATE_UPDATED")
     return {"success": True, "message": "Candidate updated successfully.", "data": _serialize_datetime(rows[0])}
 
 
@@ -1454,6 +1587,7 @@ async def delete_candidate(
     if not rows:
         raise HTTPException(status_code=404, detail="Candidate not found.")
     await exec_sql("UPDATE public.recruitment_applications SET is_deleted = true WHERE candidate_id = %s AND institute_id = %s", (id, institute_id), fetch=False)
+    await _invalidate_recruitment(institute_id, "CANDIDATE_DELETED")
     return {"success": True, "message": "Candidate deleted successfully."}
 @router.post("/candidates/{id}/notes")
 async def add_candidate_note(
@@ -1787,6 +1921,11 @@ async def list_interviews(
     """Retrieve upcoming and scheduled interviews matching the UI widget."""
     check_recruitment_permissions(user)
 
+    rec_pkey = f"{date_from or ''}|{status or ''}|{scope or ''}|{limit or ''}|{sort_by or ''}|{sort_dir or sort_order or ''}"
+    cached = await _rec_cache_get(institute_id, "interviews", rec_pkey)
+    if isinstance(cached, dict):
+        return cached
+
     query_filters = ["i.institute_id = %s", "i.is_deleted = false"]
     params = [institute_id]
 
@@ -1884,11 +2023,13 @@ async def list_interviews(
     counts_res = await exec_sql(counts_sql, (institute_id,))
     counts = counts_res[0] if counts_res else {"upcoming_count": 0, "today_count": 0, "completed_count": 0, "all_count": 0}
 
-    return {
+    interviews_payload = {
         "success": True,
         "counts": counts,
         "data": _serialize_datetime(interviews)
     }
+    await _rec_cache_set(institute_id, "interviews", interviews_payload, params_key=rec_pkey, ttl=60)
+    return interviews_payload
 
 
 @router.post("/interviews")
@@ -2274,6 +2415,7 @@ async def submit_interview_feedback(
     # Mark interview as Completed
     await exec_sql("UPDATE public.recruitment_interviews SET status = 'Completed', updated_at = NOW() WHERE id = %s", (id,), fetch=False)
 
+    await _invalidate_recruitment(institute_id, "INTERVIEW_FEEDBACK")
     return {"success": True, "message": "Interview feedback submitted successfully.", "data": _serialize_datetime(rows[0])}
 
 

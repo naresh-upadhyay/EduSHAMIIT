@@ -10,6 +10,7 @@ import 'package:edu_shamiit_core/screens/exams/utils/exam_nav_helper.dart';
 import 'package:edu_shamiit_core/screens/exams/widgets/monitoring_donut_chart.dart';
 import 'package:edu_shamiit_core/utils/download_helper.dart';
 import 'package:edu_shamiit_core/utils/date_formatter.dart';
+import 'package:edu_shamiit_core/utils/page_visibility_service.dart';
 
 import 'package:edu_shamiit_core/widgets/resizable_data_table.dart';
 class LiveMonitoringScreen extends ConsumerStatefulWidget {
@@ -245,8 +246,10 @@ class _LiveMonitoringScreenState extends ConsumerState<LiveMonitoringScreen> {
         }
       }
     });
-    _fallbackRefreshTimer = Timer.periodic(const Duration(seconds: 15), (_) {
-      if (mounted) {
+    _fallbackRefreshTimer = Timer.periodic(const Duration(seconds: 30), (_) {
+      if (mounted &&
+          !_wsConnected &&
+          PageVisibilityService.instance.isVisible) {
         _refreshMonitoringData(silent: true);
       }
     });

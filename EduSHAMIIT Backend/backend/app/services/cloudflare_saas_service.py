@@ -318,3 +318,63 @@ async def get_custom_hostname_status(hostname: str) -> Dict[str, Any]:
 
 async def delete_custom_hostname(hostname: str) -> Dict[str, Any]:
     return await asyncio.to_thread(delete_custom_hostname_sync, hostname)
+
+
+def purge_cloudflare_cache_sync(
+    urls: Optional[list[str]] = None,
+    *,
+    purge_everything: bool = False,
+    timeout_sec: float = 8.0,
+) -> Dict[str, Any]:
+    """
+    Purge Cloudflare CDN edge cache via Zone Purge API when configured in Vault/env.
+    Gracefully skips without failing local/dev/CI flows when Cloudflare credentials
+    are absent. Never logs API tokens.
+    """
+    if os.environ.get("TESTING") == "1":
+        return {"configured": False, "success": True, "skipped": True}
+
+    token = _read_secret("CLOUDFLARE_SAAS_API_TOKEN") or _read_secret("CLOUDFLARE_API_TOKEN")
+    zone_id = _read_secret("CLOUDFLARE_ZONE_ID")
+    if not token or not zone_id:
+        return {"configured": False, "success": False, "skipped": True}
+
+    clean_urls = [str(u).strip() for u in (urls or []) if str(u).strip().startswith(("http://", "https://"))]
+    body: Dict[str, Any] = {}
+    if purge_everything or not clean_urls:
+        body["purge_everything"] = True
+    else:
+        body["files"] = clean_urls[:30]
+
+    try:
+        with httpx.Client(timeout=timeout_sec) as client:
+            resp = client.post(
+                f"{_CF_API_BASE}/zones/{zone_id}/purge_cache",
+                headers=_headers(token),
+                json=body,
+            )
+            if resp.status_code >= 400:
+                err_msg = _extract_cf_error(resp)
+                logger.warning("[cf_cache] Edge purge returned %s: %s", resp.status_code, err_msg)
+                return {"configured": True, "success": False, "error": err_msg}
+            return {
+                "configured": True,
+                "success": True,
+                "purge_everything": bool(body.get("purge_everything")),
+                "files_count": len(body.get("files") or []),
+            }
+    except Exception as exc:
+        logger.warning("[cf_cache] Edge purge error: %s", exc)
+        return {"configured": True, "success": False, "error": str(exc)}
+
+
+async def purge_cloudflare_cache(
+    urls: Optional[list[str]] = None,
+    *,
+    purge_everything: bool = False,
+) -> Dict[str, Any]:
+    return await asyncio.to_thread(
+        purge_cloudflare_cache_sync,
+        urls,
+        purge_everything=purge_everything,
+    )

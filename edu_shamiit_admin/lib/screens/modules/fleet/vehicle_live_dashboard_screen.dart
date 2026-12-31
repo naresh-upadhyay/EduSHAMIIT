@@ -51,7 +51,9 @@ class _VehicleLiveDashboardScreenState
     super.initState();
     _loadAll();
     _refreshTimer = Timer.periodic(const Duration(seconds: 30), (_) {
-      if (mounted) _loadAll(silent: true);
+      if (mounted && PageVisibilityService.instance.isVisible) {
+        _loadAll(silent: true);
+      }
     });
   }
 

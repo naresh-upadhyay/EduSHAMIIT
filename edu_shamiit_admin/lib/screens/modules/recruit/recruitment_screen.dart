@@ -44,6 +44,7 @@ class _RecruitmentScreenState extends State<RecruitmentScreen> {
   bool _isLoading = true;
   String? _errorMessage;
   Timer? _autoSyncTimer;
+  StreamSubscription<Map<String, dynamic>>? _realtimeSub;
 
   // Data states
   Map<String, dynamic> _stats = {};
@@ -87,17 +88,26 @@ class _RecruitmentScreenState extends State<RecruitmentScreen> {
   void initState() {
     super.initState();
     _loadAllData();
-    // Auto-sync recruitment data every 10 seconds for real-time live updates
-    _autoSyncTimer = Timer.periodic(const Duration(seconds: 10), (_) {
-      if (mounted) {
-        _loadAllData(silent: true);
+    unawaited(RealtimeEventService.instance.ensureConnected());
+    _realtimeSub =
+        RealtimeEventService.instance.onPrefix('recruitment.').listen((_) {
+      if (mounted) _loadAllData(silent: true);
+    });
+    // Fallback sync every 60s only when WebSocket is disconnected and tab is visible
+    _autoSyncTimer = Timer.periodic(const Duration(seconds: 60), (_) {
+      if (!mounted ||
+          RealtimeEventService.instance.isConnected ||
+          !PageVisibilityService.instance.isVisible) {
+        return;
       }
+      _loadAllData(silent: true);
     });
   }
 
   @override
   void dispose() {
     _autoSyncTimer?.cancel();
+    _realtimeSub?.cancel();
     _jobSearchController.dispose();
     super.dispose();
   }
@@ -111,50 +121,78 @@ class _RecruitmentScreenState extends State<RecruitmentScreen> {
     }
 
     try {
-      final results = await Future.wait([
-        _apiService.get('/recruitment/stats', useCache: false).catchError((e) {
-          debugPrint('Error loading stats: $e');
-          return <String, dynamic>{};
-        }),
-        _apiService
-            .get('/recruitment/pipeline', useCache: false)
-            .catchError((e) {
-          debugPrint('Error loading pipeline: $e');
-          return <String, dynamic>{};
-        }),
-        _apiService
-            .get('/recruitment/analytics', useCache: false)
-            .catchError((e) {
-          debugPrint('Error loading analytics: $e');
-          return <String, dynamic>{};
-        }),
-        _apiService
-            .get('/recruitment/jobs?limit=500&sort_by=$_jobSortBy&sort_dir=$_jobSortDir', useCache: false)
-            .catchError((e) {
-          debugPrint('Error loading jobs: $e');
-          return <String, dynamic>{};
-        }),
-        _apiService
-            .get('/recruitment/candidates?limit=6', useCache: false)
-            .catchError((e) {
-          debugPrint('Error loading candidates: $e');
-          return <String, dynamic>{};
-        }),
-        _apiService
-            .get('/recruitment/interviews?scope=$_interviewScope',
-                useCache: false)
-            .catchError((e) {
-          debugPrint('Error loading interviews: $e');
-          return <String, dynamic>{};
-        }),
-      ]);
+      final bootRes = await _apiService
+          .get(
+            '/recruitment/bootstrap?job_sort_by=$_jobSortBy&job_sort_dir=$_jobSortDir&interview_scope=$_interviewScope',
+            useCache: false,
+          )
+          .catchError((_) => <String, dynamic>{});
 
-      final statsRes = results[0];
-      final pipelineRes = results[1];
-      final analyticsRes = results[2];
-      final jobsRes = results[3];
-      final candidatesRes = results[4];
-      final interviewsRes = results[5];
+      Map<String, dynamic> statsRes;
+      Map<String, dynamic> pipelineRes;
+      Map<String, dynamic> analyticsRes;
+      Map<String, dynamic> jobsRes;
+      Map<String, dynamic> candidatesRes;
+      Map<String, dynamic> interviewsRes;
+
+      if (bootRes['success'] == true && bootRes['data'] is Map) {
+        final bootData = Map<String, dynamic>.from(bootRes['data'] as Map);
+        statsRes = Map<String, dynamic>.from(bootData['stats'] as Map? ?? {});
+        pipelineRes =
+            Map<String, dynamic>.from(bootData['pipeline'] as Map? ?? {});
+        analyticsRes =
+            Map<String, dynamic>.from(bootData['analytics'] as Map? ?? {});
+        jobsRes = Map<String, dynamic>.from(bootData['jobs'] as Map? ?? {});
+        candidatesRes =
+            Map<String, dynamic>.from(bootData['candidates'] as Map? ?? {});
+        interviewsRes =
+            Map<String, dynamic>.from(bootData['interviews'] as Map? ?? {});
+      } else {
+        final results = await Future.wait([
+          _apiService.get('/recruitment/stats', useCache: false).catchError((e) {
+            debugPrint('Error loading stats: $e');
+            return <String, dynamic>{};
+          }),
+          _apiService
+              .get('/recruitment/pipeline', useCache: false)
+              .catchError((e) {
+            debugPrint('Error loading pipeline: $e');
+            return <String, dynamic>{};
+          }),
+          _apiService
+              .get('/recruitment/analytics', useCache: false)
+              .catchError((e) {
+            debugPrint('Error loading analytics: $e');
+            return <String, dynamic>{};
+          }),
+          _apiService
+              .get('/recruitment/jobs?limit=500&sort_by=$_jobSortBy&sort_dir=$_jobSortDir', useCache: false)
+              .catchError((e) {
+            debugPrint('Error loading jobs: $e');
+            return <String, dynamic>{};
+          }),
+          _apiService
+              .get('/recruitment/candidates?limit=6', useCache: false)
+              .catchError((e) {
+            debugPrint('Error loading candidates: $e');
+            return <String, dynamic>{};
+          }),
+          _apiService
+              .get('/recruitment/interviews?scope=$_interviewScope',
+                  useCache: false)
+              .catchError((e) {
+            debugPrint('Error loading interviews: $e');
+            return <String, dynamic>{};
+          }),
+        ]);
+
+        statsRes = results[0];
+        pipelineRes = results[1];
+        analyticsRes = results[2];
+        jobsRes = results[3];
+        candidatesRes = results[4];
+        interviewsRes = results[5];
+      }
 
       _stats = Map<String, dynamic>.from(statsRes['data'] ?? statsRes);
       _pipeline = Map<String, dynamic>.from(pipelineRes['data'] ?? pipelineRes);

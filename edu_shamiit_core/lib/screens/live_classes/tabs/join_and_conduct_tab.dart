@@ -22,6 +22,7 @@ import '../streaming/streaming_and_broadcast_workspace.dart';
 import '../../../providers/auth_provider.dart';
 import '../../../providers/role_provider.dart';
 import '../../../utils/browser_fullscreen.dart';
+import '../../../utils/page_visibility_service.dart';
 import '../utils/live_class_theme.dart';
 
 import 'package:edu_shamiit_core/widgets/resizable_data_table.dart';
@@ -8872,8 +8873,9 @@ class _WaitingRoomPollingDialogState extends State<_WaitingRoomPollingDialog> {
   }
 
   void _startPolling() {
-    _pollTimer = Timer.periodic(const Duration(seconds: 2), (_) async {
-      if (_isFinished) return;
+    _pollTimer = Timer.periodic(const Duration(seconds: 5), (_) async {
+      if (_isFinished || !PageVisibilityService.instance.isVisible) return;
+      if (_secondsWaiting > 60 && _secondsWaiting % 10 >= 5) return;
       final api = LiveClassApiService();
       final status = await api.checkGuestAdmissionStatus(widget.res.requestId);
       if (!mounted || _isFinished) return;

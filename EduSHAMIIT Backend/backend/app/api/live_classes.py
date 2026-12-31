@@ -187,7 +187,7 @@ router = APIRouter(dependencies=[Depends(require_module_rbac(
         create_keys=("live_classes.screen.main.create", "academic_teacher_portal.screen.live_classes.create"),
         update_keys=("live_classes.screen.main.update", "academic_teacher_portal.screen.live_classes.update"),
         delete_keys=("live_classes.screen.main.delete", "academic_teacher_portal.screen.live_classes.delete"),
-        public_path_prefixes=("/api/live-classes/guest/", "/api/live-classes/join-code/", "/api/livekit/guest-token"),
+        public_path_prefixes=("/api/live-classes/guest/", "/api/live-classes/join-code/", "/api/livekit/guest-token", "/api/webhooks/livekit"),
         public_path_suffixes=(
             "/authorize-join",
             "/livekit/token",
@@ -1297,7 +1297,27 @@ async def heartbeat_live_class_participant(
     user=Depends(get_current_user),
     institute_id=Depends(require_institute_id),
 ):
+    clean_lc = _parse_uuid_str(live_class_id)
+    if not clean_lc:
+        return {"success": True, "session_ended": True, "status": "not_found"}
+
     await _ensure_ssot_procs()
+    role = str(user.get("role") or "student").strip().lower()
+    actor_uid = _parse_uuid_str(user.get("id"))
+    inst_uid = _parse_uuid_str(institute_id)
+    if not actor_uid:
+        return {"success": True, "session_ended": True, "status": "invalid_actor"}
+
+    try:
+        hb_rows = await exec_sql(
+            "SELECT public.sp_live_class_heartbeat(%s::UUID, %s::UUID, %s::UUID, %s::TEXT) AS res;",
+            (clean_lc, actor_uid, inst_uid, role),
+        )
+        if hb_rows and isinstance(hb_rows[0].get("res"), dict):
+            return hb_rows[0]["res"]
+    except Exception:
+        pass
+
     rows = await exec_sql(
         """
         SELECT status, COALESCE(is_live, FALSE) AS is_live, actual_end_at
@@ -1305,20 +1325,24 @@ async def heartbeat_live_class_participant(
         WHERE id = %s::uuid
         LIMIT 1;
         """,
-        (live_class_id,),
+        (clean_lc,),
     )
-    if rows:
-        st = str(rows[0].get("status") or "").strip().lower()
-        is_live_flag = bool(rows[0].get("is_live"))
-        if st in ("recorded", "completed", "cancelled", "ended") or (not is_live_flag and rows[0].get("actual_end_at") is not None):
-            return {"success": True, "session_ended": True, "status": st}
+    if not rows:
+        return {"success": True, "session_ended": True, "status": "not_found"}
 
-    role = str(user.get("role") or "student").strip().lower()
-    await exec_sql(
-        "SELECT public.sp_register_live_class_participant(%s::UUID, %s::UUID, %s::UUID, %s::TEXT);",
-        (live_class_id, user["id"], institute_id, role),
-        fetch=False,
-    )
+    st = str(rows[0].get("status") or "").strip().lower()
+    is_live_flag = bool(rows[0].get("is_live"))
+    if st in ("recorded", "completed", "cancelled", "ended") or (not is_live_flag and rows[0].get("actual_end_at") is not None):
+        return {"success": True, "session_ended": True, "status": st or "ended"}
+
+    try:
+        await exec_sql(
+            "SELECT public.sp_register_live_class_participant(%s::UUID, %s::UUID, %s::UUID, %s::TEXT);",
+            (clean_lc, actor_uid, inst_uid, role),
+            fetch=False,
+        )
+    except Exception as hb_err:
+        logger.warning("[LiveClassHeartbeat] Non-fatal participant registration error for %s: %s", clean_lc, hb_err)
     return {"success": True, "session_ended": False}
 
 
@@ -3114,6 +3138,20 @@ async def _live_class_ws_publish(
                 default=str,
             )
             await rc.publish(_LIVE_CLASS_REDIS_CHANNEL, payload_str)
+        else:
+            payload_str = json.dumps(
+                {
+                    "_worker_id": _LIVE_WORKER_ID,
+                    "session_id": sid,
+                    "event": event,
+                },
+                default=str,
+            )
+            rc = _build_live_redis()
+            try:
+                await rc.publish(_LIVE_CLASS_REDIS_CHANNEL, payload_str)
+            finally:
+                await rc.aclose()
     except Exception as exc:
         logger.debug("[LiveClassWS] Redis publish notice: %s", exc)
 
@@ -3220,6 +3258,9 @@ async def live_class_websocket(websocket: WebSocket, session_id: str):
         while True:
             data = await websocket.receive_json()
             if isinstance(data, dict):
+                if data.get("type") == "ping":
+                    await websocket.send_json({"type": "pong"})
+                    continue
                 ev_type = str(data.get("type") or "").strip()
                 if ev_type not in _ALLOWED_WS_CLIENT_EVENT_TYPES:
                     continue
@@ -4238,3 +4279,68 @@ async def reassign_session_host(
     })
 
     return {"success": True, "data": res}
+
+
+@router.post("/webhooks/livekit")
+async def handle_livekit_webhook(
+    request: Request,
+    background_tasks: BackgroundTasks,
+):
+    """Signed LiveKit webhook receiver for event-driven participant presence & room lifecycle."""
+    import base64
+    raw_body = await request.body()
+    auth_hdr = (request.headers.get("Authorization") or "").strip()
+    token = auth_hdr[7:].strip() if auth_hdr.startswith("Bearer ") else auth_hdr
+    api_secret = os.environ.get("LIVEKIT_API_SECRET", "")
+
+    if os.environ.get("TESTING") != "1":
+        if not token or not api_secret:
+            raise HTTPException(status_code=401, detail="Missing LiveKit webhook authorization")
+        try:
+            claims = jwt.decode(token, api_secret, algorithms=["HS256"], options={"verify_aud": False})
+            claim_sha = str(claims.get("sha256") or "").strip()
+            if claim_sha:
+                digest_b64 = base64.b64encode(hashlib.sha256(raw_body).digest()).decode("ascii")
+                digest_hex = hashlib.sha256(raw_body).hexdigest()
+                if claim_sha not in (digest_b64, digest_hex):
+                    raise HTTPException(status_code=401, detail="LiveKit webhook checksum mismatch")
+        except HTTPException:
+            raise
+        except Exception:
+            raise HTTPException(status_code=401, detail="Invalid LiveKit webhook signature")
+
+    try:
+        ev = json.loads(raw_body.decode("utf-8") or "{}")
+    except Exception:
+        raise HTTPException(status_code=400, detail="Invalid webhook JSON payload")
+
+    ev_name = str(ev.get("event") or "").strip().lower()
+    room_obj = ev.get("room") if isinstance(ev.get("room"), dict) else {}
+    room_id = _parse_uuid_str(room_obj.get("name") or ev.get("room_name"))
+    part_obj = ev.get("participant") if isinstance(ev.get("participant"), dict) else {}
+    ident = str(part_obj.get("identity") or "").strip()
+
+    if room_id and not ident.startswith("EG_"):
+        part_uid = _parse_uuid_str(ident)
+        if ev_name == "participant_joined" and part_uid:
+            await exec_sql(
+                "SELECT public.sp_live_class_heartbeat(%s::UUID, %s::UUID, NULL::UUID, 'student');",
+                (room_id, part_uid),
+                fetch=False,
+            )
+            await _live_class_ws_publish(room_id, {"type": "participant_joined", "user_id": part_uid})
+        elif ev_name == "participant_left" and part_uid:
+            await exec_sql(
+                """
+                UPDATE public.live_class_participants
+                SET leave_time = COALESCE(leave_time, NOW()), last_leave_at = NOW(), updated_at = NOW()
+                WHERE live_class_id = %s::uuid AND user_id = %s::uuid AND leave_time IS NULL;
+                """,
+                (room_id, part_uid),
+                fetch=False,
+            )
+            await _live_class_ws_publish(room_id, {"type": "participant_left", "user_id": part_uid})
+        elif ev_name == "room_finished":
+            await _finalize_end_live_class(room_id, None, background_tasks, reason="livekit_room_finished")
+
+    return {"success": True, "event": ev_name, "room_id": room_id}

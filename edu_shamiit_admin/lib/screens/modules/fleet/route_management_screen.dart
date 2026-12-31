@@ -331,7 +331,8 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen>
         timer.cancel();
         return;
       }
-      if (_tabController.index == 1) {
+      if (_tabController.index == 1 &&
+          PageVisibilityService.instance.isVisible) {
         _loadLiveTrackingData(isSilent: true);
       }
     });

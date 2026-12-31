@@ -24,6 +24,7 @@ from typing import Any, Dict, List, Optional
 import httpx
 from fastapi import APIRouter, BackgroundTasks, Depends, File, HTTPException, Query, Request, UploadFile
 from fastapi.responses import Response
+from pydantic import BaseModel
 from PIL import Image
 
 from app.api.contact import _detect_verified_mime, _sanitize_html
@@ -273,7 +274,7 @@ async def save_cms_theme(
         (institute_id, json.dumps(payload), _safe_uuid(user.get("id"))),
     )
     invalidate_domain_cache()
-    await invalidate_seo_ssr_cache()
+    await invalidate_seo_ssr_cache(institute_id=institute_id)
     return {"success": True, "data": row}
 
 
@@ -303,7 +304,7 @@ async def rollback_theme_version(
     )
     _raise_on_sp_error(res, "Theme version not found")
     invalidate_domain_cache()
-    await invalidate_seo_ssr_cache()
+    await invalidate_seo_ssr_cache(institute_id=institute_id)
     return {"success": True, "data": res.get("data")}
 
 
@@ -335,7 +336,7 @@ async def upsert_cms_menu(
     )
     _raise_on_sp_error(res, "Could not save menu")
     invalidate_domain_cache()
-    await invalidate_seo_ssr_cache()
+    await invalidate_seo_ssr_cache(institute_id=institute_id)
     return {"success": True, "data": res.get("data")}
 
 
@@ -367,7 +368,7 @@ async def delete_cms_menu(
     res = await call_sp("fn_cms_delete_menu", "%s::UUID, %s::UUID", (institute_id, _safe_uuid(menu_id)))
     _raise_on_sp_error(res, "Could not delete menu")
     invalidate_domain_cache()
-    await invalidate_seo_ssr_cache()
+    await invalidate_seo_ssr_cache(institute_id=institute_id)
     return {"success": True}
 
 
@@ -480,7 +481,7 @@ async def create_cms_page(
     )
     _raise_on_sp_error(res, "Could not create page")
     invalidate_domain_cache()
-    await invalidate_seo_ssr_cache()
+    await invalidate_seo_ssr_cache(institute_id=institute_id)
     page_data = res.get("data") or {}
     if page_data.get("workflow_status") == "published":
         background_tasks.add_task(ping_indexnow_for_institute, institute_id, None, page_data.get("slug"))
@@ -520,7 +521,7 @@ async def update_cms_page(
     )
     _raise_on_sp_error(res, "Page not found")
     invalidate_domain_cache()
-    await invalidate_seo_ssr_cache()
+    await invalidate_seo_ssr_cache(institute_id=institute_id)
     page_data = res.get("data") or {}
     if page_data.get("workflow_status") == "published":
         background_tasks.add_task(ping_indexnow_for_institute, institute_id, None, page_data.get("slug"))
@@ -564,7 +565,7 @@ async def lifecycle_cms_page(
     )
     _raise_on_sp_error(res, "Page lifecycle action failed")
     invalidate_domain_cache()
-    await invalidate_seo_ssr_cache()
+    await invalidate_seo_ssr_cache(institute_id=institute_id)
     return {"success": True}
 
 
@@ -596,7 +597,7 @@ async def bulk_save_page_sections(
     )
     _raise_on_sp_error(res, "Could not save sections")
     invalidate_domain_cache()
-    await invalidate_seo_ssr_cache()
+    await invalidate_seo_ssr_cache(institute_id=institute_id)
     return {"success": True, "data": res}
 
 
@@ -619,7 +620,7 @@ async def transition_page_workflow(
     )
     _raise_on_sp_error(res, "Workflow transition failed")
     invalidate_domain_cache()
-    await invalidate_seo_ssr_cache()
+    await invalidate_seo_ssr_cache(institute_id=institute_id)
     pdata = res.get("data") or {}
     if target_status == "published":
         background_tasks.add_task(ping_indexnow_for_institute, institute_id, None, pdata.get("slug"))
@@ -752,7 +753,7 @@ async def upsert_cms_content(
     )
     _raise_on_sp_error(res, "Could not save content item")
     invalidate_domain_cache()
-    await invalidate_seo_ssr_cache()
+    await invalidate_seo_ssr_cache(institute_id=institute_id)
     cdata = res.get("data") or {}
     if cdata.get("workflow_status") == "published" and ct == "news" and cdata.get("slug"):
         background_tasks.add_task(ping_indexnow_for_institute, institute_id, None, f"news-events/{cdata['slug']}")
@@ -790,7 +791,7 @@ async def transition_cms_content_workflow(
     )
     _raise_on_sp_error(res, "Workflow transition failed")
     invalidate_domain_cache()
-    await invalidate_seo_ssr_cache()
+    await invalidate_seo_ssr_cache(institute_id=institute_id)
     cdata = res.get("data") or {}
     if target_status == "published" and ct == "news" and cdata.get("slug"):
         background_tasks.add_task(ping_indexnow_for_institute, institute_id, None, f"news-events/{cdata['slug']}")
@@ -812,7 +813,7 @@ async def delete_cms_content(
         (institute_id, content_type.strip().lower(), _safe_uuid(item_id)),
     )
     invalidate_domain_cache()
-    await invalidate_seo_ssr_cache()
+    await invalidate_seo_ssr_cache(institute_id=institute_id)
     return {"success": True}
 
 
@@ -1045,7 +1046,7 @@ async def replace_media_asset_file(
         ),
     )
     _raise_on_sp_error(res, "Could not replace media asset")
-    await invalidate_seo_ssr_cache()
+    await invalidate_seo_ssr_cache(institute_id=institute_id)
     return {"success": True, "data": res.get("data")}
 
 
@@ -1077,7 +1078,7 @@ async def delete_media_asset(
     await _require_cms_permission(user, institute_id, "can_manage_media", request)
     res = await call_sp("fn_cms_delete_media_asset", "%s::UUID, %s::UUID", (institute_id, _safe_uuid(asset_id)))
     _raise_on_sp_error(res, "Could not delete media asset")
-    await invalidate_seo_ssr_cache()
+    await invalidate_seo_ssr_cache(institute_id=institute_id)
     return {"success": True}
 
 
@@ -1357,7 +1358,7 @@ async def auto_optimize_cms_seo(
     res = await call_sp("fn_cms_auto_optimize_missing_seo", "%s::UUID, %s::UUID", (institute_id, _safe_uuid(user.get("id"))))
     _raise_on_sp_error(res, "Auto-optimize SEO failed")
     invalidate_domain_cache()
-    await invalidate_seo_ssr_cache()
+    await invalidate_seo_ssr_cache(institute_id=institute_id)
     background_tasks.add_task(ping_indexnow_for_institute, institute_id, None, None)
     return {"success": True, "data": res}
 
@@ -1390,7 +1391,7 @@ async def upsert_cms_redirect(
     await _require_cms_permission(user, institute_id, "can_manage_seo", request)
     res = await call_sp("fn_cms_upsert_redirect", "%s::UUID, %s::JSONB", (institute_id, json.dumps(payload)))
     _raise_on_sp_error(res, "Could not save redirect")
-    await invalidate_seo_ssr_cache()
+    await invalidate_seo_ssr_cache(institute_id=institute_id)
     return {"success": True, "data": res.get("data")}
 
 
@@ -1403,7 +1404,7 @@ async def delete_cms_redirect(
 ):
     await _require_cms_permission(user, institute_id, "can_manage_seo", request)
     await call_sp("fn_cms_delete_redirect", "%s::UUID, %s::UUID", (institute_id, _safe_uuid(redirect_id)))
-    await invalidate_seo_ssr_cache()
+    await invalidate_seo_ssr_cache(institute_id=institute_id)
     return {"success": True}
 
 
@@ -1488,7 +1489,7 @@ async def save_cms_settings(
     )
     _raise_on_sp_error(res, "Could not save CMS settings")
     invalidate_domain_cache()
-    await invalidate_seo_ssr_cache()
+    await invalidate_seo_ssr_cache(institute_id=institute_id)
     return {"success": True, "data": _mask_settings_secrets(res.get("data") or {})}
 
 
@@ -1572,14 +1573,28 @@ async def clear_cms_runtime_cache(
     institute_id: str = Depends(require_institute_id),
 ):
     await _require_cms_permission(user, institute_id, "can_manage_settings", request)
-    invalidate_domain_cache()
-    await invalidate_seo_ssr_cache()
+    from app.services.seo_ssr_service import purge_scope_public_cache
+
+    res = await purge_scope_public_cache(
+        "institute",
+        institute_id,
+        purge_cloudflare=True,
+        warm_cache=True,
+        request=request,
+    )
     await call_sp(
         "fn_cms_write_audit_log",
         "%s::UUID, %s::UUID, %s, %s, %s, %s::JSONB",
         (institute_id, _safe_uuid(user.get("id")), "Cleared Website Cache", "SSR & Domain Cache", "website_cms_settings", "{}"),
     )
-    return {"success": True, "message": "Tenant website, domain & SEO SSR caches cleared."}
+    return {
+        "success": True,
+        "data": res,
+        "message": (
+            f"Tenant cache cleared ({res.get('disk_snapshots_cleared', 0)} snapshots, "
+            f"{res.get('redis_keys_cleared', 0)} Redis keys) & re-warmed."
+        ),
+    }
 
 
 @router.post("/settings/webhooks/test")
@@ -1639,7 +1654,7 @@ async def rollback_cms_config_version(
     )
     _raise_on_sp_error(res, "Could not restore configuration version")
     invalidate_domain_cache()
-    await invalidate_seo_ssr_cache()
+    await invalidate_seo_ssr_cache(institute_id=institute_id)
     return {"success": True, "data": _mask_settings_secrets(res.get("data") or {})}
 
 
@@ -1707,7 +1722,7 @@ async def upsert_cms_announcement_full(
         (institute_id, _safe_uuid(user.get("id")), json.dumps(clean)),
     )
     invalidate_domain_cache()
-    await invalidate_seo_ssr_cache()
+    await invalidate_seo_ssr_cache(institute_id=institute_id)
     item = (data or {}).get("item") or {}
     if item.get("workflow_status") == "published" and item.get("slug"):
         background_tasks.add_task(ping_indexnow_for_institute, institute_id, None, f"news-events/announcements/{item['slug']}")
@@ -1746,7 +1761,7 @@ async def delete_cms_announcement(
         (institute_id, "announcement", _safe_uuid(item_id)),
     )
     invalidate_domain_cache()
-    await invalidate_seo_ssr_cache()
+    await invalidate_seo_ssr_cache(institute_id=institute_id)
     return {"success": True}
 
 
@@ -1858,7 +1873,7 @@ async def upsert_cms_achievement_full(
         (institute_id, _safe_uuid(user.get("id")), json.dumps(clean)),
     )
     invalidate_domain_cache()
-    await invalidate_seo_ssr_cache()
+    await invalidate_seo_ssr_cache(institute_id=institute_id)
     item = (data or {}).get("item") or {}
     if item.get("workflow_status") == "published" and item.get("slug"):
         background_tasks.add_task(ping_indexnow_for_institute, institute_id, None, f"news-events/achievements/{item['slug']}")
@@ -1897,7 +1912,7 @@ async def delete_cms_achievement(
         (institute_id, "achievement", _safe_uuid(item_id)),
     )
     invalidate_domain_cache()
-    await invalidate_seo_ssr_cache()
+    await invalidate_seo_ssr_cache(institute_id=institute_id)
     return {"success": True}
 
 
@@ -2079,7 +2094,7 @@ async def save_cms_news_events_settings(
         (institute_id, _safe_uuid(user.get("id")), json.dumps(payload)),
     )
     invalidate_domain_cache()
-    await invalidate_seo_ssr_cache()
+    await invalidate_seo_ssr_cache(institute_id=institute_id)
     return {"success": True, "data": data or {}}
 
 
@@ -2113,3 +2128,60 @@ async def action_cms_birthdays_manage(
     )
     invalidate_domain_cache()
     return {"success": True, "data": data or {}}
+
+
+class WebsiteCachePurgeIn(BaseModel):
+    host: Optional[str] = None
+    purge_cloudflare: bool = True
+    warm_cache: bool = True
+
+
+@router.get("/cache/status")
+async def get_cms_public_cache_status(
+    user: dict = Depends(get_current_user),
+    institute_id: str = Depends(require_institute_id),
+):
+    _require_cms_role(user)
+    from app.services.seo_ssr_service import resolve_scope_hosts
+    from app.services.seo_disk_cache import get_snapshot_stats
+    from app.services.cloudflare_saas_service import get_cloudflare_saas_config
+
+    hosts = await resolve_scope_hosts("institute", institute_id)
+    per_host = [get_snapshot_stats(h) for h in hosts] if hosts else []
+    total_files = sum(s.get("disk_snapshots_count", 0) for s in per_host)
+    total_bytes = sum(s.get("disk_bytes", 0) for s in per_host)
+    cf_cfg = get_cloudflare_saas_config()
+    return {
+        "success": True,
+        "data": {
+            "ttl_seconds": 86400,
+            "hosts": hosts,
+            "disk_snapshots_count": total_files,
+            "disk_bytes": total_bytes,
+            "last_purged_at": per_host[0].get("last_purged_at") if per_host else None,
+            "last_warmed_at": per_host[0].get("last_warmed_at") if per_host else None,
+            "cloudflare_configured": bool(cf_cfg.get("token") and cf_cfg.get("zone_id")),
+        },
+    }
+
+
+@router.post("/cache/purge")
+async def purge_cms_public_cache(
+    request: Request,
+    payload: Optional[WebsiteCachePurgeIn] = None,
+    user: dict = Depends(get_current_user),
+    institute_id: str = Depends(require_institute_id),
+):
+    await _require_cms_permission(user, institute_id, "can_manage_settings", request)
+    body = payload or WebsiteCachePurgeIn()
+    from app.services.seo_ssr_service import purge_scope_public_cache
+
+    result = await purge_scope_public_cache(
+        "institute",
+        institute_id,
+        explicit_host=body.host,
+        purge_cloudflare=body.purge_cloudflare,
+        warm_cache=body.warm_cache,
+        request=request,
+    )
+    return {"success": True, "data": result}

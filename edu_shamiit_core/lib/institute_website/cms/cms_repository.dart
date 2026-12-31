@@ -470,8 +470,17 @@ class WebsiteCmsRepository {
   }
 
   Future<Map<String, dynamic>> clearWebsiteCache() async {
-    final res = await _api.post('/v1/admin/website/settings/cache/clear', {});
-    return Map<String, dynamic>.from(res);
+    final res = await _api.post('/v1/admin/website/cache/purge', {
+      'purge_cloudflare': true,
+      'warm_cache': true,
+    });
+    final map = Map<String, dynamic>.from(res);
+    final d = map['data'] is Map ? Map<String, dynamic>.from(map['data']) : const {};
+    if (!map.containsKey('message') || '${map['message'] ?? ''}'.trim().isEmpty) {
+      map['message'] =
+          'Cache cleared (${d['disk_snapshots_cleared'] ?? 0} snapshots, ${d['redis_keys_cleared'] ?? 0} Redis keys) & re-warmed.';
+    }
+    return map;
   }
 
   Future<Map<String, dynamic>> testWebhook(String url) async {

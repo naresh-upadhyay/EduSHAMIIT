@@ -179,6 +179,27 @@ async def get_public_system_config(
     partner_id: Optional[str] = Query(None),
     host: Optional[str] = Query(None),
 ):
+    from app.cache.public_response_cache import get_or_build_public_json
+    from app.services.domain_service import extract_request_hostname
+
+    req_host, _ = extract_request_hostname(request, explicit_host=host)
+    eff_sid_key = (institute_id or request.headers.get("X-Institute-Id") or "").strip() or "none"
+    eff_pid_key = (partner_id or "").strip() or "none"
+    cache_key = f"pub_edu:{eff_sid_key}:sys_cfg:{eff_pid_key}:{(req_host or 'default').lower()}"
+
+    async def _build_sys_cfg() -> dict:
+        return await _load_public_system_config_payload(request, institute_id=institute_id, partner_id=partner_id, host=host)
+
+    return await get_or_build_public_json(cache_key, _build_sys_cfg, request=request)
+
+
+async def _load_public_system_config_payload(
+    request: Request,
+    *,
+    institute_id: Optional[str] = None,
+    partner_id: Optional[str] = None,
+    host: Optional[str] = None,
+) -> dict:
     sb = get_supabase()
     try:
         eff_sid = institute_id
@@ -354,7 +375,12 @@ async def save_admin_public_website_config(
 
     try:
         from app.services.domain_service import invalidate_domain_cache
+        from app.services.seo_ssr_service import invalidate_seo_ssr_cache
         invalidate_domain_cache()
+        await invalidate_seo_ssr_cache(
+            institute_id=eff_id if eff_scope == "institute" else None,
+            purge_cloudflare=True,
+        )
     except Exception:
         pass
     return {"success": True, "data": res.get("data") or {}}
@@ -380,11 +406,78 @@ async def reset_admin_public_website_config(
     )
     try:
         from app.services.domain_service import invalidate_domain_cache
+        from app.services.seo_ssr_service import invalidate_seo_ssr_cache
         invalidate_domain_cache()
+        await invalidate_seo_ssr_cache(institute_id=eff_id, purge_cloudflare=True)
     except Exception:
         pass
     fresh = await _fetch_public_website_sp("institute", eff_id)
     return {"success": True, "data": fresh}
+
+
+@router.get("/public-website/cache/status")
+async def get_admin_public_website_cache_status(
+    institute_id: Optional[str] = Query(None),
+    user=Depends(require_super_admin_or_director),
+):
+    is_cross_inst = is_cross_institution_caller(user)
+    if not is_cross_inst:
+        eff_scope, eff_id = "institute", str(resolve_institute_id(user, None if (not institute_id or institute_id == "All Institutions") else institute_id))
+    elif institute_id and institute_id != "All Institutions":
+        eff_scope, eff_id = "institute", str(institute_id)
+    else:
+        eff_scope, eff_id = "global", None
+
+    from app.services.seo_ssr_service import resolve_scope_hosts
+    from app.services.seo_disk_cache import get_snapshot_stats
+    from app.services.cloudflare_saas_service import get_cloudflare_saas_config
+
+    hosts = await resolve_scope_hosts(eff_scope, eff_id)
+    cf_cfg = get_cloudflare_saas_config()
+    if eff_scope == "global":
+        stats = get_snapshot_stats()
+        stats["hosts"] = hosts or stats.get("cached_hosts", [])
+    else:
+        per_host = [get_snapshot_stats(h) for h in hosts] if hosts else []
+        stats = {
+            "ttl_seconds": 86400,
+            "hosts": hosts,
+            "disk_snapshots_count": sum(s.get("disk_snapshots_count", 0) for s in per_host),
+            "disk_bytes": sum(s.get("disk_bytes", 0) for s in per_host),
+            "last_purged_at": per_host[0].get("last_purged_at") if per_host else None,
+            "last_warmed_at": per_host[0].get("last_warmed_at") if per_host else None,
+        }
+    stats["cloudflare_configured"] = bool(cf_cfg.get("token") and cf_cfg.get("zone_id"))
+    return {"success": True, "data": stats}
+
+
+@router.post("/public-website/cache/purge")
+async def purge_admin_public_website_cache(
+    request: Request,
+    payload: Optional[dict] = None,
+    institute_id: Optional[str] = Query(None),
+    user=Depends(require_super_admin_or_director),
+):
+    is_cross_inst = is_cross_institution_caller(user)
+    if not is_cross_inst:
+        eff_scope, eff_id = "institute", str(resolve_institute_id(user, None if (not institute_id or institute_id == "All Institutions") else institute_id))
+    elif institute_id and institute_id != "All Institutions":
+        eff_scope, eff_id = "institute", str(institute_id)
+    else:
+        eff_scope, eff_id = "global", None
+
+    from app.services.seo_ssr_service import purge_scope_public_cache
+
+    body = payload or {}
+    result = await purge_scope_public_cache(
+        eff_scope,
+        eff_id,
+        explicit_host=body.get("host"),
+        purge_cloudflare=bool(body.get("purge_cloudflare", True)),
+        warm_cache=bool(body.get("warm_cache", True)),
+        request=request,
+    )
+    return {"success": True, "data": result}
 
 @router.get("")
 async def get_system_config(institute_id: Optional[str] = Query(None), user=Depends(require_super_admin_or_director)):
@@ -570,7 +663,14 @@ async def save_system_config(payload: SystemConfigSave, user=Depends(require_sup
 
         try:
             from app.main import invalidate_maintenance_cache
+            from app.services.domain_service import invalidate_domain_cache
+            from app.services.seo_ssr_service import invalidate_seo_ssr_cache
             invalidate_maintenance_cache()
+            invalidate_domain_cache()
+            await invalidate_seo_ssr_cache(
+                institute_id=str(sid) if sid and str(sid) != "All Institutions" else None,
+                purge_cloudflare=True,
+            )
         except Exception:
             pass
 
@@ -793,16 +893,44 @@ async def get_system_config_stats(institute_id: Optional[str] = Query(None), use
 # Maintenance & Quick Actions
 # ===========================================================
 @router.post("/maintenance/clear-cache")
-async def clear_system_cache(user=Depends(require_super_admin_or_director)):
+async def clear_system_cache(
+    request: Request,
+    institute_id: Optional[str] = Query(None),
+    user=Depends(require_super_admin_or_director),
+):
     try:
-        from app.cache.redis_client import get_redis
-        rc = get_redis()
-        if rc:
-            keys_before = int(await rc.dbsize())
-            await rc.flushdb()
-            return {"success": True, "keys_cleared": keys_before, "message": f"System cache cleared ({keys_before} keys purged)"}
-        return {"success": True, "keys_cleared": 0, "message": "Cache is not active, checked successfully"}
+        from app.main import invalidate_maintenance_cache
+        from app.services.seo_ssr_service import purge_scope_public_cache
+
+        invalidate_maintenance_cache()
+        is_cross_inst = is_cross_institution_caller(user)
+        if not is_cross_inst:
+            eff_scope = "institute"
+            eff_id = str(resolve_institute_id(user, None if (not institute_id or institute_id == "All Institutions") else institute_id))
+        elif institute_id and institute_id != "All Institutions":
+            eff_scope = "institute"
+            eff_id = str(institute_id)
+        else:
+            eff_scope = "global"
+            eff_id = None
+
+        res = await purge_scope_public_cache(
+            eff_scope,
+            eff_id,
+            purge_cloudflare=True,
+            warm_cache=(eff_scope == "institute"),
+            request=request,
+        )
+        total_cleared = int(res.get("redis_keys_cleared") or 0) + int(res.get("disk_snapshots_cleared") or 0)
+        return {
+            "success": True,
+            "keys_cleared": total_cleared,
+            "data": res,
+            "message": f"Scoped cache cleared ({res.get('redis_keys_cleared', 0)} Redis keys, {res.get('disk_snapshots_cleared', 0)} disk snapshots)",
+        }
     except Exception as e:
+        if isinstance(e, HTTPException):
+            raise e
         raise HTTPException(status_code=500, detail=f"Failed to clear cache: {e}")
 
 

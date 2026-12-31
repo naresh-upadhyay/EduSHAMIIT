@@ -221,7 +221,7 @@ async def create_announcement(
 
     if payload["is_public"] and target_institute:
         invalidate_domain_cache()
-        await invalidate_seo_ssr_cache()
+        await invalidate_seo_ssr_cache(institute_id=str(target_institute))
         background_tasks.add_task(ping_indexnow_for_institute, str(target_institute), None, "news-events/announcements")
 
     return {"success": True, "data": created_ann}
@@ -286,7 +286,8 @@ async def update_announcement(
 
     if res.get("is_public") or payload.get("is_public") is not None:
         invalidate_domain_cache()
-        await invalidate_seo_ssr_cache()
+        eff_inst = str(res.get("institute_id") or target_inst or "") or None
+        await invalidate_seo_ssr_cache(institute_id=eff_inst)
         if res.get("institute_id"):
             background_tasks.add_task(ping_indexnow_for_institute, str(res["institute_id"]), None, "news-events/announcements")
 
@@ -309,5 +310,6 @@ async def delete_announcement(id: str, user=Depends(require_announcement_writer)
         raise HTTPException(status_code=403, detail="Access denied: Announcement belongs to another institute")
 
     invalidate_domain_cache()
-    await invalidate_seo_ssr_cache()
+    eff_inst = str(res.get("institute_id") or caller_institute or "") or None
+    await invalidate_seo_ssr_cache(institute_id=eff_inst)
     return {"success": True, "message": "Announcement deleted successfully"}

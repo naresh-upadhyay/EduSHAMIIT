@@ -9,6 +9,7 @@ import 'package:web_socket_channel/web_socket_channel.dart';
 
 import '../../../config/app_config.dart';
 import '../../../utils/date_formatter.dart';
+import '../../../utils/page_visibility_service.dart';
 import '../../../widgets/dropdowns/dropdowns.dart';
 import '../models/live_chat_models.dart';
 import '../services/live_chat_api_service.dart';
@@ -277,6 +278,7 @@ class _PublicSupportChatWidgetState extends State<PublicSupportChatWidget> {
           }
         },
         onError: (_) {
+          _wsSub = null;
           _wsPingTimer?.cancel();
           _wsReconnectTimer?.cancel();
           if (mounted) {
@@ -284,6 +286,7 @@ class _PublicSupportChatWidgetState extends State<PublicSupportChatWidget> {
           }
         },
         onDone: () {
+          _wsSub = null;
           _wsPingTimer?.cancel();
           _wsReconnectTimer?.cancel();
           if (mounted) {
@@ -292,6 +295,7 @@ class _PublicSupportChatWidgetState extends State<PublicSupportChatWidget> {
         },
       );
     } catch (_) {
+      _wsSub = null;
       _wsReconnectTimer?.cancel();
       if (mounted) {
         _wsReconnectTimer = Timer(const Duration(seconds: 3), _connectWebSocket);
@@ -301,8 +305,15 @@ class _PublicSupportChatWidgetState extends State<PublicSupportChatWidget> {
 
   void _startFallbackPolling() {
     _fallbackPoll?.cancel();
-    _fallbackPoll = Timer.periodic(const Duration(seconds: 4), (_) async {
-      if (!mounted || _conversationId == null || _sessionToken == null || widget.previewMode) return;
+    _fallbackPoll = Timer.periodic(const Duration(seconds: 15), (_) async {
+      if (!mounted ||
+          _conversationId == null ||
+          _sessionToken == null ||
+          widget.previewMode ||
+          _wsSub != null ||
+          !PageVisibilityService.instance.isVisible) {
+        return;
+      }
       try {
         final res = await LiveChatApiService.instance.fetchPublicMessages(_conversationId!, _sessionToken!);
         final msgs = (res['messages'] as List? ?? []).whereType<Map>().map((e) => LiveChatMessage.fromJson(Map<String, dynamic>.from(e))).toList();

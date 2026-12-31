@@ -9,6 +9,7 @@ Never trusts client-supplied institute IDs or hardcodes single-tenant branding/U
 from __future__ import annotations
 
 import asyncio
+import hashlib
 import html as htmllib
 import json
 import os
@@ -19,10 +20,18 @@ from urllib.parse import unquote
 
 import httpx
 from fastapi import Request
-from fastapi.responses import HTMLResponse, RedirectResponse
+from fastapi.responses import HTMLResponse, RedirectResponse, Response
 
+from app.cache.public_response_cache import PUBLIC_CACHE_TTL_SECONDS, invalidate_public_prefix
 from app.cache.redis_client import get_redis
 from app.services.db_pool import call_sp
+from app.services.seo_disk_cache import (
+    PUBLIC_CACHE_CONTROL,
+    get_snapshot_stats,
+    mark_warmed_now,
+    purge_snapshots,
+    write_snapshot,
+)
 
 _SAFE_GA4_RE = re.compile(r"^G-[A-Z0-9]{6,16}$")
 
@@ -50,19 +59,92 @@ def site_origin(request: Optional[Request] = None, resolved_host: Optional[str] 
     return f"{proto}://{host_raw}".rstrip("/")
 
 
-async def invalidate_seo_ssr_cache(host_prefix: Optional[str] = None) -> None:
-    """Invalidate Redis cached SSR bot HTML pages cleanly after any CMS publish/update."""
-    if os.environ.get("TESTING") == "1":
-        return
-    try:
-        rc = get_redis()
-        if rc is None:
-            return
-        pattern = f"seo_ssr:v1:{host_prefix}:*" if host_prefix else "seo_ssr:v1:*"
-        async for key in rc.scan_iter(match=pattern):
-            await rc.delete(key)
-    except Exception:
-        pass
+async def invalidate_seo_ssr_cache(
+    host_prefix: Optional[str] = None,
+    *,
+    institute_id: Optional[str] = None,
+    purge_cloudflare: bool = True,
+) -> Dict[str, Any]:
+    """
+    Invalidate 24h Redis SSR HTML, XML feeds, public JSON, disk snapshots & CDN cache
+    strictly scoped to `host_prefix` and/or `institute_id` so one tenant never wipes another.
+    """
+    redis_cleared = 0
+    disk_cleared = 0
+    target_hosts: List[str] = []
+
+    if host_prefix and host_prefix.strip():
+        target_hosts = [host_prefix.strip().lower()]
+    elif institute_id and str(institute_id).strip():
+        target_hosts = await resolve_scope_hosts("institute", str(institute_id).strip())
+
+    if target_hosts:
+        for h in target_hosts:
+            disk_cleared += purge_snapshots(h)
+            redis_cleared += await invalidate_public_prefix(f"pub_edu:host:{h}:")
+        # Also sweep local dev fallback snapshot if local testing without custom domain
+        if institute_id and "localhost" not in target_hosts:
+            disk_cleared += purge_snapshots("localhost")
+    elif not institute_id:
+        # Global sweep (only permitted when neither host_prefix nor institute_id is set)
+        disk_cleared = purge_snapshots(None)
+
+    pub_prefix = f"pub_edu:{institute_id}:" if institute_id else "pub_edu:"
+    redis_cleared += await invalidate_public_prefix(pub_prefix)
+
+    if os.environ.get("TESTING") != "1":
+        try:
+            rc = get_redis()
+            if rc is not None:
+                patterns: List[str] = []
+                if target_hosts:
+                    for h in target_hosts:
+                        patterns.append(f"seo_ssr:v1:{h}:*")
+                        patterns.append(f"seo_feed:v1:*:{h}")
+                elif not institute_id:
+                    patterns = ["seo_ssr:v1:*", "seo_feed:v1:*"]
+                else:
+                    patterns = ["seo_ssr:v1:localhost:*", "seo_feed:v1:*:localhost"]
+                for pattern in patterns:
+                    async for key in rc.scan_iter(match=pattern):
+                        await rc.delete(key)
+                        redis_cleared += 1
+        except Exception:
+            pass
+
+    cf_result: Dict[str, Any] = {"skipped": True}
+    if purge_cloudflare and os.environ.get("TESTING") != "1" and (target_hosts or not institute_id):
+        try:
+            from app.services.cloudflare_saas_service import purge_cloudflare_cache_sync
+
+            cf_urls: Optional[List[str]] = None
+            if target_hosts:
+                cf_urls = []
+                for h in target_hosts[:6]:
+                    cf_urls.extend([
+                        f"https://{h}/sitemap.xml",
+                        f"https://{h}/robots.txt",
+                        f"https://{h}/rss.xml",
+                        f"https://{h}/api/v1/public/website",
+                        f"https://{h}/api/admin/system-config/public",
+                    ])
+            asyncio.create_task(
+                asyncio.to_thread(
+                    purge_cloudflare_cache_sync,
+                    cf_urls[:30] if cf_urls else None,
+                    purge_everything=(cf_urls is None),
+                )
+            )
+            cf_result = {"scheduled": True, "scope": target_hosts or ["zone"]}
+        except Exception:
+            pass
+
+    return {
+        "redis_keys_cleared": redis_cleared,
+        "disk_snapshots_cleared": disk_cleared,
+        "hosts": target_hosts,
+        "cloudflare": cf_result,
+    }
 
 
 async def ping_indexnow_for_institute(
@@ -191,12 +273,18 @@ async def render_bot_seo_html(
                 cached = await rc.get(cache_key)
                 if cached:
                     cached_str = cached.decode("utf-8") if isinstance(cached, bytes) else str(cached)
+                    etag = f'W/"{hashlib.sha1(cached_str.encode("utf-8")).hexdigest()[:20]}"'
+                    inm = (request.headers.get("if-none-match") or "").strip()
                     robots_hdr = "noindex, nofollow" if 'name="robots" content="noindex' in cached_str else "index, follow"
-                    return HTMLResponse(
-                        cached_str,
-                        status_code=200,
-                        headers={"X-SEO-Cache": "HIT", "X-Robots-Tag": robots_hdr},
-                    )
+                    hdrs = {
+                        "X-SEO-Cache": "HIT",
+                        "X-Robots-Tag": robots_hdr,
+                        "Cache-Control": PUBLIC_CACHE_CONTROL,
+                        "ETag": etag,
+                    }
+                    if inm and (inm == "*" or etag in inm or etag.replace("W/", "") in inm):
+                        return Response(status_code=304, headers=hdrs)
+                    return HTMLResponse(cached_str, status_code=200, headers=hdrs)
         except Exception:
             pass
 
@@ -451,16 +539,140 @@ async def render_bot_seo_html(
 </html>"""
 
     x_robots = "noindex, nofollow" if status_code == 404 or robots.startswith("noindex") else "index, follow"
+    etag = f'W/"{hashlib.sha1(html_doc.encode("utf-8")).hexdigest()[:20]}"'
     if status_code == 200 and os.environ.get("TESTING") != "1":
         try:
             rc = get_redis()
             if rc is not None:
-                await rc.setex(cache_key, 300, html_doc)
+                await rc.setex(cache_key, PUBLIC_CACHE_TTL_SECONDS, html_doc)
         except Exception:
             pass
+    if status_code == 200:
+        write_snapshot(cache_host, "ssr", html_doc, route_path=clean_path)
+
+    hdrs = {
+        "X-SEO-Cache": "MISS",
+        "X-Robots-Tag": x_robots,
+        "Cache-Control": PUBLIC_CACHE_CONTROL if status_code == 200 else "no-cache",
+        "ETag": etag,
+    }
+    inm = (request.headers.get("if-none-match") or "").strip()
+    if status_code == 200 and inm and (inm == "*" or etag in inm or etag.replace("W/", "") in inm):
+        return Response(status_code=304, headers=hdrs)
 
     return HTMLResponse(
         html_doc,
         status_code=status_code,
-        headers={"X-SEO-Cache": "MISS", "X-Robots-Tag": x_robots},
+        headers=hdrs,
     )
+
+
+async def resolve_scope_hosts(scope_type: str, scope_id: Optional[str]) -> List[str]:
+    """Resolve active custom/portal hostnames strictly scoped to an institute or partner."""
+    from app.services.domain_service import normalize_hostname
+
+    hosts: List[str] = []
+    seen = set()
+
+    def _add(raw: Any) -> None:
+        h = normalize_hostname(raw)
+        if h and h not in seen:
+            seen.add(h)
+            hosts.append(h)
+
+    try:
+        if scope_type == "institute" and scope_id:
+            res = await call_sp("fn_platform_domains_list", "%s::UUID, NULL, NULL, NULL, %s::BOOLEAN", (scope_id, True)) or {}
+            for d in (res.get("domains") or []):
+                if isinstance(d, dict) and str(d.get("institute_id") or "") == str(scope_id) and d.get("is_active", True):
+                    _add(d.get("domain"))
+        elif scope_type == "partner" and scope_id:
+            res = await call_sp("fn_platform_domains_list", "NULL, NULL, NULL, %s::UUID, %s::BOOLEAN", (scope_id, False)) or {}
+            for d in (res.get("domains") or []):
+                if isinstance(d, dict) and d.get("is_active", True):
+                    _add(d.get("domain"))
+            from app.services.db_pool import exec_sql
+            fp_rows = await exec_sql(
+                "SELECT LOWER(TRIM(primary_domain)) AS domain FROM public.federated_partners "
+                "WHERE id = %s::UUID AND deleted_at IS NULL AND NULLIF(TRIM(COALESCE(primary_domain, '')), '') IS NOT NULL;",
+                (scope_id,),
+            ) or []
+            for r in fp_rows:
+                _add(r.get("domain") if isinstance(r, dict) else None)
+    except Exception:
+        pass
+    return hosts
+
+
+async def purge_scope_public_cache(
+    scope_type: str,
+    scope_id: Optional[str],
+    *,
+    explicit_host: Optional[str] = None,
+    purge_cloudflare: bool = True,
+    warm_cache: bool = True,
+    request: Optional[Request] = None,
+) -> Dict[str, Any]:
+    """Purge L1/L2/Disk/Cloudflare public website caches strictly within the caller's tenant scope."""
+    from fastapi import HTTPException
+    from app.services.domain_service import invalidate_domain_cache, normalize_hostname
+
+    invalidate_domain_cache()
+    scope_hosts = await resolve_scope_hosts(scope_type, scope_id)
+    target_hosts: List[str] = scope_hosts
+
+    if explicit_host and explicit_host.strip():
+        clean_explicit = normalize_hostname(explicit_host)
+        if not clean_explicit:
+            raise HTTPException(status_code=400, detail="Invalid host specified")
+        if scope_type != "global" and clean_explicit not in scope_hosts:
+            raise HTTPException(status_code=403, detail="Access denied: Host does not belong to your tenant scope")
+        target_hosts = [clean_explicit]
+
+    total_redis = 0
+    total_disk = 0
+    if scope_type == "global" and not target_hosts:
+        res = await invalidate_seo_ssr_cache(None, purge_cloudflare=purge_cloudflare)
+        total_redis += int(res.get("redis_keys_cleared") or 0)
+        total_disk += int(res.get("disk_snapshots_cleared") or 0)
+    elif target_hosts:
+        for idx, h in enumerate(target_hosts):
+            res = await invalidate_seo_ssr_cache(
+                h,
+                institute_id=scope_id if (scope_type == "institute" and idx == 0) else None,
+                purge_cloudflare=purge_cloudflare,
+            )
+            total_redis += int(res.get("redis_keys_cleared") or 0)
+            total_disk += int(res.get("disk_snapshots_cleared") or 0)
+    else:
+        res = await invalidate_seo_ssr_cache(
+            None,
+            institute_id=scope_id if scope_type == "institute" else None,
+            purge_cloudflare=False,
+        )
+        total_redis += int(res.get("redis_keys_cleared") or 0)
+        total_disk += int(res.get("disk_snapshots_cleared") or 0)
+
+    warmed_paths: List[str] = []
+    if warm_cache and scope_type == "institute" and scope_id and request is not None:
+        warm_targets = target_hosts or ["localhost"]
+        for h in warm_targets[:5]:
+            try:
+                await render_bot_seo_html(scope_id, "/", request, resolved_host=h)
+                warmed_paths.append(f"{h}:/")
+            except Exception:
+                pass
+        if warmed_paths:
+            mark_warmed_now()
+
+    stats = get_snapshot_stats(target_hosts[0] if len(target_hosts) == 1 else None)
+    return {
+        "scope_type": scope_type,
+        "scope_id": scope_id,
+        "hosts": target_hosts,
+        "redis_keys_cleared": total_redis,
+        "disk_snapshots_cleared": total_disk,
+        "warmed_paths": warmed_paths,
+        "cloudflare_purge_scheduled": bool(purge_cloudflare and (target_hosts or scope_type == "global")),
+        "stats": stats,
+    }

@@ -55,6 +55,15 @@ async def update_institute_module_toggles(
     if not res.get("success"):
         raise HTTPException(status_code=404, detail=res.get("error") or "Institute not found")
     await invalidate_rbac_cache()
+    try:
+        from app.cache.redis_client import get_redis
+        from app.services.realtime_bus import realtime_bus
+        rc = get_redis()
+        if rc is not None:
+            await rc.delete(f"edu:inst_toggles_v1:{institute_id}")
+        await realtime_bus.publish_topics([f"org:{institute_id}"], "cache.invalidate", {"kind": "institute_toggles", "institute_id": institute_id})
+    except Exception:
+        pass
     await record_platform_audit(
         actor,
         "INSTITUTE_MODULES_UPDATED",
@@ -92,6 +101,15 @@ async def create_catalog_module(
     if not res.get("success"):
         raise HTTPException(status_code=400, detail=res.get("error") or "Failed to create module")
     await invalidate_rbac_cache()
+    try:
+        from app.cache.redis_client import get_redis
+        from app.services.realtime_bus import realtime_bus
+        rc = get_redis()
+        if rc is not None:
+            await rc.delete("edu:modules:global_v1")
+        await realtime_bus.publish_topics(["org:platform"], "cache.invalidate", {"kind": "modules_all"})
+    except Exception:
+        pass
     await record_platform_audit(
         actor,
         "PLATFORM_MODULE_CREATED",
@@ -118,6 +136,15 @@ async def update_catalog_module(
         code = int(res.get("status_code") or (404 if "not found" in str(res.get("error", "")).lower() else 400))
         raise HTTPException(status_code=code, detail=res.get("error") or "Failed to update module")
     await invalidate_rbac_cache()
+    try:
+        from app.cache.redis_client import get_redis
+        from app.services.realtime_bus import realtime_bus
+        rc = get_redis()
+        if rc is not None:
+            await rc.delete("edu:modules:global_v1")
+        await realtime_bus.publish_topics(["org:platform"], "cache.invalidate", {"kind": "modules_all"})
+    except Exception:
+        pass
     await record_platform_audit(
         actor,
         "PLATFORM_MODULE_UPDATED",
@@ -143,6 +170,15 @@ async def delete_catalog_module(
         code = int(res.get("status_code") or 400)
         raise HTTPException(status_code=code, detail=res.get("error") or "Failed to delete module")
     await invalidate_rbac_cache()
+    try:
+        from app.cache.redis_client import get_redis
+        from app.services.realtime_bus import realtime_bus
+        rc = get_redis()
+        if rc is not None:
+            await rc.delete("edu:modules:global_v1")
+        await realtime_bus.publish_topics(["org:platform"], "cache.invalidate", {"kind": "modules_all"})
+    except Exception:
+        pass
     await record_platform_audit(
         actor,
         "PLATFORM_MODULE_DELETED",

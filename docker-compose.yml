@@ -594,6 +594,7 @@ services:
     volumes:
       - "./volumes/assets:/app/assets"
       - "./volumes/uploads:/app/volumes/uploads"
+      - "./volumes/seo_cache:/var/cache/seo_html"
     networks:
       - edushamiit-net
 
@@ -615,6 +616,7 @@ services:
       - ./volumes/assets/nginx_domains:/etc/nginx/edushamiit_maps:ro
       - ./volumes/web/admin:/usr/share/nginx/html/admin:ro
       - ./volumes/web/partners:/usr/share/nginx/html/partners:ro
+      - ./volumes/seo_cache:/usr/share/nginx/seo_cache:ro
       - ${NGINX_SSL_CERT_PATH:-./nginx/certs/live/edushamiitapi.shamiit.com/fullchain.pem}:/etc/letsencrypt/live/eduapi.shamiit.com/fullchain.pem:ro
       - ${NGINX_SSL_KEY_PATH:-./nginx/certs/live/edushamiitapi.shamiit.com/privkey.pem}:/etc/letsencrypt/live/eduapi.shamiit.com/privkey.pem:ro
     healthcheck:

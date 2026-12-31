@@ -95,7 +95,8 @@ run_ssh_retry() {
 run_ssh_retry "Preparing VPS directory & taking pre-deploy rollback snapshot" \
   ssh $SSH_OPTS "root@$TARGET_HOST" '
     set -e
-    mkdir -p /root/app/.prev_cfg/backend_app /root/app/volumes/web/admin /root/app/volumes/web/partners /root/app/volumes/assets/nginx_domains
+    mkdir -p /root/app/.prev_cfg/backend_app /root/app/volumes/web/admin /root/app/volumes/web/partners /root/app/volumes/assets/nginx_domains /root/app/volumes/seo_cache
+    chmod 0755 /root/app/volumes/seo_cache || true
     if [ -f /root/app/docker-compose.yml ]; then
       cp /root/app/docker-compose.yml /root/app/.prev_cfg/docker-compose.yml
     fi

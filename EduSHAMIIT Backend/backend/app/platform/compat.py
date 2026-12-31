@@ -2303,6 +2303,13 @@ async def compat_msg_send(payload: dict, actor: dict = Depends(require_platform_
         code = str(res.get("code") or "")
         status_code = 403 if code in ("FORBIDDEN", "BLOCKED") else (404 if code == "NOT_FOUND" else 400)
         raise HTTPException(status_code=status_code, detail=res.get("error") or "Failed to send message")
+    try:
+        from app.services.realtime_bus import publish_user_event, publish_org_event
+        evt_data = {"chat_id": str(target_id), "sender_id": str(actor["id"])}
+        await publish_user_event([str(actor["id"]), str(target_id)], "message.created", evt_data)
+        await publish_org_event(None, "message.created", evt_data)
+    except Exception:
+        pass
     return res
 
 

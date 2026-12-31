@@ -23,6 +23,9 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
   StreamSubscription? _tabChangeSubscription;
   StreamSubscription? _ctrlKSubscription;
   StreamSubscription<TabSyncEvent>? _tabSyncSubscription;
+  StreamSubscription<Map<String, dynamic>>? _realtimeNotifSub;
+  StreamSubscription<bool>? _visibilitySub;
+  DateTime _lastAlertsFetchAt = DateTime.fromMillisecondsSinceEpoch(0);
   Timer? _alertsTimer;
   final TextEditingController _searchController = TextEditingController();
   String _navSearchQuery = "";
@@ -67,8 +70,27 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
     super.initState();
     _fetchModules();
     _fetchAdminAlerts();
-    _alertsTimer = Timer.periodic(const Duration(seconds: 45), (_) {
+    unawaited(RealtimeEventService.instance.ensureConnected());
+    _realtimeNotifSub =
+        RealtimeEventService.instance.onPrefix('notification.').listen((_) {
       if (mounted) _fetchAdminAlerts();
+    });
+    _visibilitySub =
+        PageVisibilityService.instance.onVisibilityChanged.listen((visible) {
+      if (mounted &&
+          visible &&
+          !RealtimeEventService.instance.isConnected &&
+          DateTime.now().difference(_lastAlertsFetchAt).inSeconds >= 60) {
+        _fetchAdminAlerts();
+      }
+    });
+    _alertsTimer = Timer.periodic(const Duration(seconds: 180), (_) {
+      if (!mounted ||
+          RealtimeEventService.instance.isConnected ||
+          !PageVisibilityService.instance.isVisible) {
+        return;
+      }
+      _fetchAdminAlerts();
     });
     if (kIsWeb) {
       _ctrlKSubscription = interceptAdminCtrlK();
@@ -82,6 +104,7 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
   }
 
   Future<void> _fetchAdminAlerts() async {
+    _lastAlertsFetchAt = DateTime.now();
     try {
       final res = await ApiService().get(
         '/admin/system-alerts',
@@ -322,6 +345,8 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
   @override
   void dispose() {
     _alertsTimer?.cancel();
+    _realtimeNotifSub?.cancel();
+    _visibilitySub?.cancel();
     _ctrlKSubscription?.cancel();
     _tabChangeSubscription?.cancel();
     _tabSyncSubscription?.cancel();

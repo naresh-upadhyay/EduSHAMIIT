@@ -54,6 +54,7 @@ class _PublicWebsiteStudioWidgetState
   bool _loading = true;
   bool _saving = false;
   bool _uploading = false;
+  bool _purgingCache = false;
   String? _error;
 
   late String _scopeType;
@@ -677,6 +678,46 @@ class _PublicWebsiteStudioWidgetState
     }
   }
 
+  Future<void> _purgePublicCache() async {
+    if (_purgingCache) return;
+    setState(() => _purgingCache = true);
+    try {
+      final base = widget.platformMode
+          ? '/platform/website/cache/purge'
+          : '/admin/system-config/public-website/cache/purge';
+      final res = await _api.post(_buildEndpointWithScope(base), {
+        'purge_cloudflare': true,
+        'warm_cache': true,
+      });
+      final d = res['data'] is Map
+          ? Map<String, dynamic>.from(res['data'])
+          : <String, dynamic>{};
+      final diskCleared = d['disk_snapshots_cleared'] ?? 0;
+      final redisCleared = d['redis_keys_cleared'] ?? 0;
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              'Public cache cleared ($diskCleared snapshots, $redisCleared Redis keys). Visitors & bots see live DB updates immediately!',
+            ),
+            backgroundColor: const Color(0xFF059669),
+          ),
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Clear cache failed: $e'),
+            backgroundColor: const Color(0xFFEF4444),
+          ),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _purgingCache = false);
+    }
+  }
+
   Future<void> _resetToDefaults() async {
     final confirm = await showDialog<bool>(
       context: context,
@@ -982,6 +1023,21 @@ class _PublicWebsiteStudioWidgetState
                     icon: const Icon(Icons.open_in_new, size: 16),
                     label: const Text('Preview Public Site'),
                   ),
+                  if (_canUpdateSite(UnifiedRbacAccessor.watch(ref)))
+                    OutlinedButton.icon(
+                      onPressed:
+                          (_saving || _purgingCache) ? null : _purgePublicCache,
+                      icon: _purgingCache
+                          ? const SizedBox(
+                              width: 15,
+                              height: 15,
+                              child: CircularProgressIndicator(strokeWidth: 2),
+                            )
+                          : const Icon(Icons.cleaning_services_rounded,
+                              size: 16),
+                      label:
+                          Text(_purgingCache ? 'Clearing...' : 'Clear Cache'),
+                    ),
                   if (_scopeType != 'global' &&
                       _canUpdateSite(UnifiedRbacAccessor.watch(ref)))
                     OutlinedButton.icon(

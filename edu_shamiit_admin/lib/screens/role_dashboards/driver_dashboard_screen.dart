@@ -6,6 +6,7 @@ import 'package:edu_shamiit_core/providers/auth_provider.dart';
 import 'package:edu_shamiit_core/services/api_service.dart';
 import 'package:edu_shamiit_core/utils/nav_helper.dart';
 import 'package:edu_shamiit_core/utils/osm_routing_helper.dart';
+import 'package:edu_shamiit_core/utils/page_visibility_service.dart';
 import 'package:edu_shamiit_core/theme/responsive_dialog_padding.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
@@ -614,10 +615,17 @@ class _DriverDashboardScreenState extends ConsumerState<DriverDashboardScreen>
 
   void _startLiveContextPolling() {
     _liveStatePollTimer?.cancel();
-    _liveStatePollTimer = Timer.periodic(const Duration(seconds: 15), (_) {
-      if (mounted && _activeTrip != null && _activeTrip!['id'] != null) {
-        _refreshLiveStudentAndStopContext();
+    _liveStatePollTimer = Timer.periodic(const Duration(seconds: 30), (_) {
+      if (!mounted ||
+          _activeTrip == null ||
+          _activeTrip!['id'] == null ||
+          !PageVisibilityService.instance.isVisible) {
+        return;
       }
+      if (_wsConnectedRouteId != null && _wsChannel != null) {
+        return;
+      }
+      _refreshLiveStudentAndStopContext();
     });
   }
 

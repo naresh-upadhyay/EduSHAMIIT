@@ -11,6 +11,7 @@ import 'package:edu_shamiit_core/screens/exams/services/exams_api_service.dart';
 import 'package:edu_shamiit_core/screens/exams/services/exam_prestart_handoff.dart';
 import 'package:edu_shamiit_core/screens/exams/utils/exam_nav_helper.dart';
 import 'package:edu_shamiit_core/services/screen_share_service.dart';
+import 'package:edu_shamiit_core/utils/page_visibility_service.dart';
 
 /// Dynamic, Theme-Aware & Role-Based Examination Pre-Start Screen
 ///
@@ -717,8 +718,10 @@ class _ExamPrestartScreenState extends ConsumerState<ExamPrestartScreen> {
     });
 
     if (!_isStartWindowOpen && widget.initialSeedData == null && (widget.examId ?? '').isNotEmpty) {
-      _grantPollTimer = Timer.periodic(const Duration(seconds: 8), (_) {
-        _refreshTimingGateOnly();
+      _grantPollTimer = Timer.periodic(const Duration(seconds: 12), (_) {
+        if (PageVisibilityService.instance.isVisible) {
+          _refreshTimingGateOnly();
+        }
       });
     }
   }

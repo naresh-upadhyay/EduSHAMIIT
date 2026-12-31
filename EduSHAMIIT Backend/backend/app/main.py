@@ -107,6 +107,14 @@ async def lifespan(app: FastAPI):
                     print("[Auto Archive] Nightly audit log cleanup completed.", flush=True)
                 except Exception as e:
                     print(f"[Auto Archive] Log cleanup skipped: {e}", flush=True)
+                try:
+                    from app.services.seo_disk_cache import cleanup_expired_snapshots, PUBLIC_CACHE_TTL_SECONDS
+                    swept = cleanup_expired_snapshots(PUBLIC_CACHE_TTL_SECONDS)
+                    if swept:
+                        print(f"[SEOCache] Swept {swept} expired public snapshots (>24h).", flush=True)
+                except Exception:
+                    pass
+                    print(f"[Auto Archive] Log cleanup skipped: {e}", flush=True)
 
         async def _optimization_scheduler():
             while True:
@@ -150,7 +158,32 @@ async def lifespan(app: FastAPI):
             asyncio.create_task(_fee_invoices_cron_scheduler())
     else:
         print("[Lifespan] Standby worker: singleton background schedulers handled by leader worker.", flush=True)
+    _log_flusher_task = None
+    _infra_push_task = None
+    if os.environ.get("TESTING") != "1":
+        _log_flusher_task = asyncio.create_task(_api_log_flusher_loop())
+        try:
+            from app.services.realtime_bus import realtime_bus
+            realtime_bus.register_cache_invalidator(_on_realtime_cache_invalidate)
+            realtime_bus.ensure_listener()
+        except Exception as e:
+            print(f"[RealtimeBus] Startup skipped: {e}", flush=True)
+        try:
+            from app.platform.infra_telemetry import start_infra_realtime_publisher
+            _infra_push_task = start_infra_realtime_publisher()
+        except Exception as e:
+            print(f"[InfraRealtime] Publisher skipped: {e}", flush=True)
     yield
+    if _infra_push_task is not None:
+        _infra_push_task.cancel()
+    if _log_flusher_task is not None:
+        _log_flusher_task.cancel()
+    try:
+        from app.services.realtime_bus import realtime_bus
+        await realtime_bus.stop_listener()
+    except Exception:
+        pass
+    await _flush_api_log_batch(drain=True)
     print("EduSHAMIIT API shutting down...")
 
 
@@ -162,7 +195,9 @@ app = FastAPI(
 )
 
 
-_SUPABASE_LOGGING_DISABLED_UNTIL = 0
+_SUPABASE_LOGGING_DISABLED_UNTIL = 0.0
+_API_LOG_QUEUE: asyncio.Queue = asyncio.Queue(maxsize=2000)
+
 
 def _safe_uuid_or_none(val: Optional[str]) -> Optional[str]:
     if not val:
@@ -173,29 +208,29 @@ def _safe_uuid_or_none(val: Optional[str]) -> Optional[str]:
     except Exception:
         return None
 
-async def log_api_request_to_db(
-    path: str,
-    method: str,
-    status_code: int,
-    response_time_ms: float,
-    ip_address: str,
-    user_id: str = None,
-    partner_id: str = None,
-    institute_id: str = None,
-    request_host: str = None,
-):
-    if os.environ.get("TESTING") == "1":
-        return
+
+async def _flush_api_log_batch(drain: bool = False) -> None:
     global _SUPABASE_LOGGING_DISABLED_UNTIL
-    if time.time() < _SUPABASE_LOGGING_DISABLED_UNTIL:
+    if os.environ.get("TESTING") == "1" or time.time() < _SUPABASE_LOGGING_DISABLED_UNTIL:
+        while drain and not _API_LOG_QUEUE.empty():
+            try:
+                _API_LOG_QUEUE.get_nowait()
+            except asyncio.QueueEmpty:
+                break
+        return
+
+    batch = []
+    limit = 2000 if drain else 100
+    while len(batch) < limit:
+        try:
+            batch.append(_API_LOG_QUEUE.get_nowait())
+        except asyncio.QueueEmpty:
+            break
+    if not batch:
         return
     try:
-        from app.services.db_pool import exec_sql
-        uid = _safe_uuid_or_none(user_id)
-        pid = _safe_uuid_or_none(partner_id)
-        iid = _safe_uuid_or_none(institute_id)
-        host_clean = (str(request_host or "").strip().lower()[:255]) or None
-        await exec_sql(
+        from app.services.db_pool import exec_many
+        await exec_many(
             """
             INSERT INTO public.api_request_logs (
                 path, method, status_code, response_time_ms, ip_address,
@@ -218,23 +253,81 @@ async def log_api_request_to_db(
                 %s
             );
             """,
-            (
-                str(path or "")[:500],
-                str(method or "GET")[:16],
-                int(status_code or 200),
-                float(response_time_ms or 0.0),
-                str(ip_address or "unknown")[:128],
-                uid,
-                pid,
-                iid,
-                uid,
-                iid,
-                host_clean,
-            ),
-            fetch=False,
+            batch,
         )
     except Exception:
-        _SUPABASE_LOGGING_DISABLED_UNTIL = time.time() + 30 # Brief backoff if DB pool is unavailable
+        _SUPABASE_LOGGING_DISABLED_UNTIL = time.time() + 60
+
+
+async def _api_log_flusher_loop() -> None:
+    while True:
+        try:
+            await asyncio.sleep(2.0)
+            await _flush_api_log_batch(drain=False)
+        except asyncio.CancelledError:
+            break
+        except Exception:
+            await asyncio.sleep(5.0)
+
+
+def enqueue_api_request_log(
+    path: str,
+    method: str,
+    status_code: int,
+    response_time_ms: float,
+    ip_address: str,
+    user_id: str = None,
+    partner_id: str = None,
+    institute_id: str = None,
+    request_host: str = None,
+):
+    if os.environ.get("TESTING") == "1" or time.time() < _SUPABASE_LOGGING_DISABLED_UNTIL:
+        return
+    uid = _safe_uuid_or_none(user_id)
+    pid = _safe_uuid_or_none(partner_id)
+    iid = _safe_uuid_or_none(institute_id)
+    host_clean = (str(request_host or "").strip().lower()[:255]) or None
+    item = (
+        str(path or "")[:500],
+        str(method or "GET")[:16],
+        int(status_code or 200),
+        float(response_time_ms or 0.0),
+        str(ip_address or "unknown")[:128],
+        uid,
+        pid,
+        iid,
+        uid,
+        iid,
+        host_clean,
+    )
+    try:
+        _API_LOG_QUEUE.put_nowait(item)
+    except asyncio.QueueFull:
+        pass
+
+
+async def log_api_request_to_db(
+    path: str,
+    method: str,
+    status_code: int,
+    response_time_ms: float,
+    ip_address: str,
+    user_id: str = None,
+    partner_id: str = None,
+    institute_id: str = None,
+    request_host: str = None,
+):
+    enqueue_api_request_log(
+        path=path,
+        method=method,
+        status_code=status_code,
+        response_time_ms=response_time_ms,
+        ip_address=ip_address,
+        user_id=user_id,
+        partner_id=partner_id,
+        institute_id=institute_id,
+        request_host=request_host,
+    )
 
 _MAINT_CACHE = {"ts": 0.0, "global": False, "institutes": set()}
 
@@ -381,17 +474,23 @@ async def api_gateway_logging_middleware(request: Request, call_next):
         except Exception:
             pass
 
-        asyncio.create_task(log_api_request_to_db(
-            path=path,
-            method=request.method,
-            status_code=status_code,
-            response_time_ms=process_time,
-            ip_address=ip_address,
-            user_id=user_id,
-            partner_id=partner_id,
-            institute_id=institute_id,
-            request_host=request_host,
-        ))
+        is_public_static_read = request.method in ("GET", "HEAD") and (
+            path.startswith("/api/v1/public/")
+            or path.startswith("/api/public/website")
+            or path.startswith("/api/admin/system-config/public")
+        )
+        if not is_public_static_read:
+            enqueue_api_request_log(
+                path=path,
+                method=request.method,
+                status_code=status_code,
+                response_time_ms=process_time,
+                ip_address=ip_address,
+                user_id=user_id,
+                partner_id=partner_id,
+                institute_id=institute_id,
+                request_host=request_host,
+            )
 
 class AuditLoggingMiddleware:
     def __init__(self, app):
@@ -498,6 +597,20 @@ async def add_request_host_middleware(request: Request, call_next):
 _MODULES_CACHE = {"data": [], "timestamp": 0}
 _INSTITUTE_TOGGLES_CACHE = {} # {institute_id: (data, timestamp)}
 
+def _on_realtime_cache_invalidate(scope: dict) -> None:
+    """Clear worker-local L1 caches when another worker publishes cache.invalidate."""
+    kind = str((scope or {}).get("kind") or "")
+    if kind == "modules_all":
+        _MODULES_CACHE["timestamp"] = 0
+        _INSTITUTE_TOGGLES_CACHE.clear()
+    elif kind == "institute_toggles":
+        iid = str((scope or {}).get("institute_id") or "")
+        if iid:
+            _INSTITUTE_TOGGLES_CACHE.pop(iid, None)
+    elif kind == "maintenance":
+        _MAINT_CACHE["ts"] = 0.0
+
+
 _APP_START_TS = time.time()
 _METRICS = {
     "requests_total": 0,
@@ -549,7 +662,6 @@ async def observability_request_id_and_metrics_middleware(request: Request, call
                 )
             )
 
-
 @app.middleware("http")
 async def enforce_modules_middleware(request: Request, call_next):
     path = request.url.path
@@ -583,6 +695,8 @@ async def enforce_modules_middleware(request: Request, call_next):
             "/api/live-chat/attachments",
             "/api/departments",
             "/api/v1/departments",
+            "/api/webhooks/",
+            "/api/v1/webhooks/",
         ]
     ):
         return await call_next(request)
@@ -594,18 +708,25 @@ async def enforce_modules_middleware(request: Request, call_next):
         now = time.time()
         global _MODULES_CACHE, _INSTITUTE_TOGGLES_CACHE
 
-        # 1. High-Speed TTL In-Memory Cache for Modules Configuration (30-second TTL)
+        # 1. Shared Redis + 30s L1 Cache for Modules Configuration
         if now - _MODULES_CACHE["timestamp"] < 30:
             modules = _MODULES_CACHE["data"]
         else:
-            try:
-                sb = get_supabase()
-                modules_res = await sb.table("modules").select("id, endpoints, is_enabled").aexecute()
-                modules = modules_res.data or []
+            from app.cache.redis_client import get_json_key, set_json_key
+            redis_mods = await get_json_key("edu:modules:global_v1")
+            if isinstance(redis_mods, list):
+                modules = redis_mods
                 _MODULES_CACHE = {"data": modules, "timestamp": now}
-            except Exception:
-                modules = []
-                _MODULES_CACHE = {"data": [], "timestamp": now - 25}
+            else:
+                try:
+                    sb = get_supabase()
+                    modules_res = await sb.table("modules").select("id, endpoints, is_enabled").aexecute()
+                    modules = modules_res.data or []
+                    _MODULES_CACHE = {"data": modules, "timestamp": now}
+                    await set_json_key("edu:modules:global_v1", modules, ttl=60)
+                except Exception:
+                    modules = []
+                    _MODULES_CACHE = {"data": [], "timestamp": now - 25}
 
         # Find if global module is disabled
         disabled_endpoints = []
@@ -633,15 +754,22 @@ async def enforce_modules_middleware(request: Request, call_next):
             if institute_id in _INSTITUTE_TOGGLES_CACHE and (now - _INSTITUTE_TOGGLES_CACHE[institute_id][1] < 30):
                 module_toggles = _INSTITUTE_TOGGLES_CACHE[institute_id][0]
             else:
-                try:
-                    sb = get_supabase()
-                    institute_res = await sb.table("institutes").select("module_toggles").eq("id", institute_id).single().aexecute()
-                    institute_data = institute_res.data or {}
-                    module_toggles = institute_data.get("module_toggles") or {}
+                from app.cache.redis_client import get_json_key, set_json_key
+                redis_toggles = await get_json_key(f"edu:inst_toggles_v1:{institute_id}")
+                if isinstance(redis_toggles, dict):
+                    module_toggles = redis_toggles
                     _INSTITUTE_TOGGLES_CACHE[institute_id] = (module_toggles, now)
-                except Exception:
-                    module_toggles = {}
-                    _INSTITUTE_TOGGLES_CACHE[institute_id] = (module_toggles, now - 25)
+                else:
+                    try:
+                        sb = get_supabase()
+                        institute_res = await sb.table("institutes").select("module_toggles").eq("id", institute_id).single().aexecute()
+                        institute_data = institute_res.data or {}
+                        module_toggles = institute_data.get("module_toggles") or {}
+                        _INSTITUTE_TOGGLES_CACHE[institute_id] = (module_toggles, now)
+                        await set_json_key(f"edu:inst_toggles_v1:{institute_id}", module_toggles, ttl=60)
+                    except Exception:
+                        module_toggles = {}
+                        _INSTITUTE_TOGGLES_CACHE[institute_id] = (module_toggles, now - 25)
 
             # Enforce institute subscription status & feature entitlements on backend API calls
             if str(user.get("role") or "").lower() not in ("super_admin", "superadmin", "platform_owner"):
@@ -1078,6 +1206,14 @@ app.include_router(institute_admissions_public.router, prefix="/api/v1", tags=["
 app.include_router(institute_admissions_public.router, prefix="/api", tags=["Institute Public Admissions"])
 app.include_router(institute_website_cms.router, prefix="/api/v1", tags=["Institute Website CMS Admin v1"])
 app.include_router(institute_website_cms.router, prefix="/api", tags=["Institute Website CMS Admin"])
+
+
+@app.websocket("/api/ws/events")
+@app.websocket("/api/v1/ws/events")
+async def ws_realtime_events(websocket: WebSocket):
+    """Unified multi-worker Redis Pub/Sub event bus for notifications, messages, recruitment & infra."""
+    from app.services.realtime_bus import realtime_bus
+    await realtime_bus.handle_ws(websocket)
 
 
 @app.websocket("/api/ws/lms/{course_id}")
