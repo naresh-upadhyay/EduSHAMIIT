@@ -1424,12 +1424,10 @@ def _html_to_docx_file(html: str, output_path: str, title: str = "Document"):
 
     doc = docx.Document()
     norm_html = html.replace("&nbsp;", " ").replace("&amp;", "&").replace("&lt;", "<").replace("&gt;", ">")
-    # Walk block-level elements in document order, including <ol>/<ul> lists & standalone <img>
-    token_pattern = re.compile(
-        r"(<h[1-4][^>]*>.*?</h[1-4]>|<blockquote[^>]*>.*?</blockquote>|<table[^>]*>.*?</table>|<ol[^>]*>.*?</ol>|<ul[^>]*>.*?</ul>|<p[^>]*>.*?</p>)",
+    block_splitter = re.compile(
+        r"(<h[1-4][^>]*>.*?</h[1-4]>|<blockquote[^>]*>.*?</blockquote>|<table[^>]*>.*?</table>|<ol[^>]*>.*?</ol>|<ul[^>]*>.*?</ul>|<p[^>]*>.*?</p>|<div[^>]*>.*?</div>|<img\b[^>]*>)",
         re.DOTALL | re.IGNORECASE,
     )
-    blocks = token_pattern.findall(norm_html)
 
     def _add_inline_or_images(paragraph, inner_html: str):
         img_parts = re.split(r'(<img\b[^>]*>)', inner_html, flags=re.IGNORECASE)
@@ -1451,67 +1449,83 @@ def _html_to_docx_file(html: str, output_path: str, title: str = "Document"):
             else:
                 _add_formatted_runs_to_paragraph(paragraph, seg)
 
-    if not blocks:
-        _add_inline_or_images(doc.add_paragraph(), norm_html)
-        doc.save(output_path)
-        return
+    def _append_blocks(html_chunk: str, depth: int = 0):
+        if depth > 6 or not html_chunk:
+            return
+        parts = block_splitter.split(html_chunk)
+        for block in parts:
+            if not block or not block.strip():
+                continue
+            low = block.lstrip().lower()
+            if low.startswith("<img"):
+                p = doc.add_paragraph()
+                _add_inline_or_images(p, block)
+                continue
 
-    for block in blocks:
-        low = block.lstrip().lower()
-        if low.startswith("<table"):
-            row_matches = re.findall(r"<tr[^>]*>(.*?)</tr>", block, re.DOTALL | re.IGNORECASE)
-            if row_matches:
-                first_cells = re.findall(r"<t[dh][^>]*>(.*?)</t[dh]>", row_matches[0], re.DOTALL | re.IGNORECASE)
-                num_cols = max(len(first_cells), 1)
-                tbl = doc.add_table(rows=len(row_matches), cols=num_cols)
-                try:
-                    tbl.style = "Table Grid"
-                except Exception:
-                    pass
-                for r_idx, r_html in enumerate(row_matches):
-                    cell_matches = re.findall(r"<t[dh][^>]*>(.*?)</t[dh]>", r_html, re.DOTALL | re.IGNORECASE)
-                    for c_idx, c_html in enumerate(cell_matches):
-                        if c_idx < num_cols:
-                            tbl.cell(r_idx, c_idx).text = re.sub(r"<[^>]+>", "", c_html).strip()
-            continue
+            if low.startswith("<table"):
+                row_matches = re.findall(r"<tr[^>]*>(.*?)</tr>", block, re.DOTALL | re.IGNORECASE)
+                if row_matches:
+                    first_cells = re.findall(r"<t[dh][^>]*>(.*?)</t[dh]>", row_matches[0], re.DOTALL | re.IGNORECASE)
+                    num_cols = max(len(first_cells), 1)
+                    tbl = doc.add_table(rows=len(row_matches), cols=num_cols)
+                    try:
+                        tbl.style = "Table Grid"
+                    except Exception:
+                        pass
+                    for r_idx, r_html in enumerate(row_matches):
+                        cell_matches = re.findall(r"<t[dh][^>]*>(.*?)</t[dh]>", r_html, re.DOTALL | re.IGNORECASE)
+                        for c_idx, c_html in enumerate(cell_matches):
+                            if c_idx < num_cols:
+                                tbl.cell(r_idx, c_idx).text = re.sub(r"<[^>]+>", "", c_html).strip()
+                continue
 
-        if low.startswith("<ol"):
-            for li_html in re.findall(r"<li[^>]*>(.*?)</li>", block, re.DOTALL | re.IGNORECASE):
-                p = doc.add_paragraph(style="List Number")
-                _add_inline_or_images(p, li_html)
-            continue
+            if low.startswith("<ol"):
+                for li_html in re.findall(r"<li[^>]*>(.*?)</li>", block, re.DOTALL | re.IGNORECASE):
+                    p = doc.add_paragraph(style="List Number")
+                    _add_inline_or_images(p, li_html)
+                continue
 
-        if low.startswith("<ul"):
-            for li_html in re.findall(r"<li[^>]*>(.*?)</li>", block, re.DOTALL | re.IGNORECASE):
-                p = doc.add_paragraph(style="List Bullet")
-                _add_inline_or_images(p, li_html)
-            continue
+            if low.startswith("<ul"):
+                for li_html in re.findall(r"<li[^>]*>(.*?)</li>", block, re.DOTALL | re.IGNORECASE):
+                    p = doc.add_paragraph(style="List Bullet")
+                    _add_inline_or_images(p, li_html)
+                continue
 
-        m_blk = re.match(r"^<(h[1-4]|p|blockquote)[^>]*>(.*)</\1>$", block.strip(), re.DOTALL | re.IGNORECASE)
-        if not m_blk:
-            continue
-        tag = m_blk.group(1).lower()
-        content = m_blk.group(2)
-        raw_text = re.sub(r"<[^>]+>", "", content).strip()
-        has_img = "<img" in content.lower()
-        if not raw_text and not has_img:
-            continue
+            m_blk = re.match(r"^<(h[1-4]|p|div|blockquote)[^>]*>(.*)</\1>$", block.strip(), re.DOTALL | re.IGNORECASE)
+            if not m_blk:
+                raw_frag = re.sub(r"<[^>]+>", "", block).strip()
+                if raw_frag or "<img" in low:
+                    p = doc.add_paragraph()
+                    _add_inline_or_images(p, block)
+                continue
 
-        if tag == "h1":
-            doc.add_heading(raw_text, level=1)
-        elif tag == "h2":
-            doc.add_heading(raw_text, level=2)
-        elif tag == "h3":
-            doc.add_heading(raw_text, level=3)
-        elif tag == "h4":
-            doc.add_heading(raw_text, level=4)
-        elif tag == "blockquote":
-            p = doc.add_paragraph(style="Intense Quote")
-            _add_inline_or_images(p, content)
-        else:
-            p = doc.add_paragraph()
-            _add_inline_or_images(p, content)
+            tag = m_blk.group(1).lower()
+            content = m_blk.group(2)
+            if tag == "div" and re.search(r"<(h[1-4]|p|div|blockquote|table|ol|ul)\b", content, re.IGNORECASE):
+                _append_blocks(content, depth + 1)
+                continue
 
+            raw_text = re.sub(r"<[^>]+>", "", content).strip()
+            has_img = "<img" in content.lower()
+            if not raw_text and not has_img:
+                continue
+
+            if tag == "h1":
+                doc.add_heading(raw_text, level=1)
+            elif tag == "h2":
+                doc.add_heading(raw_text, level=2)
+            elif tag == "h3":
+                doc.add_heading(raw_text, level=3)
+            elif tag == "h4":
+                doc.add_heading(raw_text, level=4)
+            elif tag == "blockquote":
+                p = doc.add_paragraph(style="Intense Quote")
+                _add_inline_or_images(p, content)
+            else:
+                p = doc.add_paragraph()
+                _add_inline_or_images(p, content)
+
+    _append_blocks(norm_html)
     doc.save(output_path)
 
 
@@ -1755,7 +1769,10 @@ class DocumentCollabRoom:
                             continue  # Ignore self-published messages
 
                         mtype = msg.get("type")
-                        if mtype == "content_updated" and msg.get("content") is not None:
+                        if mtype == "version_restored":
+                            self.dirty = False
+                            collab_hub.rooms.pop(self.doc_id, None)
+                        elif mtype == "content_updated" and msg.get("content") is not None:
                             self.data["content"] = msg["content"]
                         elif mtype == "presentation_updated" and msg.get("slides") is not None:
                             self.data["slides"] = msg["slides"]
@@ -2029,17 +2046,31 @@ class DocumentCollabHub:
         self.rooms: Dict[str, DocumentCollabRoom] = {}
         self.lock = asyncio.Lock()
 
-    async def invalidate_room(self, doc_id: str) -> None:
-        """Drop any cached in-memory or Redis state for a document after file/version/metadata updates."""
+    async def invalidate_room(self, doc_id: str, restored_version: Optional[int] = None) -> None:
+        """Drop any cached in-memory or Redis state across all workers after file/version/metadata updates."""
+        local_room = None
         async with self.lock:
-            room = self.rooms.pop(doc_id, None)
-            if room and room._sub_task and not room._sub_task.done():
-                room._sub_task.cancel()
+            local_room = self.rooms.pop(doc_id, None)
+            if local_room:
+                local_room.dirty = False
+                if local_room._sub_task and not local_room._sub_task.done():
+                    local_room._sub_task.cancel()
+        if local_room and local_room.connections:
+            restore_msg = {"type": "version_restored", "version_number": restored_version}
+            for ws in list(local_room.connections.values()):
+                try:
+                    await ws.send_json(restore_msg)
+                except Exception:
+                    pass
         try:
             from app.cache.redis_client import get_redis
             rc = get_redis()
             if rc:
                 await rc.delete(f"collab:state:{doc_id}")
+                await rc.publish(
+                    f"collab:channel:{doc_id}",
+                    json.dumps({"_worker_id": LOCAL_WORKER_ID, "type": "version_restored", "version_number": restored_version}),
+                )
         except Exception:
             pass
 
@@ -2067,7 +2098,7 @@ class DocumentCollabHub:
                 existing = self.rooms[doc_id]
                 same_storage = existing.doc_metadata.get("_loaded_storage_path") == expected_storage_path
                 same_version = existing.doc_metadata.get("version_number") == expected_version
-                if not existing.data.get("_is_placeholder") and (existing.dirty or (same_storage and same_version)):
+                if not existing.data.get("_is_placeholder") and same_storage and same_version:
                     existing.doc_metadata.update(doc_metadata)
                     return existing
                 if existing._sub_task and not existing._sub_task.done():

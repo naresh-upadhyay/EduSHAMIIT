@@ -1447,9 +1447,15 @@ class WorkApiService {
         'file',
       );
       return res;
+    } on ApiException catch (e) {
+      return {'success': false, 'error': e.message};
     } catch (e) {
       return {'success': false, 'error': e.toString()};
     }
+  }
+
+  Future<List<int>> downloadAttachmentBytes(String attachmentId) async {
+    return _api.getBytes('/v1/work/attachments/$attachmentId/download');
   }
 
   Future<bool> deleteAttachment(String attachmentId) async {

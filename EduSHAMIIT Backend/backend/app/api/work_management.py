@@ -1542,6 +1542,46 @@ async def update_work_item_link_endpoint(
         raise HTTPException(status_code=500, detail=str(e))
 
 
+def _work_actor_uid(current_user: Optional[Dict[str, Any]]) -> Optional[str]:
+    if not current_user:
+        return None
+    return safe_uuid(current_user.get("auth_user_id") or current_user.get("id"))
+
+
+def _work_attachment_roots() -> List[str]:
+    roots: List[str] = []
+    env_dir = (os.environ.get("WORK_UPLOAD_DIR") or "").strip()
+    if env_dir:
+        roots.append(env_dir)
+    vol_dir = os.path.join("/app", "volumes", "uploads", "work_attachments")
+    if vol_dir not in roots:
+        roots.append(vol_dir)
+    legacy_dir = os.path.join(os.getcwd(), "assets", "work_attachments")
+    if legacy_dir not in roots:
+        roots.append(legacy_dir)
+    return roots
+
+
+def _resolve_work_write_path(sid: str, att_id: str, ext: str) -> str:
+    for root in _work_attachment_roots():
+        if os.path.isdir(root) or os.path.isdir(os.path.dirname(root)):
+            dest = os.path.join(root, str(sid), f"{att_id}.{ext}")
+            os.makedirs(os.path.dirname(dest), exist_ok=True)
+            return dest
+    dest = os.path.join(os.getcwd(), "assets", "work_attachments", str(sid), f"{att_id}.{ext}")
+    os.makedirs(os.path.dirname(dest), exist_ok=True)
+    return dest
+
+
+def _find_work_read_path(sid: str, att_id: str, ext: str) -> Optional[str]:
+    for root in _work_attachment_roots():
+        real_root = os.path.realpath(root)
+        cand = os.path.realpath(os.path.join(real_root, str(sid), f"{att_id}.{ext}"))
+        if cand.startswith(real_root + os.sep) and os.path.isfile(cand):
+            return cand
+    return None
+
+
 @router.post("/items/{item_id}/attachments")
 async def add_item_attachment(
     item_id: str,
@@ -1552,7 +1592,7 @@ async def add_item_attachment(
     """Add an attachment document reference and log audit trail via stored procedure."""
     sid = resolve_institute_id(current_user, explicit_institute_id=safe_uuid(institute_id))
     clean_item_id = await _require_work_item_access(sid, item_id, current_user)
-    uid = safe_uuid(current_user.get("id")) if current_user else None
+    uid = _work_actor_uid(current_user)
     try:
         rows = await exec_sql(
             "SELECT public.sp_add_work_item_attachment(%s::UUID, %s::UUID, %s, %s, %s, %s, %s::UUID, %s::UUID) AS result;",
@@ -1574,7 +1614,7 @@ async def upload_item_attachment(
     """Upload a local file (PDF, DOCX, XLSX, PNG, JPG, etc.) and attach it to a work item."""
     sid = resolve_institute_id(current_user, explicit_institute_id=safe_uuid(institute_id))
     clean_item_id = await _require_work_item_access(sid, item_id, current_user)
-    uid = safe_uuid(current_user.get("id")) if current_user else None
+    uid = _work_actor_uid(current_user)
 
     if not clean_item_id:
         raise HTTPException(status_code=400, detail="Invalid work item ID")
@@ -1592,10 +1632,7 @@ async def upload_item_attachment(
         ext = safe_name.rsplit(".", 1)[-1].lower() if "." in safe_name else "bin"
         att_id = str(uuid.uuid4())
 
-        # Save locally under assets/work_attachments/{institute_id}/{att_id}.{ext}
-        rel_path = f"assets/work_attachments/{sid}/{att_id}.{ext}"
-        abs_path = os.path.join(os.getcwd(), rel_path)
-        os.makedirs(os.path.dirname(abs_path), exist_ok=True)
+        abs_path = _resolve_work_write_path(sid, att_id, ext)
         with open(abs_path, "wb") as f:
             f.write(file_bytes)
 
@@ -1649,8 +1686,8 @@ async def download_item_attachment(
         institute_id = res.get("institute_id") or resolved_institute_id
         ext = file_name.rsplit(".", 1)[-1].lower() if "." in file_name else "bin"
 
-        local_path = os.path.join(os.getcwd(), f"assets/work_attachments/{institute_id}/{clean_att_id}.{ext}")
-        if os.path.exists(local_path):
+        local_path = _find_work_read_path(str(institute_id), clean_att_id, ext)
+        if local_path:
             mime, _ = mimetypes.guess_type(file_name)
             return FileResponse(
                 path=local_path,
@@ -1677,14 +1714,14 @@ async def delete_item_attachment(
     """Delete a work item attachment record and remove stored file."""
     clean_att_id = safe_uuid(att_id)
     if _is_restricted_work_user(current_user):
-        uid_chk = safe_uuid(current_user.get("id")) if current_user else None
+        uid_chk = _work_actor_uid(current_user)
         att_rows = await exec_sql(
             "SELECT uploaded_by FROM public.work_item_attachments WHERE id = %s::UUID LIMIT 1;",
             (clean_att_id,),
         )
         if not att_rows or str(att_rows[0].get("uploaded_by") or "") != str(uid_chk):
             raise HTTPException(status_code=403, detail="Access denied")
-    uid = safe_uuid(current_user.get("id")) if current_user else None
+    uid = _work_actor_uid(current_user)
     try:
         rows = await exec_sql(
             "SELECT public.sp_delete_work_item_attachment(%s::UUID, %s::UUID) AS result;",

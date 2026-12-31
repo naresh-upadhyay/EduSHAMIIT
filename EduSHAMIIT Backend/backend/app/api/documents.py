@@ -786,33 +786,36 @@ async def get_document_live_editor_url(
 # ============================================================================
 
 async def _save_room_to_database(room, user: dict) -> dict:
-    """Commit live room state to physical file and record version in PostgreSQL."""
+    """Commit live room state to an immutable per-version file and record version in PostgreSQL."""
     doc_id = room.doc_id
     institute_id = room.institute_id
     doc = room.doc_metadata
-    storage_path = doc.get("storage_path")
-    file_path = resolve_local_file_path(storage_path)
-    
+
     ft = (doc.get("file_type") or "").upper()
-    ext = "pptx" if "PPT" in ft else ("docx" if "DOC" in ft else ("csv" if "CSV" in ft else "xlsx"))
-    if not file_path:
-        storage_path = f"assets/documents/{institute_id}/{doc_id}.{ext}"
-        file_path = os.path.join(os.getcwd(), storage_path)
-        os.makedirs(os.path.dirname(file_path), exist_ok=True)
+    ext = "pptx" if "PPT" in ft else ("docx" if "DOC" in ft else ("csv" if "CSV" in ft else ("txt" if "TXT" in ft else "xlsx")))
 
-    file_size, checksum = save_sheets_to_disk(file_path, ft or "DOCX", room.data, doc.get("title") or "Document")
-
-    # Next version integer (document_versions.version_number is integer)
+    # Monotonic version number across restores so historical versions are never overwritten
     curr_ver = doc.get("version_number") or 1
     if isinstance(curr_ver, str):
         try:
             curr_ver = int(curr_ver.lstrip("vV").split(".")[0])
         except Exception:
             curr_ver = 1
-    new_ver = int(curr_ver) + 1
+    max_rows = await exec_sql(
+        "SELECT COALESCE(MAX(version_number), 0) AS max_ver FROM document_versions WHERE document_id = %s::uuid;",
+        (doc_id,),
+    )
+    db_max_ver = int((max_rows[0] or {}).get("max_ver") or 0) if max_rows else 0
+    new_ver = max(int(curr_ver), db_max_ver) + 1
     version_display = f"v{new_ver}.0"
-
     version_id = str(uuid.uuid4())
+
+    storage_path = f"assets/documents/{institute_id}/{doc_id}_v{new_ver}_{version_id[:8]}.{ext}"
+    file_path = os.path.join(os.getcwd(), storage_path)
+    os.makedirs(os.path.dirname(file_path), exist_ok=True)
+
+    file_size, checksum = save_sheets_to_disk(file_path, ft or "DOCX", room.data, doc.get("title") or "Document")
+
     safe_name = doc.get("file_name") or f"{doc.get('title')}.{ext}"
     raw_user_id = user.get("id")
     try:
@@ -822,7 +825,30 @@ async def _save_room_to_database(room, user: dict) -> dict:
         user_id = str(doc.get("owner_id") or "5198c4b0-f1cb-45db-9649-41688d0438ba")
     user_name = user.get("full_name") or user.get("name") or "User"
 
-    # Insert into document_versions
+    version_file_url = f"/api/documents/{doc_id}/download"
+    try:
+        global _SUPABASE_STORAGE_DISABLED_UNTIL
+        if _sys_time.time() >= _SUPABASE_STORAGE_DISABLED_UNTIL and settings.SUPABASE_URL and settings.SUPABASE_SERVICE_ROLE_KEY:
+            sb_path = f"documents/{institute_id}/{user_id}/{doc_id}_v{new_ver}_{version_id[:8]}.{ext}"
+            sb_url = f"{settings.SUPABASE_URL.rstrip('/')}/storage/v1/object/{sb_path}"
+            with open(file_path, "rb") as _vf:
+                _vbytes = _vf.read()
+            async with httpx.AsyncClient(timeout=3.0) as _cli:
+                _up = await _cli.post(
+                    sb_url,
+                    headers={
+                        "apikey": settings.SUPABASE_SERVICE_ROLE_KEY,
+                        "Authorization": f"Bearer {settings.SUPABASE_SERVICE_ROLE_KEY}",
+                        "Content-Type": doc.get("mime_type") or "application/octet-stream",
+                        "x-upsert": "true",
+                    },
+                    content=_vbytes,
+                )
+                if _up.status_code in (200, 201):
+                    version_file_url = f"{get_public_supabase_url(settings.SUPABASE_URL.rstrip('/'))}/storage/v1/object/public/{sb_path}"
+    except Exception:
+        pass
+
     v_sql = """
         INSERT INTO document_versions (
             id, document_id, version_number, file_url, file_name, file_size, mime_type, storage_path, checksum, change_summary, uploaded_by_id
@@ -830,18 +856,20 @@ async def _save_room_to_database(room, user: dict) -> dict:
         RETURNING *;
     """
     await exec_sql(v_sql, (
-        version_id, doc_id, new_ver, f"/api/documents/{doc_id}/download", safe_name, file_size,
+        version_id, doc_id, new_ver, version_file_url, safe_name, file_size,
         doc.get("mime_type") or "application/octet-stream", storage_path, checksum,
         f"Collaborative edit saved by {user_name}", user_id
     ), fetch=False)
 
-    # Update user_documents
+    saved_content = room.data.get("content") if isinstance(room.data, dict) else None
     await exec_sql("""
         UPDATE user_documents
         SET version_number = %s, current_version_id = %s::uuid, file_size = %s,
+            storage_path = %s, file_url = %s,
+            content = COALESCE(%s, content),
             updated_at = NOW(), updated_by = %s
         WHERE id = %s;
-    """, (new_ver, version_id, file_size, user_id, doc_id), fetch=False)
+    """, (new_ver, version_id, file_size, storage_path, version_file_url, saved_content, user_id, doc_id), fetch=False)
 
     await log_document_activity(
         institute_id=institute_id,
@@ -852,6 +880,10 @@ async def _save_room_to_database(room, user: dict) -> dict:
     )
 
     room.doc_metadata["version_number"] = new_ver
+    room.doc_metadata["storage_path"] = storage_path
+    room.doc_metadata["_loaded_storage_path"] = storage_path
+    room.doc_metadata["file_url"] = version_file_url
+    room.file_path = file_path
     room.dirty = False
     return {"success": True, "version_number": version_display, "version": new_ver, "file_size": file_size}
 
@@ -1160,7 +1192,7 @@ async def post_collab_save(doc_id: str, request: Request, payload: Optional[dict
     res = await _save_room_to_database(room, user)
     await room.broadcast({
         "type": "saved",
-        "version": res["version_number"],
+        "version": res["version"],
         "timestamp": datetime.utcnow().strftime("%H:%M:%S"),
         "saved_by": user.get("full_name") or user.get("name") or "User"
     })
@@ -1385,7 +1417,7 @@ async def post_collab_restore_version(doc_id: str, version_id: str, request: Req
         clean_vid, target_ver["version_number"], target_ver["file_url"], target_ver["file_name"],
         target_ver["file_size"], target_ver["mime_type"], target_ver["storage_path"], actor_id, doc_id
     ), fetch=False)
-    await collab_hub.invalidate_room(doc_id)
+    await collab_hub.invalidate_room(doc_id, restored_version=target_ver["version_number"])
     await log_document_activity(
         institute_id=target_institute,
         document_id=doc_id,
@@ -3458,14 +3490,14 @@ async def restore_version(
     target_ver = v_res[0]
     await exec_sql("""
         UPDATE user_documents
-        SET current_version_id = %s::uuid, file_url = %s, file_name = %s, file_size = %s,
+        SET current_version_id = %s::uuid, version_number = %s, file_url = %s, file_name = %s, file_size = %s,
             mime_type = %s, storage_path = %s, updated_by = %s::uuid, updated_at = NOW()
         WHERE id = %s::uuid AND institute_id = %s;
     """, (
-        version_id, target_ver["file_url"], target_ver["file_name"], target_ver["file_size"],
+        version_id, target_ver["version_number"], target_ver["file_url"], target_ver["file_name"], target_ver["file_size"],
         target_ver["mime_type"], target_ver["storage_path"], user_id, doc_id, institute_id
     ), fetch=False)
-    await collab_hub.invalidate_room(doc_id)
+    await collab_hub.invalidate_room(doc_id, restored_version=target_ver["version_number"])
 
     await log_document_activity(
         institute_id=institute_id,

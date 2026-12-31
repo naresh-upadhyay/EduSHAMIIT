@@ -11,10 +11,13 @@ from __future__ import annotations
 import csv
 import io
 import json
+import mimetypes
+import os
 import uuid
 from typing import Any, Dict, List, Optional
 
 from fastapi import APIRouter, Depends, File, HTTPException, Query, Request, Response, UploadFile
+from fastapi.responses import FileResponse, RedirectResponse
 from pydantic import ValidationError
 
 from app.core.platform_security import (
@@ -613,29 +616,180 @@ async def compat_work_delete_link(source_id: str, target_id: str, actor: dict = 
     return {"success": True}
 
 
+def _work_attachment_roots() -> List[str]:
+    roots: List[str] = []
+    env_dir = (os.environ.get("WORK_UPLOAD_DIR") or "").strip()
+    if env_dir:
+        roots.append(env_dir)
+    vol_dir = os.path.join("/app", "volumes", "uploads", "work_attachments")
+    if vol_dir not in roots:
+        roots.append(vol_dir)
+    legacy_dir = os.path.join(os.getcwd(), "assets", "work_attachments")
+    if legacy_dir not in roots:
+        roots.append(legacy_dir)
+    return roots
+
+
+def _work_attachment_write_dir(scope_seg: str, item_id: str) -> str:
+    for root in _work_attachment_roots():
+        parent = os.path.dirname(root)
+        if os.path.isdir(root) or os.path.isdir(parent):
+            target = os.path.join(root, scope_seg, item_id)
+            os.makedirs(target, exist_ok=True)
+            return target
+    target = os.path.join(os.getcwd(), "assets", "work_attachments", scope_seg, item_id)
+    os.makedirs(target, exist_ok=True)
+    return target
+
+
+def _safe_work_filename(name: Optional[str]) -> str:
+    raw = os.path.basename(str(name or "attachment").strip())
+    clean = "".join(c if c.isalnum() or c in "._- ()" else "_" for c in raw).strip()
+    return clean or "attachment.bin"
+
+
+def _find_work_attachment_file(scope_seg: str, item_id: str, att_id: str, file_name: str) -> Optional[str]:
+    ext = file_name.rsplit(".", 1)[-1].lower() if "." in file_name else "bin"
+    candidates = [
+        (scope_seg, item_id, f"{att_id}.{ext}"),
+        (scope_seg, f"{att_id}.{ext}"),
+        (item_id, f"{att_id}.{ext}"),
+        ("", f"{att_id}.{ext}"),
+    ]
+    for root in _work_attachment_roots():
+        real_root = os.path.realpath(root)
+        for parts in candidates:
+            rel_parts = [p for p in parts if p]
+            path = os.path.realpath(os.path.join(real_root, *rel_parts))
+            if path.startswith(real_root + os.sep) and os.path.isfile(path):
+                return path
+    return None
+
+
 @router.post("/v1-work/items/{item_id}/attachments")
-async def compat_work_add_attachment(item_id: str, payload: dict, actor: dict = Depends(require_platform_permission("platform.work.screen.main.create", "platform.work.screen.main.update"))):
+async def compat_work_add_attachment(item_id: str, payload: dict, actor: dict = Depends(require_platform_permission("platform.work.screen.main.create", "platform.work.screen.main.update", "platform.work.manage"))):
     iid = _require_uuid(item_id, "item_id")
-    await _ensure_work_item_owner(actor, iid)
+    await _ensure_work_item_owner(actor, iid, "platform.work.screen.main.create", "platform.work.screen.main.update", "platform.work.manage")
+    file_name = _safe_work_filename(payload.get("file_name"))
+    file_size = int(payload.get("file_size") or payload.get("file_size_bytes") or 0)
+    mime_type = str(payload.get("mime_type") or payload.get("file_type") or mimetypes.guess_type(file_name)[0] or "application/octet-stream")
     row = await exec_one(
         """
         INSERT INTO public.platform_work_attachments (work_item_id, file_name, file_url, file_size, mime_type, uploaded_by)
         VALUES (%s::uuid, %s, %s, %s::BIGINT, %s, %s::uuid)
-        RETURNING id::text AS id, work_item_id::text, file_name, file_url, file_size, mime_type, created_at;
+        RETURNING id::text AS id, work_item_id::text AS work_item_id, file_name, file_url,
+                  file_size, file_size AS file_size_bytes, mime_type, mime_type AS file_type, created_at;
         """,
-        (iid, str(payload.get("file_name") or "attachment.bin"), str(payload.get("file_url") or ""), int(payload.get("file_size") or 0), str(payload.get("mime_type") or "application/octet-stream"), actor["id"]),
+        (iid, file_name, str(payload.get("file_url") or ""), file_size, mime_type, actor["id"]),
     )
-    return {"success": True, "data": row}
+    return {"success": True, "attachment_id": (row or {}).get("id"), "data": row}
+
+
+@router.post("/v1-work/items/{item_id}/attachments/upload")
+async def compat_work_upload_attachment(
+    item_id: str,
+    file: UploadFile = File(...),
+    actor: dict = Depends(require_platform_permission("platform.work.screen.main.create", "platform.work.screen.main.update", "platform.work.manage")),
+):
+    iid = _require_uuid(item_id, "item_id")
+    await _ensure_work_item_owner(actor, iid, "platform.work.screen.main.create", "platform.work.screen.main.update", "platform.work.manage")
+    exists = await exec_one("SELECT id FROM public.platform_work_items WHERE id = %s::uuid AND deleted_at IS NULL LIMIT 1;", (iid,))
+    if not exists:
+        raise HTTPException(status_code=404, detail="Work item not found")
+
+    file_bytes = await file.read()
+    file_size = len(file_bytes)
+    if file_size == 0:
+        raise HTTPException(status_code=400, detail="Uploaded file is empty")
+    if file_size > 50 * 1024 * 1024:
+        raise HTTPException(status_code=413, detail="File too large (max 50 MB)")
+
+    safe_name = _safe_work_filename(file.filename)
+    ext = safe_name.rsplit(".", 1)[-1].lower() if "." in safe_name else "bin"
+    att_id = str(uuid.uuid4())
+    write_dir = _work_attachment_write_dir("platform", iid)
+    dest_path = os.path.join(write_dir, f"{att_id}.{ext}")
+    with open(dest_path, "wb") as fh:
+        fh.write(file_bytes)
+
+    detected_mime = file.content_type or mimetypes.guess_type(safe_name)[0] or "application/octet-stream"
+    file_url = f"/api/platform/compat/v1-work/attachments/{att_id}/download"
+    row = await exec_one(
+        """
+        INSERT INTO public.platform_work_attachments (id, work_item_id, file_name, file_url, file_size, mime_type, uploaded_by)
+        VALUES (%s::uuid, %s::uuid, %s, %s, %s::BIGINT, %s, %s::uuid)
+        RETURNING id::text AS id, work_item_id::text AS work_item_id, file_name, file_url,
+                  file_size, file_size AS file_size_bytes, mime_type, mime_type AS file_type, created_at;
+        """,
+        (att_id, iid, safe_name, file_url, file_size, detected_mime, actor["id"]),
+    )
+    return {
+        "success": True,
+        "attachment_id": att_id,
+        "file_name": safe_name,
+        "file_url": file_url,
+        "file_size": file_size,
+        "file_size_bytes": file_size,
+        "mime_type": detected_mime,
+        "data": row,
+    }
+
+
+@router.get("/v1-work/attachments/{attachment_id}/download")
+async def compat_work_download_attachment(
+    attachment_id: str,
+    download: Optional[int] = Query(1),
+    actor: dict = Depends(require_platform_permission("platform.work.screen.main.view", "platform.work.screen.main.read", "platform.work.read", "platform.work.manage")),
+):
+    aid = _require_uuid(attachment_id, "attachment_id")
+    att = await exec_one(
+        "SELECT id::text AS id, work_item_id::text AS work_item_id, file_name, file_url, mime_type FROM public.platform_work_attachments WHERE id = %s::uuid LIMIT 1;",
+        (aid,),
+    )
+    if not att:
+        raise HTTPException(status_code=404, detail="Attachment not found")
+    pid, is_root = actor_partner_scope(actor)
+    if not is_root:
+        if not pid:
+            raise HTTPException(status_code=403, detail="Partner tenant scope required")
+        owned = await exec_one(
+            "SELECT id FROM public.platform_work_items WHERE id = %s::uuid AND partner_id = %s::uuid LIMIT 1;",
+            (str(att["work_item_id"]), pid),
+        )
+        if not owned:
+            raise HTTPException(status_code=404, detail="Attachment not found")
+
+    file_name = att.get("file_name") or "attachment"
+    file_url = str(att.get("file_url") or "")
+    local_path = _find_work_attachment_file("platform", str(att["work_item_id"]), aid, file_name)
+    if local_path:
+        media_type = att.get("mime_type") or mimetypes.guess_type(file_name)[0] or "application/octet-stream"
+        disp = "attachment" if download else "inline"
+        return FileResponse(
+            path=local_path,
+            filename=file_name,
+            media_type=media_type,
+            content_disposition_type=disp,
+        )
+    if file_url.startswith("http://") or file_url.startswith("https://"):
+        return RedirectResponse(url=file_url)
+    raise HTTPException(status_code=404, detail="Attachment file not found on server")
 
 
 @router.delete("/v1-work/attachments/{attachment_id}")
-async def compat_work_delete_attachment(attachment_id: str, actor: dict = Depends(require_platform_permission("platform.work.screen.main.delete"))):
+async def compat_work_delete_attachment(attachment_id: str, actor: dict = Depends(require_platform_permission("platform.work.screen.main.delete", "platform.work.screen.main.update", "platform.work.manage"))):
     aid = _require_uuid(attachment_id, "attachment_id")
-    att = await exec_one("SELECT work_item_id::text FROM public.platform_work_attachments WHERE id = %s::uuid LIMIT 1;", (aid,))
+    att = await exec_one("SELECT work_item_id::text AS work_item_id, file_name FROM public.platform_work_attachments WHERE id = %s::uuid LIMIT 1;", (aid,))
     if not att:
         raise HTTPException(status_code=404, detail="Attachment not found")
-    await _ensure_work_item_owner(actor, str(att["work_item_id"]))
+    await _ensure_work_item_owner(actor, str(att["work_item_id"]), "platform.work.screen.main.delete", "platform.work.screen.main.update", "platform.work.manage")
     await exec_sql("DELETE FROM public.platform_work_attachments WHERE id = %s::uuid;", (aid,), fetch=False)
+    local_path = _find_work_attachment_file("platform", str(att["work_item_id"]), aid, str(att.get("file_name") or ""))
+    if local_path:
+        try:
+            os.remove(local_path)
+        except Exception:
+            pass
     return {"success": True}
 
 

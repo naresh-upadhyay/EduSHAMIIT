@@ -967,6 +967,8 @@ class _WorkItemDetailDrawerState extends ConsumerState<WorkItemDetailDrawer>
     final nameCtrl = TextEditingController();
     final urlCtrl = TextEditingController();
 
+    String? uploadError;
+
     final didUpload = await showDialog<bool>(
       context: context,
       builder: (ctx) {
@@ -1170,6 +1172,23 @@ class _WorkItemDetailDrawerState extends ConsumerState<WorkItemDetailDrawer>
                         ),
                       ),
                     ],
+                    if (uploadError != null) ...[
+                      const SizedBox(height: 12),
+                      Container(
+                        padding: const EdgeInsets.all(10),
+                        decoration: BoxDecoration(
+                          color: Colors.red.withValues(alpha: 0.1),
+                          borderRadius: BorderRadius.circular(8),
+                          border: Border.all(
+                              color: Colors.red.withValues(alpha: 0.35)),
+                        ),
+                        child: Text(
+                          uploadError!,
+                          style: const TextStyle(
+                              fontSize: 12, color: Colors.red),
+                        ),
+                      ),
+                    ],
                   ],
                   ),
                 ),
@@ -1186,17 +1205,35 @@ class _WorkItemDetailDrawerState extends ConsumerState<WorkItemDetailDrawer>
                       : () async {
                           final api = ref.read(workApiServiceProvider);
                           if (!useUrlMode) {
-                            if (pickedBytes == null || pickedFileName == null)
+                            if (pickedBytes == null || pickedFileName == null) {
                               return;
-                            setDlgState(() => isUploading = true);
+                            }
+                            setDlgState(() {
+                              isUploading = true;
+                              uploadError = null;
+                            });
                             final res = await api.uploadAttachment(
                                 item.id, pickedBytes!, pickedFileName!);
-                            if (ctx.mounted)
-                              Navigator.pop(ctx, res['success'] == true);
+                            if (!ctx.mounted) return;
+                            if (res['success'] == true) {
+                              Navigator.pop(ctx, true);
+                            } else {
+                              setDlgState(() {
+                                isUploading = false;
+                                uploadError = res['error']?.toString() ??
+                                    res['detail']?.toString() ??
+                                    'Failed to upload document';
+                              });
+                            }
                           } else {
                             if (nameCtrl.text.trim().isEmpty ||
-                                urlCtrl.text.trim().isEmpty) return;
-                            setDlgState(() => isUploading = true);
+                                urlCtrl.text.trim().isEmpty) {
+                              return;
+                            }
+                            setDlgState(() {
+                              isUploading = true;
+                              uploadError = null;
+                            });
                             final fname = nameCtrl.text.trim();
                             final res = await api.addAttachment(
                               item.id,
@@ -1207,8 +1244,17 @@ class _WorkItemDetailDrawerState extends ConsumerState<WorkItemDetailDrawer>
                                   ? 'pdf'
                                   : 'document',
                             );
-                            if (ctx.mounted)
-                              Navigator.pop(ctx, res['success'] == true);
+                            if (!ctx.mounted) return;
+                            if (res['success'] == true) {
+                              Navigator.pop(ctx, true);
+                            } else {
+                              setDlgState(() {
+                                isUploading = false;
+                                uploadError = res['error']?.toString() ??
+                                    res['detail']?.toString() ??
+                                    'Failed to attach document link';
+                              });
+                            }
                           }
                         },
                   icon: isUploading
@@ -1242,21 +1288,36 @@ class _WorkItemDetailDrawerState extends ConsumerState<WorkItemDetailDrawer>
   }
 
   Future<void> _downloadAttachment(Map<String, dynamic> att) async {
+    final attId = att['id']?.toString() ?? '';
     final fname = att['file_name']?.toString() ?? 'document';
     final rawUrl = att['file_url']?.toString() ?? '';
-    if (rawUrl.isEmpty) {
+    if (rawUrl.isEmpty && attId.isEmpty) {
       _showSnack('Download URL not available for $fname', isError: true);
       return;
     }
 
-    final resolvedUrl =
-        rawUrl.startsWith('http://') || rawUrl.startsWith('https://')
-            ? rawUrl
-            : '${AppConfig.baseUrl}$rawUrl';
+    final isInternalDownload = attId.isNotEmpty &&
+        (rawUrl.isEmpty ||
+            (!rawUrl.startsWith('http://') && !rawUrl.startsWith('https://')) ||
+            (rawUrl.contains('/attachments/') && rawUrl.contains('/download')));
+
     try {
+      if (isInternalDownload) {
+        final bytes = await ref
+            .read(workApiServiceProvider)
+            .downloadAttachmentBytes(attId);
+        await getDownloadHelper().downloadBytes(bytes, fname);
+        _showSnack('Downloaded $fname');
+        return;
+      }
+      final resolvedUrl =
+          rawUrl.startsWith('http://') || rawUrl.startsWith('https://')
+              ? rawUrl
+              : '${AppConfig.baseUrl}$rawUrl';
       await getDownloadHelper().downloadFile(resolvedUrl, fname);
-    } catch (e) {
       _showSnack('Download triggered for $fname');
+    } catch (e) {
+      _showSnack('Failed to download $fname: $e', isError: true);
     }
   }
 
@@ -3743,7 +3804,9 @@ class _WorkItemDetailDrawerState extends ConsumerState<WorkItemDetailDrawer>
               final a = Map<String, dynamic>.from(att as Map);
               final attId = a['id']?.toString() ?? '';
               final fname = a['file_name']?.toString() ?? 'Document';
-              final sizeBytes = (a['file_size_bytes'] as num?)?.toInt() ?? 0;
+              final sizeBytes = (a['file_size_bytes'] as num?)?.toInt() ??
+                  (a['file_size'] as num?)?.toInt() ??
+                  0;
               final fsize = a['file_size_fmt']?.toString() ??
                   (sizeBytes >= 1048576
                       ? '${(sizeBytes / 1048576).toStringAsFixed(1)} MB'

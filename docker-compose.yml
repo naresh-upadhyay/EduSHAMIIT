@@ -550,6 +550,7 @@ services:
       - SMTP_SENDER_NAME=${SMTP_SENDER_NAME:-EduSHAMIIT}
       - CONTACT_UPLOAD_DIR=/app/volumes/uploads/contact_attachments
       - RESUME_UPLOAD_DIR=/app/volumes/uploads/resumes
+      - WORK_UPLOAD_DIR=/app/volumes/uploads/work_attachments
     extra_hosts:
       - "host.docker.internal:host-gateway"
     deploy:

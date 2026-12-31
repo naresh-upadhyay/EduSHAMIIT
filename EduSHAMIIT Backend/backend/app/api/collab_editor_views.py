@@ -1235,6 +1235,11 @@ def render_collaborative_document_html(
               document.getElementById('version-badge').innerText = `v${{msg.version}}.0`;
               document.getElementById('status-text').innerText = `Saved v${{msg.version}}.0`;
               document.getElementById('status-dot').className = 'status-dot';
+            }} else if (msg.type === 'version_restored') {{
+              clearTimeout(autoSaveTimer);
+              isDirty = false;
+              showToast(`Document restored to v${{msg.version_number || ''}}. Reloading...`);
+              setTimeout(() => window.location.reload(), 450);
             }}
           }} catch (_) {{}}
         }};
@@ -1833,6 +1838,11 @@ def render_collaborative_presentation_html(
               document.getElementById('version-badge').innerText = `v${{msg.version}}.0`;
               document.getElementById('status-text').innerText = `Saved v${{msg.version}}.0`;
               document.getElementById('status-dot').className = 'status-dot';
+            }} else if (msg.type === 'version_restored') {{
+              clearTimeout(autoSaveTimer);
+              isDirty = false;
+              showToast(`Document restored to v${{msg.version_number || ''}}. Reloading...`);
+              setTimeout(() => window.location.reload(), 450);
             }}
           }} catch (_) {{}}
         }};
@@ -2712,6 +2722,11 @@ def render_collaborative_spreadsheet_html(
               document.getElementById('version-badge').innerText = `v${{msg.version}}.0`;
               document.getElementById('status-text').innerText = `Saved v${{msg.version}}.0`;
               document.getElementById('status-dot').className = 'status-dot';
+            }} else if (msg.type === 'version_restored') {{
+              clearTimeout(autoSaveTimer);
+              isDirty = false;
+              showToast(`Document restored to v${{msg.version_number || ''}}. Reloading...`);
+              setTimeout(() => window.location.reload(), 450);
             }}
           }} catch (_) {{}}
         }};
