@@ -144,6 +144,14 @@ class StudentShellScaffold extends ConsumerStatefulWidget {
       section: _StudentNavSection.feesCampus,
       keywords: 'absence request permission approval',
     ),
+    _NavItem(
+      icon: Icons.night_shelter_rounded,
+      emoji: '🏨',
+      label: 'Hostel & Outings',
+      route: '/student/hostel',
+      section: _StudentNavSection.feesCampus,
+      keywords: 'hostel outing leave gate pass warden',
+    ),
 
     // 4. COMMUNICATION
     _NavItem(
@@ -172,6 +180,14 @@ class StudentShellScaffold extends ConsumerStatefulWidget {
     ),
 
     // 5. DOCUMENTS & ACCOUNT
+    _NavItem(
+      icon: Icons.assignment_turned_in_rounded,
+      emoji: '📬',
+      label: 'My Requests',
+      route: '/student/my-requests',
+      section: _StudentNavSection.documentsAccount,
+      keywords: 'status approvals leave outing revaluation tracking',
+    ),
     _NavItem(
       icon: Icons.folder_special_rounded,
       emoji: '📁',
@@ -1797,7 +1813,7 @@ class _SidebarItemState extends State<_SidebarItem> {
     final primary = Theme.of(context).colorScheme.primary;
     final isSelected = widget.isSelected;
     final isExtended = widget.isExtended;
-    final showPin = isExtended && (widget.isPinned || _hovered);
+    final showPin = isExtended;
 
     return Tooltip(
       message: isExtended ? '' : '${widget.sectionTitle} → ${widget.item.label}',
@@ -1806,15 +1822,10 @@ class _SidebarItemState extends State<_SidebarItem> {
         onExit: (_) => setState(() => _hovered = false),
         child: Padding(
           padding: const EdgeInsets.only(bottom: 2),
-          child: ShamiitRouteLink(
-            route: widget.item.route,
-            onTapOverride: widget.onTap,
+          child: Material(
+            type: MaterialType.transparency,
             child: AnimatedContainer(
               duration: const Duration(milliseconds: 140),
-              padding: EdgeInsets.symmetric(
-                horizontal: isExtended ? 10 : 0,
-                vertical: isExtended ? 8 : 10,
-              ),
               decoration: BoxDecoration(
                 gradient: isSelected
                     ? LinearGradient(
@@ -1845,73 +1856,97 @@ class _SidebarItemState extends State<_SidebarItem> {
                     ? MainAxisAlignment.start
                     : MainAxisAlignment.center,
                 children: [
-                  if (isExtended && isSelected)
-                    Container(
-                      width: 3,
-                      height: 16,
-                      margin: const EdgeInsets.only(right: 8),
-                      decoration: BoxDecoration(
-                        color: primary,
-                        borderRadius: BorderRadius.circular(2),
-                      ),
-                    ),
-                  Icon(
-                    widget.item.icon,
-                    size: 19,
-                    color: isSelected
-                        ? primary
-                        : (_hovered
-                            ? (isDark ? Colors.white : const Color(0xFF1E293B))
-                            : (isDark
-                                ? const Color(0xFF94A3B8)
-                                : const Color(0xFF64748B))),
-                  ),
-                  if (isExtended) ...[
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: Text(
-                        widget.item.label,
-                        style: GoogleFonts.dmSans(
-                          fontSize: 12.8,
-                          fontWeight:
-                              isSelected ? FontWeight.w700 : FontWeight.w500,
-                          color: isSelected
-                              ? (isDark
-                                  ? Colors.white
-                                  : Color.lerp(primary, Colors.black, 0.35))
-                              : (isDark
-                                  ? const Color(0xFFCBD5E1)
-                                  : const Color(0xFF334155)),
+                  Expanded(
+                    child: ShamiitRouteLink(
+                      route: widget.item.route,
+                      onTapOverride: widget.onTap,
+                      child: Padding(
+                        padding: EdgeInsets.symmetric(
+                          horizontal: isExtended ? 10 : 0,
+                          vertical: isExtended ? 8 : 10,
                         ),
-                        overflow: TextOverflow.ellipsis,
+                        child: Row(
+                          mainAxisAlignment: isExtended
+                              ? MainAxisAlignment.start
+                              : MainAxisAlignment.center,
+                          children: [
+                            if (isExtended && isSelected)
+                              Container(
+                                width: 3,
+                                height: 16,
+                                margin: const EdgeInsets.only(right: 8),
+                                decoration: BoxDecoration(
+                                  color: primary,
+                                  borderRadius: BorderRadius.circular(2),
+                                ),
+                              ),
+                            Icon(
+                              widget.item.icon,
+                              size: 19,
+                              color: isSelected
+                                  ? primary
+                                  : (_hovered
+                                      ? (isDark
+                                          ? Colors.white
+                                          : const Color(0xFF1E293B))
+                                      : (isDark
+                                          ? const Color(0xFF94A3B8)
+                                          : const Color(0xFF64748B))),
+                            ),
+                            if (isExtended) ...[
+                              const SizedBox(width: 10),
+                              Expanded(
+                                child: Text(
+                                  widget.item.label,
+                                  style: GoogleFonts.dmSans(
+                                    fontSize: 12.8,
+                                    fontWeight: isSelected
+                                        ? FontWeight.w700
+                                        : FontWeight.w500,
+                                    color: isSelected
+                                        ? (isDark
+                                            ? Colors.white
+                                            : Color.lerp(
+                                                primary, Colors.black, 0.35))
+                                        : (isDark
+                                            ? const Color(0xFFCBD5E1)
+                                            : const Color(0xFF334155)),
+                                  ),
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ),
+                            ],
+                          ],
+                        ),
                       ),
                     ),
-                    if (showPin)
-                      Tooltip(
-                        message: widget.isPinned
-                            ? 'Unpin shortcut'
-                            : 'Pin to top shortcuts',
-                        child: InkWell(
-                          borderRadius: BorderRadius.circular(6),
-                          onTap: widget.onTogglePin,
-                          child: Padding(
-                            padding: const EdgeInsets.symmetric(
-                                horizontal: 4, vertical: 2),
-                            child: Icon(
-                              widget.isPinned
-                                  ? Icons.star_rounded
-                                  : Icons.star_outline_rounded,
-                              size: 14,
-                              color: widget.isPinned
-                                  ? const Color(0xFFF59E0B)
-                                  : (isDark
-                                      ? const Color(0xFF64748B)
-                                      : const Color(0xFF94A3B8)),
-                            ),
+                  ),
+                  if (showPin)
+                    Tooltip(
+                      message: widget.isPinned
+                          ? 'Remove from top favorites'
+                          : 'Favorite / pin to top',
+                      child: InkWell(
+                        borderRadius: BorderRadius.circular(6),
+                        onTap: widget.onTogglePin,
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 6, vertical: 5),
+                          child: Icon(
+                            widget.isPinned
+                                ? Icons.star_rounded
+                                : Icons.star_outline_rounded,
+                            size: 15,
+                            color: widget.isPinned
+                                ? const Color(0xFFF59E0B)
+                                : (isDark
+                                    ? const Color(0xFF94A3B8)
+                                    : const Color(0xFF64748B))
+                                    .withValues(alpha: _hovered ? 0.92 : 0.45),
                           ),
                         ),
                       ),
-                  ],
+                    ),
                 ],
               ),
             ),

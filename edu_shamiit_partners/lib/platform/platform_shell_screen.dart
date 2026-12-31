@@ -2304,21 +2304,16 @@ class _NavTileState extends State<_NavTile> {
     final primary = Theme.of(context).colorScheme.primary;
     final selected = widget.selected;
     final collapsed = widget.collapsed;
-    final showPinBtn = !collapsed && widget.onTogglePin != null && (widget.isPinned || _hovered);
+    final showPinBtn = !collapsed && widget.onTogglePin != null;
     return Tooltip(
       message: collapsed ? '${widget.item.section} → ${widget.item.label}' : '',
       child: MouseRegion(
         onEnter: (_) => setState(() => _hovered = true),
         onExit: (_) => setState(() => _hovered = false),
-        child: ShamiitRouteLink(
-          route: widget.item.route,
-          onTapOverride: widget.onTap,
+        child: Material(
+          type: MaterialType.transparency,
           child: AnimatedContainer(
             duration: const Duration(milliseconds: 140),
-            padding: EdgeInsets.symmetric(
-              horizontal: collapsed ? 0 : 10,
-              vertical: collapsed ? 10 : 8,
-            ),
             decoration: BoxDecoration(
               gradient: selected
                   ? LinearGradient(
@@ -2343,61 +2338,84 @@ class _NavTileState extends State<_NavTile> {
             child: Row(
               mainAxisAlignment: collapsed ? MainAxisAlignment.center : MainAxisAlignment.start,
               children: [
-                if (!collapsed && selected)
-                  Container(
-                    width: 3,
-                    height: 16,
-                    margin: const EdgeInsets.only(right: 8),
-                    decoration: BoxDecoration(
-                      color: primary,
-                      borderRadius: BorderRadius.circular(2),
-                    ),
-                  ),
-                Icon(
-                  widget.item.icon,
-                  size: 18,
-                  color: selected
-                      ? primary
-                      : (_hovered
-                          ? (isDark ? Colors.white : const Color(0xFF1E293B))
-                          : (isDark ? const Color(0xFF94A3B8) : const Color(0xFF475569))),
-                ),
-                if (!collapsed) ...[
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: Text(
-                      widget.item.label,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: GoogleFonts.dmSans(
-                        fontSize: 13,
-                        fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
-                        color: selected
-                            ? (isDark ? Colors.white : Color.lerp(primary, Colors.black, 0.35))
-                            : (isDark ? const Color(0xFFCBD5E1) : const Color(0xFF334155)),
+                Expanded(
+                  child: ShamiitRouteLink(
+                    route: widget.item.route,
+                    onTapOverride: widget.onTap,
+                    child: Padding(
+                      padding: EdgeInsets.symmetric(
+                        horizontal: collapsed ? 0 : 10,
+                        vertical: collapsed ? 10 : 8,
+                      ),
+                      child: Row(
+                        mainAxisAlignment:
+                            collapsed ? MainAxisAlignment.center : MainAxisAlignment.start,
+                        children: [
+                          if (!collapsed && selected)
+                            Container(
+                              width: 3,
+                              height: 16,
+                              margin: const EdgeInsets.only(right: 8),
+                              decoration: BoxDecoration(
+                                color: primary,
+                                borderRadius: BorderRadius.circular(2),
+                              ),
+                            ),
+                          Icon(
+                            widget.item.icon,
+                            size: 18,
+                            color: selected
+                                ? primary
+                                : (_hovered
+                                    ? (isDark ? Colors.white : const Color(0xFF1E293B))
+                                    : (isDark ? const Color(0xFF94A3B8) : const Color(0xFF475569))),
+                          ),
+                          if (!collapsed) ...[
+                            const SizedBox(width: 10),
+                            Expanded(
+                              child: Text(
+                                widget.item.label,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: GoogleFonts.dmSans(
+                                  fontSize: 13,
+                                  fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+                                  color: selected
+                                      ? (isDark ? Colors.white : Color.lerp(primary, Colors.black, 0.35))
+                                      : (isDark ? const Color(0xFFCBD5E1) : const Color(0xFF334155)),
+                                ),
+                              ),
+                            ),
+                          ],
+                        ],
                       ),
                     ),
                   ),
-                  if (showPinBtn)
-                    Tooltip(
-                      message: widget.isPinned ? 'Unpin shortcut' : 'Pin to top shortcuts',
-                      child: InkWell(
-                        borderRadius: BorderRadius.circular(6),
-                        onTap: widget.onTogglePin,
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
-                          child: Icon(
-                            widget.isPinned ? Icons.star_rounded : Icons.star_outline_rounded,
-                            size: 14,
-                            color: widget.isPinned
-                                ? const Color(0xFFF59E0B)
-                                : (isDark ? const Color(0xFF64748B) : const Color(0xFF94A3B8)),
-                          ),
+                ),
+                if (showPinBtn)
+                  Tooltip(
+                    message: widget.isPinned ? 'Remove from top favorites' : 'Favorite / pin to top',
+                    child: InkWell(
+                      borderRadius: BorderRadius.circular(6),
+                      onTap: widget.onTogglePin,
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 5),
+                        child: Icon(
+                          widget.isPinned ? Icons.star_rounded : Icons.star_outline_rounded,
+                          size: 15,
+                          color: widget.isPinned
+                              ? const Color(0xFFF59E0B)
+                              : (isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B))
+                                  .withValues(alpha: _hovered ? 0.92 : 0.45),
                         ),
                       ),
                     ),
-                  if (widget.trailing != null) widget.trailing!,
-                ],
+                  ),
+                if (!collapsed && widget.trailing != null)
+                  Padding(
+                    padding: const EdgeInsets.only(right: 6),
+                    child: widget.trailing!,
+                  ),
               ],
             ),
           ),

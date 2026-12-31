@@ -5348,11 +5348,13 @@ class _AdminSidebarTileState extends State<_AdminSidebarTile> {
       );
     }
 
-    final showPin = widget.isPinned || _hovered;
+    final showPin = widget.showLabels;
     return MouseRegion(
       onEnter: (_) => setState(() => _hovered = true),
       onExit: (_) => setState(() => _hovered = false),
-      child: AnimatedContainer(
+      child: Material(
+        type: MaterialType.transparency,
+        child: AnimatedContainer(
         duration: const Duration(milliseconds: 140),
         margin: const EdgeInsets.only(bottom: 3),
         decoration: BoxDecoration(
@@ -5438,22 +5440,26 @@ class _AdminSidebarTileState extends State<_AdminSidebarTile> {
             ),
             if (showPin)
               Tooltip(
-                message: widget.isPinned ? 'Unpin shortcut' : 'Pin to top shortcuts',
+                message: widget.isPinned
+                    ? 'Remove from top favorites'
+                    : 'Favorite / pin to top',
                 child: InkWell(
                   borderRadius: BorderRadius.circular(6),
                   onTap: widget.onTogglePin,
                   child: Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: 5, vertical: 5),
                     child: Icon(
                       widget.isPinned
                           ? Icons.star_rounded
                           : Icons.star_outline_rounded,
-                      size: 14,
+                      size: 15,
                       color: widget.isPinned
                           ? const Color(0xFFF59E0B)
                           : (isDark
-                              ? const Color(0xFF64748B)
-                              : const Color(0xFF94A3B8)),
+                              ? const Color(0xFF94A3B8)
+                              : const Color(0xFF64748B))
+                              .withValues(alpha: _hovered ? 0.92 : 0.45),
                     ),
                   ),
                 ),
@@ -5466,6 +5472,7 @@ class _AdminSidebarTileState extends State<_AdminSidebarTile> {
           ],
         ),
       ),
+    ),
     );
   }
 }
