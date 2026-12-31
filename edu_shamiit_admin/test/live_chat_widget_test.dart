@@ -907,19 +907,37 @@ void main() {
     expect(find.text('Fee Payment Guide'), findsOneWidget);
     expect(find.text('/fees'), findsOneWidget);
 
-    // 6. Knowledge Base Enterprise Grid
+    // 6. Knowledge Base Application Studio & Simulator
     await tester.pumpWidget(
       const MaterialApp(
         home: Scaffold(
           body: SingleChildScrollView(
-            child: LiveChatKnowledgeBaseSubtab(),
+            child: LiveChatKnowledgeBaseSubtab(portalScope: 'institute'),
           ),
         ),
       ),
     );
     await tester.pumpAndSettle();
-    expect(find.text('Public AI Retrieval Simulator & Privacy Guard'), findsOneWidget);
-    expect(find.text('Grade 6 Admission Requirements'), findsOneWidget);
+    expect(find.text('Institute Website, LMS & Admissions Knowledge Base'),
+        findsOneWidget);
+    expect(find.text('Load Starter Pack'), findsOneWidget);
+    expect(find.text('Public AI Retrieval Simulator & Live Answer Preview'),
+        findsOneWidget);
+    expect(find.text('Simulate Full AI Answer'), findsOneWidget);
+    expect(find.text('Grade 6 Admission Requirements'), findsAtLeastNWidgets(1));
+
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: Scaffold(
+          body: SingleChildScrollView(
+            child: LiveChatKnowledgeBaseSubtab(portalScope: 'partner'),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('EduSHAMIIT Partner Automation Knowledge Base'),
+        findsOneWidget);
 
     // 7. Audit Log Enterprise Grid loads cleanly (never stuck spinning)
     await tester.pumpWidget(

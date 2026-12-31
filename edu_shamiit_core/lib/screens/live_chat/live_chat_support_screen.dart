@@ -42,6 +42,171 @@ class _LiveChatSupportScreenState extends ConsumerState<LiveChatSupportScreen> {
     'Audit Log',
   ];
 
+  static const List<IconData> _sectionIcons = [
+    Icons.chat_bubble_outline_rounded,
+    Icons.people_outline_rounded,
+    Icons.auto_awesome_rounded,
+    Icons.support_agent_rounded,
+    Icons.bolt_rounded,
+    Icons.insights_rounded,
+    Icons.widgets_outlined,
+    Icons.alt_route_rounded,
+    Icons.quickreply_outlined,
+    Icons.auto_stories_outlined,
+    Icons.tune_rounded,
+    Icons.history_rounded,
+  ];
+
+  Future<void> _openKbQuickInsertDialog() async {
+    final searchCtrl = TextEditingController();
+    List<Map<String, dynamic>> articles = [];
+    bool loading = true;
+    bool initialized = false;
+
+    await showDialog<void>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setDlgState) {
+          Future<void> load([String q = '']) async {
+            setDlgState(() => loading = true);
+            try {
+              final query = q.trim();
+              final res =
+                  await LiveChatApiService.instance.fetchKnowledgeBase();
+              final rawList = (res['data'] as List? ?? [])
+                  .whereType<Map>()
+                  .map((e) => Map<String, dynamic>.from(e))
+                  .toList();
+              final lower = query.toLowerCase();
+              final filtered = lower.isEmpty
+                  ? rawList
+                  : rawList.where((a) {
+                      final hay = '${a['title'] ?? ''} ${a['content'] ?? ''} ${a['category'] ?? ''}'.toLowerCase();
+                      return hay.contains(lower);
+                    }).toList();
+              if (ctx.mounted) {
+                setDlgState(() {
+                  articles = filtered;
+                  loading = false;
+                });
+              }
+            } catch (_) {
+              if (ctx.mounted) setDlgState(() => loading = false);
+            }
+          }
+
+          if (!initialized) {
+            initialized = true;
+            Future.microtask(() => load());
+          }
+
+          return AlertDialog(
+            insetPadding: const ResponsiveInsetPadding(),
+            title: const Row(
+              children: [
+                Icon(Icons.auto_stories_outlined, size: 20),
+                SizedBox(width: 8),
+                Text('Insert From Knowledge Base'),
+              ],
+            ),
+            content: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 560, maxHeight: 440),
+              child: SizedBox(
+                width: double.maxFinite,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    TextField(
+                      controller: searchCtrl,
+                      decoration: InputDecoration(
+                        isDense: true,
+                        hintText: 'Search verified KB articles...',
+                        prefixIcon: const Icon(Icons.search, size: 18),
+                        suffixIcon: IconButton(
+                          icon: const Icon(Icons.arrow_forward, size: 18),
+                          onPressed: () => load(searchCtrl.text),
+                        ),
+                        border: const OutlineInputBorder(),
+                      ),
+                      onSubmitted: load,
+                    ),
+                    const SizedBox(height: 10),
+                    Expanded(
+                      child: loading
+                          ? const Center(child: CircularProgressIndicator())
+                          : articles.isEmpty
+                              ? const Center(
+                                  child: Text(
+                                    'No matching articles in your Knowledge Base.',
+                                    style: TextStyle(color: Colors.grey),
+                                  ),
+                                )
+                              : ListView.separated(
+                                  itemCount: articles.length,
+                                  separatorBuilder: (_, __) =>
+                                      const Divider(height: 1),
+                                  itemBuilder: (_, idx) {
+                                    final a = articles[idx];
+                                    final title =
+                                        a['title']?.toString() ?? 'Article';
+                                    final cat =
+                                        a['category']?.toString() ?? 'General';
+                                    final content =
+                                        (a['summary']?.toString().trim().isNotEmpty ==
+                                                true
+                                            ? a['summary'].toString().trim()
+                                            : a['content']?.toString().trim() ??
+                                                '');
+                                    final full =
+                                        a['content']?.toString().trim() ?? '';
+                                    return ListTile(
+                                      dense: true,
+                                      title: Text(
+                                        title,
+                                        style: const TextStyle(
+                                            fontWeight: FontWeight.w600,
+                                            fontSize: 13),
+                                      ),
+                                      subtitle: Text(
+                                        '$cat • ${content.length > 130 ? '${content.substring(0, 130)}...' : content}',
+                                        maxLines: 2,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: const TextStyle(fontSize: 11.5),
+                                      ),
+                                      trailing: TextButton(
+                                        onPressed: () {
+                                          final existing = _replyCtrl.text.trim();
+                                          final snippet = full.isNotEmpty
+                                              ? full
+                                              : content;
+                                          _replyCtrl.text = existing.isEmpty
+                                              ? snippet
+                                              : '$existing\n\n$snippet';
+                                          Navigator.pop(ctx);
+                                        },
+                                        child: const Text('Insert'),
+                                      ),
+                                    );
+                                  },
+                                ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(ctx),
+                child: const Text('Close'),
+              ),
+            ],
+          );
+        },
+      ),
+    );
+    searchCtrl.dispose();
+  }
+
   final GlobalKey<ScaffoldState> _chatScaffoldKey = GlobalKey<ScaffoldState>();
   int _activeSection = 0;
   bool _mobileShowChat = false;
@@ -683,6 +848,20 @@ class _LiveChatSupportScreenState extends ConsumerState<LiveChatSupportScreen> {
             icon: const Icon(Icons.settings_outlined, size: 20),
             onPressed: () => _switchSection(10),
           ),
+          ValueListenableBuilder<bool>(
+            valueListenable: LiveChatRingService.instance.isMuted,
+            builder: (_, muted, __) => IconButton(
+              tooltip: muted ? 'Unmute Incoming Ring' : 'Mute Incoming Ring',
+              icon: Icon(
+                muted
+                    ? Icons.notifications_off_outlined
+                    : Icons.notifications_active_outlined,
+                size: 20,
+                color: muted ? Colors.grey : Theme.of(context).colorScheme.primary,
+              ),
+              onPressed: LiveChatRingService.instance.toggleMute,
+            ),
+          ),
           PopupMenuButton<String>(
             tooltip: 'More actions',
             onSelected: (f) {
@@ -721,10 +900,26 @@ class _LiveChatSupportScreenState extends ConsumerState<LiveChatSupportScreen> {
           mainAxisSize: MainAxisSize.min,
           children: [
             Container(
-              padding: const EdgeInsets.all(10),
+              padding: const EdgeInsets.all(11),
               decoration: BoxDecoration(
-                  color: Theme.of(context).colorScheme.primary,
-                  borderRadius: BorderRadius.circular(12)),
+                gradient: LinearGradient(
+                  colors: [
+                    Theme.of(context).colorScheme.primary,
+                    Theme.of(context).colorScheme.primary.withValues(alpha: 0.78),
+                  ],
+                ),
+                borderRadius: BorderRadius.circular(13),
+                boxShadow: [
+                  BoxShadow(
+                    color: Theme.of(context)
+                        .colorScheme
+                        .primary
+                        .withValues(alpha: 0.24),
+                    blurRadius: 10,
+                    offset: const Offset(0, 4),
+                  ),
+                ],
+              ),
               child: const Icon(Icons.forum_outlined,
                   color: Colors.white, size: 22),
             ),
@@ -733,11 +928,16 @@ class _LiveChatSupportScreenState extends ConsumerState<LiveChatSupportScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text('Live Chat & AI Support',
+                  Text(
+                      ApiService.isPlatformMode
+                          ? 'Partner Live Chat & AI Concierge'
+                          : 'Live Chat & AI Support',
                       style: GoogleFonts.outfit(
                           fontSize: 22, fontWeight: FontWeight.bold)),
                   Text(
-                      'Manage website live chat, EduAI assistant, support agents, handovers and automation.',
+                      ApiService.isPlatformMode
+                          ? 'Manage partner portal live chat, AI automation, support advisors, handovers & knowledge base.'
+                          : 'Manage website live chat, EduAI admissions & student support, advisors, handovers & knowledge base.',
                       style:
                           GoogleFonts.dmSans(fontSize: 12.5, color: Colors.grey)),
                 ],
@@ -746,18 +946,86 @@ class _LiveChatSupportScreenState extends ConsumerState<LiveChatSupportScreen> {
           ],
         ),
         Wrap(
-          spacing: 10,
+          spacing: 8,
           runSpacing: 8,
+          crossAxisAlignment: WrapCrossAlignment.center,
           children: [
-            Chip(
-              avatar: CircleAvatar(
-                  radius: 5,
-                  backgroundColor:
-                      _liveChatOnline ? Colors.green : Colors.orange),
-              label: Text(
-                  _liveChatOnline ? 'Live Chat: Online' : 'Live Chat: Offline',
-                  style: const TextStyle(
-                      fontSize: 12, fontWeight: FontWeight.bold)),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+              decoration: BoxDecoration(
+                color: (_liveChatOnline ? Colors.green : Colors.orange)
+                    .withValues(alpha: 0.12),
+                borderRadius: BorderRadius.circular(20),
+                border: Border.all(
+                  color: (_liveChatOnline ? Colors.green : Colors.orange)
+                      .withValues(alpha: 0.35),
+                ),
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  CircleAvatar(
+                      radius: 4.5,
+                      backgroundColor:
+                          _liveChatOnline ? Colors.green : Colors.orange),
+                  const SizedBox(width: 6),
+                  Text(
+                      _liveChatOnline
+                          ? 'Live Chat: Online'
+                          : 'Live Chat: Offline',
+                      style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w700,
+                          color: _liveChatOnline
+                              ? Colors.green.shade700
+                              : Colors.orange.shade800)),
+                ],
+              ),
+            ),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 6),
+              decoration: BoxDecoration(
+                color: (_inboxWsChannel != null ? Colors.indigo : Colors.grey)
+                    .withValues(alpha: 0.1),
+                borderRadius: BorderRadius.circular(20),
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(
+                    _inboxWsChannel != null ? Icons.bolt_rounded : Icons.sync,
+                    size: 13,
+                    color: _inboxWsChannel != null
+                        ? Colors.indigo
+                        : Colors.grey.shade600,
+                  ),
+                  const SizedBox(width: 4),
+                  Text(
+                    _inboxWsChannel != null ? 'Realtime' : 'Syncing',
+                    style: TextStyle(
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w600,
+                        color: _inboxWsChannel != null
+                            ? Colors.indigo
+                            : Colors.grey.shade600),
+                  ),
+                ],
+              ),
+            ),
+            ValueListenableBuilder<bool>(
+              valueListenable: LiveChatRingService.instance.isMuted,
+              builder: (_, muted, __) => OutlinedButton.icon(
+                onPressed: LiveChatRingService.instance.toggleMute,
+                icon: Icon(
+                  muted
+                      ? Icons.notifications_off_outlined
+                      : Icons.notifications_active_outlined,
+                  size: 15,
+                  color: muted ? Colors.grey : Colors.amber.shade700,
+                ),
+                label: Text(muted ? 'Muted' : 'Ring On',
+                    style: const TextStyle(fontSize: 12)),
+              ),
             ),
             OutlinedButton.icon(
                 onPressed: () => _switchSection(6),
@@ -814,12 +1082,23 @@ class _LiveChatSupportScreenState extends ConsumerState<LiveChatSupportScreen> {
           width: 175,
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
           decoration: BoxDecoration(
-            color: isDark ? const Color(0xFF15192B) : Colors.white,
-            borderRadius: BorderRadius.circular(12),
+            color: active
+                ? accent.withValues(alpha: isDark ? 0.16 : 0.06)
+                : (isDark ? const Color(0xFF15192B) : Colors.white),
+            borderRadius: BorderRadius.circular(13),
             border: Border.all(
+                width: active ? 1.5 : 1,
                 color: active
                     ? accent
                     : (isDark ? Colors.white12 : const Color(0xFFE2E8F0))),
+            boxShadow: active
+                ? [
+                    BoxShadow(
+                        color: accent.withValues(alpha: 0.15),
+                        blurRadius: 10,
+                        offset: const Offset(0, 3))
+                  ]
+                : null,
           ),
           child: Row(
             children: [
@@ -877,46 +1156,101 @@ class _LiveChatSupportScreenState extends ConsumerState<LiveChatSupportScreen> {
   }
 
   Widget _buildSectionTabs(bool isDark) {
-    return SingleChildScrollView(
-      scrollDirection: Axis.horizontal,
-      child: Row(
-        children: List.generate(_sectionLabels.length, (i) {
-          final active = _activeSection == i;
-          return Padding(
-            padding: const EdgeInsets.only(right: 8),
-            child: InkWell(
-              onTap: () => _switchSection(i),
-              borderRadius: BorderRadius.circular(10),
-              child: Container(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 13, vertical: 8),
-                decoration: BoxDecoration(
-                  color: active
-                      ? Theme.of(context).colorScheme.primary
-                      : (isDark ? const Color(0xFF15192B) : Colors.white),
-                  borderRadius: BorderRadius.circular(10),
-                  border: Border.all(
-                      color: active
-                          ? Theme.of(context).colorScheme.primary
-                          : (isDark
-                              ? Colors.white12
-                              : const Color(0xFFE2E8F0))),
-                ),
-                child: Text(
-                  _sectionLabels[i],
-                  style: GoogleFonts.dmSans(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w600,
-                      color: active
-                          ? Colors.white
-                          : (isDark
-                              ? Colors.white70
-                              : const Color(0xFF475569))),
+    return Container(
+      padding: const EdgeInsets.all(6),
+      decoration: BoxDecoration(
+        color: isDark ? const Color(0xFF15192B) : Colors.white,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(
+            color: isDark ? Colors.white12 : const Color(0xFFE2E8F0)),
+      ),
+      child: SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        child: Row(
+          children: List.generate(_sectionLabels.length, (i) {
+            final active = _activeSection == i;
+            final primary = Theme.of(context).colorScheme.primary;
+            final icon = _sectionIcons[i];
+            final badgeCount = i == 0 ? _kpis.waitingInQueue : 0;
+            return Padding(
+              padding: const EdgeInsets.only(right: 6),
+              child: InkWell(
+                onTap: () => _switchSection(i),
+                borderRadius: BorderRadius.circular(10),
+                child: AnimatedContainer(
+                  duration: const Duration(milliseconds: 160),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 13, vertical: 8),
+                  decoration: BoxDecoration(
+                    color: active
+                        ? primary
+                        : (isDark
+                            ? const Color(0xFF1E243B)
+                            : const Color(0xFFF8FAFC)),
+                    borderRadius: BorderRadius.circular(10),
+                    border: Border.all(
+                        color: active
+                            ? primary
+                            : (isDark
+                                ? Colors.white10
+                                : const Color(0xFFE2E8F0))),
+                    boxShadow: active
+                        ? [
+                            BoxShadow(
+                                color: primary.withValues(alpha: 0.25),
+                                blurRadius: 8,
+                                offset: const Offset(0, 2))
+                          ]
+                        : null,
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(icon,
+                          size: 14,
+                          color: active
+                              ? Colors.white
+                              : (isDark
+                                  ? Colors.white70
+                                  : const Color(0xFF475569))),
+                      const SizedBox(width: 6),
+                      Text(
+                        _sectionLabels[i],
+                        style: GoogleFonts.dmSans(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
+                            color: active
+                                ? Colors.white
+                                : (isDark
+                                    ? Colors.white70
+                                    : const Color(0xFF334155))),
+                      ),
+                      if (badgeCount > 0) ...[
+                        const SizedBox(width: 6),
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 6, vertical: 1),
+                          decoration: BoxDecoration(
+                            color: active ? Colors.white : Colors.orange,
+                            borderRadius: BorderRadius.circular(10),
+                          ),
+                          child: Text(
+                            '$badgeCount',
+                            style: TextStyle(
+                              fontSize: 10,
+                              fontWeight: FontWeight.bold,
+                              color: active ? primary : Colors.white,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
                 ),
               ),
-            ),
-          );
-        }),
+            );
+          }),
+        ),
       ),
     );
   }
@@ -948,7 +1282,9 @@ class _LiveChatSupportScreenState extends ConsumerState<LiveChatSupportScreen> {
       case 8:
         return LiveChatCannedResponsesSubtab(onChanged: _loadCanned);
       case 9:
-        return const LiveChatKnowledgeBaseSubtab();
+        return LiveChatKnowledgeBaseSubtab(
+          portalScope: ApiService.isPlatformMode ? 'partner' : 'institute',
+        );
       case 10:
         return LiveChatSettingsSubtab(onChanged: _loadOnlineStatus);
       case 11:
@@ -1414,6 +1750,44 @@ class _LiveChatSupportScreenState extends ConsumerState<LiveChatSupportScreen> {
             ),
           ),
           const Divider(height: 1),
+          if (handover == 'WAITING_FOR_AGENT')
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+              decoration: BoxDecoration(
+                color: Colors.orange.withValues(alpha: 0.12),
+                border: Border(
+                  bottom: BorderSide(
+                      color: Colors.orange.withValues(alpha: 0.3)),
+                ),
+              ),
+              child: Row(
+                children: [
+                  const Icon(Icons.notifications_active_rounded,
+                      size: 16, color: Colors.orange),
+                  const SizedBox(width: 8),
+                  const Expanded(
+                    child: Text(
+                      'Visitor requested a human advisor — AI keeps engaging until you join.',
+                      style: TextStyle(
+                          fontSize: 11.5, fontWeight: FontWeight.w600),
+                    ),
+                  ),
+                  TextButton.icon(
+                    onPressed: () async {
+                      await LiveChatApiService.instance
+                          .acceptHandover(conv['id'].toString());
+                      await _selectConversation(conv['id'].toString(),
+                          silent: true);
+                      await _fetchInbox(silent: true);
+                    },
+                    icon: const Icon(Icons.check, size: 14),
+                    label: const Text('Join Now',
+                        style: TextStyle(fontSize: 11.5)),
+                  ),
+                ],
+              ),
+            ),
           // Timeline Messages
           Expanded(
             child: ListView(
@@ -1591,6 +1965,12 @@ class _LiveChatSupportScreenState extends ConsumerState<LiveChatSupportScreen> {
                             label:
                                 Text('Canned', style: TextStyle(fontSize: 11))),
                       ),
+                    OutlinedButton.icon(
+                      onPressed: _openKbQuickInsertDialog,
+                      icon: const Icon(Icons.auto_stories_outlined, size: 14),
+                      label: const Text('Insert KB',
+                          style: TextStyle(fontSize: 11.5)),
+                    ),
                     OutlinedButton.icon(
                       onPressed: _loadingAiSuggest ? null : _runAiSuggest,
                       icon: _loadingAiSuggest

@@ -351,9 +351,16 @@ class KnowledgeArticlePayload(BaseModel):
     content_type: str = "FAQ"
     status: str = "PUBLISHED"
     is_public: bool = True
+    portal_scope: Optional[str] = None
     summary: Optional[str] = None
     content: str
     tags: List[str] = Field(default_factory=list)
+    metadata: Dict[str, Any] = Field(default_factory=dict)
+
+
+class KnowledgeBulkActionPayload(BaseModel):
+    ids: List[str] = Field(default_factory=list)
+    action: str  # publish | draft | make_public | make_private | delete
 
 
 class AutomationRulePayload(BaseModel):
@@ -926,8 +933,13 @@ async def _handle_visitor_message_core(conversation_id: str, payload: PublicMess
         await live_chat_ws_manager.broadcast_conversation(conversation_id, {"type": "new_message", "message": ai_msg})
         return conv, visitor_msg, ai_msg
 
-    # Retrieve strictly PUBLIC approved KB chunks
-    kb_chunks = await call_sp("fn_lc_public_search_knowledge", "%s::UUID, %s, 4", (institute_id, clean_text)) or []
+    # Retrieve strictly PUBLIC approved KB chunks scoped to institute OR partner
+    kb_scope = "partner" if (not institute_id and partner_id) else "institute"
+    kb_chunks = await call_sp(
+        "fn_lc_public_search_knowledge",
+        "%s::UUID, %s, 4, %s::UUID, %s",
+        (institute_id, clean_text, partner_id, kb_scope),
+    ) or []
     quick_actions = await _run_automation_for_message(institute_id, conversation_id, clean_text) if institute_id else []
     for kb in kb_chunks:
         meta = kb.get("metadata") or {}
@@ -1646,12 +1658,17 @@ async def post_admin_chat_reply_or_note(conversation_id: str, payload: AgentRepl
 async def get_admin_ai_suggested_reply(conversation_id: str, user=Depends(get_current_user)):
     _check_lc_permission(user, "live_chat.reply")
     eff_institute = _resolve_institute_id(user)
+    eff_partner = _resolve_partner_scope_id(user) if not eff_institute else None
     ctx = await call_sp("fn_lc_admin_get_ai_suggest_context", "%s::UUID", (conversation_id,)) or {"success": False}
     if not ctx.get("success"):
         raise HTTPException(status_code=404, detail=ctx.get("error") or "Conversation not found")
     msgs = ctx.get("messages") or []
     last_vis = next((m.get("body_text") or "" for m in reversed(msgs) if m.get("sender_type") == "VISITOR"), "")
-    kb_chunks = await call_sp("fn_lc_public_search_knowledge", "%s::UUID, %s, 3", (eff_institute, last_vis)) or []
+    kb_chunks = await call_sp(
+        "fn_lc_public_search_knowledge",
+        "%s::UUID, %s, 3, %s::UUID, %s",
+        (eff_institute, last_vis, eff_partner, "partner" if (not eff_institute and eff_partner) else "institute"),
+    ) or []
 
     suggestion = await generate_agent_reply_suggestion(
         messages=msgs,
@@ -1936,8 +1953,14 @@ async def delete_canned_response(template_id: str, user=Depends(get_current_user
 async def list_knowledge_base_articles(user=Depends(get_current_user)):
     _check_lc_permission(user, "live_chat.view")
     eff_institute = _resolve_institute_id(user)
-    data = await call_sp("fn_lc_admin_list_knowledge_base", "%s::UUID", (eff_institute,)) or []
-    return {"success": True, "data": data}
+    eff_partner = _resolve_partner_scope_id(user) if not eff_institute else None
+    portal_scope = "institute" if eff_institute else "partner"
+    data = await call_sp(
+        "fn_lc_admin_list_knowledge_base",
+        "%s::UUID, %s::UUID",
+        (eff_institute, eff_partner),
+    ) or []
+    return {"success": True, "data": data, "portal_scope": portal_scope}
 
 
 @router.post("/admin/knowledge-base")
@@ -1945,28 +1968,106 @@ async def list_knowledge_base_articles(user=Depends(get_current_user)):
 async def save_knowledge_base_article(payload: KnowledgeArticlePayload, kb_id: Optional[str] = None, user=Depends(get_current_user)):
     _check_lc_permission(user, "live_chat.manage_kb")
     eff_institute = await _resolve_effective_institute_or_default(user)
+    eff_partner = _resolve_partner_scope_id(user) if not eff_institute else None
+    portal_scope = "institute" if eff_institute else "partner"
     body = payload.model_dump()
     if kb_id:
         body["id"] = kb_id
+    body["portal_scope"] = body.get("portal_scope") or portal_scope
     data = await call_sp(
         "fn_lc_admin_save_knowledge_article",
-        "%s::UUID, %s::UUID, %s::JSONB",
-        (eff_institute, str(user["id"]), json.dumps(body)),
+        "%s::UUID, %s::UUID, %s::JSONB, %s::UUID, %s",
+        (eff_institute, str(user["id"]), json.dumps(body), eff_partner, portal_scope),
     )
     await _write_lc_audit_log(
         eff_institute, user, "KNOWLEDGE_BASE_SAVE",
         f"Saved KB article '{payload.title.strip()}'",
         "knowledge_base", str((data or {}).get("id") or ""),
-        {"content_type": payload.content_type, "status": payload.status, "is_public": payload.is_public},
+        {"content_type": payload.content_type, "status": payload.status, "is_public": payload.is_public, "portal_scope": portal_scope},
     )
     return {"success": True, "data": data}
+
+
+@router.post("/admin/knowledge-base/seed-recommended")
+async def seed_recommended_knowledge_base(user=Depends(get_current_user)):
+    _check_lc_permission(user, "live_chat.manage_kb")
+    eff_institute = await _resolve_effective_institute_or_default(user)
+    eff_partner = _resolve_partner_scope_id(user) if not eff_institute else None
+    portal_scope = "institute" if eff_institute else "partner"
+    res = await call_sp(
+        "fn_lc_admin_seed_recommended_kb",
+        "%s::UUID, %s::UUID, %s, %s::UUID",
+        (eff_institute, eff_partner, portal_scope, str(user["id"])),
+    ) or {"success": True, "portal_scope": portal_scope, "added_count": 0}
+    await _write_lc_audit_log(
+        eff_institute, user, "KNOWLEDGE_BASE_SEED_PACK",
+        f"Loaded {portal_scope} recommended KB starter pack (+{res.get('added_count', 0)} articles)",
+        "knowledge_base", f"{portal_scope}_pack",
+    )
+    return res
+
+
+@router.post("/admin/knowledge-base/bulk-action")
+async def bulk_action_knowledge_base(payload: KnowledgeBulkActionPayload, user=Depends(get_current_user)):
+    _check_lc_permission(user, "live_chat.manage_kb")
+    eff_institute = await _resolve_effective_institute_or_default(user)
+    eff_partner = _resolve_partner_scope_id(user) if not eff_institute else None
+    ids = [str(x).strip() for x in (payload.ids or []) if str(x).strip()]
+    action = (payload.action or "").strip().lower()
+    if not ids:
+        return {"success": True, "updated": 0}
+    scope_clause = (
+        "(institute_id = %s::uuid)" if eff_institute
+        else "(institute_id IS NULL AND partner_id = %s::uuid)" if eff_partner
+        else "(institute_id IS NULL AND partner_id IS NULL)"
+    )
+    scope_params = (eff_institute,) if eff_institute else ((eff_partner,) if eff_partner else ())
+    if action == "delete":
+        await exec_sql(
+            f"DELETE FROM public.knowledge_base WHERE id = ANY(%s::uuid[]) AND {scope_clause};",
+            (ids, *scope_params),
+            fetch=False,
+        )
+    elif action == "publish":
+        await exec_sql(
+            f"UPDATE public.knowledge_base SET status = 'PUBLISHED', updated_by = %s::uuid, updated_at = NOW() WHERE id = ANY(%s::uuid[]) AND {scope_clause};",
+            (str(user["id"]), ids, *scope_params),
+            fetch=False,
+        )
+    elif action == "draft":
+        await exec_sql(
+            f"UPDATE public.knowledge_base SET status = 'DRAFT', updated_by = %s::uuid, updated_at = NOW() WHERE id = ANY(%s::uuid[]) AND {scope_clause};",
+            (str(user["id"]), ids, *scope_params),
+            fetch=False,
+        )
+    elif action == "make_public":
+        await exec_sql(
+            f"UPDATE public.knowledge_base SET is_public = TRUE, updated_by = %s::uuid, updated_at = NOW() WHERE id = ANY(%s::uuid[]) AND {scope_clause};",
+            (str(user["id"]), ids, *scope_params),
+            fetch=False,
+        )
+    elif action == "make_private":
+        await exec_sql(
+            f"UPDATE public.knowledge_base SET is_public = FALSE, updated_by = %s::uuid, updated_at = NOW() WHERE id = ANY(%s::uuid[]) AND {scope_clause};",
+            (str(user["id"]), ids, *scope_params),
+            fetch=False,
+        )
+    else:
+        raise HTTPException(status_code=400, detail="Unsupported bulk action")
+    await _write_lc_audit_log(eff_institute, user, f"KNOWLEDGE_BASE_BULK_{action.upper()}", f"Bulk KB {action} on {len(ids)} article(s)", "knowledge_base", str(len(ids)))
+    return {"success": True, "updated": len(ids)}
 
 
 @router.delete("/admin/knowledge-base/{kb_id}")
 async def delete_knowledge_base_article(kb_id: str, user=Depends(get_current_user)):
     _check_lc_permission(user, "live_chat.manage_kb")
     eff_institute = await _resolve_effective_institute_or_default(user)
-    await call_sp("fn_lc_admin_delete_knowledge_article", "%s::UUID", (kb_id,))
+    eff_partner = _resolve_partner_scope_id(user) if not eff_institute else None
+    await call_sp(
+        "fn_lc_admin_delete_knowledge_article",
+        "%s::UUID, %s::UUID, %s::UUID",
+        (kb_id, eff_institute, eff_partner),
+    )
     await _write_lc_audit_log(eff_institute, user, "KNOWLEDGE_BASE_DELETE", "Deleted KB article", "knowledge_base", kb_id)
     return {"success": True}
 
@@ -1975,9 +2076,44 @@ async def delete_knowledge_base_article(kb_id: str, user=Depends(get_current_use
 async def test_public_kb_retrieval(payload: Dict[str, Any], user=Depends(get_current_user)):
     _check_lc_permission(user, "live_chat.manage_kb")
     eff_institute = _resolve_institute_id(user)
+    eff_partner = _resolve_partner_scope_id(user) if not eff_institute else None
+    portal_scope = "institute" if eff_institute else "partner"
     q = str(payload.get("query") or "")
-    matches = await call_sp("fn_lc_public_search_knowledge", "%s::UUID, %s, 5", (eff_institute, q)) or []
-    return {"success": True, "matches": matches}
+    matches = await call_sp(
+        "fn_lc_public_search_knowledge",
+        "%s::UUID, %s, 5, %s::UUID, %s",
+        (eff_institute, q, eff_partner, portal_scope),
+    ) or []
+    ai_preview = None
+    used_model = None
+    if payload.get("simulate_ai") and q.strip():
+        try:
+            eff_scope, public_facts, resolved_pid = await _build_edu_public_portal_facts(eff_institute, eff_partner)
+            cfg_res = await call_sp("fn_lc_admin_get_config", "%s::UUID, %s::UUID", (eff_institute, eff_partner)) or {}
+            ai_cfg = dict((cfg_res.get("draft_config") or {}).get("ai") or {})
+            chunks: List[str] = []
+            meta_done: Dict[str, Any] = {}
+            async for ev in process_public_support_message(
+                question=q,
+                institute_id=eff_institute or "",
+                history=[],
+                knowledge_chunks=matches,
+                ai_config=ai_cfg,
+                institution_info={"name": "EduSHAMIIT Partner Portal" if eff_scope == "partner" else "Institute Portal"},
+                portal_scope=eff_scope,
+                public_facts=public_facts,
+                partner_id=resolved_pid,
+                stream=False,
+            ):
+                if ev.get("type") == "text":
+                    chunks.append(ev.get("content") or "")
+                elif ev.get("type") == "done":
+                    meta_done = ev
+            ai_preview = "".join(chunks).strip()
+            used_model = meta_done.get("model_used")
+        except Exception:
+            ai_preview = None
+    return {"success": True, "matches": matches, "portal_scope": portal_scope, "ai_preview": ai_preview, "model_used": used_model}
 
 
 @router.get("/admin/automation-rules")
@@ -2015,7 +2151,8 @@ async def delete_lc_automation_rule(rule_id: str, user=Depends(get_current_user)
 async def get_lc_admin_config(user=Depends(get_current_user)):
     _check_lc_permission(user, "live_chat.view")
     eff_institute = _resolve_institute_id(user)
-    return await call_sp("fn_lc_admin_get_config", "%s::UUID", (eff_institute,)) or {
+    eff_partner = _resolve_partner_scope_id(user) if not eff_institute else None
+    return await call_sp("fn_lc_admin_get_config", "%s::UUID, %s::UUID", (eff_institute, eff_partner)) or {
         "success": True, "draft_config": {}, "published_config": {}, "prompt_history": []
     }
 
@@ -2024,10 +2161,11 @@ async def get_lc_admin_config(user=Depends(get_current_user)):
 async def save_lc_config_draft(payload: Dict[str, Any], user=Depends(get_current_user)):
     _check_lc_permission(user, "live_chat.manage_widget")
     eff_institute = _resolve_institute_id(user)
+    eff_partner = _resolve_partner_scope_id(user) if not eff_institute else None
     return await call_sp(
         "fn_lc_admin_save_config_draft",
-        "%s::UUID, %s::UUID, %s::JSONB",
-        (eff_institute, str(user["id"]), json.dumps(payload)),
+        "%s::UUID, %s::UUID, %s::JSONB, %s::UUID",
+        (eff_institute, str(user["id"]), json.dumps(payload), eff_partner),
     ) or {"success": True}
 
 
@@ -2035,11 +2173,12 @@ async def save_lc_config_draft(payload: Dict[str, Any], user=Depends(get_current
 async def publish_lc_config(user=Depends(get_current_user)):
     _check_lc_permission(user, "live_chat.manage_widget")
     eff_institute = _resolve_institute_id(user)
+    eff_partner = _resolve_partner_scope_id(user) if not eff_institute else None
     actor_name = await _resolve_agent_name(user)
     res = await call_sp(
         "fn_lc_admin_publish_config",
-        "%s::UUID, %s::UUID, %s",
-        (eff_institute, str(user["id"]), actor_name),
+        "%s::UUID, %s::UUID, %s, %s::UUID",
+        (eff_institute, str(user["id"]), actor_name, eff_partner),
     ) or {"success": True, "published_config": {}}
     await _write_lc_audit_log(
         eff_institute,
@@ -2047,7 +2186,7 @@ async def publish_lc_config(user=Depends(get_current_user)):
         "CONFIG_PUBLISH",
         "Published Live Chat, Routing & Schedule settings",
         "live_chat_configs",
-        str(eff_institute),
+        str(eff_institute or eff_partner or "global"),
     )
     return res
 
@@ -2056,10 +2195,11 @@ async def publish_lc_config(user=Depends(get_current_user)):
 async def revert_lc_config_draft(user=Depends(get_current_user)):
     _check_lc_permission(user, "live_chat.manage_widget")
     eff_institute = _resolve_institute_id(user)
+    eff_partner = _resolve_partner_scope_id(user) if not eff_institute else None
     return await call_sp(
         "fn_lc_admin_revert_config_draft",
-        "%s::UUID, %s::UUID",
-        (eff_institute, str(user["id"])),
+        "%s::UUID, %s::UUID, %s::UUID",
+        (eff_institute, str(user["id"]), eff_partner),
     ) or {"success": True, "draft_config": {}}
 
 
@@ -2067,26 +2207,35 @@ async def revert_lc_config_draft(user=Depends(get_current_user)):
 async def test_public_ai_playground(payload: AiPlaygroundPayload, user=Depends(get_current_user)):
     _check_lc_permission(user, "live_chat.manage_ai")
     eff_institute = _resolve_institute_id(user)
-    if not eff_institute:
-        raise HTTPException(status_code=403, detail="Institute context required")
-    cfg_res = await call_sp("fn_lc_admin_get_config", "%s::UUID", (eff_institute,)) or {}
+    eff_partner = _resolve_partner_scope_id(user) if not eff_institute else None
+    if not eff_institute and not eff_partner and not (user.get("is_root_platform_owner") or user.get("is_platform_owner")):
+        raise HTTPException(status_code=403, detail="Institute or Partner context required")
+    cfg_res = await call_sp("fn_lc_admin_get_config", "%s::UUID, %s::UUID", (eff_institute, eff_partner)) or {}
     cfg = cfg_res.get("draft_config") or {}
     ai_cfg = dict(cfg.get("ai") or {})
     if payload.model_name:
         ai_cfg["model_name"] = payload.model_name
 
-    kb_chunks = await call_sp("fn_lc_public_search_knowledge", "%s::UUID, %s, 4", (eff_institute, payload.question)) or []
+    eff_scope, public_facts, resolved_pid = await _build_edu_public_portal_facts(eff_institute, eff_partner)
+    kb_chunks = await call_sp(
+        "fn_lc_public_search_knowledge",
+        "%s::UUID, %s, 4, %s::UUID, %s",
+        (eff_institute, payload.question, eff_partner, eff_scope),
+    ) or []
 
     chunks: List[str] = []
     meta_done: Dict[str, Any] = {}
     async for ev in process_public_support_message(
         question=payload.question,
-        institute_id=eff_institute,
+        institute_id=eff_institute or "",
         history=[],
         knowledge_chunks=kb_chunks,
         ai_config=ai_cfg,
-        institution_info={"name": "Institute ERP"},
+        institution_info={"name": "EduSHAMIIT Partner Portal" if eff_scope == "partner" else "Institute Portal"},
         language=payload.language,
+        portal_scope=eff_scope,
+        public_facts=public_facts,
+        partner_id=resolved_pid,
         stream=False,
     ):
         if ev.get("type") == "text":

@@ -3474,7 +3474,8 @@ class _LiveChatCannedResponsesSubtabState
 }
 
 class LiveChatKnowledgeBaseSubtab extends StatefulWidget {
-  const LiveChatKnowledgeBaseSubtab({super.key});
+  final String? portalScope;
+  const LiveChatKnowledgeBaseSubtab({super.key, this.portalScope});
 
   @override
   State<LiveChatKnowledgeBaseSubtab> createState() =>
@@ -3485,13 +3486,20 @@ class _LiveChatKnowledgeBaseSubtabState
     extends State<LiveChatKnowledgeBaseSubtab> {
   List<Map<String, dynamic>> _articles = [];
   bool _loading = true;
+  bool _seedingPack = false;
+  bool _bulkBusy = false;
   String? _error;
+  String _portalScope = 'institute';
+  Map<String, dynamic>? _selectedArticle;
 
   final _searchCtrl = TextEditingController();
   final _testQueryCtrl = TextEditingController();
   List<Map<String, dynamic>> _testMatches = [];
   bool _testingRetrieval = false;
   bool _hasTestedQuery = false;
+  bool _simulateAiAnswer = true;
+  String? _testAiPreview;
+  String? _testModelUsed;
 
   String _visFilter = 'ALL'; // ALL, PUBLIC_AI, PRIVATE, PUBLISHED, DRAFT
   String _typeFilter = 'ALL';
@@ -3500,21 +3508,40 @@ class _LiveChatKnowledgeBaseSubtabState
   int _pageSize = 10;
   final Set<String> _selectedIds = <String>{};
 
-  List<String> _kbTypes = [
+  static const List<String> _defaultKbTypes = [
+    'PARTNER_PROGRAM',
+    'PRICING',
+    'SECURITY',
+    'AUTOMATION',
+    'ADMISSION',
+    'LMS',
+    'FACILITIES',
+    'PARENT_PORTAL',
     'FAQ',
     'HELP_ARTICLE',
     'PRODUCT_GUIDE',
     'TROUBLESHOOTING',
-    'PRICING',
-    'ADMISSION',
     'PUBLIC_DOC',
   ];
+
+  List<String> _kbTypes = List<String>.from(_defaultKbTypes);
   List<String> _kbStatuses = ['PUBLISHED', 'DRAFT'];
 
   @override
   void initState() {
     super.initState();
+    _portalScope = widget.portalScope ?? 'institute';
     _load();
+  }
+
+  @override
+  void didUpdateWidget(covariant LiveChatKnowledgeBaseSubtab oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.portalScope != oldWidget.portalScope &&
+        widget.portalScope != null &&
+        widget.portalScope!.isNotEmpty) {
+      setState(() => _portalScope = widget.portalScope!);
+    }
   }
 
   @override
@@ -3549,15 +3576,34 @@ class _LiveChatKnowledgeBaseSubtabState
           .map((e) => (e['code'] ?? e['value_code'] ?? '').toString().trim())
           .where((s) => s.isNotEmpty)
           .toList();
+      final mergedTypes = <String>{..._defaultKbTypes, ...dbTypes}.toList();
+      final list = (res['data'] as List? ?? [])
+          .whereType<Map>()
+          .map((e) => Map<String, dynamic>.from(e))
+          .toList();
+      final apiScope = res['portal_scope']?.toString().trim();
       setState(() {
-        _articles = (res['data'] as List? ?? [])
-            .whereType<Map>()
-            .map((e) => Map<String, dynamic>.from(e))
-            .toList();
-        if (dbTypes.isNotEmpty) _kbTypes = dbTypes;
+        _articles = list;
+        if (widget.portalScope != null && widget.portalScope!.isNotEmpty) {
+          _portalScope = widget.portalScope!;
+        } else if (apiScope != null && apiScope.isNotEmpty) {
+          _portalScope = apiScope;
+        }
+        if (mergedTypes.isNotEmpty) _kbTypes = mergedTypes;
         if (dbStatuses.isNotEmpty) _kbStatuses = dbStatuses;
-        _selectedIds.removeWhere(
-            (id) => !_articles.any((a) => a['id'].toString() == id));
+        _selectedIds
+            .removeWhere((id) => !_articles.any((a) => a['id'].toString() == id));
+        if (_selectedArticle != null) {
+          final selId = _selectedArticle!['id']?.toString();
+          _selectedArticle = _articles.firstWhere(
+            (a) => a['id']?.toString() == selId,
+            orElse: () =>
+                _articles.isNotEmpty ? _articles.first : <String, dynamic>{},
+          );
+          if (_selectedArticle!.isEmpty) _selectedArticle = null;
+        } else if (_articles.isNotEmpty) {
+          _selectedArticle = _articles.first;
+        }
         _loading = false;
       });
     } catch (e) {
@@ -3570,6 +3616,71 @@ class _LiveChatKnowledgeBaseSubtabState
     }
   }
 
+  String _scopeTitle() {
+    switch (_portalScope) {
+      case 'partner':
+        return 'EduSHAMIIT Partner Automation Knowledge Base';
+      case 'master':
+        return 'SHAMIIT Master Cloud & Partner Wealth Knowledge Base';
+      default:
+        return 'Institute Website, LMS & Admissions Knowledge Base';
+    }
+  }
+
+  String _scopeSubtitle() {
+    switch (_portalScope) {
+      case 'partner':
+        return 'Powers AI conversations on your partner portal — covering school automation, fees & payroll, staff/student leaderboards, hostel, library, live classes & cost savings.';
+      case 'master':
+        return 'Powers Shami AI Concierge — showcasing custom software engineering, AI automation, war-level regression & DDoS security, Store licenses, and 10x partner plans.';
+      default:
+        return 'Powers your institute public website AI — strictly grounded in your admissions flow, campus facilities, LMS self-improvement, live exams/quizzes, leaderboards & live student tracking.';
+    }
+  }
+
+  List<String> _sampleQueries() {
+    switch (_portalScope) {
+      case 'partner':
+        return const [
+          'How does EduSHAMIIT automate fees, payroll, hostel and library?',
+          'How do staff work management and leaderboards improve performance?',
+          'Are live classes and online exams included?',
+        ];
+      case 'master':
+        return const [
+          'Explain B2B partner pricing and the 10x resale model',
+          'How do you test software security and DDoS resilience?',
+          'Tell me about custom software and AI automation',
+        ];
+      default:
+        return const [
+          'How do I apply for admission and upload documents?',
+          'Does the school offer LMS quizzes and live student tracking?',
+          'What campus facilities and leaderboards are available?',
+        ];
+    }
+  }
+
+  Color _typeAccent(String ctype, Color fallback) {
+    switch (ctype.toUpperCase()) {
+      case 'PARTNER_PROGRAM':
+      case 'PRICING':
+        return const Color(0xFF7C3AED);
+      case 'SECURITY':
+        return const Color(0xFFDC2626);
+      case 'AUTOMATION':
+        return const Color(0xFF0EA5E9);
+      case 'ADMISSION':
+      case 'PARENT_PORTAL':
+        return const Color(0xFF059669);
+      case 'LMS':
+      case 'FACILITIES':
+        return const Color(0xFFD97706);
+      default:
+        return fallback;
+    }
+  }
+
   List<Map<String, dynamic>> get _filtered {
     final q = _searchCtrl.text.trim().toLowerCase();
     return _articles.where((a) {
@@ -3577,8 +3688,9 @@ class _LiveChatKnowledgeBaseSubtabState
       final status = (a['status']?.toString() ?? 'PUBLISHED').toUpperCase();
       final ctype = (a['content_type']?.toString() ?? 'FAQ').toUpperCase();
 
-      if (_visFilter == 'PUBLIC_AI' && !(isPub && status == 'PUBLISHED'))
+      if (_visFilter == 'PUBLIC_AI' && !(isPub && status == 'PUBLISHED')) {
         return false;
+      }
       if (_visFilter == 'PRIVATE' && isPub) return false;
       if (_visFilter == 'PUBLISHED' && status != 'PUBLISHED') return false;
       if (_visFilter == 'DRAFT' && status != 'DRAFT') return false;
@@ -3597,6 +3709,81 @@ class _LiveChatKnowledgeBaseSubtabState
     }).toList();
   }
 
+  Future<void> _seedRecommendedPack() async {
+    if (_seedingPack) return;
+    setState(() => _seedingPack = true);
+    try {
+      final res =
+          await LiveChatApiService.instance.seedRecommendedKnowledgeBase();
+      if (!mounted) return;
+      final added = (res['added_count'] as num?)?.toInt() ?? 0;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text(added > 0
+            ? 'Loaded $added recommended Knowledge Base articles for $_portalScope!'
+            : 'All recommended Knowledge Base articles are already active.'),
+        backgroundColor: const Color(0xFF10B981),
+      ));
+      await _load();
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+            content: Text('Could not load pack: $e'),
+            backgroundColor: Colors.redAccent));
+      }
+    } finally {
+      if (mounted) setState(() => _seedingPack = false);
+    }
+  }
+
+  Future<void> _exportKbJson() async {
+    try {
+      final encoded = utf8.encode(const JsonEncoder.withIndent('  ').convert({
+        'portal_scope': _portalScope,
+        'exported_at': DateTime.now().toUtc().toIso8601String(),
+        'count': _articles.length,
+        'articles': _articles,
+      }));
+      await getDownloadHelper().downloadBytes(
+        Uint8List.fromList(encoded),
+        'knowledge_base_${_portalScope}.json',
+      );
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+            content: Text('Export failed: $e'),
+            backgroundColor: Colors.redAccent));
+      }
+    }
+  }
+
+  Future<void> _runRetrievalTest([String? overrideQuery]) async {
+    final q = (overrideQuery ?? _testQueryCtrl.text).trim();
+    if (overrideQuery != null) _testQueryCtrl.text = q;
+    if (q.isEmpty || _testingRetrieval) return;
+    setState(() {
+      _testingRetrieval = true;
+      _testAiPreview = null;
+      _testModelUsed = null;
+    });
+    try {
+      final res = await LiveChatApiService.instance
+          .testKnowledgeRetrieval(q, simulateAi: _simulateAiAnswer);
+      if (!mounted) return;
+      setState(() {
+        _testMatches = (res['matches'] as List? ?? [])
+            .whereType<Map>()
+            .map((e) => Map<String, dynamic>.from(e))
+            .toList();
+        _testAiPreview = res['ai_preview']?.toString();
+        _testModelUsed = res['model_used']?.toString();
+        _hasTestedQuery = true;
+        _testingRetrieval = false;
+      });
+    } catch (_) {
+      if (mounted) setState(() => _testingRetrieval = false);
+    }
+  }
+
   Future<void> _togglePublicFlag(Map<String, dynamic> a, bool isPublic) async {
     await LiveChatApiService.instance.saveKnowledgeArticle({
       'title': a['title']?.toString() ?? 'Article',
@@ -3604,22 +3791,54 @@ class _LiveChatKnowledgeBaseSubtabState
       'category': a['category']?.toString() ?? 'General',
       'status': a['status']?.toString() ?? 'PUBLISHED',
       'is_public': isPublic,
+      'portal_scope': _portalScope,
       'summary': a['summary']?.toString() ?? '',
       'content': a['content']?.toString() ?? '',
       'tags': a['tags'] is List ? a['tags'] : const [],
     }, id: a['id'].toString());
-    _load();
+    await _load();
   }
 
-  Future<void> _bulkTogglePublic(bool isPublic) async {
-    for (final id in _selectedIds.toList()) {
-      final a = _articles.firstWhere((x) => x['id'].toString() == id,
-          orElse: () => {});
-      if (a.isNotEmpty) {
-        await _togglePublicFlag(a, isPublic);
-      }
+  Future<void> _runBulkAction(String action) async {
+    if (_selectedIds.isEmpty || _bulkBusy) return;
+    if (action == 'delete') {
+      final ok = await showDialog<bool>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: const Text('Delete Selected Articles?'),
+          content: Text(
+              'Permanently delete ${_selectedIds.length} selected Knowledge Base article(s)?'),
+          actions: [
+            TextButton(
+                onPressed: () => Navigator.pop(ctx, false),
+                child: const Text('Cancel')),
+            ElevatedButton(
+              onPressed: () => Navigator.pop(ctx, true),
+              style: ElevatedButton.styleFrom(
+                  backgroundColor: Colors.redAccent,
+                  foregroundColor: Colors.white),
+              child: const Text('Delete'),
+            ),
+          ],
+        ),
+      );
+      if (ok != true) return;
     }
-    _selectedIds.clear();
+    setState(() => _bulkBusy = true);
+    try {
+      await LiveChatApiService.instance
+          .bulkKnowledgeBaseAction(_selectedIds.toList(), action);
+      _selectedIds.clear();
+      await _load();
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+            content: Text('Bulk action failed: $e'),
+            backgroundColor: Colors.redAccent));
+      }
+    } finally {
+      if (mounted) setState(() => _bulkBusy = false);
+    }
   }
 
   void _openPreviewDialog(Map<String, dynamic> a) {
@@ -3639,7 +3858,7 @@ class _LiveChatKnowledgeBaseSubtabState
           ],
         ),
         content: SizedBox(
-          width: math.min(560.0, MediaQuery.sizeOf(ctx).width - 80),
+          width: math.min(620.0, MediaQuery.sizeOf(ctx).width - 80),
           child: SingleChildScrollView(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -3647,6 +3866,7 @@ class _LiveChatKnowledgeBaseSubtabState
               children: [
                 Wrap(
                   spacing: 8,
+                  runSpacing: 6,
                   children: [
                     LcStatusPill(
                         label: a['content_type']?.toString() ?? 'FAQ',
@@ -3656,6 +3876,10 @@ class _LiveChatKnowledgeBaseSubtabState
                         color: const Color(0xFF06B6D4)),
                     LcStatusPill(
                         label: 'v${a['version'] ?? 1}', color: Colors.grey),
+                    if ((a['category']?.toString() ?? '').isNotEmpty)
+                      LcStatusPill(
+                          label: a['category'].toString(),
+                          color: Colors.indigo),
                   ],
                 ),
                 if ((a['summary']?.toString() ?? '').isNotEmpty) ...[
@@ -3681,13 +3905,21 @@ class _LiveChatKnowledgeBaseSubtabState
                     border: Border.all(color: Theme.of(context).dividerColor),
                   ),
                   child: SelectableText(a['content']?.toString() ?? '',
-                      style: const TextStyle(fontSize: 13, height: 1.45)),
+                      style: const TextStyle(fontSize: 13, height: 1.5)),
                 ),
               ],
             ),
           ),
         ),
         actions: [
+          TextButton(
+              onPressed: () {
+                Clipboard.setData(
+                    ClipboardData(text: a['content']?.toString() ?? ''));
+                ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(content: Text('Copied article content')));
+              },
+              child: const Text('Copy Text')),
           TextButton(
               onPressed: () => Navigator.pop(ctx), child: const Text('Close')),
           ElevatedButton.icon(
@@ -3703,9 +3935,14 @@ class _LiveChatKnowledgeBaseSubtabState
     );
   }
 
-  void _openArticleDialog([Map<String, dynamic>? item]) {
-    final titleCtrl =
-        TextEditingController(text: item?['title']?.toString() ?? '');
+  void _openArticleDialog([Map<String, dynamic>? item, bool clone = false]) {
+    final titleCtrl = TextEditingController(
+      text: item == null
+          ? ''
+          : (clone
+              ? '${item['title']?.toString() ?? ''} (Copy)'
+              : item['title']?.toString() ?? ''),
+    );
     final categoryCtrl =
         TextEditingController(text: item?['category']?.toString() ?? 'General');
     final summaryCtrl =
@@ -3730,8 +3967,8 @@ class _LiveChatKnowledgeBaseSubtabState
           ctx,
           title: item == null
               ? 'Add Knowledge Base Article'
-              : 'Edit Knowledge Article',
-          maxWidth: 600,
+              : (clone ? 'Clone Knowledge Article' : 'Edit Knowledge Article'),
+          maxWidth: 640,
           content: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
@@ -3747,7 +3984,7 @@ class _LiveChatKnowledgeBaseSubtabState
                 runSpacing: 8,
                 children: [
                   SizedBox(
-                    width: 185,
+                    width: 195,
                     child: AppSearchableDropdownFormField<String>.fromMenuItems(
                       value: ctype,
                       initialValue: ctype,
@@ -3783,7 +4020,7 @@ class _LiveChatKnowledgeBaseSubtabState
                     ),
                   ),
                   SizedBox(
-                    width: 195,
+                    width: 210,
                     child: TextField(
                         controller: categoryCtrl,
                         decoration: const InputDecoration(
@@ -3805,13 +4042,14 @@ class _LiveChatKnowledgeBaseSubtabState
                   controller: tagsCtrl,
                   decoration: const InputDecoration(
                       labelText: 'Search Tags (comma separated)',
-                      hintText: 'admissions, fees, transport, lms',
+                      hintText:
+                          'partner automation, fees, admissions, lms, leaderboards',
                       border: OutlineInputBorder(),
                       isDense: true)),
               const SizedBox(height: 10),
               TextField(
                   controller: contentCtrl,
-                  maxLines: 6,
+                  maxLines: 7,
                   decoration: const InputDecoration(
                       labelText: 'Article Content *',
                       border: OutlineInputBorder())),
@@ -3847,15 +4085,16 @@ class _LiveChatKnowledgeBaseSubtabState
                       : categoryCtrl.text.trim(),
                   'status': status,
                   'is_public': isPublic,
+                  'portal_scope': _portalScope,
                   'summary': summaryCtrl.text.trim(),
                   'content': contentCtrl.text.trim(),
                   'tags': tags,
-                }, id: item?['id']?.toString());
+                }, id: clone ? null : item?['id']?.toString());
                 if (ctx.mounted) Navigator.pop(ctx);
                 _load();
               },
               icon: const Icon(Icons.save, size: 16),
-              label: const Text('Save Article'),
+              label: Text(clone ? 'Create Clone' : 'Save Article'),
               style: ElevatedButton.styleFrom(
                   backgroundColor: Theme.of(context).colorScheme.primary,
                   foregroundColor: Colors.white),
@@ -3866,8 +4105,160 @@ class _LiveChatKnowledgeBaseSubtabState
     );
   }
 
+  Widget _buildInspectorPanel(BuildContext context, Map<String, dynamic> a) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final primary = Theme.of(context).colorScheme.primary;
+    final id = a['id']?.toString() ?? '';
+    final isPublic = a['is_public'] == true;
+    final status = a['status']?.toString() ?? 'PUBLISHED';
+    final ctype = a['content_type']?.toString() ?? 'FAQ';
+    final contentText = a['content']?.toString() ?? '';
+    final wordCount = contentText
+        .trim()
+        .split(RegExp(r'\s+'))
+        .where((w) => w.isNotEmpty)
+        .length;
+    final estTokens = (wordCount * 1.35).round();
+    final tags = (a['tags'] as List? ?? []).map((e) => e.toString()).toList();
+
+    return lcSurfaceCard(
+      context,
+      padding: const EdgeInsets.all(16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Icon(Icons.auto_stories_rounded, size: 18, color: primary),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text('Article Inspector',
+                    style: GoogleFonts.outfit(
+                        fontSize: 14.5, fontWeight: FontWeight.bold)),
+              ),
+              IconButton(
+                tooltip: 'Close Inspector',
+                visualDensity: VisualDensity.compact,
+                icon: const Icon(Icons.close_rounded, size: 18),
+                onPressed: () => setState(() => _selectedArticle = null),
+              ),
+            ],
+          ),
+          const Divider(height: 16),
+          Wrap(
+            spacing: 6,
+            runSpacing: 6,
+            children: [
+              LcStatusPill(label: ctype, color: _typeAccent(ctype, primary)),
+              LcStatusPill(
+                  label: status,
+                  color: status == 'PUBLISHED'
+                      ? const Color(0xFF06B6D4)
+                      : Colors.grey,
+                  showDot: status == 'PUBLISHED'),
+              LcStatusPill(
+                  label: isPublic ? 'Public AI ON' : 'Private Only',
+                  color: isPublic
+                      ? const Color(0xFF10B981)
+                      : Colors.amber.shade700),
+              LcStatusPill(
+                  label: '$wordCount words (~$estTokens tok)',
+                  color: Colors.blueGrey),
+            ],
+          ),
+          const SizedBox(height: 12),
+          Text(a['title']?.toString() ?? '',
+              style: GoogleFonts.outfit(
+                  fontSize: 16, fontWeight: FontWeight.bold)),
+          if ((a['summary']?.toString() ?? '').isNotEmpty) ...[
+            const SizedBox(height: 6),
+            Text(a['summary'].toString(),
+                style: GoogleFonts.dmSans(
+                    fontSize: 12.5, color: Colors.grey, height: 1.4)),
+          ],
+          const SizedBox(height: 12),
+          Container(
+            constraints: const BoxConstraints(maxHeight: 280),
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(
+              color: isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC),
+              borderRadius: BorderRadius.circular(10),
+              border: Border.all(
+                  color: isDark ? Colors.white10 : const Color(0xFFE2E8F0)),
+            ),
+            child: SingleChildScrollView(
+              child: SelectableText(
+                contentText,
+                style: GoogleFonts.dmSans(fontSize: 12.5, height: 1.5),
+              ),
+            ),
+          ),
+          if (tags.isNotEmpty) ...[
+            const SizedBox(height: 10),
+            Wrap(
+              spacing: 6,
+              runSpacing: 6,
+              children: tags
+                  .map((t) => Chip(
+                        label: Text('#$t', style: const TextStyle(fontSize: 11)),
+                        visualDensity: VisualDensity.compact,
+                        materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                      ))
+                  .toList(),
+            ),
+          ],
+          const SizedBox(height: 12),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              ElevatedButton.icon(
+                onPressed: () => _openArticleDialog(a),
+                icon: const Icon(Icons.edit_outlined, size: 15),
+                label: const Text('Edit'),
+                style: ElevatedButton.styleFrom(
+                    backgroundColor: primary, foregroundColor: Colors.white),
+              ),
+              OutlinedButton.icon(
+                onPressed: () => _openArticleDialog(a, true),
+                icon: const Icon(Icons.copy_all_outlined, size: 15),
+                label: const Text('Clone'),
+              ),
+              OutlinedButton.icon(
+                onPressed: () => _togglePublicFlag(a, !isPublic),
+                icon: Icon(isPublic ? Icons.lock_outline : Icons.public,
+                    size: 15),
+                label: Text(isPublic ? 'Make Private' : 'Enable AI'),
+              ),
+              IconButton(
+                tooltip: 'Copy Content',
+                icon: const Icon(Icons.content_copy_rounded, size: 17),
+                onPressed: () {
+                  Clipboard.setData(ClipboardData(text: contentText));
+                  ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(content: Text('Copied article content')));
+                },
+              ),
+              IconButton(
+                tooltip: 'Delete Article',
+                icon: const Icon(Icons.delete_outline,
+                    size: 17, color: Colors.redAccent),
+                onPressed: () async {
+                  await LiveChatApiService.instance.deleteKnowledgeArticle(id);
+                  _load();
+                },
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final primary = Theme.of(context).colorScheme.primary;
     final publicAiLiveCount = _articles
         .where((a) =>
             a['is_public'] == true &&
@@ -3887,12 +4278,120 @@ class _LiveChatKnowledgeBaseSubtabState
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        // 1. Application-Aware Knowledge Studio Banner
+        Container(
+          padding: const EdgeInsets.all(16),
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+              colors: isDark
+                  ? [
+                      primary.withValues(alpha: 0.22),
+                      const Color(0xFF15192B),
+                    ]
+                  : [
+                      primary.withValues(alpha: 0.08),
+                      Colors.white,
+                    ],
+            ),
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(color: primary.withValues(alpha: 0.28)),
+          ),
+          child: Wrap(
+            spacing: 14,
+            runSpacing: 12,
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 680),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.all(10),
+                      decoration: BoxDecoration(
+                        color: primary,
+                        borderRadius: BorderRadius.circular(11),
+                      ),
+                      child: const Icon(Icons.auto_stories_rounded,
+                          color: Colors.white, size: 22),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            children: [
+                              Flexible(
+                                child: Text(_scopeTitle(),
+                                    style: GoogleFonts.outfit(
+                                        fontSize: 16,
+                                        fontWeight: FontWeight.bold)),
+                              ),
+                              const SizedBox(width: 8),
+                              LcStatusPill(
+                                  label: _portalScope.toUpperCase(),
+                                  color: primary),
+                            ],
+                          ),
+                          const SizedBox(height: 4),
+                          Text(_scopeSubtitle(),
+                              style: GoogleFonts.dmSans(
+                                  fontSize: 12,
+                                  color: isDark
+                                      ? Colors.white70
+                                      : const Color(0xFF475569),
+                                  height: 1.4)),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  OutlinedButton.icon(
+                    onPressed: _seedingPack ? null : _seedRecommendedPack,
+                    icon: _seedingPack
+                        ? const SizedBox(
+                            width: 14,
+                            height: 14,
+                            child: CircularProgressIndicator(strokeWidth: 2))
+                        : const Icon(Icons.auto_fix_high_rounded, size: 16),
+                    label: Text(_seedingPack
+                        ? 'Loading Pack...'
+                        : 'Load Starter Pack'),
+                  ),
+                  OutlinedButton.icon(
+                    onPressed: _articles.isEmpty ? null : _exportKbJson,
+                    icon: const Icon(Icons.download_rounded, size: 16),
+                    label: const Text('Export JSON'),
+                  ),
+                  ElevatedButton.icon(
+                    onPressed: () => _openArticleDialog(),
+                    icon: const Icon(Icons.add_rounded, size: 17),
+                    label: const Text('New Article'),
+                    style: ElevatedButton.styleFrom(
+                        backgroundColor: primary,
+                        foregroundColor: Colors.white),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 16),
+
+        // 2. Interactive KPI Filters
         LcKpiRow(cards: [
           LcKpiStatCard(
             label: 'Total KB Articles',
             value: '${_articles.length}',
             icon: Icons.menu_book_outlined,
-            accent: Theme.of(context).colorScheme.primary,
+            accent: primary,
             active: _visFilter == 'ALL',
             onTap: () => setState(() {
               _visFilter = 'ALL';
@@ -3900,7 +4399,7 @@ class _LiveChatKnowledgeBaseSubtabState
             }),
           ),
           LcKpiStatCard(
-            label: 'Live in Public EduAI',
+            label: 'Live in Public AI',
             value: '$publicAiLiveCount',
             subtitle: 'Published & Public AI ON',
             icon: Icons.public_rounded,
@@ -3937,26 +4436,62 @@ class _LiveChatKnowledgeBaseSubtabState
         ]),
         const SizedBox(height: 16),
 
-        // Retrieval Test Simulator Card
+        // 3. Upgraded Retrieval Test & Live AI Grounded Answer Simulator
         lcSurfaceCard(
           context,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Row(
+              Wrap(
+                spacing: 10,
+                runSpacing: 8,
+                alignment: WrapAlignment.spaceBetween,
+                crossAxisAlignment: WrapCrossAlignment.center,
                 children: [
-                  const Icon(Icons.troubleshoot_rounded,
-                      size: 19, color: Color(0xFF818CF8)),
-                  const SizedBox(width: 8),
-                  Text('Public AI Retrieval Simulator & Privacy Guard',
-                      style: GoogleFonts.outfit(
-                          fontSize: 15.5, fontWeight: FontWeight.bold)),
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const Icon(Icons.troubleshoot_rounded,
+                          size: 20, color: Color(0xFF818CF8)),
+                      const SizedBox(width: 8),
+                      Text('Public AI Retrieval Simulator & Live Answer Preview',
+                          style: GoogleFonts.outfit(
+                              fontSize: 15.5, fontWeight: FontWeight.bold)),
+                    ],
+                  ),
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Switch.adaptive(
+                        value: _simulateAiAnswer,
+                        onChanged: (v) =>
+                            setState(() => _simulateAiAnswer = v),
+                      ),
+                      const Text('Simulate Full AI Answer',
+                          style: TextStyle(
+                              fontSize: 12, fontWeight: FontWeight.w600)),
+                    ],
+                  ),
                 ],
               ),
               const SizedBox(height: 4),
               Text(
-                'Verify exactly which KB articles EduAI retrieves for visitor queries (Private Only & Draft articles are strictly excluded).',
+                'Verify exactly which KB chunks the public AI retrieves and preview the response (Private Only & Draft articles are strictly excluded).',
                 style: GoogleFonts.dmSans(fontSize: 12, color: Colors.grey),
+              ),
+              const SizedBox(height: 10),
+              Wrap(
+                spacing: 6,
+                runSpacing: 6,
+                children: _sampleQueries()
+                    .map((sq) => ActionChip(
+                          avatar: Icon(Icons.bolt_rounded,
+                              size: 14, color: primary),
+                          label: Text(sq, style: const TextStyle(fontSize: 11)),
+                          visualDensity: VisualDensity.compact,
+                          onPressed: () => _runRetrievalTest(sq),
+                        ))
+                    .toList(),
               ),
               const SizedBox(height: 10),
               Row(
@@ -3964,30 +4499,11 @@ class _LiveChatKnowledgeBaseSubtabState
                   Expanded(
                     child: TextField(
                       controller: _testQueryCtrl,
-                      onSubmitted: (_) async {
-                        setState(() => _testingRetrieval = true);
-                        try {
-                          final res = await LiveChatApiService.instance
-                              .testKnowledgeRetrieval(_testQueryCtrl.text);
-                          if (mounted) {
-                            setState(() {
-                              _testMatches = (res['matches'] as List? ?? [])
-                                  .whereType<Map>()
-                                  .map((e) => Map<String, dynamic>.from(e))
-                                  .toList();
-                              _hasTestedQuery = true;
-                              _testingRetrieval = false;
-                            });
-                          }
-                        } catch (_) {
-                          if (mounted)
-                            setState(() => _testingRetrieval = false);
-                        }
-                      },
+                      onSubmitted: (_) => _runRetrievalTest(),
                       decoration: const InputDecoration(
                         isDense: true,
                         hintText:
-                            'Try e.g. "documents for Grade 6 admissions" or "fee refund policy"...',
+                            'Enter any visitor question to test KB grounding & AI answer...',
                         prefixIcon: Icon(Icons.search_rounded, size: 18),
                         border: OutlineInputBorder(),
                       ),
@@ -3995,28 +4511,7 @@ class _LiveChatKnowledgeBaseSubtabState
                   ),
                   const SizedBox(width: 10),
                   ElevatedButton.icon(
-                    onPressed: _testingRetrieval
-                        ? null
-                        : () async {
-                            setState(() => _testingRetrieval = true);
-                            try {
-                              final res = await LiveChatApiService.instance
-                                  .testKnowledgeRetrieval(_testQueryCtrl.text);
-                              if (mounted) {
-                                setState(() {
-                                  _testMatches = (res['matches'] as List? ?? [])
-                                      .whereType<Map>()
-                                      .map((e) => Map<String, dynamic>.from(e))
-                                      .toList();
-                                  _hasTestedQuery = true;
-                                  _testingRetrieval = false;
-                                });
-                              }
-                            } catch (_) {
-                              if (mounted)
-                                setState(() => _testingRetrieval = false);
-                            }
-                          },
+                    onPressed: _testingRetrieval ? null : () => _runRetrievalTest(),
                     icon: _testingRetrieval
                         ? const SizedBox(
                             width: 14,
@@ -4024,337 +4519,569 @@ class _LiveChatKnowledgeBaseSubtabState
                             child: CircularProgressIndicator(
                                 strokeWidth: 2, color: Colors.white))
                         : const Icon(Icons.play_arrow_rounded, size: 17),
-                    label: const Text('Test Public Retrieval'),
+                    label: const Text('Run Test'),
                     style: ElevatedButton.styleFrom(
-                        backgroundColor: Theme.of(context).colorScheme.primary,
+                        backgroundColor: primary,
                         foregroundColor: Colors.white),
                   ),
                 ],
               ),
               if (_hasTestedQuery) ...[
-                const SizedBox(height: 10),
+                const SizedBox(height: 12),
                 if (_testMatches.isEmpty)
-                  const Text('No public KB articles matched that query.',
+                  const Text(
+                      'No published public KB articles matched that query directly (AI will rely on verified Portal Catalog facts).',
                       style: TextStyle(fontSize: 12, color: Colors.orange))
                 else
                   Wrap(
-                    spacing: 8,
-                    runSpacing: 8,
-                    children: _testMatches
-                        .map((m) => LcStatusPill(
-                              label:
-                                  '${m['title']} (score ${((m['score'] as num?) ?? 0).toStringAsFixed(1)})',
-                              color: const Color(0xFF10B981),
-                              icon: Icons.verified_outlined,
-                            ))
-                        .toList(),
+                    spacing: 10,
+                    runSpacing: 10,
+                    children: _testMatches.map((m) {
+                      final rawScore = ((m['score'] as num?) ?? 0).toDouble();
+                      final norm = (rawScore / 15.0).clamp(0.12, 1.0);
+                      return Container(
+                        width: 260,
+                        padding: const EdgeInsets.all(10),
+                        decoration: BoxDecoration(
+                          color: isDark
+                              ? const Color(0xFF0F172A)
+                              : const Color(0xFFF8FAFC),
+                          borderRadius: BorderRadius.circular(10),
+                          border: Border.all(
+                              color: const Color(0xFF10B981)
+                                  .withValues(alpha: 0.35)),
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Row(
+                              children: [
+                                const Icon(Icons.verified_outlined,
+                                    size: 14, color: Color(0xFF10B981)),
+                                const SizedBox(width: 6),
+                                Expanded(
+                                  child: Text(m['title']?.toString() ?? '',
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: const TextStyle(
+                                          fontWeight: FontWeight.bold,
+                                          fontSize: 12)),
+                                ),
+                                Text(rawScore.toStringAsFixed(1),
+                                    style: const TextStyle(
+                                        fontSize: 11,
+                                        fontWeight: FontWeight.bold,
+                                        color: Color(0xFF10B981))),
+                              ],
+                            ),
+                            const SizedBox(height: 6),
+                            ClipRRect(
+                              borderRadius: BorderRadius.circular(4),
+                              child: LinearProgressIndicator(
+                                value: norm,
+                                minHeight: 4,
+                                backgroundColor: Colors.grey.withValues(alpha: 0.2),
+                                valueColor: const AlwaysStoppedAnimation(
+                                    Color(0xFF10B981)),
+                              ),
+                            ),
+                            if ((m['summary']?.toString() ?? '').isNotEmpty) ...[
+                              const SizedBox(height: 5),
+                              Text(m['summary'].toString(),
+                                  maxLines: 2,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(
+                                      fontSize: 11, color: Colors.grey)),
+                            ],
+                          ],
+                        ),
+                      );
+                    }).toList(),
                   ),
+                if (_testAiPreview != null && _testAiPreview!.isNotEmpty) ...[
+                  const SizedBox(height: 12),
+                  Container(
+                    padding: const EdgeInsets.all(12),
+                    decoration: BoxDecoration(
+                      color: primary.withValues(alpha: 0.08),
+                      borderRadius: BorderRadius.circular(11),
+                      border:
+                          Border.all(color: primary.withValues(alpha: 0.25)),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            Icon(Icons.smart_toy_rounded,
+                                size: 15, color: primary),
+                            const SizedBox(width: 6),
+                            Text('Grounded Public AI Response Preview',
+                                style: GoogleFonts.outfit(
+                                    fontWeight: FontWeight.bold,
+                                    fontSize: 12.5,
+                                    color: primary)),
+                            if ((_testModelUsed ?? '').isNotEmpty) ...[
+                              const Spacer(),
+                              LcStatusPill(
+                                  label: _testModelUsed!, color: Colors.teal),
+                            ],
+                          ],
+                        ),
+                        const SizedBox(height: 6),
+                        SelectableText(_testAiPreview!,
+                            style: GoogleFonts.dmSans(
+                                fontSize: 12.5, height: 1.45)),
+                      ],
+                    ),
+                  ),
+                ],
               ],
             ],
           ),
         ),
         const SizedBox(height: 16),
 
-        // Main Knowledge Base Grid
-        lcSurfaceCard(
-          context,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              LcGridToolbar(
-                title: 'Knowledge Base Articles',
-                subtitle:
-                    'Curate FAQs, Admission guides, Fee policies, and Help docs powering EduAI.',
-                searchController: _searchCtrl,
-                searchHint: 'Search title, tags, summary, or content...',
-                onSearchChanged: (_) => setState(() => _page = 1),
-                filterPills: const [
-                  MapEntry('ALL', 'All'),
-                  MapEntry('PUBLIC_AI', 'Public AI ON'),
-                  MapEntry('PRIVATE', 'Private Only'),
-                  MapEntry('PUBLISHED', 'Published'),
-                  MapEntry('DRAFT', 'Drafts'),
-                ],
-                selectedFilter: _visFilter,
-                onFilterSelected: (f) => setState(() {
-                  _visFilter = f;
-                  _page = 1;
-                }),
-                extraFilters: [
-                  SizedBox(
-                    width: 195,
-                    child: AppSearchableDropdownFormField<String>.fromMenuItems(
-                      value:
-                          _kbTypes.contains(_typeFilter) ? _typeFilter : 'ALL',
-                      labelText: 'Content Type',
-                      isDense: true,
-                      items: [
-                        const DropdownMenuItem(
-                            value: 'ALL',
-                            child: Text('All Types',
-                                overflow: TextOverflow.ellipsis,
-                                style: TextStyle(fontSize: 12))),
-                        ..._kbTypes.map((t) => DropdownMenuItem(
-                            value: t,
-                            child: Text(t,
-                                overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(fontSize: 12)))),
-                      ],
-                      onChanged: (v) => setState(() {
-                        _typeFilter = v ?? 'ALL';
+        // 4. Main Directory + Split Live Inspector on Wide Screens
+        LayoutBuilder(
+          builder: (context, constraints) {
+            final showSplitInspector =
+                constraints.maxWidth >= 1120 && _selectedArticle != null;
+
+            final directoryCard = lcSurfaceCard(
+              context,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  LcGridToolbar(
+                    title: 'Knowledge Base Directory (${filtered.length})',
+                    subtitle:
+                        'Click any article row/card to inspect tokens & tags, toggle Public AI access, or clone/edit.',
+                    searchController: _searchCtrl,
+                    searchHint: 'Search title, tags, summary, or content...',
+                    onSearchChanged: (_) => setState(() => _page = 1),
+                    filterPills: const [
+                      MapEntry('ALL', 'All'),
+                      MapEntry('PUBLIC_AI', 'Public AI ON'),
+                      MapEntry('PRIVATE', 'Private Only'),
+                      MapEntry('PUBLISHED', 'Published'),
+                      MapEntry('DRAFT', 'Drafts'),
+                    ],
+                    selectedFilter: _visFilter,
+                    onFilterSelected: (f) => setState(() {
+                      _visFilter = f;
+                      _page = 1;
+                    }),
+                    extraFilters: [
+                      SizedBox(
+                        width: 205,
+                        child:
+                            AppSearchableDropdownFormField<String>.fromMenuItems(
+                          value: _kbTypes.contains(_typeFilter)
+                              ? _typeFilter
+                              : 'ALL',
+                          labelText: 'Content Type',
+                          isDense: true,
+                          items: [
+                            const DropdownMenuItem(
+                                value: 'ALL',
+                                child: Text('All Types',
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(fontSize: 12))),
+                            ..._kbTypes.map((t) => DropdownMenuItem(
+                                value: t,
+                                child: Text(t,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: const TextStyle(fontSize: 12)))),
+                          ],
+                          onChanged: (v) => setState(() {
+                            _typeFilter = v ?? 'ALL';
+                            _page = 1;
+                          }),
+                        ),
+                      ),
+                    ],
+                    viewMode: _viewMode,
+                    onViewModeChanged: (m) => setState(() => _viewMode = m),
+                    onRefresh: _load,
+                    actions: [
+                      ElevatedButton.icon(
+                        onPressed: () => _openArticleDialog(),
+                        icon: const Icon(Icons.add, size: 16),
+                        label: const Text('Add Article'),
+                        style: ElevatedButton.styleFrom(
+                            backgroundColor: primary,
+                            foregroundColor: Colors.white),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 14),
+                  if (_loading)
+                    const Center(
+                        child: Padding(
+                            padding: EdgeInsets.all(28),
+                            child: CircularProgressIndicator()))
+                  else if (_error != null)
+                    Row(children: [
+                      const Icon(Icons.error_outline, color: Colors.redAccent),
+                      const SizedBox(width: 8),
+                      Expanded(
+                          child: Text('Error loading knowledge base: $_error')),
+                      ElevatedButton(
+                          onPressed: _load, child: const Text('Retry')),
+                    ])
+                  else if (_articles.isEmpty)
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                          vertical: 34, horizontal: 20),
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(
+                            color: isDark
+                                ? Colors.white12
+                                : const Color(0xFFE2E8F0)),
+                      ),
+                      child: Column(
+                        children: [
+                          Icon(Icons.auto_stories_outlined,
+                              size: 40, color: primary),
+                          const SizedBox(height: 10),
+                          Text('No Knowledge Base Articles Yet',
+                              style: GoogleFonts.outfit(
+                                  fontSize: 16, fontWeight: FontWeight.bold)),
+                          const SizedBox(height: 6),
+                          Text(
+                            'Load the curated starter pack tailored for $_portalScope or create your own public FAQ & product guide.',
+                            textAlign: TextAlign.center,
+                            style: const TextStyle(
+                                fontSize: 12.5, color: Colors.grey),
+                          ),
+                          const SizedBox(height: 14),
+                          Wrap(
+                            spacing: 10,
+                            children: [
+                              ElevatedButton.icon(
+                                onPressed:
+                                    _seedingPack ? null : _seedRecommendedPack,
+                                icon: const Icon(Icons.auto_fix_high_rounded,
+                                    size: 16),
+                                label: const Text('Load Starter Pack'),
+                                style: ElevatedButton.styleFrom(
+                                    backgroundColor: primary,
+                                    foregroundColor: Colors.white),
+                              ),
+                              OutlinedButton.icon(
+                                onPressed: () => _openArticleDialog(),
+                                icon: const Icon(Icons.add, size: 16),
+                                label: const Text('Create Manually'),
+                              ),
+                            ],
+                          ),
+                        ],
+                      ),
+                    )
+                  else if (_viewMode == 'CARDS')
+                    Wrap(
+                      spacing: 12,
+                      runSpacing: 12,
+                      children: pageRows.map((a) {
+                        final id = a['id'].toString();
+                        final isPublic = a['is_public'] == true;
+                        final status = a['status']?.toString() ?? 'PUBLISHED';
+                        final ctype = a['content_type']?.toString() ?? 'FAQ';
+                        final isSel = _selectedArticle?['id']?.toString() == id;
+                        return SizedBox(
+                          width: showSplitInspector ? 310 : 340,
+                          child: InkWell(
+                            onTap: () => setState(() => _selectedArticle = a),
+                            borderRadius: BorderRadius.circular(14),
+                            child: lcSurfaceCard(
+                              context,
+                              borderColor: isSel ? primary : null,
+                              padding: const EdgeInsets.all(14),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Row(
+                                    children: [
+                                      LcStatusPill(
+                                          label: ctype,
+                                          color: _typeAccent(ctype, primary)),
+                                      const SizedBox(width: 6),
+                                      LcStatusPill(
+                                          label: status,
+                                          color: status == 'PUBLISHED'
+                                              ? const Color(0xFF06B6D4)
+                                              : Colors.grey),
+                                      const Spacer(),
+                                      LcStatusPill(
+                                          label: isPublic
+                                              ? 'Public AI ON'
+                                              : 'Private',
+                                          color: isPublic
+                                              ? const Color(0xFF10B981)
+                                              : Colors.amber.shade700),
+                                    ],
+                                  ),
+                                  const SizedBox(height: 10),
+                                  Text(a['title']?.toString() ?? '',
+                                      style: GoogleFonts.outfit(
+                                          fontWeight: FontWeight.bold,
+                                          fontSize: 14.5),
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis),
+                                  const SizedBox(height: 4),
+                                  Text(
+                                      a['summary']?.toString() ??
+                                          a['content']?.toString() ??
+                                          '',
+                                      maxLines: 3,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: const TextStyle(
+                                          fontSize: 12,
+                                          color: Colors.grey,
+                                          height: 1.4)),
+                                  const SizedBox(height: 10),
+                                  Row(
+                                    mainAxisAlignment: MainAxisAlignment.end,
+                                    children: [
+                                      IconButton(
+                                          tooltip: 'Full Reader',
+                                          icon: const Icon(
+                                              Icons.visibility_outlined,
+                                              size: 17),
+                                          onPressed: () =>
+                                              _openPreviewDialog(a)),
+                                      IconButton(
+                                          tooltip: 'Clone',
+                                          icon: const Icon(
+                                              Icons.copy_all_outlined,
+                                              size: 17),
+                                          onPressed: () =>
+                                              _openArticleDialog(a, true)),
+                                      IconButton(
+                                          tooltip: 'Edit',
+                                          icon: const Icon(Icons.edit_outlined,
+                                              size: 17),
+                                          onPressed: () =>
+                                              _openArticleDialog(a)),
+                                      IconButton(
+                                        tooltip: 'Delete',
+                                        icon: const Icon(Icons.delete_outline,
+                                            size: 17, color: Colors.redAccent),
+                                        onPressed: () async {
+                                          await LiveChatApiService.instance
+                                              .deleteKnowledgeArticle(id);
+                                          _load();
+                                        },
+                                      ),
+                                    ],
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                        );
+                      }).toList(),
+                    )
+                  else
+                    LcEnterpriseTable(
+                      totalCount: filtered.length,
+                      page: safePage,
+                      pageSize: _pageSize,
+                      onPageChanged: (p) => setState(() => _page = p),
+                      onPageSizeChanged: (ps) => setState(() {
+                        _pageSize = ps;
                         _page = 1;
                       }),
-                    ),
-                  ),
-                ],
-                viewMode: _viewMode,
-                onViewModeChanged: (m) => setState(() => _viewMode = m),
-                onRefresh: _load,
-                actions: [
-                  ElevatedButton.icon(
-                    onPressed: () => _openArticleDialog(),
-                    icon: const Icon(Icons.add, size: 16),
-                    label: const Text('Add Article'),
-                    style: ElevatedButton.styleFrom(
-                        backgroundColor: Theme.of(context).colorScheme.primary,
-                        foregroundColor: Colors.white),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 14),
-              if (_loading)
-                const Center(
-                    child: Padding(
-                        padding: EdgeInsets.all(28),
-                        child: CircularProgressIndicator()))
-              else if (_error != null)
-                Row(children: [
-                  const Icon(Icons.error_outline, color: Colors.redAccent),
-                  const SizedBox(width: 8),
-                  Expanded(
-                      child: Text('Error loading knowledge base: $_error')),
-                  ElevatedButton(onPressed: _load, child: const Text('Retry')),
-                ])
-              else if (_viewMode == 'CARDS')
-                Wrap(
-                  spacing: 12,
-                  runSpacing: 12,
-                  children: pageRows.map((a) {
-                    final isPublic = a['is_public'] == true;
-                    final status = a['status']?.toString() ?? 'PUBLISHED';
-                    return SizedBox(
-                      width: 340,
-                      child: lcSurfaceCard(
-                        context,
-                        padding: const EdgeInsets.all(14),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Row(
-                              children: [
-                                LcStatusPill(
-                                    label:
-                                        a['content_type']?.toString() ?? 'FAQ',
-                                    color:
-                                        Theme.of(context).colorScheme.primary),
-                                const SizedBox(width: 6),
-                                LcStatusPill(
-                                    label: status,
-                                    color: status == 'PUBLISHED'
-                                        ? const Color(0xFF06B6D4)
-                                        : Colors.grey),
-                                const Spacer(),
-                                LcStatusPill(
-                                    label:
-                                        isPublic ? 'Public AI ON' : 'Private',
-                                    color: isPublic
-                                        ? const Color(0xFF10B981)
-                                        : Colors.amber.shade700),
-                              ],
+                      bulkActionBar: _selectedIds.isEmpty
+                          ? null
+                          : Container(
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 12, vertical: 8),
+                              decoration: BoxDecoration(
+                                  color: primary.withValues(alpha: 0.14),
+                                  borderRadius: BorderRadius.circular(10)),
+                              child: Wrap(
+                                spacing: 8,
+                                runSpacing: 6,
+                                crossAxisAlignment: WrapCrossAlignment.center,
+                                children: [
+                                  Text(
+                                      '${_selectedIds.length} article(s) selected',
+                                      style: const TextStyle(
+                                          fontWeight: FontWeight.bold,
+                                          fontSize: 12.5)),
+                                  TextButton.icon(
+                                    onPressed: _bulkBusy
+                                        ? null
+                                        : () => _runBulkAction('publish'),
+                                    icon: const Icon(
+                                        Icons.check_circle_outline,
+                                        size: 15,
+                                        color: Color(0xFF06B6D4)),
+                                    label: const Text('Publish'),
+                                  ),
+                                  TextButton.icon(
+                                    onPressed: _bulkBusy
+                                        ? null
+                                        : () => _runBulkAction('draft'),
+                                    icon: const Icon(Icons.edit_note_rounded,
+                                        size: 15, color: Colors.blueGrey),
+                                    label: const Text('Draft'),
+                                  ),
+                                  TextButton.icon(
+                                    onPressed: _bulkBusy
+                                        ? null
+                                        : () => _runBulkAction('make_public'),
+                                    icon: const Icon(Icons.public,
+                                        size: 15, color: Colors.green),
+                                    label: const Text('Public AI'),
+                                  ),
+                                  TextButton.icon(
+                                    onPressed: _bulkBusy
+                                        ? null
+                                        : () => _runBulkAction('make_private'),
+                                    icon: const Icon(Icons.lock_outline,
+                                        size: 15, color: Colors.orange),
+                                    label: const Text('Private'),
+                                  ),
+                                  TextButton.icon(
+                                    onPressed: _bulkBusy
+                                        ? null
+                                        : () => _runBulkAction('delete'),
+                                    icon: const Icon(Icons.delete_outline,
+                                        size: 15, color: Colors.redAccent),
+                                    label: const Text('Delete',
+                                        style:
+                                            TextStyle(color: Colors.redAccent)),
+                                  ),
+                                ],
+                              ),
                             ),
-                            const SizedBox(height: 10),
-                            Text(a['title']?.toString() ?? '',
-                                style: GoogleFonts.outfit(
-                                    fontWeight: FontWeight.bold,
-                                    fontSize: 14.5),
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis),
-                            const SizedBox(height: 4),
-                            Text(
-                                a['summary']?.toString() ??
-                                    a['content']?.toString() ??
-                                    '',
-                                maxLines: 3,
-                                overflow: TextOverflow.ellipsis,
+                      columns: const [
+                        DataColumn(label: Text('Article & Summary')),
+                        DataColumn(label: Text('Type')),
+                        DataColumn(label: Text('Status')),
+                        DataColumn(label: Text('Public AI Access')),
+                        DataColumn(label: Text('Ver')),
+                        DataColumn(label: Text('Actions')),
+                      ],
+                      rows: pageRows.map((a) {
+                        final id = a['id'].toString();
+                        final isPublic = a['is_public'] == true;
+                        final status = a['status']?.toString() ?? 'PUBLISHED';
+                        final ctype = a['content_type']?.toString() ?? 'FAQ';
+                        return DataRow(
+                          selected: _selectedIds.contains(id),
+                          onSelectChanged: (sel) => setState(() {
+                            _selectedArticle = a;
+                            if (sel == true) {
+                              _selectedIds.add(id);
+                            } else {
+                              _selectedIds.remove(id);
+                            }
+                          }),
+                          cells: [
+                            DataCell(
+                              SizedBox(
+                                width: showSplitInspector ? 260 : 340,
+                                child: InkWell(
+                                  onTap: () =>
+                                      setState(() => _selectedArticle = a),
+                                  child: Column(
+                                    mainAxisAlignment: MainAxisAlignment.center,
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Text(a['title']?.toString() ?? '',
+                                          style: const TextStyle(
+                                              fontWeight: FontWeight.w600,
+                                              fontSize: 12.5),
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis),
+                                      Text(
+                                          a['summary']?.toString() ??
+                                              a['content']?.toString() ??
+                                              '',
+                                          style: const TextStyle(
+                                              fontSize: 11, color: Colors.grey),
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                            ),
+                            DataCell(LcStatusPill(
+                                label: ctype,
+                                color: _typeAccent(ctype, primary))),
+                            DataCell(LcStatusPill(
+                              label: status,
+                              color: status == 'PUBLISHED'
+                                  ? const Color(0xFF06B6D4)
+                                  : Colors.grey,
+                              showDot: status == 'PUBLISHED',
+                            )),
+                            DataCell(Switch(
+                              value: isPublic,
+                              onChanged: (v) => _togglePublicFlag(a, v),
+                            )),
+                            DataCell(Text('v${a['version'] ?? 1}',
                                 style: const TextStyle(
-                                    fontSize: 12,
-                                    color: Colors.grey,
-                                    height: 1.4)),
-                            const SizedBox(height: 10),
-                            Row(
-                              mainAxisAlignment: MainAxisAlignment.end,
+                                    fontSize: 12, color: Colors.grey))),
+                            DataCell(Row(
+                              mainAxisSize: MainAxisSize.min,
                               children: [
                                 IconButton(
+                                    tooltip: 'Read Preview',
                                     icon: const Icon(Icons.visibility_outlined,
                                         size: 17),
                                     onPressed: () => _openPreviewDialog(a)),
                                 IconButton(
+                                    tooltip: 'Clone',
+                                    icon: const Icon(Icons.copy_all_outlined,
+                                        size: 17),
+                                    onPressed: () =>
+                                        _openArticleDialog(a, true)),
+                                IconButton(
+                                    tooltip: 'Edit',
                                     icon: const Icon(Icons.edit_outlined,
                                         size: 17),
                                     onPressed: () => _openArticleDialog(a)),
                                 IconButton(
+                                  tooltip: 'Delete',
                                   icon: const Icon(Icons.delete_outline,
                                       size: 17, color: Colors.redAccent),
                                   onPressed: () async {
                                     await LiveChatApiService.instance
-                                        .deleteKnowledgeArticle(
-                                            a['id'].toString());
+                                        .deleteKnowledgeArticle(id);
                                     _load();
                                   },
                                 ),
                               ],
-                            ),
+                            )),
                           ],
-                        ),
-                      ),
-                    );
-                  }).toList(),
-                )
-              else
-                LcEnterpriseTable(
-                  totalCount: filtered.length,
-                  page: safePage,
-                  pageSize: _pageSize,
-                  onPageChanged: (p) => setState(() => _page = p),
-                  onPageSizeChanged: (ps) => setState(() {
-                    _pageSize = ps;
-                    _page = 1;
-                  }),
-                  bulkActionBar: _selectedIds.isEmpty
-                      ? null
-                      : Container(
-                          padding: const EdgeInsets.symmetric(
-                              horizontal: 12, vertical: 8),
-                          decoration: BoxDecoration(
-                              color: Theme.of(context)
-                                  .colorScheme
-                                  .primary
-                                  .withValues(alpha: 0.14),
-                              borderRadius: BorderRadius.circular(10)),
-                          child: Row(
-                            children: [
-                              Text('${_selectedIds.length} articles selected',
-                                  style: const TextStyle(
-                                      fontWeight: FontWeight.bold,
-                                      fontSize: 12.5)),
-                              const Spacer(),
-                              TextButton.icon(
-                                onPressed: () => _bulkTogglePublic(true),
-                                icon: const Icon(Icons.public,
-                                    size: 15, color: Colors.green),
-                                label: const Text('Enable Public AI'),
-                              ),
-                              TextButton.icon(
-                                onPressed: () => _bulkTogglePublic(false),
-                                icon: const Icon(Icons.lock_outline,
-                                    size: 15, color: Colors.orange),
-                                label: const Text('Make Private'),
-                              ),
-                            ],
-                          ),
-                        ),
-                  columns: const [
-                    DataColumn(label: Text('Article & Summary')),
-                    DataColumn(label: Text('Type')),
-                    DataColumn(label: Text('Status')),
-                    DataColumn(label: Text('Public AI Access')),
-                    DataColumn(label: Text('Ver')),
-                    DataColumn(label: Text('Actions')),
-                  ],
-                  rows: pageRows.map((a) {
-                    final id = a['id'].toString();
-                    final isPublic = a['is_public'] == true;
-                    final status = a['status']?.toString() ?? 'PUBLISHED';
-                    return DataRow(
-                      selected: _selectedIds.contains(id),
-                      onSelectChanged: (sel) => setState(() {
-                        if (sel == true) {
-                          _selectedIds.add(id);
-                        } else {
-                          _selectedIds.remove(id);
-                        }
-                      }),
-                      cells: [
-                        DataCell(SizedBox(
-                          width: 340,
-                          child: Column(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(a['title']?.toString() ?? '',
-                                  style: const TextStyle(
-                                      fontWeight: FontWeight.w600,
-                                      fontSize: 12.5),
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis),
-                              Text(
-                                  a['summary']?.toString() ??
-                                      a['content']?.toString() ??
-                                      '',
-                                  style: const TextStyle(
-                                      fontSize: 11, color: Colors.grey),
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis),
-                            ],
-                          ),
-                        )),
-                        DataCell(LcStatusPill(
-                            label: a['content_type']?.toString() ?? 'FAQ',
-                            color: Theme.of(context).colorScheme.primary)),
-                        DataCell(LcStatusPill(
-                          label: status,
-                          color: status == 'PUBLISHED'
-                              ? const Color(0xFF06B6D4)
-                              : Colors.grey,
-                          showDot: status == 'PUBLISHED',
-                        )),
-                        DataCell(Switch(
-                          value: isPublic,
-                          onChanged: (v) => _togglePublicFlag(a, v),
-                        )),
-                        DataCell(Text('v${a['version'] ?? 1}',
-                            style: const TextStyle(
-                                fontSize: 12, color: Colors.grey))),
-                        DataCell(Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            IconButton(
-                                tooltip: 'Read Preview',
-                                icon: const Icon(Icons.visibility_outlined,
-                                    size: 17),
-                                onPressed: () => _openPreviewDialog(a)),
-                            IconButton(
-                                tooltip: 'Edit',
-                                icon: const Icon(Icons.edit_outlined, size: 17),
-                                onPressed: () => _openArticleDialog(a)),
-                            IconButton(
-                              tooltip: 'Delete',
-                              icon: const Icon(Icons.delete_outline,
-                                  size: 17, color: Colors.redAccent),
-                              onPressed: () async {
-                                await LiveChatApiService.instance
-                                    .deleteKnowledgeArticle(id);
-                                _load();
-                              },
-                            ),
-                          ],
-                        )),
-                      ],
-                    );
-                  }).toList(),
+                        );
+                      }).toList(),
+                    ),
+                ],
+              ),
+            );
+
+            if (!showSplitInspector) return directoryCard;
+            return Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(flex: 7, child: directoryCard),
+                const SizedBox(width: 14),
+                Expanded(
+                  flex: 4,
+                  child: _buildInspectorPanel(context, _selectedArticle!),
                 ),
-            ],
-          ),
+              ],
+            );
+          },
         ),
       ],
     );

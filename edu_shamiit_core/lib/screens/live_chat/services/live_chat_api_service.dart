@@ -311,12 +311,22 @@ class LiveChatApiService {
       id == null ? _api.post('/live-chat/admin/canned-responses', payload) : _api.put('/live-chat/admin/canned-responses/$id', payload);
   Future<Map<String, dynamic>> deleteCannedResponse(String id) => _api.delete('/live-chat/admin/canned-responses/$id');
 
-  Future<Map<String, dynamic>> fetchKnowledgeBase() => _api.get('/live-chat/admin/knowledge-base', useCache: false);
+  Future<Map<String, dynamic>> fetchKnowledgeBase({String? search}) {
+    final q = search?.trim() ?? '';
+    final path = q.isEmpty
+        ? '/live-chat/admin/knowledge-base'
+        : '/live-chat/admin/knowledge-base?search=${Uri.encodeQueryComponent(q)}';
+    return _api.get(path, useCache: false);
+  }
   Future<Map<String, dynamic>> saveKnowledgeArticle(Map<String, dynamic> payload, {String? id}) =>
       id == null ? _api.post('/live-chat/admin/knowledge-base', payload) : _api.put('/live-chat/admin/knowledge-base/$id', payload);
   Future<Map<String, dynamic>> deleteKnowledgeArticle(String id) => _api.delete('/live-chat/admin/knowledge-base/$id');
-  Future<Map<String, dynamic>> testKnowledgeRetrieval(String query) =>
-      _api.post('/live-chat/admin/knowledge-base/test-retrieval', {'query': query});
+  Future<Map<String, dynamic>> seedRecommendedKnowledgeBase() =>
+      _api.post('/live-chat/admin/knowledge-base/seed-recommended', {});
+  Future<Map<String, dynamic>> bulkKnowledgeBaseAction(List<String> ids, String action) =>
+      _api.post('/live-chat/admin/knowledge-base/bulk-action', {'ids': ids, 'action': action});
+  Future<Map<String, dynamic>> testKnowledgeRetrieval(String query, {bool simulateAi = false}) =>
+      _api.post('/live-chat/admin/knowledge-base/test-retrieval', {'query': query, 'simulate_ai': simulateAi});
 
   Future<Map<String, dynamic>> fetchAutomationRules() => _api.get('/live-chat/admin/automation-rules', useCache: false);
   Future<Map<String, dynamic>> saveAutomationRule(Map<String, dynamic> payload, {String? id}) =>
@@ -355,7 +365,9 @@ class LiveChatApiService {
 
   Future<void> exportConversations({String format = 'csv', String tab = 'ALL'}) async {
     final prefs = await SharedPreferences.getInstance();
-    final token = prefs.getString('auth_token');
+    final token = ApiService.isPlatformMode
+        ? (prefs.getString('platform_auth_token') ?? prefs.getString('auth_token'))
+        : (prefs.getString('auth_token') ?? prefs.getString('platform_auth_token'));
     final uri = Uri.parse('${AppConfig.apiBaseUrl}/live-chat/admin/export').replace(queryParameters: {'format': format, 'tab': tab});
     final res = await http.get(uri, headers: {if (token != null) 'Authorization': 'Bearer $token'}).timeout(AppConfig.apiTimeout);
     if (res.statusCode < 200 || res.statusCode >= 300) throw Exception('Export failed');

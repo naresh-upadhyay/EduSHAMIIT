@@ -171,3 +171,95 @@ def test_agent_to_ai_handback_context_continuity(monkeypatch):
     assert any("AGENT-TO-AI HANDOVER CONTINUITY" in str(getattr(m, "content", "")) for m in seen_messages)
     assert greeting
     assert used_model == "gemini-2.5-flash"
+
+
+def test_partner_vs_institute_kb_isolation_and_bulk_studio_actions(monkeypatch):
+    from fastapi.testclient import TestClient
+    from app.main import app
+    from app.middleware.auth import get_current_user
+
+    sp_calls = []
+    exec_calls = []
+
+    async def fake_call_sp(name, casts="", params=()):
+        sp_calls.append((name, params))
+        if name == "fn_lc_admin_list_knowledge_base":
+            inst_id, pid = params
+            if pid and not inst_id:
+                return [{"id": "kb-p1", "title": "Partner Hostel & Payroll Suite", "portal_scope": "partner"}]
+            return [{"id": "kb-i1", "title": "School Admissions & Live Tracking", "portal_scope": "institute"}]
+        if name == "fn_lc_admin_seed_recommended_kb":
+            inst_id, pid, scope, _actor = params
+            return {"success": True, "portal_scope": scope, "added_count": 6, "total_count": 6}
+        if name == "fn_lc_public_search_knowledge":
+            return [{"id": "kb-p1", "title": "Partner Hostel & Payroll Suite", "summary": "Zero manual reconciliation", "content": "Automate fee collection and staff leaderboards.", "score": 0.91}]
+        if name == "fn_lc_admin_get_config":
+            return {"draft_config": {"ai": {"assistant_name": "EduPartner AI"}}}
+        return {"success": True}
+
+    async def fake_exec_sql(sql, params=(), fetch=True):
+        exec_calls.append((sql, params))
+        return []
+
+    async def fake_ai_reply(**_k):
+        yield {"type": "text", "content": "Automate hostel, fee collection, and staff leaderboards for complete mental peace."}
+        yield {"type": "done", "model_used": "Gemini/gemini-2.5-flash"}
+
+    monkeypatch.setattr(lc, "call_sp", fake_call_sp)
+    monkeypatch.setattr(lc, "exec_sql", fake_exec_sql)
+    monkeypatch.setattr(lc, "_write_lc_audit_log", lambda *a, **k: asyncio.sleep(0))
+    monkeypatch.setattr(lc, "_build_edu_public_portal_facts", lambda i, p: asyncio.sleep(0, result=("partner" if (p and not i) else "institute", "Portal facts", p)))
+    monkeypatch.setattr(lc, "process_public_support_message", fake_ai_reply)
+
+    current_actor = {"user": None}
+    app.dependency_overrides[get_current_user] = lambda: current_actor["user"]
+    try:
+        client = TestClient(app)
+
+        # 1. Partner owner sees partner-scoped KB & bulk SQL strictly enforces institute_id IS NULL AND partner_id = %s
+        current_actor["user"] = {
+            "id": "u-partner-1",
+            "is_platform_user": True,
+            "partner_id": "22222222-2222-2222-2222-222222222222",
+            "is_root_platform_owner": False,
+            "permissions": [
+                "platform.live_chat.crud.read",
+                "platform.live_chat.crud.create",
+                "platform.live_chat.crud.update",
+                "platform.live_chat.crud.delete",
+                "live_chat.view",
+                "live_chat.manage_kb",
+            ],
+        }
+        rl_p = client.get("/api/live-chat/admin/knowledge-base")
+        assert rl_p.status_code == 200
+        assert rl_p.json()["portal_scope"] == "partner"
+        assert rl_p.json()["data"][0]["portal_scope"] == "partner"
+
+        rs_p = client.post("/api/live-chat/admin/knowledge-base/seed-recommended")
+        assert rs_p.status_code == 200
+        assert rs_p.json()["portal_scope"] == "partner"
+
+        rb_p = client.post("/api/live-chat/admin/knowledge-base/bulk-action", json={"ids": ["kb-p1"], "action": "make_private"})
+        assert rb_p.status_code == 200
+        assert rb_p.json()["updated"] == 1
+        assert any("institute_id IS NULL AND partner_id =" in sql and "is_public = FALSE" in sql for sql, _ in exec_calls)
+
+        rt_p = client.post("/api/live-chat/admin/knowledge-base/test-retrieval", json={"query": "hostel and leaderboard", "simulate_ai": True})
+        assert rt_p.status_code == 200
+        assert rt_p.json()["portal_scope"] == "partner"
+        assert "mental peace" in (rt_p.json()["ai_preview"] or "").lower()
+
+        # 2. Institute admin sees ONLY institute-scoped KB & bulk SQL enforces institute_id = %s
+        current_actor["user"] = {
+            "id": "u-inst-1",
+            "is_system_root": True,
+            "institute_id": "44444444-4444-4444-4444-444444444444",
+        }
+        rl_i = client.get("/api/live-chat/admin/knowledge-base")
+        assert rl_i.status_code == 200
+        assert rl_i.json()["portal_scope"] == "institute"
+        assert rl_i.json()["data"][0]["portal_scope"] == "institute"
+    finally:
+        app.dependency_overrides.pop(get_current_user, None)
+
