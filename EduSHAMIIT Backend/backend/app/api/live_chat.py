@@ -878,7 +878,8 @@ async def upload_public_chat_attachment(
 async def _handle_visitor_message_core(conversation_id: str, payload: PublicMessagePayload):
     conv = await _verify_visitor_conversation(conversation_id, payload.session_token)
     institute_id = str(conv["institute_id"]) if conv.get("institute_id") else None
-    broadcast_scope = institute_id or (str(conv["partner_id"]) if conv.get("partner_id") else "global")
+    partner_id = str(conv["partner_id"]) if conv.get("partner_id") else None
+    broadcast_scope = institute_id or partner_id or "global"
     clean_text = _strip_html(_sanitize_html(payload.message_text.strip())) or payload.message_text.strip()
     if not clean_text:
         raise HTTPException(status_code=422, detail="Message text cannot be empty")
