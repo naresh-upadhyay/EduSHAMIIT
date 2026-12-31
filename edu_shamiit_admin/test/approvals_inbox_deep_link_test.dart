@@ -339,4 +339,115 @@ void main() {
     expect(vis.initialAppointmentId, 'ap-1');
     expect(lib.initialRequestId, 'lr-1');
   });
+
+  testWidgets(
+      'AdminApprovalsInboxScreen KPI cards, CommonGrid pagination/filters, Grid view & Bulk Approve work across breakpoints',
+      (tester) async {
+    Future<void> pumpInbox(Size size) async {
+      tester.view.physicalSize = size;
+      tester.view.devicePixelRatio = 1.0;
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            permissionProvider.overrideWith((ref) {
+              final n = PermissionNotifier();
+              n.state = const PermissionState(
+                isLoaded: true,
+                isSystemRoot: true,
+                roleName: 'super_admin',
+              );
+              return n;
+            }),
+          ],
+          child: const MaterialApp(
+            home: AdminApprovalsInboxScreen(),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+    }
+
+    addTearDown(tester.view.resetPhysicalSize);
+
+    final nowUtc = DateTime.now().toUtc();
+    _EduApprovalsHttpOverrides.pendingPayload = {
+      'success': true,
+      'data': {
+        'total': 12,
+        'items': List.generate(12, (idx) {
+          final n = idx + 1;
+          final isUrgent = idx < 4;
+          final isAging = idx >= 8;
+          final dt = isAging
+              ? nowUtc.subtract(const Duration(days: 5))
+              : nowUtc.subtract(Duration(hours: idx + 1));
+          return {
+            'id': 'nt-$n',
+            'domain': 'notice_approval',
+            'domain_label': 'Notice Approval',
+            'title': 'NOT-${n.toString().padLeft(2, '0')}: Campus Circular',
+            'subtitle': 'Department circular #$n',
+            'requester_name': 'Coordinator $n',
+            'priority': isUrgent ? 'urgent' : 'normal',
+            'status': 'Pending',
+            'created_at': dt.toIso8601String(),
+          };
+        }),
+      },
+    };
+
+    Future<void> tapVisible(Finder finder) async {
+      await tester.ensureVisible(finder);
+      await tester.pumpAndSettle();
+      await tester.tap(finder);
+      await tester.pumpAndSettle();
+    }
+
+    await pumpInbox(const Size(1440, 900));
+
+    expect(find.text('Total Pending'), findsOneWidget);
+    expect(find.text('Urgent Priority'), findsOneWidget);
+    expect(find.text('Recent (48h)'), findsOneWidget);
+    expect(find.text('Aging (> 3 Days)'), findsOneWidget);
+    expect(find.text('12'), findsOneWidget);
+    expect(find.text('Showing 1–10 of 12 items'), findsOneWidget);
+
+    // Table Next page -> page 2
+    await tapVisible(find.byTooltip('Next page').first);
+    expect(find.text('Showing 11–12 of 12 items'), findsOneWidget);
+    expect(find.text('NOT-11: Campus Circular'), findsOneWidget);
+
+    // KPI Urgent filter -> 4 items
+    await tapVisible(find.text('Urgent Priority'));
+    expect(find.text('Approval Queue (4)'), findsOneWidget);
+    expect(find.text('Showing 1–4 of 4 items'), findsOneWidget);
+
+    await tapVisible(find.text('Urgent Priority'));
+    expect(find.text('Approval Queue (12)'), findsOneWidget);
+
+    // Switch to Grid View & Bulk Approve page 2
+    await tapVisible(find.byKey(const ValueKey('approvals_view_toggle_grid')));
+    expect(find.text('Select Page'), findsOneWidget);
+
+    await tapVisible(find.byTooltip('Next page').first);
+    expect(find.text('Showing 11–12 of 12 items'), findsOneWidget);
+
+    await tapVisible(find.text('Select Page'));
+    expect(find.text('Approve Selected (2)'), findsOneWidget);
+
+    await tapVisible(find.text('Approve Selected (2)'));
+    expect(
+      _EduApprovalsHttpOverrides.calls
+          .any((c) => c == 'POST /api/notices/nt-11/approve'),
+      isTrue,
+    );
+    expect(
+      _EduApprovalsHttpOverrides.calls
+          .any((c) => c == 'POST /api/notices/nt-12/approve'),
+      isTrue,
+    );
+
+    await pumpInbox(const Size(390, 844));
+    expect(find.text('Total Pending'), findsOneWidget);
+  });
 }
