@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -7,6 +8,7 @@ import '../../providers/auth_provider.dart';
 import '../../providers/permission_provider.dart';
 import '../../services/api_service.dart';
 import '../../utils/date_formatter.dart';
+import '../../utils/js_helper.dart';
 import '../../utils/nav_helper.dart';
 import '../../utils/notification_nav_helper.dart';
 import '../../widgets/shamiit_route_link.dart';
@@ -348,11 +350,18 @@ class _AlertsNotificationsScreenState
 
   Future<void> _updateSettings(String key, bool value) async {
     if (!mounted) return;
+    final previous = _settings[key];
     setState(() {
       _settings[key] = value;
     });
+    if (key == 'push_notifications' && value && kIsWeb) {
+      await requestWebNotificationPermission();
+    }
     try {
-      await ApiService().put('/admin/system-alerts/settings/update', {
+      final settingsEndpoint = widget.isPlatformPortal
+          ? '/platform/admin-system-alerts/settings/update'
+          : '/admin/system-alerts/settings/update';
+      await ApiService().put(settingsEndpoint, {
         "email_notifications": _settings["email_notifications"] ?? true,
         "sms_alerts": _settings["sms_alerts"] ?? false,
         "push_notifications": _settings["push_notifications"] ?? true,
@@ -368,6 +377,20 @@ class _AlertsNotificationsScreenState
       );
     } catch (e) {
       debugPrint("Error updating settings: $e");
+      if (!mounted) return;
+      setState(() {
+        if (previous == null) {
+          _settings.remove(key);
+        } else {
+          _settings[key] = previous;
+        }
+      });
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text("Failed to update notification settings: $e"),
+          backgroundColor: const Color(0xFFEF4444),
+        ),
+      );
     }
   }
 

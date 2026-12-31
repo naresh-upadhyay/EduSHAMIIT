@@ -31,26 +31,63 @@ class InstituteSectionRenderer extends StatelessWidget {
 
   Widget _buildSection(BuildContext context, WebsitePageSection sec) {
     final w = MediaQuery.of(context).size.width;
-    if (sec.styleConfig['hide_mobile'] == true && w < 720) return const SizedBox.shrink();
-    if (sec.styleConfig['hide_desktop'] == true && w >= 720) return const SizedBox.shrink();
+    if (sec.styleConfig['hide_mobile'] == true && w < 768) return const SizedBox.shrink();
+    if (sec.styleConfig['hide_tablet'] == true && w >= 768 && w < 1024) return const SizedBox.shrink();
+    if (sec.styleConfig['hide_desktop'] == true && w >= 1024) return const SizedBox.shrink();
 
     final rawChild = _resolveSectionWidget(context, sec);
     final bgHex = (sec.styleConfig['background_color'] ?? '').toString().trim();
     final padY = double.tryParse((sec.styleConfig['padding_y'] ?? '').toString());
-    final boxed = (sec.styleConfig['width_mode'] ?? '').toString() == 'boxed';
+    final padX = double.tryParse((sec.styleConfig['padding_x'] ?? '').toString());
+    final marginY = double.tryParse((sec.styleConfig['margin_y'] ?? '').toString());
+    final widthMode = (sec.styleConfig['width_mode'] ?? '').toString();
+    final boxed = widthMode == 'boxed' || widthMode == 'narrow';
+    final borderRadius = double.tryParse((sec.styleConfig['border_radius'] ?? '').toString());
+    final showBorder = sec.styleConfig['border_enabled'] == true;
+    final borderColorHex = (sec.styleConfig['border_color'] ?? '').toString().trim();
+    final bgImg = (sec.styleConfig['background_image'] ?? '').toString().trim();
 
-    if (bgHex.isEmpty && padY == null && !boxed) return rawChild;
+    if (bgHex.isEmpty && padY == null && padX == null && marginY == null && !boxed && !showBorder && bgImg.isEmpty) {
+      return rawChild;
+    }
 
     final bgColor = bgHex.isNotEmpty ? parseWebsiteHexColor(bgHex, Colors.transparent) : null;
     Widget wrapped = rawChild;
     if (boxed) {
-      wrapped = Center(child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 1280), child: wrapped));
+      wrapped = Center(
+        child: ConstrainedBox(
+          constraints: BoxConstraints(maxWidth: widthMode == 'narrow' ? 960 : 1280),
+          child: wrapped,
+        ),
+      );
     }
-    if (bgColor != null || padY != null) {
+    if (bgColor != null || padY != null || padX != null || showBorder || bgImg.isNotEmpty || (borderRadius != null && borderRadius > 0)) {
+      final radius = (borderRadius ?? 0).clamp(0.0, 32.0);
       wrapped = Container(
         width: double.infinity,
-        color: bgColor,
-        padding: padY != null ? EdgeInsets.symmetric(vertical: padY) : null,
+        margin: marginY != null ? EdgeInsets.symmetric(vertical: marginY.clamp(0.0, 80.0)) : null,
+        padding: (padY != null || padX != null)
+            ? EdgeInsets.symmetric(
+                horizontal: (padX ?? 0).clamp(0.0, 72.0),
+                vertical: (padY ?? 0).clamp(0.0, 120.0),
+              )
+            : null,
+        decoration: BoxDecoration(
+          color: bgColor,
+          borderRadius: radius > 0 ? BorderRadius.circular(radius) : null,
+          border: showBorder
+              ? Border.all(
+                  color: borderColorHex.isNotEmpty
+                      ? parseWebsiteHexColor(borderColorHex, WebsiteColors.border)
+                      : WebsiteColors.border,
+                )
+              : null,
+        ),
+        child: wrapped,
+      );
+    } else if (marginY != null) {
+      wrapped = Padding(
+        padding: EdgeInsets.symmetric(vertical: marginY.clamp(0.0, 80.0)),
         child: wrapped,
       );
     }
@@ -243,18 +280,22 @@ class _SplitHeroSectionState extends State<_SplitHeroSection> {
         .toList();
     final cur = slides.isNotEmpty ? slides[_slideIdx % slides.length] : const <String, dynamic>{};
 
-    final eyebrow = (cur['eyebrow'] ?? cfg['badge_text'] ?? 'A Premier School for Holistic Education').toString();
-    final headline = (cur['headline'] ?? cur['title'] ?? widget.bundle.displayBrandName).toString();
-    final subtitle = (cur['subtitle'] ?? widget.bundle.displayTagline).toString();
-    final heroImage = (cur['image_url'] ?? cfg['hero_image_url'] ?? '/api/v1/public/media-asset/home_hero_students.png').toString();
-    final primaryCtaLabel = (cur['primary_cta_label'] ?? 'Apply for Admission').toString();
-    final primaryCtaRoute = (cur['primary_cta_route'] ?? '/admissions/apply').toString();
-    final secondaryCtaLabel = (cur['secondary_cta_label'] ?? 'Explore Our School').toString();
-    final secondaryCtaRoute = (cur['secondary_cta_route'] ?? '/about').toString();
-    final highlights = (cfg['highlights'] as List? ?? cfg['stats'] as List? ?? const [])
-        .whereType<Map>()
-        .map((e) => Map<String, dynamic>.from(e))
-        .toList();
+    final eyebrow = cfg['hide_eyebrow'] == true
+        ? ''
+        : (cur['eyebrow'] ?? cfg['eyebrow'] ?? cfg['badge_text'] ?? 'A Premier School for Holistic Education').toString();
+    final headline = (cur['headline'] ?? cur['title'] ?? cfg['title'] ?? widget.bundle.displayBrandName).toString();
+    final subtitle = (cur['subtitle'] ?? cfg['subtitle'] ?? widget.bundle.displayTagline).toString();
+    final heroImage = (cur['image_url'] ?? cfg['image_url'] ?? cfg['hero_image_url'] ?? '/api/v1/public/media-asset/home_hero_students.png').toString();
+    final primaryCtaLabel = (cur['primary_cta_label'] ?? cur['primary_label'] ?? cfg['primary_label'] ?? 'Apply for Admission').toString();
+    final primaryCtaRoute = (cur['primary_cta_route'] ?? cur['primary_route'] ?? cfg['primary_route'] ?? '/admissions/apply').toString();
+    final secondaryCtaLabel = (cur['secondary_cta_label'] ?? cur['secondary_label'] ?? cfg['secondary_label'] ?? 'Explore Our School').toString();
+    final secondaryCtaRoute = (cur['secondary_cta_route'] ?? cur['secondary_route'] ?? cfg['secondary_route'] ?? '/about').toString();
+    final highlights = cfg['hide_highlights'] == true
+        ? const <Map<String, dynamic>>[]
+        : (cfg['highlights'] as List? ?? cfg['stats'] as List? ?? const [])
+            .whereType<Map>()
+            .map((e) => Map<String, dynamic>.from(e))
+            .toList();
 
     return Container(
       width: double.infinity,
@@ -279,19 +320,21 @@ class _SplitHeroSectionState extends State<_SplitHeroSection> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
-                        decoration: BoxDecoration(
-                          color: Colors.white.withValues(alpha: 0.85),
-                          borderRadius: BorderRadius.circular(999),
-                          border: Border.all(color: primary.withValues(alpha: 0.2)),
+                      if (eyebrow.trim().isNotEmpty) ...[
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+                          decoration: BoxDecoration(
+                            color: Colors.white.withValues(alpha: 0.85),
+                            borderRadius: BorderRadius.circular(999),
+                            border: Border.all(color: primary.withValues(alpha: 0.2)),
+                          ),
+                          child: Text(
+                            eyebrow,
+                            style: TextStyle(color: primaryDark, fontSize: 12.5, fontWeight: FontWeight.w700),
+                          ),
                         ),
-                        child: Text(
-                          eyebrow,
-                          style: TextStyle(color: primaryDark, fontSize: 12.5, fontWeight: FontWeight.w700),
-                        ),
-                      ),
-                      const SizedBox(height: 16),
+                        const SizedBox(height: 16),
+                      ],
                       Text(
                         headline,
                         style: TextStyle(
@@ -625,14 +668,17 @@ class _AboutLegacyImageTextSection extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     WebsiteSectionHeading(
-                      eyebrow: (cfg['eyebrow'] ?? 'About Our School').toString(),
+                      eyebrow: cfg['hide_eyebrow'] == true ? null : (cfg['eyebrow'] ?? 'About Our School').toString(),
                       title: (cfg['title'] ?? section.title).toString(),
+                      subtitle: (cfg['subtitle'] ?? section.subtitle).toString().trim().isEmpty
+                          ? null
+                          : (cfg['subtitle'] ?? section.subtitle).toString(),
                     ),
                     if ((cfg['body'] ?? '').toString().isNotEmpty) ...[
                       const SizedBox(height: 12),
                       Text(cfg['body'].toString(), style: const TextStyle(fontSize: 14, color: WebsiteColors.textMuted, height: 1.6)),
                     ],
-                    if (bullets.isNotEmpty) ...[
+                    if (cfg['hide_bullets'] != true && bullets.isNotEmpty) ...[
                       const SizedBox(height: 14),
                       for (final b in bullets)
                         Padding(
@@ -646,25 +692,27 @@ class _AboutLegacyImageTextSection extends StatelessWidget {
                           ),
                         ),
                     ],
-                    const SizedBox(height: 18),
-                    DecoratedBox(
-                      decoration: BoxDecoration(
-                        gradient: LinearGradient(colors: [primary, primaryDark]),
-                        borderRadius: BorderRadius.circular(10),
-                      ),
-                      child: ElevatedButton.icon(
-                        onPressed: () => context.go((cfg['cta_route'] ?? '/about').toString()),
-                        icon: const Icon(Icons.arrow_forward_rounded, size: 16),
-                        label: Text((cfg['cta_label'] ?? 'Know More About Us').toString()),
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: Colors.transparent,
-                          shadowColor: Colors.transparent,
-                          foregroundColor: Colors.white,
-                          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
-                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                    if (cfg['hide_primary_cta'] != true) ...[
+                      const SizedBox(height: 18),
+                      DecoratedBox(
+                        decoration: BoxDecoration(
+                          gradient: LinearGradient(colors: [primary, primaryDark]),
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                        child: ElevatedButton.icon(
+                          onPressed: () => context.go((cfg['primary_route'] ?? cfg['cta_route'] ?? '/about').toString()),
+                          icon: const Icon(Icons.arrow_forward_rounded, size: 16),
+                          label: Text((cfg['primary_label'] ?? cfg['cta_label'] ?? 'Know More About Us').toString()),
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: Colors.transparent,
+                            shadowColor: Colors.transparent,
+                            foregroundColor: Colors.white,
+                            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
+                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                          ),
                         ),
                       ),
-                    ),
+                    ],
                   ],
                 );
 
@@ -731,15 +779,22 @@ class _AboutLegacyImageTextSection extends StatelessWidget {
                   ],
                 );
 
+                final hideImg = cfg['hide_image'] == true;
+                final hideStats = cfg['hide_stats'] == true || stats.isEmpty;
+
                 if (maxW >= 960) {
                   return Row(
                     crossAxisAlignment: CrossAxisAlignment.center,
                     children: [
                       Expanded(flex: 4, child: left),
-                      const SizedBox(width: 26),
-                      Expanded(flex: 4, child: middleImg),
-                      const SizedBox(width: 22),
-                      Expanded(flex: 3, child: rightKpis),
+                      if (!hideImg) ...[
+                        const SizedBox(width: 26),
+                        Expanded(flex: 4, child: middleImg),
+                      ],
+                      if (!hideStats) ...[
+                        const SizedBox(width: 22),
+                        Expanded(flex: 3, child: rightKpis),
+                      ],
                     ],
                   );
                 }
@@ -747,9 +802,8 @@ class _AboutLegacyImageTextSection extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     left,
-                    const SizedBox(height: 20),
-                    middleImg,
-                    if (stats.isNotEmpty) ...[const SizedBox(height: 18), rightKpis],
+                    if (!hideImg) ...[const SizedBox(height: 20), middleImg],
+                    if (!hideStats) ...[const SizedBox(height: 18), rightKpis],
                   ],
                 );
               },
@@ -802,14 +856,14 @@ class _ProgrammeStagesSection extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 WebsiteSectionHeading(
-                  eyebrow: (cfg['eyebrow'] ?? 'Academics').toString(),
+                  eyebrow: cfg['hide_eyebrow'] == true ? null : (cfg['eyebrow'] ?? 'Academics').toString(),
                   title: (cfg['title'] ?? section.title).toString(),
                   subtitle: (cfg['subtitle'] ?? section.subtitle).toString(),
                 ),
                 const SizedBox(height: 24),
                 WebsiteResponsiveGrid(
-                  itemCount: stages.length,
-                  desktopCols: 5,
+                  itemCount: stages.take(((cfg['limit'] as num?)?.toInt() ?? 10).clamp(1, 24)).length,
+                  desktopCols: ((cfg['columns'] as num?)?.toInt() ?? 5).clamp(1, 5),
                   tabletCols: 3,
                   mobileCols: 1,
                   desktopBreakpoint: 1040,
@@ -893,19 +947,21 @@ class _EventsCardsSection extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 WebsiteSectionHeading(
-                  eyebrow: 'Events Calendar',
+                  eyebrow: cfg['hide_eyebrow'] == true ? null : (cfg['eyebrow'] ?? 'Events Calendar').toString(),
                   title: (cfg['title'] ?? section.title).toString(),
                   subtitle: (cfg['subtitle'] ?? section.subtitle).toString(),
-                  trailing: OutlinedButton.icon(
-                    onPressed: () => context.go('/campus-life/events'),
-                    icon: const Icon(Icons.arrow_forward_rounded, size: 16),
-                    label: const Text('View Full Calendar'),
-                  ),
+                  trailing: cfg['hide_cta'] == true
+                      ? null
+                      : OutlinedButton.icon(
+                          onPressed: () => context.go((cfg['trailing_route'] ?? cfg['cta_route'] ?? '/campus-life/events').toString()),
+                          icon: const Icon(Icons.arrow_forward_rounded, size: 16),
+                          label: Text((cfg['trailing_label'] ?? cfg['cta_label'] ?? 'View Full Calendar').toString()),
+                        ),
                 ),
                 const SizedBox(height: 22),
                 WebsiteResponsiveGrid(
-                  itemCount: events.take(6).length,
-                  desktopCols: 3,
+                  itemCount: events.take(((cfg['limit'] as num?)?.toInt() ?? 6).clamp(1, 24)).length,
+                  desktopCols: ((cfg['columns'] as num?)?.toInt() ?? 3).clamp(1, 5),
                   tabletCols: 2,
                   mobileCols: 1,
                   desktopBreakpoint: 960,
@@ -999,15 +1055,20 @@ class _NewsCardsSection extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 WebsiteSectionHeading(
-                  eyebrow: 'Campus News',
+                  eyebrow: cfg['hide_eyebrow'] == true ? null : (cfg['eyebrow'] ?? 'Campus News').toString(),
                   title: (cfg['title'] ?? section.title).toString(),
                   subtitle: (cfg['subtitle'] ?? section.subtitle).toString(),
-                  trailing: OutlinedButton(onPressed: () => context.go('/news-events'), child: const Text('All News & Notices')),
+                  trailing: cfg['hide_cta'] == true
+                      ? null
+                      : OutlinedButton(
+                          onPressed: () => context.go((cfg['trailing_route'] ?? cfg['cta_route'] ?? '/news-events').toString()),
+                          child: Text((cfg['trailing_label'] ?? cfg['cta_label'] ?? 'All News & Notices').toString()),
+                        ),
                 ),
                 const SizedBox(height: 22),
                 WebsiteResponsiveGrid(
-                  itemCount: news.take(3).length,
-                  desktopCols: 3,
+                  itemCount: news.take(((cfg['limit'] as num?)?.toInt() ?? 3).clamp(1, 24)).length,
+                  desktopCols: ((cfg['columns'] as num?)?.toInt() ?? 3).clamp(1, 5),
                   tabletCols: 2,
                   mobileCols: 1,
                   desktopBreakpoint: 900,
@@ -1099,15 +1160,20 @@ class _GalleryGridSection extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 WebsiteSectionHeading(
-                  eyebrow: 'Campus Life Gallery',
+                  eyebrow: cfg['hide_eyebrow'] == true ? null : (cfg['eyebrow'] ?? 'Campus Life Gallery').toString(),
                   title: (cfg['title'] ?? section.title).toString(),
                   subtitle: (cfg['subtitle'] ?? section.subtitle).toString(),
-                  trailing: OutlinedButton(onPressed: () => context.go('/campus-life/gallery'), child: const Text('Explore Full Gallery')),
+                  trailing: cfg['hide_cta'] == true
+                      ? null
+                      : OutlinedButton(
+                          onPressed: () => context.go((cfg['trailing_route'] ?? cfg['cta_route'] ?? '/campus-life/gallery').toString()),
+                          child: Text((cfg['trailing_label'] ?? cfg['cta_label'] ?? 'Explore Full Gallery').toString()),
+                        ),
                 ),
                 const SizedBox(height: 22),
                 WebsiteResponsiveGrid(
-                  itemCount: albums.take(6).length,
-                  desktopCols: 3,
+                  itemCount: albums.take(((cfg['limit'] as num?)?.toInt() ?? 6).clamp(1, 24)).length,
+                  desktopCols: ((cfg['columns'] as num?)?.toInt() ?? 3).clamp(1, 5),
                   tabletCols: 2,
                   mobileCols: 1,
                   desktopBreakpoint: 900,
@@ -1180,6 +1246,10 @@ class _TestimonialsSection extends StatelessWidget {
     if (items.isEmpty) return const SizedBox.shrink();
     final w = MediaQuery.of(context).size.width;
 
+    final alignStr = (section.styleConfig['text_align'] ?? 'center').toString();
+    final tAlign = alignStr == 'left'
+        ? TextAlign.start
+        : (alignStr == 'right' ? TextAlign.end : TextAlign.center);
     return Container(
       width: double.infinity,
       color: Colors.white,
@@ -1192,15 +1262,23 @@ class _TestimonialsSection extends StatelessWidget {
             child: Column(
               children: [
                 WebsiteSectionHeading(
-                  eyebrow: 'Community Voices',
+                  eyebrow: cfg['hide_eyebrow'] == true ? null : (cfg['eyebrow'] ?? 'Community Voices').toString(),
                   title: (cfg['title'] ?? section.title).toString(),
                   subtitle: (cfg['subtitle'] ?? section.subtitle).toString(),
-                  textAlign: TextAlign.center,
+                  textAlign: tAlign,
                 ),
+                if ((cfg['description'] ?? '').toString().trim().isNotEmpty) ...[
+                  const SizedBox(height: 8),
+                  Text(
+                    cfg['description'].toString(),
+                    textAlign: tAlign,
+                    style: const TextStyle(fontSize: 13.5, color: WebsiteColors.textMuted),
+                  ),
+                ],
                 const SizedBox(height: 24),
                 WebsiteResponsiveGrid(
-                  itemCount: items.take(3).length,
-                  desktopCols: 3,
+                  itemCount: items.take(((cfg['limit'] as num?)?.toInt() ?? 3).clamp(1, 24)).length,
+                  desktopCols: ((cfg['columns'] as num?)?.toInt() ?? 3).clamp(1, 5),
                   tabletCols: 2,
                   mobileCols: 1,
                   desktopBreakpoint: 900,
@@ -1209,6 +1287,8 @@ class _TestimonialsSection extends StatelessWidget {
                   runSpacing: 16,
                   itemBuilder: (_, idx) {
                     final t = items[idx];
+                    final starCount = ((t['rating'] as num?)?.toInt() ?? 5).clamp(1, 5);
+                    final itemBadge = (t['badge'] ?? t['tag'] ?? t['category'] ?? '').toString().trim();
                     return Container(
                       padding: const EdgeInsets.all(20),
                       decoration: BoxDecoration(
@@ -1223,10 +1303,23 @@ class _TestimonialsSection extends StatelessWidget {
                           Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              Row(children: List.generate(5, (_) => const Icon(Icons.star_rounded, size: 17, color: WebsiteColors.amber))),
+                              Row(
+                                children: [
+                                  for (int s = 0; s < starCount; s++)
+                                    const Icon(Icons.star_rounded, size: 17, color: WebsiteColors.amber),
+                                  if (itemBadge.isNotEmpty) ...[
+                                    const Spacer(),
+                                    Container(
+                                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                                      decoration: BoxDecoration(color: const Color(0xFFE5EFFD), borderRadius: BorderRadius.circular(999)),
+                                      child: Text(itemBadge, style: TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: bundle.theme.primary)),
+                                    ),
+                                  ],
+                                ],
+                              ),
                               const SizedBox(height: 10),
                               WebsiteFormattedText(
-                                text: '“${t['summary'] ?? t['body_md'] ?? t['quote'] ?? ''}”',
+                                text: '“${t['summary'] ?? t['body_md'] ?? t['quote'] ?? t['description'] ?? ''}”',
                                 baseStyle: const TextStyle(fontSize: 13.5, fontStyle: FontStyle.italic, color: WebsiteColors.textDark, height: 1.5),
                               ),
                             ],
@@ -1246,7 +1339,7 @@ class _TestimonialsSection extends StatelessWidget {
                                 child: Column(
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
-                                    Text((t['author_name'] ?? t['title'] ?? '').toString(), style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w800)),
+                                    Text((t['author_name'] ?? t['title'] ?? t['name'] ?? '').toString(), style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w800)),
                                     Text((t['subtitle'] ?? '').toString(), style: const TextStyle(fontSize: 11.5, color: WebsiteColors.textMuted)),
                                   ],
                                 ),
@@ -1277,6 +1370,11 @@ class _CtaBannerSection extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final cfg = section.config;
+    final st = section.styleConfig;
+    final gStart = (st['gradient_start'] ?? '').toString().trim();
+    final gEnd = (st['gradient_end'] ?? '').toString().trim();
+    final c1 = gStart.isNotEmpty ? parseWebsiteHexColor(gStart, bundle.theme.primaryDark) : bundle.theme.primaryDark;
+    final c2 = gEnd.isNotEmpty ? parseWebsiteHexColor(gEnd, bundle.theme.primary) : bundle.theme.primary;
     final w = MediaQuery.of(context).size.width;
     return Container(
       width: double.infinity,
@@ -1291,7 +1389,7 @@ class _CtaBannerSection extends StatelessWidget {
               padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 30),
               decoration: BoxDecoration(
                 gradient: LinearGradient(
-                  colors: [bundle.theme.primaryDark, bundle.theme.primary],
+                  colors: [c1, c2],
                   begin: Alignment.topLeft,
                   end: Alignment.bottomRight,
                 ),
@@ -1300,9 +1398,18 @@ class _CtaBannerSection extends StatelessWidget {
               child: Builder(
                 builder: (context) {
                   final maxW = WebsiteAvailableWidth.of(context);
+                  final eyebrowText = cfg['hide_eyebrow'] == true ? '' : (cfg['eyebrow'] ?? '').toString().trim();
                   final textCol = Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
+                      if (eyebrowText.isNotEmpty) ...[
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                          decoration: BoxDecoration(color: Colors.white24, borderRadius: BorderRadius.circular(999)),
+                          child: Text(eyebrowText, style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: Colors.white)),
+                        ),
+                        const SizedBox(height: 8),
+                      ],
                       Text(
                         (cfg['title'] ?? section.title).toString(),
                         style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w900, color: Colors.white),
@@ -1317,26 +1424,28 @@ class _CtaBannerSection extends StatelessWidget {
                     spacing: 12,
                     runSpacing: 10,
                     children: [
-                      ElevatedButton(
-                        onPressed: () => context.go((cfg['primary_route'] ?? '/admissions/apply').toString()),
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: WebsiteColors.amber,
-                          foregroundColor: WebsiteColors.navyDark,
-                          padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 15),
-                          shape: const StadiumBorder(),
+                      if (cfg['hide_primary_cta'] != true)
+                        ElevatedButton(
+                          onPressed: () => context.go((cfg['primary_route'] ?? cfg['cta_route'] ?? '/admissions/apply').toString()),
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: WebsiteColors.amber,
+                            foregroundColor: WebsiteColors.navyDark,
+                            padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 15),
+                            shape: const StadiumBorder(),
+                          ),
+                          child: Text((cfg['primary_label'] ?? cfg['cta_label'] ?? 'Apply Online Now').toString(), style: const TextStyle(fontWeight: FontWeight.w800)),
                         ),
-                        child: Text((cfg['primary_label'] ?? 'Apply Online Now').toString(), style: const TextStyle(fontWeight: FontWeight.w800)),
-                      ),
-                      OutlinedButton(
-                        onPressed: () => context.go((cfg['secondary_route'] ?? '/contact').toString()),
-                        style: OutlinedButton.styleFrom(
-                          foregroundColor: Colors.white,
-                          side: const BorderSide(color: Colors.white60),
-                          padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 15),
-                          shape: const StadiumBorder(),
+                      if (cfg['hide_secondary_cta'] != true)
+                        OutlinedButton(
+                          onPressed: () => context.go((cfg['secondary_route'] ?? '/contact').toString()),
+                          style: OutlinedButton.styleFrom(
+                            foregroundColor: Colors.white,
+                            side: const BorderSide(color: Colors.white60),
+                            padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 15),
+                            shape: const StadiumBorder(),
+                          ),
+                          child: Text((cfg['secondary_label'] ?? 'Contact Admissions').toString()),
                         ),
-                        child: Text((cfg['secondary_label'] ?? 'Contact Admissions').toString()),
-                      ),
                     ],
                   );
 
@@ -1387,15 +1496,20 @@ class _FacilitiesShowcaseSection extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 WebsiteSectionHeading(
-                  eyebrow: 'Infrastructure',
-                  title: section.title,
-                  subtitle: section.subtitle,
-                  trailing: OutlinedButton(onPressed: () => context.go('/facilities'), child: const Text('All Facilities')),
+                  eyebrow: cfg['hide_eyebrow'] == true ? null : (cfg['eyebrow'] ?? 'Infrastructure').toString(),
+                  title: (cfg['title'] ?? section.title).toString(),
+                  subtitle: (cfg['subtitle'] ?? section.subtitle).toString(),
+                  trailing: cfg['hide_cta'] == true
+                      ? null
+                      : OutlinedButton(
+                          onPressed: () => context.go((cfg['trailing_route'] ?? cfg['cta_route'] ?? '/facilities').toString()),
+                          child: Text((cfg['trailing_label'] ?? cfg['cta_label'] ?? 'All Facilities').toString()),
+                        ),
                 ),
                 const SizedBox(height: 22),
                 WebsiteResponsiveGrid(
-                  itemCount: items.take(4).length,
-                  desktopCols: 4,
+                  itemCount: items.take(((cfg['limit'] as num?)?.toInt() ?? 4).clamp(1, 24)).length,
+                  desktopCols: ((cfg['columns'] as num?)?.toInt() ?? 4).clamp(1, 5),
                   tabletCols: 2,
                   mobileCols: 1,
                   desktopBreakpoint: 960,

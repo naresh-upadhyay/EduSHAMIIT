@@ -75,6 +75,7 @@ export 'widgets/shamiit_route_link.dart';
 export 'widgets/top_bar_controls.dart';
 export 'widgets/support_session_banner.dart';
 export 'widgets/pagination/app_pagination_bar.dart';
+export 'widgets/charts/app_donut_chart.dart';
 export 'widgets/app_gradient_switch.dart';
 export 'widgets/login_method_selector.dart';
 

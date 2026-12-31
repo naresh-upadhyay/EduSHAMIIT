@@ -947,27 +947,35 @@ async def retry_single_message(
 @router.websocket("/ws")
 async def message_queue_websocket(websocket: WebSocket, institute_id: Optional[str] = None, token: Optional[str] = None):
     """Institution-scoped real-time WebSocket stream for Message Queue updates."""
-    resolved_institute_id = None
-    if token:
-        try:
-            from jose import jwt
-            jwt_secret = settings.SUPABASE_JWT_SECRET or settings.JWT_SECRET
-            payload = jwt.decode(token, jwt_secret, algorithms=["HS256"], options={"verify_aud": False})
-            tok_institute = payload.get("institute_id")
-            tok_role = (payload.get("role") or "").lower()
-            if tok_role in ("super_admin", "director") and institute_id:
-                resolved_institute_id = institute_id
-            elif tok_institute:
-                if institute_id and str(institute_id) != str(tok_institute):
-                    await websocket.close(code=1008)
-                    return
-                resolved_institute_id = str(tok_institute)
-        except Exception:
+    tok = (token or websocket.query_params.get("token") or "").strip()
+    if not tok:
+        await websocket.close(code=1008)
+        return
+    try:
+        from app.services.central_identity_service import decode_central_token
+        from app.services.rbac_service import get_effective_permissions, has_permission
+        from app.middleware.auth import is_cross_institution_caller
+        payload = decode_central_token(tok)
+        if payload.get("mfa_pending") or not payload.get("sub"):
             await websocket.close(code=1008)
             return
-    if not resolved_institute_id:
-        resolved_institute_id = institute_id
-    if not resolved_institute_id:
+        tok_institute = str(payload.get("institute_id") or "")
+        tok_role = str(payload.get("role") or "").lower()
+        eff = await get_effective_permissions(str(payload["sub"]), tok_institute or None, role_name=tok_role or None)
+        if not (is_cross_institution_caller(eff) or has_permission(eff, "notices.screen.main.tab.message_queue.view", "notices.screen.main.view", "message_queue.view")):
+            await websocket.close(code=1008)
+            return
+        if is_cross_institution_caller(eff) and institute_id:
+            resolved_institute_id = institute_id
+        elif tok_institute:
+            if institute_id and str(institute_id) != tok_institute:
+                await websocket.close(code=1008)
+                return
+            resolved_institute_id = tok_institute
+        else:
+            await websocket.close(code=1008)
+            return
+    except Exception:
         await websocket.close(code=1008)
         return
 

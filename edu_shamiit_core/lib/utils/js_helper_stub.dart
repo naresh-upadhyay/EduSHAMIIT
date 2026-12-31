@@ -8,6 +8,12 @@ void jsAlert(String message) {
 
 void unlockWebAudio() {}
 
+Future<bool> startWebMicAnalyser({String? deviceId}) async => false;
+
+double readWebMicLevel() => 0.0;
+
+void stopWebMicAnalyser() {}
+
 void startWebRingtone() {}
 
 void stopWebRingtone() {}
@@ -19,6 +25,10 @@ void stopWebRingbackTone() {}
 void setWebCallTabTitle(String? callerLabel) {}
 
 void showWebCallNotification(String callerName, {bool isVideo = false}) {}
+
+Future<bool> requestWebNotificationPermission() async => false;
+
+void showWebBrowserNotification(String title, String body, {String? tag}) {}
 
 void playWebHandRaiseChime() {}
 

@@ -57,10 +57,10 @@ class _StaffSalaryDrawerState extends ConsumerState<StaffSalaryDrawer>
     final designation = profile['designation']?.toString() ?? 'Senior Faculty';
     final empId = profile['employee_id']?.toString() ?? 'EMP-001';
 
-    final gross = (structure['gross_salary'] as num?)?.toDouble() ?? 63000.0;
+    final gross = (structure['gross_salary'] as num?)?.toDouble() ?? 0.0;
     final totalDed =
-        (structure['total_deductions'] as num?)?.toDouble() ?? 7900.0;
-    final net = (structure['net_salary'] as num?)?.toDouble() ?? 55100.0;
+        (structure['total_deductions'] as num?)?.toDouble() ?? 0.0;
+    final net = (structure['net_salary'] as num?)?.toDouble() ?? 0.0;
 
     return Container(
       decoration: BoxDecoration(
@@ -183,34 +183,33 @@ class _StaffSalaryDrawerState extends ConsumerState<StaffSalaryDrawer>
                             designation: designation,
                             basicPay:
                                 (structure['basic_pay'] as num?)?.toDouble() ??
-                                    35000.0,
+                                    0.0,
                             hra: (structure['hra'] as num?)?.toDouble() ??
-                                14000.0,
-                            da: (structure['da'] as num?)?.toDouble() ?? 5000.0,
-                            ta: (structure['ta'] as num?)?.toDouble() ?? 2500.0,
+                                0.0,
+                            da: (structure['da'] as num?)?.toDouble() ?? 0.0,
+                            ta: (structure['ta'] as num?)?.toDouble() ?? 0.0,
                             specialAllowance:
                                 (structure['special_allowance'] as num?)
                                         ?.toDouble() ??
-                                    3000.0,
+                                    0.0,
                             medicalAllowance:
                                 (structure['medical_allowance'] as num?)
                                         ?.toDouble() ??
                                     0.0,
                             pfDeduction: (structure['pf_deduction'] as num?)
                                     ?.toDouble() ??
-                                4200.0,
+                                0.0,
                             tds: (structure['tds'] as num?)?.toDouble() ??
-                                2500.0,
+                                0.0,
                             professionalTax:
                                 (structure['professional_tax'] as num?)
                                         ?.toDouble() ??
-                                    200.0,
+                                    0.0,
                             insuranceDeduction:
                                 (structure['insurance_deduction'] as num?)
                                         ?.toDouble() ??
-                                    1000.0,
-                            bankName: structure['bank_name']?.toString() ??
-                                'HDFC Bank',
+                                    0.0,
+                            bankName: structure['bank_name']?.toString() ?? '',
                             accountNumber:
                                 structure['account_number']?.toString() ?? '',
                             ifscCode: structure['ifsc_code']?.toString() ?? '',

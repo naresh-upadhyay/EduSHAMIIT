@@ -1145,10 +1145,16 @@ class WorkApiService {
   }
 
   // 16. Comments & Checklists
-  Future<bool> addComment(String itemId, String commentText) async {
+  Future<bool> addComment(
+    String itemId,
+    String commentText, {
+    List<String>? mentionedUserIds,
+  }) async {
     try {
       final res = await _api.post('/v1/work/items/$itemId/comments', {
         'comment_text': commentText,
+        if (mentionedUserIds != null && mentionedUserIds.isNotEmpty)
+          'mentioned_user_ids': mentionedUserIds,
       });
       if (res['success'] == true) {
         invalidateCache();

@@ -92,12 +92,15 @@ class _LiveClassroomStageState extends ConsumerState<LiveClassroomStage>
   // Audio Equalizer Animation
   late AnimationController _equalizerController;
 
-  // Classroom Settings
-  String _selectedMic = 'Default - Realtek High Definition Audio';
-  String _selectedCamera = 'Integrated HD Camera (1080p 60fps)';
-  String _selectedOutput = 'Default - Speakers / Headphones';
+  // Classroom Settings (populated dynamically via Hardware.instance.enumerateDevices)
+  String _selectedMic = 'default';
+  String _selectedCamera = 'default';
+  String _selectedOutput = 'default';
   String _virtualBackground = 'Classroom Digital Board';
   bool _aiNoiseCancellation = true;
+  List<lk.MediaDevice> _detectedAudioInputs = [];
+  List<lk.MediaDevice> _detectedVideoInputs = [];
+  List<lk.MediaDevice> _detectedAudioOutputs = [];
 
   // Keyboard Shortcuts & Push-to-Talk
   final GlobalKey _stageRepaintKey = GlobalKey();
@@ -969,11 +972,51 @@ class _LiveClassroomStageState extends ConsumerState<LiveClassroomStage>
     );
   }
 
-  void _showClassroomSettingsDialog(BuildContext context) {
+  Future<void> _showClassroomSettingsDialog(BuildContext context) async {
+    try {
+      final devices = await lk.Hardware.instance.enumerateDevices();
+      _detectedAudioInputs = devices.where((d) => d.kind == 'audioinput').toList();
+      _detectedVideoInputs = devices.where((d) => d.kind == 'videoinput').toList();
+      _detectedAudioOutputs = devices.where((d) => d.kind == 'audiooutput').toList();
+      if (_detectedAudioInputs.isNotEmpty && !_detectedAudioInputs.any((d) => d.deviceId == _selectedMic)) {
+        _selectedMic = _detectedAudioInputs.first.deviceId;
+      }
+      if (_detectedVideoInputs.isNotEmpty && !_detectedVideoInputs.any((d) => d.deviceId == _selectedCamera)) {
+        _selectedCamera = _detectedVideoInputs.first.deviceId;
+      }
+      if (_detectedAudioOutputs.isNotEmpty && !_detectedAudioOutputs.any((d) => d.deviceId == _selectedOutput)) {
+        _selectedOutput = _detectedAudioOutputs.first.deviceId;
+      }
+    } catch (_) {}
+    if (!context.mounted) return;
     showDialog(
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (context, setDlgState) {
+          final micItems = _detectedAudioInputs.isNotEmpty
+              ? _detectedAudioInputs
+                  .map((d) => DropdownMenuItem(
+                        value: d.deviceId,
+                        child: Text(d.label.isNotEmpty ? d.label : 'Microphone (${d.deviceId})', overflow: TextOverflow.ellipsis),
+                      ))
+                  .toList()
+              : const [DropdownMenuItem(value: 'default', child: Text('System Default Microphone'))];
+          final camItems = _detectedVideoInputs.isNotEmpty
+              ? _detectedVideoInputs
+                  .map((d) => DropdownMenuItem(
+                        value: d.deviceId,
+                        child: Text(d.label.isNotEmpty ? d.label : 'Camera (${d.deviceId})', overflow: TextOverflow.ellipsis),
+                      ))
+                  .toList()
+              : const [DropdownMenuItem(value: 'default', child: Text('System Default Camera'))];
+          final outItems = _detectedAudioOutputs.isNotEmpty
+              ? _detectedAudioOutputs
+                  .map((d) => DropdownMenuItem(
+                        value: d.deviceId,
+                        child: Text(d.label.isNotEmpty ? d.label : 'Speaker (${d.deviceId})', overflow: TextOverflow.ellipsis),
+                      ))
+                  .toList()
+              : const [DropdownMenuItem(value: 'default', child: Text('System Default Speakers / Headphones'))];
           final theme = Theme.of(context);
           final cs = theme.colorScheme;
           final isDark = theme.brightness == Brightness.dark;
@@ -1029,22 +1072,11 @@ class _LiveClassroomStageState extends ConsumerState<LiveClassroomStage>
                     ),
                     child: DropdownButtonHideUnderline(
                       child: AppSearchableDropdown<String>.fromMenuItems(
-                        value: _selectedMic,
+                        value: micItems.any((i) => i.value == _selectedMic) ? _selectedMic : micItems.first.value,
                         isExpanded: true,
                         dropdownColor: dialogBg,
                         style: TextStyle(color: textCol, fontSize: 13),
-                        items: const [
-                          DropdownMenuItem(
-                              value: 'Default - Realtek High Definition Audio',
-                              child: Text(
-                                  'Default - Realtek High Definition Audio')),
-                          DropdownMenuItem(
-                              value: 'USB Condenser Studio Microphone',
-                              child: Text('USB Condenser Studio Microphone')),
-                          DropdownMenuItem(
-                              value: 'Bluetooth Headset Wireless Audio',
-                              child: Text('Bluetooth Headset Wireless Audio')),
-                        ],
+                        items: micItems,
                         onChanged: (v) {
                           if (v != null) {
                             setDlgState(() => _selectedMic = v);
@@ -1070,22 +1102,11 @@ class _LiveClassroomStageState extends ConsumerState<LiveClassroomStage>
                     ),
                     child: DropdownButtonHideUnderline(
                       child: AppSearchableDropdown<String>.fromMenuItems(
-                        value: _selectedCamera,
+                        value: camItems.any((i) => i.value == _selectedCamera) ? _selectedCamera : camItems.first.value,
                         isExpanded: true,
                         dropdownColor: dialogBg,
                         style: TextStyle(color: textCol, fontSize: 13),
-                        items: const [
-                          DropdownMenuItem(
-                              value: 'Integrated HD Camera (1080p 60fps)',
-                              child:
-                                  Text('Integrated HD Camera (1080p 60fps)')),
-                          DropdownMenuItem(
-                              value: 'External USB 4K Wide-angle Webcam',
-                              child: Text('External USB 4K Wide-angle Webcam')),
-                          DropdownMenuItem(
-                              value: 'Virtual Studio Video Capture',
-                              child: Text('Virtual Studio Video Capture')),
-                        ],
+                        items: camItems,
                         onChanged: (v) {
                           if (v != null) {
                             setDlgState(() => _selectedCamera = v);
@@ -1111,15 +1132,11 @@ class _LiveClassroomStageState extends ConsumerState<LiveClassroomStage>
                     ),
                     child: DropdownButtonHideUnderline(
                       child: AppSearchableDropdown<String>.fromMenuItems(
-                        value: _selectedOutput,
+                        value: outItems.any((i) => i.value == _selectedOutput) ? _selectedOutput : outItems.first.value,
                         isExpanded: true,
                         dropdownColor: dialogBg,
                         style: TextStyle(color: textCol, fontSize: 13),
-                        items: const [
-                          DropdownMenuItem(
-                              value: 'Default - Speakers / Headphones',
-                              child: Text('Default - Speakers / Headphones')),
-                        ],
+                        items: outItems,
                         onChanged: (v) {
                           if (v != null) {
                             setDlgState(() => _selectedOutput = v);
@@ -1218,12 +1235,22 @@ class _LiveClassroomStageState extends ConsumerState<LiveClassroomStage>
                 shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(8)),
               ),
-              onPressed: () {
+              onPressed: () async {
+                final ok = await ref
+                    .read(liveRoomServiceProvider)
+                    .switchHardwareDevices(
+                      audioInputId: _selectedMic,
+                      videoInputId: _selectedCamera,
+                      audioOutputId: _selectedOutput,
+                    );
+                if (!ctx.mounted) return;
                 Navigator.pop(ctx);
                 ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(
-                      content: Text(
-                          'Classroom audio and video devices configured.')),
+                  SnackBar(
+                    content: Text(ok
+                        ? 'Classroom audio and video devices configured.'
+                        : 'Selected devices saved (live switch applies on active tracks).'),
+                  ),
                 );
               },
               child: const Text('Apply Settings'),

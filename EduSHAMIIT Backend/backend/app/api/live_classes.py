@@ -9,6 +9,7 @@ import logging
 import re
 import csv
 import hashlib
+import hmac
 import json
 import secrets
 import time
@@ -40,6 +41,147 @@ require_live_class_host = require_permission(
 )
 
 logger = logging.getLogger(__name__)
+_EPHEMERAL_MEET_SECRET = secrets.token_urlsafe(32)
+
+
+def _get_livekit_config() -> tuple[str, str, str]:
+    url = os.environ.get("LIVEKIT_URL", "http://livekit:7880").rstrip("/")
+    api_key = os.environ.get("LIVEKIT_API_KEY", "devkey")
+    api_secret = (os.environ.get("LIVEKIT_API_SECRET") or "").strip()
+    if not api_secret:
+        if getattr(settings, "ENVIRONMENT", "development").lower() == "production":
+            raise HTTPException(status_code=503, detail="LiveKit secret is not configured")
+        api_secret = _EPHEMERAL_MEET_SECRET
+    return url, api_key, api_secret
+
+
+async def _require_session_in_caller_institute(session_id: str, user: Dict[str, Any]) -> Dict[str, Any]:
+    """Verify session exists and belongs to caller's institution (prevents cross-tenant IDOR)."""
+    from app.middleware.auth import is_cross_institution_caller, resolve_institute_id
+    sid = _parse_uuid_str(session_id)
+    if not sid:
+        raise HTTPException(status_code=400, detail="Invalid session_id")
+    rows = await exec_sql(
+        "SELECT id::text AS id, institute_id::text AS institute_id, host_id::text AS host_id, room_code, status, is_live FROM public.live_classes WHERE id = %s::UUID LIMIT 1;",
+        (sid,),
+    )
+    if not rows:
+        raise HTTPException(status_code=404, detail="Live class session not found")
+    sess = rows[0]
+    if not is_cross_institution_caller(user):
+        caller_inst = resolve_institute_id(user)
+        if str(sess.get("institute_id") or "") != str(caller_inst):
+            raise HTTPException(status_code=403, detail="Access denied: session belongs to another institution")
+    return sess
+
+
+_ACTIVE_EGRESS_KEYS: Dict[str, str] = {}
+
+
+def _livekit_admin_headers(api_key: str, api_secret: str) -> Dict[str, str]:
+    now = int(time.time())
+    claims = {
+        "iss": api_key,
+        "sub": "admin_backend",
+        "video": {"roomCreate": True, "roomAdmin": True, "roomList": True, "roomRecord": True},
+        "exp": now + 300,
+    }
+    tok = jwt.encode(claims, api_secret, algorithm="HS256")
+    return {"Authorization": f"Bearer {tok}", "Content-Type": "application/json"}
+
+
+async def _sync_livekit_participant_media(
+    room_name: str,
+    participant_identity: Optional[str] = None,
+    *,
+    is_muted: Optional[bool] = None,
+    is_cam_off: Optional[bool] = None,
+    allow_mic: Optional[bool] = None,
+    allow_cam: Optional[bool] = None,
+    allow_share: Optional[bool] = None,
+) -> None:
+    """Enforce participant mute/camera/publish permissions on the LiveKit SFU."""
+    livekit_url, api_key, api_secret = _get_livekit_config()
+    headers = _livekit_admin_headers(api_key, api_secret)
+    try:
+        async with httpx.AsyncClient(timeout=4.0) as client:
+            resp = await client.post(
+                f"{livekit_url}/twirp/livekit.RoomService/ListParticipants",
+                headers=headers,
+                json={"room": room_name},
+            )
+            if resp.status_code != 200:
+                return
+            participants = resp.json().get("participants", []) or []
+            for p in participants:
+                ident = str(p.get("identity") or "")
+                if not ident or ident.startswith("EG_"):
+                    continue
+                if participant_identity and participant_identity != "all" and ident != str(participant_identity):
+                    continue
+                if (participant_identity == "all" or any(v is not None for v in (allow_mic, allow_cam, allow_share))) and (
+                    str(p.get("metadata") or "").lower() in _ORG_HOST_ROLES
+                    or bool((p.get("permission") or {}).get("roomAdmin"))
+                ):
+                    continue
+                for tr in (p.get("tracks") or []):
+                    tr_sid = tr.get("sid")
+                    tr_type = str(tr.get("type") or "").upper()
+                    tr_src = str(tr.get("source") or "").upper()
+                    if not tr_sid:
+                        continue
+                    if is_muted is True and (tr_type in ("0", "AUDIO") or "MICROPHONE" in tr_src):
+                        await client.post(
+                            f"{livekit_url}/twirp/livekit.RoomService/MutePublishedTrack",
+                            headers=headers,
+                            json={"room": room_name, "identity": ident, "track_sid": tr_sid, "muted": True},
+                        )
+                    if is_cam_off is True and (tr_type in ("1", "VIDEO") or "CAMERA" in tr_src):
+                        await client.post(
+                            f"{livekit_url}/twirp/livekit.RoomService/MutePublishedTrack",
+                            headers=headers,
+                            json={"room": room_name, "identity": ident, "track_sid": tr_sid, "muted": True},
+                        )
+                if any(v is not None for v in (allow_mic, allow_cam, allow_share)):
+                    sources: List[str] = []
+                    if allow_mic is not False:
+                        sources.append("microphone")
+                    if allow_cam is not False:
+                        sources.append("camera")
+                    if allow_share is not False:
+                        sources.append("screen_share")
+                    await client.post(
+                        f"{livekit_url}/twirp/livekit.RoomService/UpdateParticipant",
+                        headers=headers,
+                        json={
+                            "room": room_name,
+                            "identity": ident,
+                            "permission": {
+                                "canSubscribe": True,
+                                "canPublish": len(sources) > 0,
+                                "canPublishData": True,
+                                "canPublishSources": sources,
+                                "canUpdateOwnMetadata": True,
+                            },
+                        },
+                    )
+    except Exception as exc:
+        logger.debug("[LiveKit SFU] Non-fatal media sync notice: %s", exc)
+
+
+async def _kick_livekit_participant(room_name: str, participant_identity: str) -> None:
+    """Disconnect a removed participant immediately from the LiveKit SFU."""
+    livekit_url, api_key, api_secret = _get_livekit_config()
+    headers = _livekit_admin_headers(api_key, api_secret)
+    try:
+        async with httpx.AsyncClient(timeout=4.0) as client:
+            await client.post(
+                f"{livekit_url}/twirp/livekit.RoomService/RemoveParticipant",
+                headers=headers,
+                json={"room": room_name, "identity": str(participant_identity)},
+            )
+    except Exception as exc:
+        logger.debug("[LiveKit SFU] Non-fatal kick notice: %s", exc)
 router = APIRouter(dependencies=[Depends(require_module_rbac(
         read_keys=("live_classes.screen.main.view", "live_classes.screen.main.read", "live_classes.screen.live_room.view", "academic_teacher_portal.screen.live_classes.view", "academic_student_portal.screen.live_classes.view"),
         create_keys=("live_classes.screen.main.create", "academic_teacher_portal.screen.live_classes.create"),
@@ -153,7 +295,7 @@ def _get_meeting_token_secret() -> str:
         os.environ.get("MEETING_JOIN_SECRET")
         or os.environ.get("LIVEKIT_API_SECRET")
         or getattr(settings, "JWT_SECRET", None)
-        or "secretkey_edushamiit_livekit_2026_secure"
+        or _EPHEMERAL_MEET_SECRET
     )
 
 
@@ -329,13 +471,12 @@ async def generate_livekit_token(
     institute_id=Depends(require_institute_id),
 ):
     await _ensure_ssot_procs()
-    api_key = os.environ.get("LIVEKIT_API_KEY", "devkey")
-    api_secret = os.environ.get("LIVEKIT_API_SECRET", "secretkey_edushamiit_livekit_2026_secure")
+    _, api_key, api_secret = _get_livekit_config()
 
     role = str(user.get("role") or "student").strip().lower()
     is_teacher = role in _ORG_HOST_ROLES
 
-    # Enforce strict organization isolation via stored procedure sp_authorize_meeting_join
+    # Enforce strict organization & lock/waiting-room isolation (fail closed)
     auth_rows = await exec_sql(
         "SELECT public.sp_authorize_meeting_join(%s::UUID, %s::UUID, %s::TEXT, %s::TEXT, FALSE) AS data;",
         (institute_id, user["id"], role, room),
@@ -343,8 +484,10 @@ async def generate_livekit_token(
     auth_res = auth_rows[0].get("data") if auth_rows else None
     if not isinstance(auth_res, dict) or auth_res.get("authorized") is not True:
         http_status = int((auth_res or {}).get("http_status") or 403)
+        if http_status < 400:
+            http_status = 403
         raise HTTPException(
-            status_code=http_status if http_status in (401, 403, 404) else 403,
+            status_code=http_status,
             detail=(auth_res or {}).get("error") or "Access denied: You are not authorized to join this meeting.",
         )
     is_teacher = bool(auth_res.get("is_host", is_teacher))
@@ -486,8 +629,7 @@ async def authorize_meeting_join(
         role=role,
     )
 
-    api_key = os.environ.get("LIVEKIT_API_KEY", "devkey")
-    api_secret = os.environ.get("LIVEKIT_API_SECRET", "secretkey_edushamiit_livekit_2026_secure")
+    _, api_key, api_secret = _get_livekit_config()
     now = int(time.time())
     lk_claims = {
         "iss": api_key,
@@ -830,7 +972,7 @@ async def bulk_cancel_live_classes(
 @router.post("/live-classes/sessions/bulk-delete")
 async def bulk_delete_live_classes(
     payload: Dict[str, Any] = Body(...),
-    user=Depends(get_current_user),
+    user=Depends(require_live_class_host),
     institute_id=Depends(require_institute_id),
 ):
     """Bulk delete multiple live classes and linked Calendar schedules via stored procedures."""
@@ -911,6 +1053,13 @@ async def start_live_class(
     institute_id=Depends(require_institute_id),
 ):
     """Start an authorized live class session."""
+    owner_chk = await exec_sql(
+        "SELECT id FROM public.live_classes WHERE id = %s::UUID AND institute_id = %s::UUID LIMIT 1;",
+        (live_class_id, institute_id),
+    )
+    if not owner_chk:
+        raise HTTPException(status_code=404, detail="Live class session not found")
+
     # 1. Clean up any stale unclosed participant rows from prior runs and start fresh
     await exec_sql(
         """
@@ -939,9 +1088,7 @@ async def start_live_class(
     )
 
     # 2. Pre-create LiveKit room
-    livekit_url = os.environ.get("LIVEKIT_URL", "http://livekit:7880")
-    api_key = os.environ.get("LIVEKIT_API_KEY", "devkey")
-    api_secret = os.environ.get("LIVEKIT_API_SECRET", "secretkey_edushamiit_livekit_2026_secure")
+    livekit_url, api_key, api_secret = _get_livekit_config()
     now = int(time.time())
     admin_claims = {
         "iss": api_key,
@@ -967,9 +1114,7 @@ async def start_live_class(
 
 async def _count_livekit_other_participants(room_name: str, exclude_user_id: Optional[str] = None) -> int:
     """Count non-egress active WebRTC participants currently connected in the LiveKit room."""
-    livekit_url = os.environ.get("LIVEKIT_URL", "http://livekit:7880")
-    api_key = os.environ.get("LIVEKIT_API_KEY", "devkey")
-    api_secret = os.environ.get("LIVEKIT_API_SECRET", "secretkey_edushamiit_livekit_2026_secure")
+    livekit_url, api_key, api_secret = _get_livekit_config()
     now = int(time.time())
     admin_claims = {
         "iss": api_key,
@@ -1652,11 +1797,14 @@ async def bulk_delete_recordings(
     )
     await exec_sql(
         """
-        UPDATE public.live_class_recordings
+        UPDATE public.live_class_recordings r
         SET deleted_at = NOW(), updated_by = %s::UUID, updated_at = NOW()
-        WHERE id = ANY(%s::UUID[]) AND COALESCE(institute_id, %s::UUID) = %s::UUID;
+        FROM (SELECT %s::UUID[] AS ids) q
+        WHERE r.id = ANY(q.ids)
+          AND r.id = ANY(%s::UUID[])
+          AND COALESCE(r.institute_id, (SELECT c.institute_id FROM public.live_classes c WHERE c.id = r.live_class_id)) = %s::UUID;
         """,
-        (user["id"], valid_ids, institute_id, institute_id),
+        (user["id"], [r["id"] for r in rows], valid_ids, institute_id),
         fetch=False,
     )
     for row in rows:
@@ -1875,31 +2023,56 @@ async def stream_recording(
             except Exception:
                 continue
 
-    # Proxy from Supabase Storage service or redirect if external URL
+    # Proxy from trusted internal storage or SSRF-validated external URL (never blindly redirect)
+    from app.core.ssrf import validate_external_url
+    internal_prefixes = (
+        "http://storage:5000",
+        "http://kong:8000",
+        "http://supabase-kong:8000",
+        os.environ.get("SUPABASE_URL", "http://kong:8000").rstrip("/"),
+        os.environ.get("SUPABASE_STORAGE_INTERNAL_URL", "http://storage:5000").rstrip("/"),
+    )
     for target_url in _resolve_storage_candidate_urls(rec):
-        if target_url.startswith("http") and "storage" in target_url:
-            fwd_headers = {}
-            if request.headers.get("range"):
-                fwd_headers["Range"] = request.headers["range"]
+        if not (target_url.startswith("http://") or target_url.startswith("https://")):
+            continue
+        is_internal = any(target_url.startswith(p) for p in internal_prefixes if p)
+        if not is_internal:
             try:
-                async with httpx.AsyncClient(timeout=15.0) as client:
-                    upstream = await client.get(target_url, headers=fwd_headers)
-                    if upstream.status_code in (200, 206):
-                        resp_headers = {"Accept-Ranges": "bytes"}
-                        for h in ("Content-Range", "Content-Length", "Content-Type"):
-                            if h in upstream.headers:
-                                resp_headers[h] = upstream.headers[h]
-                        resp_headers["Access-Control-Expose-Headers"] = "Content-Range, Accept-Ranges, Content-Length"
-                        return Response(
-                            content=upstream.content,
-                            status_code=upstream.status_code,
-                            media_type=upstream.headers.get("content-type", mime),
-                            headers=resp_headers,
-                        )
+                validate_external_url(target_url)
             except Exception:
                 continue
-        elif target_url.startswith("http://") or target_url.startswith("https://"):
-            return RedirectResponse(url=target_url, status_code=307)
+        fwd_headers = {}
+        if request.headers.get("range"):
+            fwd_headers["Range"] = request.headers["range"]
+        try:
+            client = httpx.AsyncClient(timeout=30.0, follow_redirects=False)
+            req = client.build_request("GET", target_url, headers=fwd_headers)
+            upstream = await client.send(req, stream=True)
+            if upstream.status_code in (200, 206):
+                resp_headers = {"Accept-Ranges": "bytes"}
+                for h in ("Content-Range", "Content-Length", "Content-Type"):
+                    if h in upstream.headers:
+                        resp_headers[h] = upstream.headers[h]
+                resp_headers["Access-Control-Expose-Headers"] = "Content-Range, Accept-Ranges, Content-Length"
+
+                async def _stream_iter(c=client, u=upstream):
+                    try:
+                        async for chunk in u.aiter_bytes(chunk_size=262144):
+                            yield chunk
+                    finally:
+                        await u.aclose()
+                        await c.aclose()
+
+                return StreamingResponse(
+                    _stream_iter(),
+                    status_code=upstream.status_code,
+                    media_type=upstream.headers.get("content-type", mime),
+                    headers=resp_headers,
+                )
+            await upstream.aclose()
+            await client.aclose()
+        except Exception:
+            continue
 
     raise HTTPException(status_code=404, detail="Video binary is not available for this recording")
 
@@ -1928,9 +2101,7 @@ async def download_recording(
     ext = storage_key.rsplit(".", 1)[-1].lower() if "." in storage_key else "mp4"
     filename = f"{safe_base}.{ext}" if not safe_base.lower().endswith(f".{ext}") else safe_base
 
-    local_path = _resolve_local_recording_path(rec)
-    content_bytes: Optional[bytes] = None
-    if local_path and os.path.isfile(local_path):
+    async def _record_download_event():
         await exec_sql(
             "UPDATE public.live_class_recordings SET downloads_count = COALESCE(downloads_count, 0) + 1, updated_at = NOW() WHERE id = %s::UUID;",
             (recording_id,),
@@ -1941,6 +2112,10 @@ async def download_recording(
             (recording_id, institute_id, user["id"]),
             fetch=False,
         )
+
+    local_path = _resolve_local_recording_path(rec)
+    if local_path and os.path.isfile(local_path):
+        await _record_download_event()
         return FileResponse(
             path=local_path,
             media_type=mime,
@@ -1948,35 +2123,68 @@ async def download_recording(
             headers={"Access-Control-Expose-Headers": "Content-Disposition"},
         )
 
+    if minio_client.s3:
+        s3_keys = [k for k in ((rec.get("storage_key") or "").strip().lstrip("/"), f"{rec['id']}.mp4" if rec.get("id") else "", f"{rec['live_class_id']}.mp4" if rec.get("live_class_id") else "") if k]
+        for sk in s3_keys:
+            try:
+                head = minio_client.s3.head_object(Bucket=minio_client.bucket_name, Key=sk)
+                total_len = int(head.get("ContentLength") or 0)
+                if total_len > 0:
+                    obj = minio_client.s3.get_object(Bucket=minio_client.bucket_name, Key=sk)
+                    await _record_download_event()
+                    return StreamingResponse(
+                        obj["Body"].iter_chunks(chunk_size=524288),
+                        media_type=mime,
+                        headers={
+                            "Content-Disposition": f'attachment; filename="{filename}"',
+                            "Content-Length": str(total_len),
+                            "Access-Control-Expose-Headers": "Content-Disposition",
+                        },
+                    )
+            except Exception:
+                continue
+
+    from app.core.ssrf import validate_external_url
+    internal_prefixes = (
+        "http://edushamiit-storage:5000",
+        "http://edushamiit-kong:8000",
+        os.environ.get("SUPABASE_URL", "http://edushamiit-kong:8000").rstrip("/"),
+        os.environ.get("SUPABASE_STORAGE_INTERNAL_URL", "http://edushamiit-storage:5000").rstrip("/"),
+    )
     for target_url in _resolve_storage_candidate_urls(rec):
+        if not (target_url.startswith("http://") or target_url.startswith("https://")):
+            continue
+        is_internal = any(target_url.startswith(p) for p in internal_prefixes if p)
+        if not is_internal:
+            try:
+                validate_external_url(target_url)
+            except Exception:
+                continue
         try:
-            async with httpx.AsyncClient(timeout=20.0) as client:
-                upstream = await client.get(target_url)
-                if upstream.status_code == 200:
-                    content_bytes = upstream.content
-                    break
+            client = httpx.AsyncClient(timeout=30.0, follow_redirects=False)
+            req = client.build_request("GET", target_url)
+            upstream = await client.send(req, stream=True)
+            if upstream.status_code == 200:
+                await _record_download_event()
+                async def _dl_iter(c=client, u=upstream):
+                    try:
+                        async for chunk in u.aiter_bytes(chunk_size=524288):
+                            yield chunk
+                    finally:
+                        await u.aclose()
+                        await c.aclose()
+                return StreamingResponse(
+                    _dl_iter(),
+                    media_type=mime,
+                    headers={
+                        "Content-Disposition": f'attachment; filename="{filename}"',
+                        "Access-Control-Expose-Headers": "Content-Disposition",
+                    },
+                )
+            await upstream.aclose()
+            await client.aclose()
         except Exception:
             continue
-
-    if content_bytes is not None:
-        await exec_sql(
-            "UPDATE public.live_class_recordings SET downloads_count = COALESCE(downloads_count, 0) + 1, updated_at = NOW() WHERE id = %s::UUID;",
-            (recording_id,),
-            fetch=False,
-        )
-        await exec_sql(
-            "INSERT INTO public.live_class_recording_events (recording_id, institute_id, user_id, event_type) VALUES (%s::UUID, %s::UUID, %s::UUID, 'download');",
-            (recording_id, institute_id, user["id"]),
-            fetch=False,
-        )
-        return Response(
-            content=content_bytes,
-            media_type=mime,
-            headers={
-                "Content-Disposition": f'attachment; filename="{filename}"',
-                "Access-Control-Expose-Headers": "Content-Disposition",
-            },
-        )
 
     raise HTTPException(status_code=404, detail="No downloadable video file found for this recording")
 
@@ -2477,6 +2685,13 @@ async def update_participant_media_state(
             "action": action,
             "targetUserId": target_user_id or user["id"],
         })
+        if action in ("mute", "camera_off"):
+            await _sync_livekit_participant_media(
+                live_class_id,
+                str(target_user_id or user["id"]),
+                is_muted=True if action == "mute" else None,
+                is_cam_off=True if action == "camera_off" else None,
+            )
 
     return {"success": True}
 
@@ -2486,20 +2701,12 @@ async def update_participant_media_state(
 # ============================================================================
 
 async def initiate_room_egress(room_name: str):
-    livekit_url = os.environ.get("LIVEKIT_URL", "http://livekit:7880")
-    api_key = os.environ.get("LIVEKIT_API_KEY", "devkey")
-    api_secret = os.environ.get("LIVEKIT_API_SECRET", "secretkey_edushamiit_livekit_2026_secure")
+    livekit_url, api_key, api_secret = _get_livekit_config()
 
-    print(f"[Egress] Starting room composite egress for room: {room_name}")
-    now = int(time.time())
-    admin_claims = {
-        "iss": api_key,
-        "sub": "admin_backend",
-        "video": {"roomCreate": True, "roomRecord": True, "roomAdmin": True},
-        "exp": now + 600
-    }
-    admin_token = jwt.encode(admin_claims, api_secret, algorithm="HS256")
-    headers = {"Authorization": f"Bearer {admin_token}", "Content-Type": "application/json"}
+    unique_key = f"recordings/{room_name}/{int(time.time())}_{secrets.token_hex(4)}.mp4"
+    _ACTIVE_EGRESS_KEYS[str(room_name)] = unique_key
+    print(f"[Egress] Starting room composite egress for room={room_name} filepath={unique_key}")
+    headers = _livekit_admin_headers(api_key, api_secret)
 
     payload = {
         "room_name": room_name,
@@ -2507,7 +2714,7 @@ async def initiate_room_egress(room_name: str):
         "audio_only": False,
         "video_only": False,
         "file": {
-            "filepath": f"{room_name}.mp4",
+            "filepath": unique_key,
             "output": {"s3": {}},
             "disable_manifest": True
         },
@@ -2546,21 +2753,11 @@ async def cleanup_room_egress_and_delete(
     create_recording: bool = True,
     delete_room: bool = True,
 ):
-    livekit_url = os.environ.get("LIVEKIT_URL", "http://livekit:7880")
-    api_key = os.environ.get("LIVEKIT_API_KEY", "devkey")
-    api_secret = os.environ.get("LIVEKIT_API_SECRET", "secretkey_edushamiit_livekit_2026_secure")
-    
-    now = int(time.time())
-    admin_claims = {
-        "iss": api_key,
-        "sub": "admin_backend",
-        "video": {"roomCreate": True, "roomAdmin": True, "roomRecord": True},
-        "exp": now + 600
-    }
-    admin_token = jwt.encode(admin_claims, api_secret, algorithm="HS256")
-    headers = {"Authorization": f"Bearer {admin_token}", "Content-Type": "application/json"}
+    livekit_url, api_key, api_secret = _get_livekit_config()
+    headers = _livekit_admin_headers(api_key, api_secret)
     
     active_egress_stopped = False
+    egress_filepath: Optional[str] = _ACTIVE_EGRESS_KEYS.pop(str(live_class_id), None)
     try:
         async with httpx.AsyncClient() as client:
             # Stop egress
@@ -2574,6 +2771,11 @@ async def cleanup_room_egress_and_delete(
                 for eg in list_resp.json().get("items", []):
                     eg_id = eg.get("egress_id")
                     eg_status = str(eg.get("status") or "")
+                    f_res = eg.get("file_results") or ([] if not eg.get("file") else [eg.get("file")])
+                    if isinstance(f_res, list) and f_res and isinstance(f_res[0], dict):
+                        fn = str(f_res[0].get("filename") or "").strip().lstrip("/")
+                        if fn:
+                            egress_filepath = fn
                     if eg_id and eg_status not in ("EGRESS_COMPLETE", "EGRESS_ABORTED", "EGRESS_FAILED", "EGRESS_LIMIT_REACHED", "3", "4", "5", "6"):
                         stop_resp = await client.post(
                             f"{livekit_url}/twirp/livekit.Egress/StopEgress",
@@ -2582,7 +2784,11 @@ async def cleanup_room_egress_and_delete(
                             timeout=5.0
                         )
                         if stop_resp.status_code == 200:
-                            stop_status = str(stop_resp.json().get("status") or "")
+                            stop_body = stop_resp.json()
+                            stop_status = str(stop_body.get("status") or "")
+                            sf = stop_body.get("file_results") or ([] if not stop_body.get("file") else [stop_body.get("file")])
+                            if isinstance(sf, list) and sf and isinstance(sf[0], dict) and sf[0].get("filename"):
+                                egress_filepath = str(sf[0]["filename"]).strip().lstrip("/")
                             if stop_status not in ("EGRESS_ABORTED", "EGRESS_FAILED", "4", "5"):
                                 active_egress_stopped = True
             # Broadcast reliable DataChannel end signal + delete room when ending the live session
@@ -2677,21 +2883,27 @@ async def cleanup_room_egress_and_delete(
         computed_dur = 60
 
     exists, real_size = False, 0
+    resolved_key: Optional[str] = None
+    candidates = [k for k in (egress_filepath, f"{live_class_id}.mp4", f"recordings/{live_class_id}.mp4") if k]
     if active_egress_stopped and minio_client.s3:
-        key_candidate = f"{live_class_id}.mp4"
         for _attempt in range(12):
-            try:
-                head = minio_client.s3.head_object(Bucket=minio_client.bucket_name, Key=key_candidate)
-                sz = int(head.get("ContentLength") or 0)
-                if sz > 0:
-                    exists, real_size = True, sz
-                    break
-            except Exception:
-                pass
+            for key_candidate in candidates:
+                try:
+                    head = minio_client.s3.head_object(Bucket=minio_client.bucket_name, Key=key_candidate)
+                    sz = int(head.get("ContentLength") or 0)
+                    if sz > 0:
+                        exists, real_size, resolved_key = True, sz, key_candidate
+                        break
+                except Exception:
+                    pass
+            if exists:
+                break
             await asyncio.sleep(0.5)
     if not exists:
         exists, real_size = minio_client.check_file_exists_and_get_size(live_class_id)
-    storage_key = f"{live_class_id}.mp4" if exists else None
+        if exists:
+            resolved_key = f"{live_class_id}.mp4"
+    storage_key = resolved_key if exists else None
     file_size = real_size if (exists and real_size > 0) else 0
 
     existing_rec = await exec_sql(
@@ -2796,7 +3008,7 @@ def _build_live_redis():
     if "localhost" in redis_url:
         redis_url = redis_url.replace("localhost", "127.0.0.1")
     ssl_params = {"ssl_cert_reqs": None} if redis_url.startswith("rediss://") else {}
-    redis_pass = os.getenv("REDIS_PASSWORD", "redis_password_2026")
+    redis_pass = (os.getenv("REDIS_PASSWORD") or "").strip()
     if redis_pass and "@" not in redis_url:
         if redis_url.startswith("redis://"):
             redis_url = redis_url.replace("redis://", f"redis://:{redis_pass}@")
@@ -2890,8 +3102,9 @@ async def _live_class_ws_publish(
     _ensure_live_class_redis_listener()
     await _deliver_local_ws_event(sid, event, exclude_ws=exclude_ws)
     try:
-        rc = _build_live_redis()
-        try:
+        from app.cache.redis_client import get_redis
+        rc = get_redis()
+        if rc is not None:
             payload_str = json.dumps(
                 {
                     "_worker_id": _LIVE_WORKER_ID,
@@ -2901,14 +3114,103 @@ async def _live_class_ws_publish(
                 default=str,
             )
             await rc.publish(_LIVE_CLASS_REDIS_CHANNEL, payload_str)
-        finally:
-            await rc.aclose()
     except Exception as exc:
         logger.debug("[LiveClassWS] Redis publish notice: %s", exc)
 
 
+_ALLOWED_WS_CLIENT_EVENT_TYPES = frozenset({
+    "chat",
+    "chat.message",
+    "hand_raise",
+    "hand.raised",
+    "reaction",
+    "whiteboard.stroke",
+    "whiteboard.clear",
+    "cursor",
+    "media_state",
+    "poll_vote",
+    "ping",
+})
+
+
 @router.websocket("/live-classes/{session_id}/ws")
 async def live_class_websocket(websocket: WebSocket, session_id: str):
+    token = (websocket.query_params.get("token") or "").strip()
+    guest_req_id = _parse_uuid_str(websocket.query_params.get("request_id"))
+    guest_secret = (websocket.query_params.get("guest_secret") or "").strip()
+
+    ws_actor_id: Optional[str] = None
+    ws_actor_name: str = "Participant"
+    ws_actor_role: str = "student"
+
+    if token:
+        try:
+            from app.services.central_identity_service import decode_central_token
+            from app.services.db_pool import exec_one
+            claims = decode_central_token(token)
+            if claims.get("mfa_pending"):
+                await websocket.close(code=1008, reason="MFA verification required")
+                return
+            uid = _parse_uuid_str(claims.get("sub"))
+            if not uid:
+                await websocket.close(code=1008, reason="Invalid token subject")
+                return
+            if claims.get("sid") or claims.get("jti"):
+                sess_id = str(claims.get("sid") or claims.get("jti"))
+                csess = await exec_one(
+                    "SELECT is_revoked, expires_at FROM public.central_sessions WHERE id = %s::uuid LIMIT 1;",
+                    (sess_id,),
+                )
+                if csess and (csess["is_revoked"] or csess["expires_at"] < datetime.now(timezone.utc)):
+                    await websocket.close(code=1008, reason="Session expired or revoked")
+                    return
+            inst_id = _parse_uuid_str(claims.get("institute_id") or claims.get("org_id"))
+            role_val = str(claims.get("role") or "student").strip().lower()
+            auth_rows = await exec_sql(
+                "SELECT public.sp_authorize_meeting_join(%s::UUID, %s::UUID, %s::TEXT, %s::TEXT, FALSE) AS data;",
+                (inst_id, uid, role_val, session_id),
+            ) if inst_id else None
+            auth_res = auth_rows[0].get("data") if auth_rows else None
+            if not isinstance(auth_res, dict) or auth_res.get("authorized") is not True:
+                await websocket.close(code=1008, reason="Not authorized for this live session")
+                return
+            ws_actor_id = uid
+            ws_actor_name = str(claims.get("full_name") or claims.get("name") or claims.get("email") or "User")
+            ws_actor_role = role_val
+        except Exception:
+            await websocket.close(code=1008, reason="Authentication failed")
+            return
+    elif guest_req_id and guest_secret:
+        g_rows = await exec_sql(
+            """
+            SELECT gr.session_id::text AS session_id, gr.guest_id::text AS guest_id,
+                   gr.request_status, gr.guest_secret_hash, gp.approval_status, gp.display_name
+            FROM public.live_class_guest_requests gr
+            JOIN public.live_class_guest_participants gp ON gp.id = gr.guest_id
+            WHERE gr.id = %s::UUID AND gr.session_id::text = %s
+            LIMIT 1;
+            """,
+            (guest_req_id, session_id),
+        )
+        if not g_rows:
+            await websocket.close(code=1008, reason="Invalid guest session")
+            return
+        grow = g_rows[0]
+        stored_hash = str(grow.get("guest_secret_hash") or "")
+        given_hash = hashlib.sha256(guest_secret.encode("utf-8")).hexdigest()
+        if not stored_hash or not hmac.compare_digest(stored_hash, given_hash):
+            await websocket.close(code=1008, reason="Invalid guest secret")
+            return
+        if str(grow.get("request_status") or "").upper() in ("REJECTED", "REMOVED") or str(grow.get("approval_status") or "").upper() in ("REJECTED", "REMOVED"):
+            await websocket.close(code=1008, reason="Guest access revoked")
+            return
+        ws_actor_id = str(grow["guest_id"])
+        ws_actor_name = str(grow.get("display_name") or "Guest")
+        ws_actor_role = "guest"
+    else:
+        await websocket.close(code=1008, reason="Authentication required")
+        return
+
     await websocket.accept()
     _ensure_live_class_redis_listener()
     if session_id not in _active_connections:
@@ -2918,7 +3220,14 @@ async def live_class_websocket(websocket: WebSocket, session_id: str):
         while True:
             data = await websocket.receive_json()
             if isinstance(data, dict):
-                await _live_class_ws_publish(session_id, data, exclude_ws=websocket)
+                ev_type = str(data.get("type") or "").strip()
+                if ev_type not in _ALLOWED_WS_CLIENT_EVENT_TYPES:
+                    continue
+                sanitized = dict(data)
+                sanitized["sender_id"] = ws_actor_id
+                sanitized["sender_name"] = ws_actor_name
+                sanitized["sender_role"] = ws_actor_role
+                await _live_class_ws_publish(session_id, sanitized, exclude_ws=websocket)
     except WebSocketDisconnect:
         if session_id in _active_connections and websocket in _active_connections[session_id]:
             _active_connections[session_id].remove(websocket)
@@ -3195,7 +3504,8 @@ async def mute_participant(
     user=Depends(require_live_class_host),
 ):
     """Host mutes a participant remotely."""
-    is_muted = payload.get("is_muted", True)
+    await _require_session_in_caller_institute(session_id, user)
+    is_muted = bool(payload.get("is_muted", True))
     await exec_sql(
         "UPDATE public.live_class_participants SET is_mic_muted = %s, updated_at = NOW() WHERE live_class_id = %s::UUID AND (user_id::TEXT = %s OR id::TEXT = %s);",
         (is_muted, session_id, participant_id, participant_id)
@@ -3216,6 +3526,7 @@ async def mute_participant(
         "action": "mute" if is_muted else "unmute",
         "targetUserId": participant_id,
     })
+    await _sync_livekit_participant_media(session_id, participant_id, is_muted=is_muted)
     return {"success": True, "message": f"Participant {'muted' if is_muted else 'unmuted'}"}
 
 
@@ -3225,15 +3536,28 @@ async def remove_participant(
     participant_id: str,
     user=Depends(require_live_class_host),
 ):
-    """Host removes an unruly participant from the live session."""
+    """Host removes an unruly participant from the live session and kicks from LiveKit SFU."""
+    await _require_session_in_caller_institute(session_id, user)
     await exec_sql(
         "UPDATE public.live_class_participants SET leave_time = NOW(), updated_at = NOW() WHERE live_class_id = %s::UUID AND (user_id::TEXT = %s OR id::TEXT = %s);",
         (session_id, participant_id, participant_id)
     )
-    # Also update guest participant if guest
+    # Also update guest participant & guest requests if guest
     await exec_sql(
         "UPDATE public.live_class_guest_participants SET last_leave_at = NOW(), approval_status = 'REMOVED', updated_at = NOW() WHERE session_id = %s::UUID AND (id::TEXT = %s OR guest_reference = %s);",
         (session_id, participant_id, participant_id)
+    )
+    await exec_sql(
+        """
+        UPDATE public.live_class_guest_requests gr
+        SET request_status = 'REMOVED', updated_at = NOW()
+        FROM public.live_class_guest_participants gp
+        WHERE gr.guest_id = gp.id
+          AND gr.session_id = %s::UUID
+          AND (gp.id::TEXT = %s OR gp.guest_reference = %s OR gr.id::TEXT = %s);
+        """,
+        (session_id, participant_id, participant_id, participant_id),
+        fetch=False,
     )
     await _live_class_ws_publish(session_id, {
         "type": "participant.removed",
@@ -3245,6 +3569,7 @@ async def remove_participant(
         "action": "remove_participant",
         "targetUserId": participant_id,
     })
+    await _kick_livekit_participant(session_id, participant_id)
     return {"success": True, "message": "Participant removed from live class"}
 
 
@@ -3444,6 +3769,14 @@ async def request_guest_join(
     if not res.get("success"):
         raise HTTPException(status_code=400, detail=res.get("message", "Guest join denied"))
 
+    guest_secret = secrets.token_urlsafe(32)
+    secret_hash = hashlib.sha256(guest_secret.encode("utf-8")).hexdigest()
+    await exec_sql(
+        "SELECT public.sp_set_guest_request_secret_hash(%s::UUID, %s::TEXT);",
+        (res.get("request_id"), secret_hash),
+    )
+    res["guest_secret"] = guest_secret
+
     # Real-time WebSocket notification to host in session
     session_id = res.get("session_id")
     if session_id:
@@ -3487,6 +3820,7 @@ async def get_waiting_room_guests(
     user=Depends(require_live_class_host),
 ):
     """Fetch pending guest join requests for host waiting room management."""
+    await _require_session_in_caller_institute(session_id, user)
     rows = await exec_sql(
         "SELECT public.sp_get_waiting_room_guests(%s::UUID) AS data;",
         (session_id,)
@@ -3504,6 +3838,7 @@ async def review_guest_request(
     user=Depends(require_live_class_host),
 ):
     """Host action to admit or reject an external guest in the waiting room."""
+    await _require_session_in_caller_institute(session_id, user)
     decision = payload.get("decision", "ADMIT").upper()
     reason = payload.get("reason")
     rows = await exec_sql(
@@ -3526,12 +3861,28 @@ async def review_guest_request(
     return {"success": True, "data": res}
 
 
+def _verify_guest_secret(request: Request, row: Dict[str, Any], guest_secret: Optional[str]) -> None:
+    stored_hash = str(row.get("guest_secret_hash") or "").strip()
+    if not stored_hash:
+        return
+    supplied = (guest_secret or request.headers.get("X-Guest-Secret") or request.query_params.get("guest_secret") or "").strip()
+    if not supplied:
+        raise HTTPException(status_code=403, detail="Guest session secret is required")
+    supplied_hash = hashlib.sha256(supplied.encode("utf-8")).hexdigest()
+    if not hmac.compare_digest(stored_hash, supplied_hash):
+        raise HTTPException(status_code=403, detail="Invalid guest session secret")
+
+
 @router.get("/live-classes/guest/status/{request_id}")
-async def check_guest_admission_status(request_id: str):
+async def check_guest_admission_status(
+    request_id: str,
+    request: Request,
+    guest_secret: Optional[str] = Query(None),
+):
     """Check approval status of a guest waiting room request."""
     rows = await exec_sql(
         """
-        SELECT gr.id AS request_id, gr.session_id, gr.guest_id, gr.request_status,
+        SELECT gr.id AS request_id, gr.session_id, gr.guest_id, gr.request_status, gr.guest_secret_hash,
                gp.approval_status, gp.display_name, gp.guest_reference,
                lc.title AS session_title, lc.room_code
         FROM public.live_class_guest_requests gr
@@ -3544,6 +3895,8 @@ async def check_guest_admission_status(request_id: str):
     if not rows:
         raise HTTPException(status_code=404, detail="Guest request not found")
     row = rows[0]
+    _verify_guest_secret(request, row, guest_secret)
+    is_removed = (row["approval_status"] == "REMOVED" or row["request_status"] == "REMOVED")
     return {
         "success": True,
         "data": {
@@ -3554,8 +3907,9 @@ async def check_guest_admission_status(request_id: str):
             "approval_status": row["approval_status"],
             "display_name": row["display_name"],
             "guest_reference": row.get("guest_reference", ""),
-            "is_approved": (row["approval_status"] == "APPROVED" or row["request_status"] == "APPROVED"),
-            "is_rejected": (row["approval_status"] == "REJECTED" or row["request_status"] == "REJECTED"),
+            "is_approved": (not is_removed and (row["approval_status"] == "APPROVED" or row["request_status"] == "APPROVED")),
+            "is_rejected": (row["approval_status"] == "REJECTED" or row["request_status"] == "REJECTED" or is_removed),
+            "is_removed": is_removed,
             "session_title": row["session_title"],
             "room_code": row["room_code"]
         }
@@ -3567,13 +3921,14 @@ async def check_guest_admission_status(request_id: str):
 async def generate_guest_livekit_token(
     request: Request,
     request_id: str = Query(..., description="Approved guest request ID"),
+    guest_secret: Optional[str] = Query(None, description="Guest capability secret issued at join request"),
 ):
     """Issue LiveKit WebRTC access token for an approved external guest."""
     rows = await exec_sql(
         """
-        SELECT gr.id AS request_id, gr.session_id, gr.guest_id, gr.request_status,
+        SELECT gr.id AS request_id, gr.session_id, gr.guest_id, gr.request_status, gr.guest_secret_hash,
                gp.approval_status, gp.display_name, gp.guest_reference,
-               lc.title AS session_title, lc.room_code
+               lc.title AS session_title, lc.room_code, lc.is_locked
         FROM public.live_class_guest_requests gr
         JOIN public.live_class_guest_participants gp ON gp.id = gr.guest_id
         JOIN public.live_classes lc ON lc.id = gr.session_id
@@ -3584,11 +3939,15 @@ async def generate_guest_livekit_token(
     if not rows:
         raise HTTPException(status_code=404, detail="Guest request not found")
     row = rows[0]
+    _verify_guest_secret(request, row, guest_secret)
+    if str(row.get("request_status") or "").upper() == "REMOVED" or str(row.get("approval_status") or "").upper() == "REMOVED":
+        raise HTTPException(status_code=403, detail="You have been removed from this meeting by the host")
     if row["request_status"] != "APPROVED" and row["approval_status"] != "APPROVED":
         raise HTTPException(status_code=403, detail="Guest has not been admitted yet by host")
+    if row.get("is_locked"):
+        raise HTTPException(status_code=423, detail="This meeting has been locked by the host")
 
-    api_key = os.environ.get("LIVEKIT_API_KEY", "devkey")
-    api_secret = os.environ.get("LIVEKIT_API_SECRET", "secretkey_edushamiit_livekit_2026_secure")
+    _, api_key, api_secret = _get_livekit_config()
     
     identity = str(row["guest_id"])
     name = row["display_name"]
@@ -3601,10 +3960,10 @@ async def generate_guest_livekit_token(
         "video": {
             "roomJoin": True,
             "room": room,
-            "canPublish": False,
+            "canPublish": True,
             "canSubscribe": True,
             "canPublishData": True,
-            "canPublishSources": [],
+            "canPublishSources": ["camera", "microphone"],
             "canUpdateOwnMetadata": True,
             "roomAdmin": False,
             "roomCreate": False
@@ -3668,7 +4027,8 @@ async def create_breakout_room(
     user=Depends(require_live_class_host),
     institute_id=Depends(require_institute_id),
 ):
-    """Create a breakout room within an active session."""
+    """Create a breakout room within an active session and pre-create its LiveKit sub-room."""
+    await _require_session_in_caller_institute(session_id, user)
     name = payload.get("name", "Breakout Room")
     capacity = payload.get("capacity", 8)
     rows = await exec_sql(
@@ -3678,10 +4038,75 @@ async def create_breakout_room(
     if not rows or not rows[0].get("data"):
         raise HTTPException(status_code=400, detail="Failed to create breakout room")
     res = rows[0]["data"]
+    room_obj = res.get("room") or {}
+    br_id = str(room_obj.get("id") or "")
+    if br_id:
+        lk_subroom = f"{session_id}__br_{br_id}"
+        try:
+            lk_url, api_key, api_secret = _get_livekit_config()
+            async with httpx.AsyncClient(timeout=4.0) as client:
+                await client.post(
+                    f"{lk_url}/twirp/livekit.RoomService/CreateRoom",
+                    headers=_livekit_admin_headers(api_key, api_secret),
+                    json={"name": lk_subroom, "empty_timeout": 300, "max_participants": int(capacity or 8)},
+                )
+        except Exception as e:
+            logger.debug("[Breakout] CreateRoom notice: %s", e)
 
-    await _live_class_ws_publish(session_id, {"type": "breakout.created", "room": res.get("room")})
+    await _live_class_ws_publish(session_id, {"type": "breakout.created", "room": room_obj})
 
     return {"success": True, "data": res}
+
+
+@router.post("/live-classes/sessions/{session_id}/breakout/{room_id}/token")
+async def generate_breakout_livekit_token(
+    session_id: str,
+    room_id: str,
+    request: Request,
+    user=Depends(get_current_user),
+    institute_id=Depends(require_institute_id),
+):
+    """Issue LiveKit token for switching into an active breakout sub-room."""
+    role = str(user.get("role") or "student").strip().lower()
+    auth_rows = await exec_sql(
+        "SELECT public.sp_authorize_meeting_join(%s::UUID, %s::UUID, %s::TEXT, %s::TEXT, FALSE) AS data;",
+        (institute_id, user["id"], role, session_id),
+    )
+    auth_res = auth_rows[0].get("data") if auth_rows else None
+    if not isinstance(auth_res, dict) or auth_res.get("authorized") is not True:
+        raise HTTPException(status_code=403, detail="Not authorized for this live session")
+    is_host = bool(auth_res.get("is_host", False))
+    lk_subroom = f"{session_id}__br_{room_id}"
+    _, api_key, api_secret = _get_livekit_config()
+    now = int(time.time())
+    claims = {
+        "iss": api_key,
+        "sub": str(user["id"]),
+        "name": str(user.get("full_name") or user.get("email") or "User"),
+        "video": {
+            "roomJoin": True,
+            "room": lk_subroom,
+            "canPublish": True,
+            "canSubscribe": True,
+            "canPublishData": True,
+            "canPublishSources": ["camera", "microphone", "screen_share"],
+            "canUpdateOwnMetadata": True,
+            "roomAdmin": is_host,
+            "roomCreate": is_host,
+        },
+        "metadata": role,
+        "nbf": now - 10,
+        "exp": now + 2 * 3600,
+    }
+    token = jwt.encode(claims, api_secret, algorithm="HS256")
+    return {
+        "success": True,
+        "token": token,
+        "livekit_url": resolve_browser_livekit_url(request),
+        "room": lk_subroom,
+        "main_session_id": session_id,
+        "breakout_room_id": room_id,
+    }
 
 
 @router.post("/live-classes/sessions/{session_id}/breakout/{room_id}/close")
@@ -3690,12 +4115,24 @@ async def close_breakout_room(
     room_id: str,
     user=Depends(require_live_class_host),
 ):
-    """Close an active breakout room."""
+    """Close an active breakout room, tear down its LiveKit sub-room, and return peers to main session."""
+    await _require_session_in_caller_institute(session_id, user)
     rows = await exec_sql(
         "SELECT public.sp_close_live_class_breakout_room(%s::UUID) AS data;",
         (room_id,)
     )
-    await _live_class_ws_publish(session_id, {"type": "breakout.closed", "room_id": room_id})
+    lk_subroom = f"{session_id}__br_{room_id}"
+    try:
+        lk_url, api_key, api_secret = _get_livekit_config()
+        async with httpx.AsyncClient(timeout=4.0) as client:
+            await client.post(
+                f"{lk_url}/twirp/livekit.RoomService/DeleteRoom",
+                headers=_livekit_admin_headers(api_key, api_secret),
+                json={"room": lk_subroom},
+            )
+    except Exception:
+        pass
+    await _live_class_ws_publish(session_id, {"type": "breakout.closed", "room_id": room_id, "return_to_main": True})
 
     return {"success": True, "message": "Breakout room closed successfully"}
 
@@ -3746,9 +4183,19 @@ async def update_session_settings(
 
     if updated_settings.get("allow_student_mic") is False:
         await _live_class_ws_publish(session_id, {"type": "participant_control", "action": "mute", "targetUserId": "all"})
+        await _sync_livekit_participant_media(session_id, "all", is_muted=True)
 
     if updated_settings.get("allow_student_cam") is False:
         await _live_class_ws_publish(session_id, {"type": "participant_control", "action": "camera_off", "targetUserId": "all"})
+        await _sync_livekit_participant_media(session_id, "all", is_cam_off=True)
+
+    await _sync_livekit_participant_media(
+        session_id,
+        "all",
+        allow_mic=updated_settings.get("allow_student_mic"),
+        allow_cam=updated_settings.get("allow_student_cam"),
+        allow_share=updated_settings.get("allow_student_share"),
+    )
 
     return {"success": True, "data": updated_settings, "message": "Session settings updated successfully"}
 

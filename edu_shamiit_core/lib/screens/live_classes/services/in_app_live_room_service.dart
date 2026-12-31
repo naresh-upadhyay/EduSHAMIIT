@@ -123,6 +123,158 @@ class InAppLiveRoomService extends ChangeNotifier {
   String get recordingStartedBy => _recordingStartedBy;
   bool get isInitializing => _isInitializing;
 
+  int? _measuredRttMs;
+  double? _measuredPacketLossPct;
+  final Map<String, EventsListener<TrackEvent>> _trackStatsListeners = {};
+  String? _activeBreakoutRoomId;
+  String? get activeBreakoutRoomId => _activeBreakoutRoomId;
+  String? _selectedAudioInputId;
+  String? _selectedVideoInputId;
+  String? _selectedAudioOutputId;
+
+  void _attachTrackStatsListener(Track? track, String key) {
+    if (track == null || _trackStatsListeners.containsKey(key)) return;
+    final l = track.createListener();
+    l.on<AudioSenderStatsEvent>((e) {
+      final rttSec = e.stats.roundTripTime;
+      if (rttSec != null && rttSec >= 0) {
+        _measuredRttMs = (rttSec * 1000).round().clamp(1, 5000);
+      }
+      final sent = e.stats.packetsSent ?? 0;
+      final lost = e.stats.packetsLost ?? 0;
+      if (sent > 0) {
+        _measuredPacketLossPct = ((lost / sent) * 100.0).clamp(0.0, 100.0);
+      }
+    });
+    l.on<VideoSenderStatsEvent>((e) {
+      for (final s in e.stats.values) {
+        final rttSec = s.roundTripTime;
+        if (rttSec != null && rttSec >= 0) {
+          _measuredRttMs = (rttSec * 1000).round().clamp(1, 5000);
+        }
+        final sent = s.packetsSent ?? 0;
+        final lost = s.packetsLost ?? 0;
+        if (sent > 0) {
+          _measuredPacketLossPct = ((lost / sent) * 100.0).clamp(0.0, 100.0);
+        }
+        break;
+      }
+    });
+    l.on<AudioReceiverStatsEvent>((e) {
+      final recvd = e.stats.packetsReceived ?? 0;
+      final lost = e.stats.packetsLost ?? 0;
+      if (recvd + lost > 0) {
+        _measuredPacketLossPct = ((lost / (recvd + lost)) * 100.0).clamp(0.0, 100.0);
+      }
+    });
+    _trackStatsListeners[key] = l;
+  }
+
+  void _disposeTrackStatsListeners() {
+    for (final l in _trackStatsListeners.values) {
+      try {
+        l.dispose();
+      } catch (_) {}
+    }
+    _trackStatsListeners.clear();
+    _measuredRttMs = null;
+    _measuredPacketLossPct = null;
+  }
+
+  Future<bool> switchHardwareDevices({
+    String? audioInputId,
+    String? videoInputId,
+    String? audioOutputId,
+  }) async {
+    _selectedAudioInputId = audioInputId ?? _selectedAudioInputId;
+    _selectedVideoInputId = videoInputId ?? _selectedVideoInputId;
+    _selectedAudioOutputId = audioOutputId ?? _selectedAudioOutputId;
+    if (_room == null || _room!.connectionState != ConnectionState.connected) {
+      return true;
+    }
+    try {
+      final devices = await Hardware.instance.enumerateDevices();
+      if (audioInputId != null) {
+        final dev = devices.where((d) => d.kind == 'audioinput' && d.deviceId == audioInputId).firstOrNull;
+        if (dev != null) await _room!.setAudioInputDevice(dev);
+      }
+      if (videoInputId != null) {
+        final dev = devices.where((d) => d.kind == 'videoinput' && d.deviceId == videoInputId).firstOrNull;
+        if (dev != null) await _room!.setVideoInputDevice(dev);
+      }
+      if (audioOutputId != null) {
+        final dev = devices.where((d) => d.kind == 'audiooutput' && d.deviceId == audioOutputId).firstOrNull;
+        if (dev != null) await _room!.setAudioOutputDevice(dev);
+      }
+      return true;
+    } catch (e) {
+      debugPrint('[LiveRoomService] switchHardwareDevices error: $e');
+      return false;
+    }
+  }
+
+  Future<bool> switchToBreakoutRoom(String breakoutRoomId) async {
+    if (liveClassId.isEmpty) return false;
+    try {
+      final res = await ApiService().post(
+        '/live-classes/sessions/$liveClassId/breakout/$breakoutRoomId/token',
+        {},
+      );
+      if (res['success'] != true || (res['token']?.toString() ?? '').isEmpty) {
+        return false;
+      }
+      final token = res['token'].toString();
+      final sfuUrl = (res['livekit_url']?.toString().isNotEmpty == true)
+          ? res['livekit_url'].toString()
+          : (_prefetchedSfuUrl ?? '');
+      _disposeTrackStatsListeners();
+      await _room?.disconnect();
+      _room = Room(
+        roomOptions: const RoomOptions(
+          adaptiveStream: true,
+          dynacast: true,
+          defaultAudioPublishOptions: AudioPublishOptions(dtx: true, name: 'microphone'),
+          defaultVideoPublishOptions: VideoPublishOptions(simulcast: true, videoCodec: 'VP8'),
+        ),
+      );
+      _room!.createListener().on<RoomEvent>(_handleRoomEvent);
+      final iceServers = _buildIceServers(_iceServers);
+      await _room!.connect(
+        sfuUrl,
+        token,
+        connectOptions: ConnectOptions(
+          autoSubscribe: true,
+          rtcConfiguration: iceServers.isNotEmpty
+              ? RTCConfiguration(iceServers: iceServers, iceCandidatePoolSize: 2)
+              : const RTCConfiguration(),
+        ),
+      );
+      _activeBreakoutRoomId = breakoutRoomId;
+      if (!_isMicMuted) await _room!.localParticipant?.setMicrophoneEnabled(true);
+      if (!_isCamOff) await _room!.localParticipant?.setCameraEnabled(true);
+      _addSystemMessage('Joined breakout room');
+      _safeNotify();
+      _safeRoomUpdate();
+      return true;
+    } catch (e) {
+      debugPrint('[LiveRoomService] switchToBreakoutRoom error: $e');
+      return false;
+    }
+  }
+
+  Future<void> returnToMainRoom() async {
+    if (_activeBreakoutRoomId == null) return;
+    _activeBreakoutRoomId = null;
+    _initializedRoomKey = '';
+    _disposeTrackStatsListeners();
+    await _room?.disconnect();
+    _room = null;
+    await initializeRoom();
+    _addSystemMessage('Returned to main meeting room');
+    _safeNotify();
+    _safeRoomUpdate();
+  }
+
   Future<void> setWhiteboardShared(bool shared) async {
     _isWhiteboardShared = shared;
     final payload = {
@@ -281,6 +433,8 @@ class InAppLiveRoomService extends ChangeNotifier {
     if (_isDisposed || liveClassId.isEmpty) return;
     if (_wsSessionId == liveClassId && _wsChannel != null) return;
     await _closeBackendWs();
+    _disposeTrackStatsListeners();
+    _activeBreakoutRoomId = null;
     _wsReconnectTimer?.cancel();
     try {
       final base = AppConfig.apiBaseUrl;
@@ -599,18 +753,17 @@ class InAppLiveRoomService extends ChangeNotifier {
 
   int get currentRttMs {
     if (!isSfuConnected) return 0;
+    if (_measuredRttMs != null && _measuredRttMs! > 0) return _measuredRttMs!;
     final q = _lastConnectionQuality ?? _room?.localParticipant?.connectionQuality;
-    if (q == ConnectionQuality.excellent) return 38;
-    if (q == ConnectionQuality.good) return 74;
-    if (q == ConnectionQuality.poor) return 215;
-    return 42;
+    if (q == ConnectionQuality.excellent) return 25;
+    if (q == ConnectionQuality.good) return 80;
+    if (q == ConnectionQuality.poor) return 220;
+    return 0;
   }
 
   double get currentPacketLoss {
     if (!isSfuConnected) return 0.0;
-    final q = _lastConnectionQuality ?? _room?.localParticipant?.connectionQuality;
-    if (q == ConnectionQuality.poor) return 3.2;
-    if (q == ConnectionQuality.good) return 0.2;
+    if (_measuredPacketLossPct != null) return _measuredPacketLossPct!;
     return 0.0;
   }
 
@@ -1469,6 +1622,12 @@ class InAppLiveRoomService extends ChangeNotifier {
           await (event.track as AudioTrack).start();
         } catch (_) {}
       }
+      if (event is TrackSubscribedEvent) {
+        _attachTrackStatsListener(event.track, 'sub_${event.publication.sid}');
+      }
+      if (event is LocalTrackPublishedEvent) {
+        _attachTrackStatsListener(event.publication.track, 'pub_${event.publication.sid}');
+      }
       if (event is LocalTrackUnpublishedEvent &&
           event.publication.source == TrackSource.screenShareVideo) {
         _isScreenSharing = false;
@@ -1509,10 +1668,15 @@ class InAppLiveRoomService extends ChangeNotifier {
       try {
         final decoded = json.decode(utf8.decode(event.data));
         final type = decoded['type'] as String?;
+        final senderMeta = (event.participant?.metadata ?? '').toLowerCase();
+        final senderIsAdmin = const {'host', 'co_host', 'co-host', 'cohost', 'teacher', 'admin', 'super_admin', 'director'}
+            .contains(senderMeta);
         if (type == 'session_ended' || type == 'class_ended' || type == 'meeting.ended') {
+          if (event.participant != null && !senderIsAdmin) return;
           _dispatchSessionEnded(decoded['reason']?.toString() ?? 'ended_by_host');
           return;
         } else if (type == 'recording.status_changed') {
+          if (event.participant != null && !senderIsAdmin) return;
           final recStatus = (decoded['recording_status'] ?? '').toString().toUpperCase();
           final active = decoded['is_recording'] == true || recStatus == 'RECORDING' || recStatus == 'ACTIVE';
           setIsRecording(
@@ -1521,6 +1685,9 @@ class InAppLiveRoomService extends ChangeNotifier {
             startedById: decoded['started_by_id']?.toString(),
             emitEvent: true,
           );
+          return;
+        } else if (type == 'breakout.closed' && decoded['return_to_main'] == true) {
+          unawaited(returnToMainRoom());
           return;
         } else if (type == 'screen_share_changed') {
           _pollStreamController.add(Map<String, dynamic>.from(decoded));
@@ -1714,6 +1881,8 @@ class InAppLiveRoomService extends ChangeNotifier {
       } catch (_) {}
     }
     await _closeBackendWs();
+    _disposeTrackStatsListeners();
+    _activeBreakoutRoomId = null;
     // Disconnect WebRTC media & room cleanly without force-ending the session
     // (End vs Leave API calls are orchestrated explicitly by LiveClassNotifier).
 

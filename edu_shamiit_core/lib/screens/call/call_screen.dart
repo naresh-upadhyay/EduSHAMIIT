@@ -114,9 +114,19 @@ class _CallScreenState extends State<CallScreen> with TickerProviderStateMixin {
 
   void _startDurationTimer() {
     if (_durationTimer != null) return;
-    _callDurationSecs = 0;
+    final connectedAt = _callService.callConnectedAt;
+    _callDurationSecs = connectedAt != null
+        ? DateTime.now().difference(connectedAt).inSeconds.clamp(0, 86400)
+        : 0;
     _durationTimer = Timer.periodic(const Duration(seconds: 1), (_) {
-      if (mounted) setState(() => _callDurationSecs++);
+      if (mounted) {
+        final ts = _callService.callConnectedAt;
+        setState(() {
+          _callDurationSecs = ts != null
+              ? DateTime.now().difference(ts).inSeconds.clamp(0, 86400)
+              : _callDurationSecs + 1;
+        });
+      }
     });
   }
 
@@ -186,7 +196,7 @@ class _CallScreenState extends State<CallScreen> with TickerProviderStateMixin {
                 call.isOutgoing ? 'Ringing...' : 'Incoming call...',
               CallState.connecting => 'Connecting...',
               CallState.active => 'Connected • ${_formatDuration(_callDurationSecs)}',
-              CallState.ended => 'Call Ended',
+              CallState.ended => _callService.callEndReason ?? 'Call Ended',
               CallState.idle => 'Starting call...',
             };
 

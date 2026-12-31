@@ -385,6 +385,19 @@ async def _hydrate_user_rbac(user: dict, request: Request) -> dict:
     return user
 
 
+def _is_query_token_allowed_path(request: Request) -> bool:
+    if request.scope.get("type") == "websocket":
+        return True
+    path = (request.url.path or "").lower()
+    if "/ws/" in path or path.endswith("/ws"):
+        return True
+    if path.endswith(("/download", "/stream", "/preview", "/editor")):
+        return True
+    if any(seg in path for seg in ("/assets/", "/ai-media/", "/attachments/", "/recording")):
+        return True
+    return False
+
+
 async def get_current_user(request: Request) -> dict:
     """Extract user context from JWT token with Redis caching and dynamic RBAC permissions."""
     cached_req_user = getattr(request.state, "_hydrated_auth_user", None)
@@ -396,7 +409,7 @@ async def get_current_user(request: Request) -> dict:
     if auth_header and auth_header.startswith("Bearer "):
         token = auth_header.split(" ")[1]
     
-    if not token:
+    if not token and _is_query_token_allowed_path(request):
         token = request.query_params.get("token")
         
     if not token:
@@ -477,7 +490,7 @@ async def get_current_user_optional(request: Request) -> Optional[dict]:
     if auth_header and auth_header.startswith("Bearer "):
         token = auth_header.split(" ")[1]
     
-    if not token:
+    if not token and _is_query_token_allowed_path(request):
         token = request.query_params.get("token")
         
     if not token:

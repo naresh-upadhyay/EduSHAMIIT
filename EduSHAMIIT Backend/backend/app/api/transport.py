@@ -605,7 +605,7 @@ async def list_driver_leaves(
 @router.put("/drivers/leaves/{leave_id}/decide")
 async def decide_driver_leave(
     leave_id: str,
-    body: Dict[str, Any] = {},
+    body: Optional[Dict[str, Any]] = None,
     institute_id: Optional[str] = Query(None),
     user=Depends(require_transport_admin),
 ):
@@ -3090,7 +3090,7 @@ async def get_upcoming_driver_trip(user=Depends(require_driver_or_admin)):
         start_iso = (now_dt - timedelta(minutes=15)).isoformat()
         end_iso = (now_dt + timedelta(days=14)).isoformat()
         
-        effective_user = dict(user) if isinstance(user, dict) else {"id": user_id, "role": user_role}
+        effective_user = dict(user) if isinstance(user, dict) else {"id": user_id, "role": getattr(user, "role", "driver")}
         if institute_id and not effective_user.get("institute_id"):
             effective_user["institute_id"] = institute_id
         sched_res = await get_schedules(

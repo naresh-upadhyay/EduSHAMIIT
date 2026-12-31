@@ -10,7 +10,6 @@ import '../../../../providers/role_provider.dart';
 import '../../models/work_models.dart';
 import '../../providers/work_management_provider.dart';
 import '../../services/work_api_service.dart';
-import '../../utils/work_sprint_date_helper.dart';
 import '../../utils/work_filter_helper.dart';
 import '../../../../utils/date_formatter.dart';
 import '../work_searchable_dropdown.dart';
@@ -91,6 +90,7 @@ class _WorkListTabViewState extends ConsumerState<WorkListTabView> {
   String _statusFilter = 'All';
   String _priorityFilter = 'All';
   String _categoryFilter = 'All';
+  String _tagFilter = 'All';
   String _roleFilter = 'All';
   String _departmentFilter = 'All';
   String _classFilter = 'All';
@@ -175,6 +175,7 @@ class _WorkListTabViewState extends ConsumerState<WorkListTabView> {
     if (_classFilter != 'All') count++;
     if (_sectionFilter != 'All') count++;
     if (_teamFilter != 'All') count++;
+    if (_tagFilter != 'All') count++;
     return count;
   }
 
@@ -199,6 +200,7 @@ class _WorkListTabViewState extends ConsumerState<WorkListTabView> {
       _classFilter = 'All';
       _sectionFilter = 'All';
       _teamFilter = 'All';
+      _tagFilter = 'All';
       _selectedKpi = 'ALL';
       _clientPage = 1;
     });
@@ -331,6 +333,8 @@ class _WorkListTabViewState extends ConsumerState<WorkListTabView> {
       if (_categoryFilter != 'All' &&
           item.category.toLowerCase() != _categoryFilter.toLowerCase())
         return false;
+      if (!WorkFilterHelper.matchesTagFilter(item, _tagFilter))
+        return false;
 
       // Sprint Scope Filter
       if (_selectedSprint == 'Backlog Only') {
@@ -390,6 +394,7 @@ class _WorkListTabViewState extends ConsumerState<WorkListTabView> {
         _classFilter != 'All' ||
         _sectionFilter != 'All' ||
         _teamFilter != 'All' ||
+        _tagFilter != 'All' ||
         _priorityFilter != 'All';
 
     final totalCount = !hasClientOnlyFilters && listState.kpis['total'] != null
@@ -1027,6 +1032,22 @@ class _WorkListTabViewState extends ConsumerState<WorkListTabView> {
                 isDark: isDark,
               ),
 
+              // 9. Tag Filter
+              WorkSearchableDropdown(
+                label: 'Tag',
+                value: _tagFilter,
+                items: WorkFilterHelper.collectTagOptions(
+                  ref.watch(workListProvider).items,
+                  selectedTag: _tagFilter,
+                ),
+                icon: Icons.local_offer_outlined,
+                compact: true,
+                onChanged: (v) => setState(() {
+                  _tagFilter = v;
+                  _clientPage = 1;
+                }),
+              ),
+
               // 9. Clear All
               if (_activeFiltersCount > 0)
                 InkWell(
@@ -1174,6 +1195,13 @@ class _WorkListTabViewState extends ConsumerState<WorkListTabView> {
               'Area: $_categoryFilter',
               () => setState(() {
                     _categoryFilter = 'All';
+                    _clientPage = 1;
+                  })),
+        if (_tagFilter != 'All')
+          _buildActiveFilterChip(
+              'Tag: $_tagFilter',
+              () => setState(() {
+                    _tagFilter = 'All';
                     _clientPage = 1;
                   })),
         if (!_isFilterBarOpen && _activeFiltersCount > 0)
@@ -1885,9 +1913,10 @@ class _WorkListTabViewState extends ConsumerState<WorkListTabView> {
                           Text(
                             item.dueDate != null && item.dueDate!.isNotEmpty
                                 ? DateFormatter.formatDate(item.dueDate!)
-                                : (item.dueDateFmt ??
-                                    WorkSprintDateHelper
-                                        .defaultItemDueDateFull),
+                                : (item.dueDateFmt != null &&
+                                        item.dueDateFmt!.trim().isNotEmpty
+                                    ? item.dueDateFmt!
+                                    : 'No due date'),
                             softWrap: false,
                             maxLines: 1,
                             style: TextStyle(

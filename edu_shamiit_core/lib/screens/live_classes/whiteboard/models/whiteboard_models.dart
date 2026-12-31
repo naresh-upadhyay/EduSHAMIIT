@@ -446,6 +446,7 @@ class WhiteboardPermissionInfo {
   final bool canEdit;
   final bool canManagePages;
   final bool canManagePermissions;
+  final bool canShare;
   final bool canExport;
   final Rect? assignedArea;
 
@@ -455,6 +456,7 @@ class WhiteboardPermissionInfo {
     this.canEdit = true,
     this.canManagePages = true,
     this.canManagePermissions = true,
+    this.canShare = true,
     this.canExport = true,
     this.assignedArea,
   });
@@ -477,6 +479,9 @@ class WhiteboardPermissionInfo {
       canEdit: json['can_edit'] != false,
       canManagePages: json['can_manage_pages'] == true,
       canManagePermissions: json['can_manage_permissions'] == true,
+      canShare: json['can_share'] != null
+          ? json['can_share'] == true
+          : json['can_manage_permissions'] == true,
       canExport: json['can_export'] != false,
       assignedArea: rect,
     );

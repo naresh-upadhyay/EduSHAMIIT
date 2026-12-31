@@ -154,14 +154,16 @@ class WorkBoardNotifier extends StateNotifier<WorkBoardState> {
     }).toList();
 
     if (targetItem != null) {
+      final normUpper = newStatus.toUpperCase();
+      final nextProgress = (normUpper == 'COMPLETED' || normUpper == 'RESOLVED')
+          ? 100
+          : (normUpper == 'NEW' ? 0 : targetItem!.progressPercentage);
       final newCols = updatedCols.map((col) {
         if (_statusMatchesNormalized(col.statusKey, newStatus)) {
           final items = List<WorkItemModel>.from(col.items);
           final updated = targetItem!.copyWith(
-            status: newStatus.toUpperCase(),
-            progressPercentage: (newStatus.toUpperCase() == 'COMPLETED' || newStatus.toUpperCase() == 'RESOLVED')
-                ? 100
-                : (newStatus.toUpperCase() == 'NEW' ? 0 : 50),
+            status: normUpper,
+            progressPercentage: nextProgress,
           );
           items.add(updated);
           return col.copyWith(items: items, count: items.length);
@@ -176,7 +178,68 @@ class WorkBoardNotifier extends StateNotifier<WorkBoardState> {
     final success = await _api.transitionStatus(itemId, newStatus, notes: notes);
     if (!mounted) return success;
     if (!success) {
-      // Rollback on failure
+      // Immediate optimistic rollback + fresh sync
+      state = WorkBoardState(isLoading: false, columns: currentCols);
+      loadBoard();
+    } else {
+      _ref?.read(workSprintDashboardProvider.notifier).loadSprintDashboard(quiet: true, forceRefresh: true);
+      _ref?.read(workListProvider.notifier).loadPagedItems(forceRefresh: true);
+      _ref?.read(workBacklogProvider.notifier).loadBacklog(forceRefresh: true);
+    }
+    return success;
+  }
+
+  List<KanbanColumnModel> _applyFieldUpdate(
+    List<KanbanColumnModel> currentCols,
+    String itemId,
+    String targetColumnKey,
+    WorkItemModel Function(WorkItemModel) transform,
+  ) {
+    final hasTargetColumn =
+        currentCols.any((c) => _statusMatchesNormalized(c.statusKey, targetColumnKey));
+    if (!hasTargetColumn) {
+      return currentCols.map((col) {
+        final idx = col.items.indexWhere((i) => i.id == itemId);
+        if (idx == -1) return col;
+        final items = List<WorkItemModel>.from(col.items);
+        items[idx] = transform(items[idx]);
+        return col.copyWith(items: items);
+      }).toList();
+    }
+    WorkItemModel? moved;
+    final strippedCols = currentCols.map((col) {
+      final items = List<WorkItemModel>.from(col.items);
+      final idx = items.indexWhere((i) => i.id == itemId);
+      if (idx != -1) {
+        moved = transform(items.removeAt(idx));
+        return col.copyWith(items: items, count: items.length);
+      }
+      return col;
+    }).toList();
+    if (moved == null) return currentCols;
+    return strippedCols.map((col) {
+      if (_statusMatchesNormalized(col.statusKey, targetColumnKey)) {
+        final items = List<WorkItemModel>.from(col.items)..add(moved!);
+        return col.copyWith(items: items, count: items.length);
+      }
+      return col;
+    }).toList();
+  }
+
+  Future<bool> _persistFieldUpdate({
+    required String itemId,
+    required String targetColumnKey,
+    required WorkItemModel Function(WorkItemModel) transform,
+    required Map<String, dynamic> patch,
+  }) async {
+    final currentCols = state.columns;
+    final newCols = _applyFieldUpdate(currentCols, itemId, targetColumnKey, transform);
+    state = WorkBoardState(isLoading: false, columns: newCols);
+
+    final success = await _api.updateItem(itemId, patch);
+    if (!mounted) return success;
+    if (!success) {
+      state = WorkBoardState(isLoading: false, columns: currentCols);
       loadBoard();
     } else {
       _ref?.read(workSprintDashboardProvider.notifier).loadSprintDashboard(quiet: true, forceRefresh: true);
@@ -187,87 +250,23 @@ class WorkBoardNotifier extends StateNotifier<WorkBoardState> {
   }
 
   Future<bool> updateItemPriority(String itemId, String newPriority) async {
-    // 1. Optimistic Local Update
-    final currentCols = state.columns;
-    WorkItemModel? targetItem;
-
-    final updatedCols = currentCols.map((col) {
-      final items = List<WorkItemModel>.from(col.items);
-      final index = items.indexWhere((i) => i.id == itemId);
-      if (index != -1) {
-        targetItem = items.removeAt(index);
-        return col.copyWith(items: items, count: items.length);
-      }
-      return col;
-    }).toList();
-
-    if (targetItem != null) {
-      final newCols = updatedCols.map((col) {
-        if (col.statusKey.toUpperCase() == newPriority.toUpperCase()) {
-          final items = List<WorkItemModel>.from(col.items);
-          final updated = targetItem!.copyWith(priority: newPriority.toUpperCase());
-          items.add(updated);
-          return col.copyWith(items: items, count: items.length);
-        }
-        return col;
-      }).toList();
-
-      state = WorkBoardState(isLoading: false, columns: newCols);
-    }
-
-    // 2. Persist to DB
-    final success = await _api.updateItem(itemId, {'priority': newPriority.toUpperCase()});
-    if (!mounted) return success;
-    if (!success) {
-      loadBoard();
-    } else {
-      _ref?.read(workSprintDashboardProvider.notifier).loadSprintDashboard(quiet: true, forceRefresh: true);
-      _ref?.read(workListProvider.notifier).loadPagedItems(forceRefresh: true);
-      _ref?.read(workBacklogProvider.notifier).loadBacklog(forceRefresh: true);
-    }
-    return success;
+    final normPriority = newPriority.toUpperCase();
+    return _persistFieldUpdate(
+      itemId: itemId,
+      targetColumnKey: normPriority,
+      transform: (item) => item.copyWith(priority: normPriority),
+      patch: {'priority': normPriority},
+    );
   }
 
   Future<bool> updateItemType(String itemId, String newType) async {
-    // 1. Optimistic Local Update
-    final currentCols = state.columns;
-    WorkItemModel? targetItem;
-
-    final updatedCols = currentCols.map((col) {
-      final items = List<WorkItemModel>.from(col.items);
-      final index = items.indexWhere((i) => i.id == itemId);
-      if (index != -1) {
-        targetItem = items.removeAt(index);
-        return col.copyWith(items: items, count: items.length);
-      }
-      return col;
-    }).toList();
-
-    if (targetItem != null) {
-      final newCols = updatedCols.map((col) {
-        if (col.statusKey.toUpperCase() == newType.toUpperCase()) {
-          final items = List<WorkItemModel>.from(col.items);
-          final updated = targetItem!.copyWith(workType: newType.toUpperCase());
-          items.add(updated);
-          return col.copyWith(items: items, count: items.length);
-        }
-        return col;
-      }).toList();
-
-      state = WorkBoardState(isLoading: false, columns: newCols);
-    }
-
-    // 2. Persist to DB
-    final success = await _api.updateItem(itemId, {'work_type': newType.toUpperCase()});
-    if (!mounted) return success;
-    if (!success) {
-      loadBoard();
-    } else {
-      _ref?.read(workSprintDashboardProvider.notifier).loadSprintDashboard(quiet: true, forceRefresh: true);
-      _ref?.read(workListProvider.notifier).loadPagedItems(forceRefresh: true);
-      _ref?.read(workBacklogProvider.notifier).loadBacklog(forceRefresh: true);
-    }
-    return success;
+    final normType = newType.toUpperCase();
+    return _persistFieldUpdate(
+      itemId: itemId,
+      targetColumnKey: normType,
+      transform: (item) => item.copyWith(workType: normType),
+      patch: {'work_type': normType},
+    );
   }
 }
 

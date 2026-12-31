@@ -1166,4 +1166,48 @@ class WorkFilterHelper {
       },
     );
   }
+
+  /// Collects sorted distinct tag/label options from a collection of work items.
+  static List<String> collectTagOptions(
+    Iterable<WorkItemModel> items, {
+    String selectedTag = 'All',
+  }) {
+    final tags = <String>{};
+    for (final item in items) {
+      for (final raw in item.labels) {
+        final t = raw.trim();
+        if (t.isNotEmpty) tags.add(t);
+      }
+      for (final child in item.children) {
+        for (final raw in child.labels) {
+          final t = raw.trim();
+          if (t.isNotEmpty) tags.add(t);
+        }
+      }
+    }
+    if (selectedTag != 'All' && selectedTag.trim().isNotEmpty) {
+      tags.add(selectedTag.trim());
+    }
+    final sorted = tags.toList()
+      ..sort((a, b) => a.toLowerCase().compareTo(b.toLowerCase()));
+    return ['All', ...sorted];
+  }
+
+  /// Returns true when the work item (or any child if requested) carries [tagFilter].
+  static bool matchesTagFilter(
+    WorkItemModel item,
+    String tagFilter, {
+    bool includeChildren = false,
+  }) {
+    if (tagFilter == 'All' || tagFilter.trim().isEmpty) return true;
+    final target = tagFilter.trim().toLowerCase();
+    if (item.labels.any((l) => l.trim().toLowerCase() == target)) {
+      return true;
+    }
+    if (includeChildren) {
+      return item.children
+          .any((c) => c.labels.any((l) => l.trim().toLowerCase() == target));
+    }
+    return false;
+  }
 }

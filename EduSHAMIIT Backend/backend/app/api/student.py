@@ -774,7 +774,8 @@ async def submit_homework_body(request: dict, user=Depends(get_current_user), in
 
 
 @router.post("/homework/{homework_id}/submit")
-async def submit_homework(homework_id: Optional[str] = None, request: dict = {}, user=Depends(get_current_user), institute_id=Depends(require_institute_id)):
+async def submit_homework(homework_id: Optional[str] = None, request: Optional[dict] = None, user=Depends(get_current_user), institute_id=Depends(require_institute_id)):
+    request = request or {}
     sb = get_supabase()
     hw_id = homework_id or request.get("homework_id")
     if not hw_id:
@@ -1026,11 +1027,12 @@ async def student_self_pay_fees(
 
 @router.post("/fees/settle-advance")
 async def student_settle_advance_credit(
-    body: dict = {},
+    body: Optional[dict] = None,
     user=Depends(get_current_user),
     institute_id=Depends(require_institute_id),
 ):
     """Settle student's open invoice(s) using their available Advance Credit Wallet via stored procedure."""
+    body = body or {}
     invoice_id = (body.get("invoice_id") or "").strip() or None
     user_name = user.get("full_name") or "Student"
     user_email = user.get("email") or ""

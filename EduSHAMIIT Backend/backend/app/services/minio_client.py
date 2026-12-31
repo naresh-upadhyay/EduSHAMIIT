@@ -72,33 +72,16 @@ class StorageClient:
             self.s3 = None
 
     def ensure_bucket_and_public_policy(self):
-        """Ensure Egress recording bucket exists in MinIO (and fallback Supabase bucket if needed)."""
+        """Ensure Egress recording bucket exists in MinIO privately (authenticated backend proxies stream/download)."""
         if self.s3:
             try:
                 self.s3.head_bucket(Bucket=self.bucket_name)
             except Exception:
                 try:
                     self.s3.create_bucket(Bucket=self.bucket_name)
-                    print(f"[MinIO Egress] Created bucket '{self.bucket_name}' at {self.endpoint_url}", flush=True)
+                    print(f"[MinIO Egress] Created private bucket '{self.bucket_name}' at {self.endpoint_url}", flush=True)
                 except Exception as e:
                     print(f"[MinIO Egress] create_bucket warning for '{self.bucket_name}': {e}", flush=True)
-
-            # Set fast read-only anonymous object download policy on the recordings bucket if allowed
-            try:
-                policy = {
-                    "Version": "2012-10-17",
-                    "Statement": [
-                        {
-                            "Effect": "Allow",
-                            "Principal": {"AWS": ["*"]},
-                            "Action": ["s3:GetObject"],
-                            "Resource": [f"arn:aws:s3:::{self.bucket_name}/*"],
-                        }
-                    ],
-                }
-                self.s3.put_bucket_policy(Bucket=self.bucket_name, Policy=json.dumps(policy))
-            except Exception:
-                pass
 
     def check_file_exists_and_get_size(self, class_id: str):
         """Check if recording MP4 exists in MinIO (or fallback Supabase Storage)."""

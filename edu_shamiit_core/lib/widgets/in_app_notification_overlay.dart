@@ -1,11 +1,14 @@
 import 'dart:async';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../constants/app_fonts.dart';
 import '../services/api_service.dart';
+import '../services/notification_service.dart';
 import '../utils/alert_sound_helper.dart';
+import '../utils/js_helper.dart';
 import '../utils/notification_nav_helper.dart';
 
 /// WhatsApp-style sliding notification banner shown at the top of the screen.
@@ -165,6 +168,17 @@ class _InAppNotificationOverlayState extends State<InAppNotificationOverlay>
     HapticFeedback.mediumImpact();
     if (widget.playSound) {
       playAlertChime();
+    }
+    if (kIsWeb) {
+      showWebBrowserNotification(title, body, tag: id ?? type);
+    } else {
+      NotificationService().showNotification(
+        id: (id ?? '${title}_$type').hashCode & 0x7fffffff,
+        title: title,
+        body: body,
+        payload: actionUrl,
+        playSound: widget.playSound,
+      );
     }
     _dismissTimer = Timer(const Duration(seconds: 4), _dismiss);
   }

@@ -33,6 +33,7 @@ class _SharedGetStartedScreenState extends State<SharedGetStartedScreen> {
   int _currentStep = 0;
   bool _isLoading = false;
   bool _isLoadingPlans = true;
+  String? _plansError;
 
   // Step 1: Basic Info Form Controllers
   final _basicFormKey = GlobalKey<FormState>();
@@ -102,63 +103,40 @@ class _SharedGetStartedScreenState extends State<SharedGetStartedScreen> {
   }
 
   Future<void> _fetchPlans() async {
+    if (mounted) {
+      setState(() {
+        _isLoadingPlans = true;
+        _plansError = null;
+      });
+    }
     try {
       final response =
           await http.get(Uri.parse('${AppConfig.apiBaseUrl}/auth/plans'));
       if (response.statusCode == 200) {
         final body = json.decode(response.body);
-        setState(() {
-          _plans = body['data']['plans'] ?? [];
-          _isLoadingPlans = false;
-        });
+        final loaded = (body['data']?['plans'] as List?) ?? [];
+        if (loaded.isEmpty) {
+          throw Exception('No active subscription plans returned by server');
+        }
+        if (mounted) {
+          setState(() {
+            _plans = loaded;
+            _plansError = null;
+            _isLoadingPlans = false;
+          });
+        }
       } else {
         throw Exception('Server returned ${response.statusCode}');
       }
     } catch (e) {
       debugPrint('Error fetching plans: $e');
-      setState(() {
-        // Fallback static plans if API fails
-        _plans = [
-          {
-            'name': 'Basic Plan',
-            'code': 'basic',
-            'price_per_month': 499.0,
-            'price_per_year': 4999.0,
-            'features': [
-              'Core ERP Modules',
-              'LMS access',
-              'Up to 500 students',
-              'Email support'
-            ]
-          },
-          {
-            'name': 'Premium Plan',
-            'code': 'premium',
-            'price_per_month': 1199.0,
-            'price_per_year': 11999.0,
-            'features': [
-              'Advanced Analytics',
-              'IoT Node controller',
-              'Up to 2000 students',
-              'Priority 24/7 support',
-              'Custom branding'
-            ]
-          },
-          {
-            'name': 'Enterprise Custom',
-            'code': 'enterprise',
-            'price_per_month': 4999.0,
-            'price_per_year': 49999.0,
-            'features': [
-              'Unlimited students',
-              'Dedicated server hosting',
-              'Custom API Integrations',
-              'Dedicated Account Manager'
-            ]
-          }
-        ];
-        _isLoadingPlans = false;
-      });
+      if (mounted) {
+        setState(() {
+          _plans = [];
+          _plansError = 'Unable to load subscription plans from the server. Please check your connection and retry.';
+          _isLoadingPlans = false;
+        });
+      }
     }
   }
 
@@ -1018,6 +996,32 @@ class _SharedGetStartedScreenState extends State<SharedGetStartedScreen> {
         child: Padding(
           padding: EdgeInsets.symmetric(vertical: 40),
           child: CircularProgressIndicator(color: Color(0xFF6366F1)),
+        ),
+      );
+    }
+
+    if (_plansError != null || _plans.isEmpty) {
+      return Center(
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 32, horizontal: 16),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Icon(Icons.cloud_off_rounded, size: 36, color: Color(0xFFEF4444)),
+              const SizedBox(height: 12),
+              Text(
+                _plansError ?? 'No subscription plans available.',
+                textAlign: TextAlign.center,
+                style: GoogleFonts.dmSans(fontSize: 13, color: const Color(0xFF475569)),
+              ),
+              const SizedBox(height: 14),
+              ElevatedButton.icon(
+                onPressed: _fetchPlans,
+                icon: const Icon(Icons.refresh_rounded, size: 16),
+                label: const Text('Retry Loading Plans'),
+              ),
+            ],
+          ),
         ),
       );
     }

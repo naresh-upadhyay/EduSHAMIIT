@@ -109,6 +109,9 @@ async def exec_one(sql: str, params: tuple = ()) -> Optional[Dict[str, Any]]:
 
 async def call_sp(fn_name: str, arg_casts: str = "", params: tuple = ()) -> Any:
     """Invoke a PostgreSQL function `public.<fn_name>` and return its `res` column."""
+    import re as _re
+    if not _re.match(r"^[a-zA-Z_][a-zA-Z0-9_]*$", str(fn_name or "")):
+        raise ValueError(f"Invalid stored procedure identifier: {fn_name!r}")
     rows = await exec_sql(f"SELECT public.{fn_name}({arg_casts}) AS res;", params)
     return rows[0]["res"] if rows else None
 
@@ -122,6 +125,9 @@ def call_sp_tx_sync(
     support_session_id: Optional[str] = None,
 ) -> Any:
     """Invoke a PostgreSQL function inside a transaction with transaction-local tenant context."""
+    import re as _re
+    if not _re.match(r"^[a-zA-Z_][a-zA-Z0-9_]*$", str(fn_name or "")):
+        raise ValueError(f"Invalid stored procedure identifier: {fn_name!r}")
     p, conn = _borrow_conn()
     broken = False
     try:

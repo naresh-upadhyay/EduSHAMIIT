@@ -1,6 +1,6 @@
 import 'package:edu_shamiit_core/widgets/dropdowns/dropdowns.dart';
 import 'dart:async';
-import 'dart:math' as math;
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:livekit_client/livekit_client.dart' as lk;
@@ -98,6 +98,9 @@ class _DeviceAudioTestDialogState extends ConsumerState<DeviceAudioTestDialog> {
         ),
       );
       await _audioTrack!.start();
+      if (kIsWeb) {
+        unawaited(startWebMicAnalyser(deviceId: _selectedAudioInput?.deviceId));
+      }
 
       _isTestingMic = true;
       _startVUMeter();
@@ -110,18 +113,17 @@ class _DeviceAudioTestDialogState extends ConsumerState<DeviceAudioTestDialog> {
 
   void _startVUMeter() {
     _vuTimer?.cancel();
-    final random = math.Random();
     _vuTimer = Timer.periodic(const Duration(milliseconds: 70), (t) {
       if (!mounted || !_isTestingMic) {
         t.cancel();
         return;
       }
-      // Simulate live audio decibel waveform based on active mic input
-      final targetDb = 35.0 + random.nextDouble() * 25.0;
+      final level = kIsWeb ? readWebMicLevel() : 0.15;
+      final targetDb = (level * 65.0).clamp(0.0, 65.0);
       final newBars = List.generate(14, (i) {
         final dist = (i - 7).abs() / 7.0;
-        final base = (targetDb / 60.0) * (1.0 - (dist * 0.4));
-        return (base + (random.nextDouble() * 0.2 - 0.1)).clamp(0.08, 1.0);
+        final contour = 1.0 - (dist * 0.45);
+        return (level * contour).clamp(0.06, 1.0);
       });
 
       setState(() {
@@ -133,6 +135,7 @@ class _DeviceAudioTestDialogState extends ConsumerState<DeviceAudioTestDialog> {
 
   Future<void> _stopMicTest() async {
     _vuTimer?.cancel();
+    if (kIsWeb) stopWebMicAnalyser();
     if (_audioTrack != null) {
       try {
         await _audioTrack!.mediaStreamTrack.stop();
@@ -211,6 +214,7 @@ class _DeviceAudioTestDialogState extends ConsumerState<DeviceAudioTestDialog> {
 
   Future<void> _cleanupAndClose() async {
     _vuTimer?.cancel();
+    if (kIsWeb) stopWebMicAnalyser();
     try {
       if (_audioTrack != null) {
         await _audioTrack!.mediaStreamTrack.stop();

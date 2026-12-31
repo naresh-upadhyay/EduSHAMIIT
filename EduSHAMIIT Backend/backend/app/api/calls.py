@@ -380,8 +380,9 @@ async def _fetch_pending_ice(actor: Dict[str, Any], session_id: str) -> List[Dic
                 for ev in items:
                     _push(ev)
     try:
-        rc = _call_hub._build_redis()
-        try:
+        from app.cache.redis_client import get_redis
+        rc = get_redis()
+        if rc is not None:
             for tid in keys_to_check:
                 rkey = f"edu:call:ice:{tid}:{sid}"
                 raw_items = await rc.lrange(rkey, 0, -1) or []
@@ -390,8 +391,6 @@ async def _fetch_pending_ice(actor: Dict[str, Any], session_id: str) -> List[Dic
                         _push(json.loads(raw))
                     except Exception:
                         pass
-        finally:
-            await rc.aclose()
     except Exception:
         pass
     return out
@@ -407,12 +406,11 @@ async def _store_pending_offer(targets: Iterable[str], offer_event: Dict[str, An
     for tid in target_list:
         _PENDING_OFFERS_MEM[f"{tid}:{sid}"] = (offer_event, exp)
     try:
-        rc = _call_hub._build_redis()
-        try:
+        from app.cache.redis_client import get_redis
+        rc = get_redis()
+        if rc is not None:
             for tid in target_list:
                 await rc.setex(f"edu:call:pending:{tid}:{sid}", int(_PENDING_OFFER_TTL), payload_str)
-        finally:
-            await rc.aclose()
     except Exception:
         pass
 
@@ -425,16 +423,15 @@ async def _clear_pending_offer(session_id: str, targets: Optional[Iterable[str]]
         if k.endswith(f":{sid}"):
             _PENDING_OFFERS_MEM.pop(k, None)
     try:
-        rc = _call_hub._build_redis()
-        try:
+        from app.cache.redis_client import get_redis
+        rc = get_redis()
+        if rc is not None:
             if targets:
                 keys = [f"edu:call:pending:{t}:{sid}" for t in targets if t]
                 if keys:
                     await rc.delete(*keys)
             async for key in rc.scan_iter(match=f"edu:call:pending:*:{sid}", count=50):
                 await rc.delete(key)
-        finally:
-            await rc.aclose()
     except Exception:
         pass
 
@@ -453,8 +450,9 @@ async def _fetch_pending_offers(actor: Dict[str, Any]) -> List[Dict[str, Any]]:
             if sid and sid not in by_sid:
                 by_sid[sid] = ev
     try:
-        rc = _call_hub._build_redis()
-        try:
+        from app.cache.redis_client import get_redis
+        rc = get_redis()
+        if rc is not None:
             for tid in keys_to_check:
                 async for rkey in rc.scan_iter(match=f"edu:call:pending:{tid}:*", count=20):
                     raw = await rc.get(rkey)
@@ -467,8 +465,6 @@ async def _fetch_pending_offers(actor: Dict[str, Any]) -> List[Dict[str, Any]]:
                             by_sid[sid] = ev
                     except Exception:
                         pass
-        finally:
-            await rc.aclose()
     except Exception:
         pass
     out = list(by_sid.values())
@@ -508,7 +504,7 @@ class _CallSignalingHub:
         if "localhost" in redis_url:
             redis_url = redis_url.replace("localhost", "127.0.0.1")
         ssl_params = {"ssl_cert_reqs": None} if redis_url.startswith("rediss://") else {}
-        redis_pass = os.getenv("REDIS_PASSWORD", "redis_password_2026")
+        redis_pass = (os.getenv("REDIS_PASSWORD") or "").strip()
         if redis_pass and "@" not in redis_url:
             if redis_url.startswith("redis://"):
                 redis_url = redis_url.replace("redis://", f"redis://:{redis_pass}@")
@@ -721,39 +717,54 @@ class _CallSignalingHub:
         if isinstance(payload.get("group_member_ids"), list):
             raw_targets.extend(str(x) for x in payload["group_member_ids"])
 
-        # Fallback: look up target user(s) from DB session_id if client omitted peer ID
         session_id = str(payload.get("session_id") or "").strip()
-        if not raw_targets and _is_uuid(session_id):
+        if _is_uuid(session_id):
             if actor["mode"] == "platform":
                 srow = await exec_one(
-                    "SELECT caller_id::text AS caller_id, callee_id::text AS callee_id, group_id::text AS group_id FROM public.platform_call_sessions WHERE id = %s::uuid LIMIT 1;",
+                    "SELECT caller_id::text AS caller_id, callee_id::text AS callee_id, group_id::text AS group_id, is_group FROM public.platform_call_sessions WHERE id = %s::uuid LIMIT 1;",
                     (session_id,),
                 )
-                if srow:
-                    for fld in ("caller_id", "callee_id"):
-                        if srow.get(fld) and srow[fld] != actor["id"]:
-                            raw_targets.append(srow[fld])
-                    if srow.get("group_id"):
-                        grows = await exec_sql(
-                            "SELECT platform_user_id::text AS uid FROM public.platform_message_participants WHERE thread_id = %s::uuid;",
-                            (srow["group_id"],),
-                        ) or []
-                        raw_targets.extend(r["uid"] for r in grows if r.get("uid"))
+                if not srow:
+                    return {"delivered": 0, "online_delivered": 0, "targets": []}
+                session_members: Set[str] = {str(srow[fld]) for fld in ("caller_id", "callee_id") if srow.get(fld)}
+                if srow.get("group_id"):
+                    grows = await exec_sql(
+                        "SELECT platform_user_id::text AS uid FROM public.platform_message_participants WHERE thread_id = %s::uuid;",
+                        (srow["group_id"],),
+                    ) or []
+                    for r in grows:
+                        if r.get("uid"):
+                            session_members.add(str(r["uid"]))
+                actor_ids = {str(actor["id"]), *(str(x) for x in (actor.get("alt_ids") or []) if x)}
+                if not (actor_ids & session_members):
+                    return {"delivered": 0, "online_delivered": 0, "targets": []}
+                if not raw_targets:
+                    raw_targets.extend(uid for uid in session_members if uid not in actor_ids)
+                elif not srow.get("is_group"):
+                    raw_targets = [t for t in raw_targets if t in session_members]
             else:
                 srow = await exec_one(
                     "SELECT caller_id::text AS caller_id, callee_id::text AS callee_id, group_id::text AS group_id FROM public.call_sessions WHERE id = %s::uuid AND institute_id = %s::uuid LIMIT 1;",
                     (session_id, actor["institute_id"]),
                 )
-                if srow:
-                    for fld in ("caller_id", "callee_id"):
-                        if srow.get(fld) and srow[fld] != actor["id"]:
-                            raw_targets.append(srow[fld])
-                    if srow.get("group_id"):
-                        grows = await exec_sql(
-                            "SELECT COALESCE(user_id, member_id)::text AS uid FROM public.group_members WHERE group_id = %s::uuid;",
-                            (srow["group_id"],),
-                        ) or []
-                        raw_targets.extend(r["uid"] for r in grows if r.get("uid"))
+                if not srow:
+                    return {"delivered": 0, "online_delivered": 0, "targets": []}
+                session_members = {str(srow[fld]) for fld in ("caller_id", "callee_id") if srow.get(fld)}
+                if srow.get("group_id"):
+                    grows = await exec_sql(
+                        "SELECT COALESCE(user_id, member_id)::text AS uid FROM public.group_members WHERE group_id = %s::uuid;",
+                        (srow["group_id"],),
+                    ) or []
+                    for r in grows:
+                        if r.get("uid"):
+                            session_members.add(str(r["uid"]))
+                actor_ids = {str(actor["id"]), *(str(x) for x in (actor.get("alt_ids") or []) if x)}
+                if not (actor_ids & session_members):
+                    return {"delivered": 0, "online_delivered": 0, "targets": []}
+                if not raw_targets:
+                    raw_targets.extend(uid for uid in session_members if uid not in actor_ids)
+                elif not srow.get("group_id"):
+                    raw_targets = [t for t in raw_targets if t in session_members]
 
         targets = await self.resolve_targets(actor, raw_targets, ev_type)
         if not targets:
@@ -778,8 +789,9 @@ class _CallSignalingHub:
 
         local_count = await self._deliver_local_counted(targets, out_event)
         try:
-            rc = self._build_redis()
-            try:
+            from app.cache.redis_client import get_redis
+            rc = get_redis()
+            if rc is not None:
                 await rc.publish(
                     _CALL_SIGNAL_REDIS_CHANNEL,
                     json.dumps(
@@ -790,8 +802,6 @@ class _CallSignalingHub:
                         }
                     ),
                 )
-            finally:
-                await rc.aclose()
         except Exception as exc:
             logger.debug("[CallWS] Redis publish skipped (local delivery ran): %s", exc)
 
@@ -1243,10 +1253,6 @@ async def update_call_status(session_id: str, payload: dict, request: Request):
     if new_status not in valid:
         raise HTTPException(status_code=400, detail=f"status must be one of {valid}")
 
-    await _clear_pending_offer(session_id)
-    if new_status in ("ended", "rejected", "missed"):
-        await _clear_pending_ice(session_id)
-
     if actor["mode"] == "platform":
         if not _is_uuid(session_id):
             return {"success": True, "session_id": session_id, "status": new_status}
@@ -1261,6 +1267,9 @@ async def update_call_status(session_id: str, payload: dict, request: Request):
                 status_code=404 if code == "NOT_FOUND" else (403 if code == "FORBIDDEN" else 400),
                 detail=res.get("error") or "Call session not found",
             )
+        await _clear_pending_offer(session_id)
+        if new_status in ("ended", "rejected", "missed"):
+            await _clear_pending_ice(session_id)
         final_status = str(res.get("status") or new_status).lower()
         if final_status in ("ended", "rejected", "missed"):
             try:
@@ -1332,8 +1341,17 @@ async def update_call_status(session_id: str, payload: dict, request: Request):
             except Exception:
                 pass
         if duration_seconds is None and payload.get("duration_seconds") is not None:
-            duration_seconds = int(payload["duration_seconds"])
+            try:
+                duration_seconds = int(payload["duration_seconds"])
+            except Exception:
+                duration_seconds = None
+        if duration_seconds is not None:
+            duration_seconds = max(0, min(int(duration_seconds), 86400))
+            patch["duration_seconds"] = duration_seconds
 
+    await _clear_pending_offer(session_id)
+    if new_status in ("ended", "rejected", "missed"):
+        await _clear_pending_ice(session_id)
     await sb.table("call_sessions").update(patch).eq("id", session_id).aexecute()
     final_status = str(patch["status"])
     if final_status in ("ended", "rejected", "missed"):

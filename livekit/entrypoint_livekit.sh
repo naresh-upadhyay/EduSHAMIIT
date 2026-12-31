@@ -5,9 +5,9 @@ API_KEY="${LIVEKIT_API_KEY:-devkey}"
 API_SECRET="${LIVEKIT_API_SECRET:-secretkey_edushamiit_livekit_2026_secure}"
 
 # Defaults for Redis
-REDIS_HOST="redis"
-REDIS_PORT="6379"
-REDIS_PASSWORD="redis_password_2026"
+REDIS_HOST="${REDIS_HOST:-redis}"
+REDIS_PORT="${REDIS_PORT:-6379}"
+REDIS_PASSWORD="${REDIS_PASSWORD:-}"
 IS_TLS="false"
 
 # Parse Redis URL if provided
@@ -63,8 +63,8 @@ bind_addresses:
   - ""
 rtc:
   tcp_port: 7881
-  port_range_start: 50000
-  port_range_end: 50050
+  port_range_start: ${LIVEKIT_UDP_START:-50600}
+  port_range_end: ${LIVEKIT_UDP_END:-50850}
   use_external_ip: ${USE_EXTERNAL_IP:-true}
   enable_loopback_candidate: true
 EOF

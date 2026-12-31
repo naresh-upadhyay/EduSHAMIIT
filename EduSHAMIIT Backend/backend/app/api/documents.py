@@ -30,7 +30,7 @@ import logging
 import asyncio
 import re
 import urllib.parse
-from datetime import datetime, date, time, timedelta
+from datetime import datetime, date, time, timedelta, timezone
 from typing import Optional, List, Dict, Any, Union, Tuple
 
 import httpx
@@ -942,18 +942,26 @@ async def resolve_document_user_and_access(
                     payload = decode_central_token(extracted_token)
                 except Exception:
                     payload = None
-            if not payload:
-                try:
-                    from jose import jwt
-                except ImportError:
-                    import jwt
-                jwt_secret = settings.SUPABASE_JWT_SECRET or settings.JWT_SECRET
-                payload = jwt.decode(
-                    extracted_token,
-                    jwt_secret,
-                    algorithms=["HS256"],
-                    options={"verify_aud": False}
-                )
+            if payload and payload.get("mfa_pending"):
+                payload = None
+            if payload:
+                user_id = str(payload.get("sub") or payload.get("user_id"))
+                sid = payload.get("sid")
+                jti = payload.get("jti")
+                if sid:
+                    s_rows = await exec_sql(
+                        "SELECT is_revoked, expires_at FROM public.central_sessions WHERE id = %s::uuid LIMIT 1;",
+                        (str(sid),),
+                    )
+                    if s_rows and (s_rows[0]["is_revoked"] or s_rows[0]["expires_at"] < datetime.now(timezone.utc)):
+                        payload = None
+                elif jti:
+                    s_rows = await exec_sql(
+                        "SELECT is_revoked, expires_at FROM public.central_sessions WHERE id = %s::uuid LIMIT 1;",
+                        (str(jti),),
+                    )
+                    if s_rows and (s_rows[0]["is_revoked"] or s_rows[0]["expires_at"] < datetime.now(timezone.utc)):
+                        payload = None
             if payload:
                 user_id = str(payload.get("sub") or payload.get("user_id"))
                 p_rows = await exec_sql("SELECT id, institute_id, role, full_name, email FROM profiles WHERE id = %s;", (user_id,))
@@ -2801,9 +2809,11 @@ async def bulk_download_zip(
 
             if not added and file_url and file_url.startswith("http"):
                 try:
-                    async with httpx.AsyncClient(timeout=2.0) as client:
-                        resp = await client.get(file_url)
-                        if resp.status_code == 200:
+                    from app.core.ssrf import validate_external_url
+                    safe_ext_url = validate_external_url(file_url)
+                    async with httpx.AsyncClient(timeout=5.0, follow_redirects=False) as client:
+                        resp = await client.get(safe_ext_url)
+                        if resp.status_code == 200 and len(resp.content) <= 50 * 1024 * 1024:
                             zip_file.writestr(fname, resp.content)
                             added = True
                 except Exception:
@@ -3398,17 +3408,30 @@ async def create_new_version(
 
     if file_size == 0:
         raise HTTPException(status_code=400, detail="Empty file cannot be uploaded")
+    if file_size > 50 * 1024 * 1024:
+        raise HTTPException(status_code=400, detail="File size exceeds 50 MB limit")
 
     new_version_num = (doc.get("version_number") or 1) + 1
-    safe_name = file.filename or doc.get("file_name") or "document"
+    safe_name = os.path.basename(file.filename or doc.get("file_name") or "document").replace("\x00", "")
     ext = safe_name.rsplit(".", 1)[-1].lower() if "." in safe_name else "bin"
-    mime = file.content_type or mimetypes.guess_type(safe_name)[0] or "application/octet-stream"
+    allowed_doc_exts = {
+        "pdf", "doc", "docx", "xls", "xlsx", "ppt", "pptx",
+        "txt", "csv", "md", "png", "jpg", "jpeg", "webp", "gif", "zip",
+    }
+    if ext not in allowed_doc_exts:
+        raise HTTPException(status_code=400, detail=f"Unsupported file extension: .{ext}")
+    mime = (file.content_type or mimetypes.guess_type(safe_name)[0] or "application/octet-stream").lower()
+    if "svg" in mime or "html" in mime or "javascript" in mime:
+        raise HTTPException(status_code=400, detail="Executable/active document formats are not allowed")
     file_type = _detect_file_type(safe_name, mime)
     checksum = hashlib.sha256(file_bytes).hexdigest()
 
     version_id = str(uuid.uuid4())
     storage_path = f"assets/documents/{institute_id}/{doc_id}_v{new_version_num}.{ext}"
-    full_local_path = os.path.join(os.getcwd(), storage_path)
+    assets_root = os.path.realpath(os.path.join(os.getcwd(), "assets", "documents"))
+    full_local_path = os.path.realpath(os.path.join(os.getcwd(), storage_path))
+    if not full_local_path.startswith(assets_root + os.sep):
+        raise HTTPException(status_code=400, detail="Invalid storage path")
     os.makedirs(os.path.dirname(full_local_path), exist_ok=True)
     with open(full_local_path, "wb") as f:
         f.write(file_bytes)

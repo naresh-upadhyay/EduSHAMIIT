@@ -894,37 +894,38 @@ class LiveClassChatPanelState extends ConsumerState<LiveClassChatPanel>
                 },
               ),
               const SizedBox(width: 4),
-              // Mute All Button
-              IconButton(
-                icon: const Icon(Icons.mic_off_rounded,
-                    size: 16, color: Colors.redAccent),
-                tooltip: 'Mute All Participants',
-                padding: EdgeInsets.zero,
-                constraints: const BoxConstraints(minWidth: 28, minHeight: 28),
-                onPressed: () async {
-                  final studentCount = filteredList
-                      .where((p) => !p.role.toLowerCase().contains('teacher'))
-                      .length;
-                  await ref
-                      .read(liveRoomServiceProvider)
-                      .muteRemoteParticipant('all', isMuted: true);
-                  for (final p in filteredList) {
-                    if (!p.role.toLowerCase().contains('teacher')) {
-                      await ref
-                          .read(liveClassManagementProvider.notifier)
-                          .muteParticipant(p.id, true);
+              // Mute All Button (Host / Co-Host only)
+              if (ref.watch(liveRoomServiceProvider).canRecord)
+                IconButton(
+                  icon: const Icon(Icons.mic_off_rounded,
+                      size: 16, color: Colors.redAccent),
+                  tooltip: 'Mute All Participants',
+                  padding: EdgeInsets.zero,
+                  constraints: const BoxConstraints(minWidth: 28, minHeight: 28),
+                  onPressed: () async {
+                    final studentCount = filteredList
+                        .where((p) => !p.role.toLowerCase().contains('teacher'))
+                        .length;
+                    await ref
+                        .read(liveRoomServiceProvider)
+                        .muteRemoteParticipant('all', isMuted: true);
+                    for (final p in filteredList) {
+                      if (!p.role.toLowerCase().contains('teacher')) {
+                        await ref
+                            .read(liveClassManagementProvider.notifier)
+                            .muteParticipant(p.id, true);
+                      }
                     }
-                  }
-                  if (context.mounted) {
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(
-                          content: Text(studentCount > 0
-                              ? 'All $studentCount student microphones muted by host.'
-                              : 'No active student microphones to mute.')),
-                    );
-                  }
-                },
-              ),
+                    if (context.mounted) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(
+                            content: Text(studentCount > 0
+                                ? 'All $studentCount student microphones muted by host.'
+                                : 'No active student microphones to mute.')),
+                      );
+                    }
+                  },
+                ),
             ],
           ),
         ),

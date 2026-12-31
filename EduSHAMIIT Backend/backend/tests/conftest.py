@@ -17,6 +17,18 @@ if not os.path.exists("/.dockerenv") and ("kong" in os.environ.get("SUPABASE_URL
 
 import pytest
 
+
+@pytest.fixture(autouse=True)
+def _clean_fastapi_dependency_overrides():
+    """Prevent dependency_overrides leakage between tests."""
+    yield
+    try:
+        from app.main import app
+        app.dependency_overrides.clear()
+    except Exception:
+        pass
+
+
 @pytest.fixture
 def sample_institute_id():
     return "11111111-1111-1111-1111-111111111111"

@@ -1801,7 +1801,7 @@ class DocumentCollabRoom:
                     except Exception as err:
                         logger.warning(f"Error handling Redis collab message: {err}")
         except asyncio.CancelledError:
-            pass
+            raise
         except Exception as e:
             logger.warning(f"Redis collab listener stopped: {e}")
 

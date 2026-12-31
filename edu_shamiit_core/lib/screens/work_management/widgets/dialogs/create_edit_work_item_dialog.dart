@@ -60,6 +60,10 @@ class _CreateEditWorkItemDialogState
   final TextEditingController _maxMarksController = TextEditingController();
   final TextEditingController _xpRewardController =
       TextEditingController(text: '20');
+  final TextEditingController _checklistInputController =
+      TextEditingController();
+  final List<Map<String, dynamic>> _checklistDrafts = [];
+  final Set<String> _removedChecklistIds = <String>{};
   Map<String, int> _workTypeXpDefaults =
       Map<String, int>.from(WorkApiService.fallbackWorkTypeXpDefaults);
   bool _xpEditedManually = false;
@@ -268,6 +272,15 @@ class _CreateEditWorkItemDialogState
         _countsTowardResult = false;
       }
       _xpRewardController.text = '${item.xpReward}';
+      for (final cl in item.checklists) {
+        _checklistDrafts.add({
+          'id': cl.id,
+          'title': cl.title,
+          'is_completed': cl.isCompleted,
+          'orig_completed': cl.isCompleted,
+          'orig_title': cl.title,
+        });
+      }
       for (final a in item.assignees) {
         final uid = a.userId.isNotEmpty ? a.userId : a.id;
         if (uid.isNotEmpty) {
@@ -292,6 +305,7 @@ class _CreateEditWorkItemDialogState
     _subjectController.dispose();
     _maxMarksController.dispose();
     _xpRewardController.dispose();
+    _checklistInputController.dispose();
     super.dispose();
   }
 
@@ -551,6 +565,20 @@ class _CreateEditWorkItemDialogState
           _availableEpics = epics;
           _availableStories =
               items.where((i) => i.workType.toUpperCase() == 'STORY').toList();
+          if (widget.existingItem != null &&
+              _checklistDrafts.isEmpty &&
+              freshDetail != null &&
+              freshDetail.checklists.isNotEmpty) {
+            for (final cl in freshDetail.checklists) {
+              _checklistDrafts.add({
+                'id': cl.id,
+                'title': cl.title,
+                'is_completed': cl.isCompleted,
+                'orig_completed': cl.isCompleted,
+                'orig_title': cl.title,
+              });
+            }
+          }
 
           // Auto-default Parent Epic if creating a STORY
           if (_workType == 'STORY') {
@@ -731,8 +759,9 @@ class _CreateEditWorkItemDialogState
     setState(() => _isSubmitting = true);
     final api = ref.read(workApiServiceProvider);
 
+    final bool isEdit = widget.existingItem != null;
     final isAcademicEval = _isAcademicEvaluationType();
-    final payload = {
+    final payload = <String, dynamic>{
       'title': _titleController.text.trim(),
       'description': _descController.text.trim(),
       'work_type': _workType,
@@ -778,13 +807,44 @@ class _CreateEditWorkItemDialogState
           ? (double.tryParse(_maxMarksController.text.trim()) ?? 0.0)
           : 0.0,
       'counts_toward_result': isAcademicEval ? _countsTowardResult : false,
-      'xp_reward': int.tryParse(_xpRewardController.text.trim()) ?? 0,
+      // XP reward is strictly create-only
+      if (!isEdit)
+        'xp_reward': int.tryParse(_xpRewardController.text.trim()) ?? 0,
+      if (!isEdit && _checklistDrafts.isNotEmpty)
+        'checklists': _checklistDrafts
+            .map((c) => {
+                  'title': (c['title'] ?? '').toString().trim(),
+                  'is_completed': c['is_completed'] == true,
+                })
+            .where((c) => (c['title'] as String).isNotEmpty)
+            .toList(),
     };
 
-    final bool isEdit = widget.existingItem != null;
     final Map<String, dynamic> result;
     if (isEdit) {
       final success = await api.updateItem(widget.existingItem!.id, payload);
+      if (success) {
+        final itemId = widget.existingItem!.id;
+        for (final delId in _removedChecklistIds) {
+          await api.deleteChecklistEntry(delId);
+        }
+        for (final cl in _checklistDrafts) {
+          final cid = cl['id']?.toString() ?? '';
+          final cTitle = (cl['title'] ?? '').toString().trim();
+          final cDone = cl['is_completed'] == true;
+          if (cTitle.isEmpty) continue;
+          if (cid.isEmpty) {
+            await api.addChecklistEntry(itemId, cTitle);
+          } else if (cDone != (cl['orig_completed'] == true) ||
+              cTitle != (cl['orig_title'] ?? '').toString()) {
+            await api.updateChecklistEntry(
+              cid,
+              title: cTitle,
+              isCompleted: cDone,
+            );
+          }
+        }
+      }
       result = {
         'success': success,
         'item_number': widget.existingItem!.itemNumber,
@@ -1571,7 +1631,9 @@ class _CreateEditWorkItemDialogState
                       const SizedBox(width: 6),
                       Expanded(
                         child: Text(
-                          'Leaderboard XP Reward ($_workType)',
+                          widget.existingItem != null
+                              ? 'Leaderboard XP Reward (Locked after creation)'
+                              : 'Leaderboard XP Reward ($_workType)',
                           style: TextStyle(
                             fontSize: 12,
                             fontWeight: FontWeight.w700,
@@ -1581,25 +1643,43 @@ class _CreateEditWorkItemDialogState
                           ),
                         ),
                       ),
-                      TextButton(
-                        style: TextButton.styleFrom(
+                      if (widget.existingItem == null)
+                        TextButton(
+                          style: TextButton.styleFrom(
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 8, vertical: 2),
+                            minimumSize: Size.zero,
+                            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                          ),
+                          onPressed: () {
+                            setState(() {
+                              _xpEditedManually = false;
+                              _xpRewardController.text = '$typeDef';
+                            });
+                          },
+                          child: Text(
+                            'Default: $typeDef XP',
+                            style: const TextStyle(
+                                fontSize: 11, fontWeight: FontWeight.w700),
+                          ),
+                        )
+                      else
+                        Container(
                           padding: const EdgeInsets.symmetric(
-                              horizontal: 8, vertical: 2),
-                          minimumSize: Size.zero,
-                          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                              horizontal: 7, vertical: 2),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFFF59E0B).withValues(alpha: 0.16),
+                            borderRadius: BorderRadius.circular(5),
+                          ),
+                          child: const Text(
+                            'Create-only',
+                            style: TextStyle(
+                              fontSize: 10,
+                              fontWeight: FontWeight.w700,
+                              color: Color(0xFFB45309),
+                            ),
+                          ),
                         ),
-                        onPressed: () {
-                          setState(() {
-                            _xpEditedManually = false;
-                            _xpRewardController.text = '$typeDef';
-                          });
-                        },
-                        child: Text(
-                          'Default: $typeDef XP',
-                          style: const TextStyle(
-                              fontSize: 11, fontWeight: FontWeight.w700),
-                        ),
-                      ),
                     ],
                   ),
                   const SizedBox(height: 8),
@@ -1609,15 +1689,23 @@ class _CreateEditWorkItemDialogState
                         flex: 2,
                         child: TextFormField(
                           controller: _xpRewardController,
+                          enabled: widget.existingItem == null,
+                          readOnly: widget.existingItem != null,
                           keyboardType: TextInputType.number,
                           onChanged: (_) =>
                               setState(() => _xpEditedManually = true),
                           style: TextStyle(
                               fontSize: 13,
                               fontWeight: FontWeight.w700,
-                              color: isDark ? Colors.white : Colors.black),
+                              color: widget.existingItem != null
+                                  ? (isDark
+                                      ? const Color(0xFF94A3B8)
+                                      : const Color(0xFF64748B))
+                                  : (isDark ? Colors.white : Colors.black)),
                           decoration: _inputDecoration('e.g., $typeDef', isDark,
-                              prefixIcon: Icons.emoji_events_outlined),
+                              prefixIcon: widget.existingItem != null
+                                  ? Icons.lock_outline_rounded
+                                  : Icons.emoji_events_outlined),
                         ),
                       ),
                       const SizedBox(width: 10),
@@ -1676,6 +1764,163 @@ class _CreateEditWorkItemDialogState
                   : 'e.g., Mathematics, Homework, Term-1',
               isDark,
               prefixIcon: Icons.local_offer_outlined),
+        ),
+        const SizedBox(height: 16),
+
+        // Checklist Items (Editable on both Create and Edit)
+        _buildLabel('Checklist Items (${_checklistDrafts.length})', isDark),
+        const SizedBox(height: 6),
+        Container(
+          padding: const EdgeInsets.all(10),
+          decoration: BoxDecoration(
+            color: isDark ? const Color(0xFF13182C) : const Color(0xFFF8FAFC),
+            borderRadius: BorderRadius.circular(10),
+            border: Border.all(
+              color: isDark ? const Color(0xFF1F293D) : const Color(0xFFE2E8F0),
+            ),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Expanded(
+                    child: TextField(
+                      controller: _checklistInputController,
+                      style: TextStyle(
+                          fontSize: 12.5,
+                          color: isDark ? Colors.white : Colors.black),
+                      onSubmitted: (_) {
+                        final txt = _checklistInputController.text.trim();
+                        if (txt.isEmpty) return;
+                        setState(() {
+                          _checklistDrafts.add({
+                            'id': '',
+                            'title': txt,
+                            'is_completed': false,
+                          });
+                          _checklistInputController.clear();
+                        });
+                      },
+                      decoration: _inputDecoration(
+                          'Add a checklist step...', isDark,
+                          prefixIcon: Icons.checklist_rounded),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  ElevatedButton.icon(
+                    onPressed: () {
+                      final txt = _checklistInputController.text.trim();
+                      if (txt.isEmpty) return;
+                      setState(() {
+                        _checklistDrafts.add({
+                          'id': '',
+                          'title': txt,
+                          'is_completed': false,
+                        });
+                        _checklistInputController.clear();
+                      });
+                    },
+                    icon: const Icon(Icons.add, size: 15),
+                    label: const Text('Add', style: TextStyle(fontSize: 12)),
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: Theme.of(context).colorScheme.primary,
+                      foregroundColor: Colors.white,
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 12, vertical: 11),
+                      shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(8)),
+                    ),
+                  ),
+                ],
+              ),
+              if (_checklistDrafts.isNotEmpty) ...[
+                const SizedBox(height: 8),
+                ConstrainedBox(
+                  constraints: const BoxConstraints(maxHeight: 160),
+                  child: ListView.separated(
+                    shrinkWrap: true,
+                    itemCount: _checklistDrafts.length,
+                    separatorBuilder: (_, __) => const SizedBox(height: 4),
+                    itemBuilder: (_, idx) {
+                      final cl = _checklistDrafts[idx];
+                      final done = cl['is_completed'] == true;
+                      return Container(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 8, vertical: 4),
+                        decoration: BoxDecoration(
+                          color:
+                              isDark ? const Color(0xFF0B0F19) : Colors.white,
+                          borderRadius: BorderRadius.circular(6),
+                          border: Border.all(
+                            color: isDark
+                                ? const Color(0xFF1F293D)
+                                : const Color(0xFFE2E8F0),
+                          ),
+                        ),
+                        child: Row(
+                          children: [
+                            if (widget.existingItem != null)
+                              Checkbox(
+                                value: done,
+                                visualDensity: VisualDensity.compact,
+                                materialTapTargetSize:
+                                    MaterialTapTargetSize.shrinkWrap,
+                                onChanged: (v) {
+                                  setState(() {
+                                    cl['is_completed'] = v == true;
+                                  });
+                                },
+                              )
+                            else
+                              const Padding(
+                                padding: EdgeInsets.only(right: 6),
+                                child: Icon(Icons.check_box_outline_blank,
+                                    size: 16, color: Color(0xFF64748B)),
+                              ),
+                            Expanded(
+                              child: Text(
+                                (cl['title'] ?? '').toString(),
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  decoration:
+                                      done ? TextDecoration.lineThrough : null,
+                                  color: done
+                                      ? const Color(0xFF94A3B8)
+                                      : (isDark
+                                          ? Colors.white
+                                          : const Color(0xFF0F172A)),
+                                ),
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ),
+                            IconButton(
+                              tooltip: 'Remove item',
+                              visualDensity: VisualDensity.compact,
+                              padding: EdgeInsets.zero,
+                              constraints: const BoxConstraints(
+                                  minWidth: 26, minHeight: 26),
+                              icon: const Icon(Icons.close_rounded,
+                                  size: 15, color: Color(0xFFEF4444)),
+                              onPressed: () {
+                                setState(() {
+                                  final cid = cl['id']?.toString() ?? '';
+                                  if (cid.isNotEmpty) {
+                                    _removedChecklistIds.add(cid);
+                                  }
+                                  _checklistDrafts.removeAt(idx);
+                                });
+                              },
+                            ),
+                          ],
+                        ),
+                      );
+                    },
+                  ),
+                ),
+              ],
+            ],
+          ),
         ),
       ],
     );

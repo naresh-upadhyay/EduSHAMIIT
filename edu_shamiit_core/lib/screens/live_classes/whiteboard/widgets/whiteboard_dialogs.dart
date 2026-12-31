@@ -8,6 +8,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../../../../config/app_config.dart';
+import '../../../../services/api_service.dart';
 import '../models/whiteboard_models.dart';
 import '../providers/whiteboard_provider.dart';
 
@@ -891,10 +892,20 @@ class WhiteboardShareDialog extends ConsumerStatefulWidget {
 }
 
 class _WhiteboardShareDialogState extends ConsumerState<WhiteboardShareDialog> {
-  // Mode: 'class_sections' | 'individual' | 'link'
-  String _mode = 'class_sections';
+  // Mode: 'role_department' (Platform/Partner) | 'class_sections' (Institute/Admin) | 'individual' | 'link'
+  late String _mode;
 
-  // Option 1: Cascading Class -> Multiple Sections -> Students & Teachers
+  // Option 1A: Corporate Role & Department (Platform/Partner Mode)
+  bool _loadingOrg = true;
+  List<Map<String, dynamic>> _orgRoles = [];
+  List<String> _orgDepartments = [];
+  List<Map<String, dynamic>> _orgMembers = [];
+  String _selectedOrgRole = 'All';
+  String _selectedOrgDept = 'All';
+  final Set<String> _checkedOrgMemberIds = {};
+  final TextEditingController _orgMemberFilterCtrl = TextEditingController();
+
+  // Option 1B: Cascading Class -> Multiple Sections -> Students & Teachers (Institute Mode)
   bool _loadingClasses = true;
   List<Map<String, dynamic>> _classes = [];
   String? _selectedClassId;
@@ -934,7 +945,12 @@ class _WhiteboardShareDialogState extends ConsumerState<WhiteboardShareDialog> {
   @override
   void initState() {
     super.initState();
-    _loadInitialDirectory();
+    _mode = ApiService.isPlatformMode ? 'role_department' : 'class_sections';
+    if (ApiService.isPlatformMode) {
+      _loadOrgDirectory();
+    } else {
+      _loadInitialDirectory();
+    }
     _loadShares();
     _runIndividualSearch();
   }
@@ -942,10 +958,35 @@ class _WhiteboardShareDialogState extends ConsumerState<WhiteboardShareDialog> {
   @override
   void dispose() {
     _searchDebounce?.cancel();
+    _orgMemberFilterCtrl.dispose();
     _memberFilterCtrl.dispose();
     _individualSearchCtrl.dispose();
     _linkLabelCtrl.dispose();
     super.dispose();
+  }
+
+  Future<void> _loadOrgDirectory() async {
+    setState(() => _loadingOrg = true);
+    final res = await ref.read(whiteboardProvider.notifier).fetchShareOrgMembers(
+          department: _selectedOrgDept == 'All' ? null : _selectedOrgDept,
+          role: _selectedOrgRole == 'All' ? null : _selectedOrgRole,
+          limit: 150,
+        );
+    if (!mounted) return;
+    final members = (res['members'] as List? ?? []).whereType<Map<String, dynamic>>().toList();
+    final roles = (res['roles'] as List? ?? []).whereType<Map<String, dynamic>>().toList();
+    final depts = (res['departments'] as List? ?? []).map((e) => e.toString()).toList();
+    setState(() {
+      _orgMembers = members;
+      if (_orgRoles.isEmpty && roles.isNotEmpty) _orgRoles = roles;
+      if (_orgDepartments.isEmpty && depts.isNotEmpty) _orgDepartments = depts;
+      _checkedOrgMemberIds.clear();
+      for (final m in members) {
+        final id = (m['id'] ?? '').toString();
+        if (id.isNotEmpty) _checkedOrgMemberIds.add(id);
+      }
+      _loadingOrg = false;
+    });
   }
 
   Future<void> _loadInitialDirectory() async {
@@ -1102,7 +1143,36 @@ class _WhiteboardShareDialogState extends ConsumerState<WhiteboardShareDialog> {
     };
 
     Map<String, dynamic>? result;
-    if (_mode == 'class_sections') {
+    if (_mode == 'role_department') {
+      final matchedRole = _orgRoles
+          .where((r) => (r['code'] ?? '').toString().toLowerCase() == _selectedOrgRole.toLowerCase())
+          .firstOrNull;
+      final roleName = matchedRole != null
+          ? (matchedRole['name'] ?? matchedRole['code'] ?? _selectedOrgRole).toString()
+          : _selectedOrgRole;
+      final visibleOrg = _visibleOrgMembers;
+      final checkedUsers = <Map<String, dynamic>>[];
+      for (final m in visibleOrg) {
+        final uid = (m['id'] ?? '').toString();
+        if (uid.isNotEmpty && _checkedOrgMemberIds.contains(uid)) {
+          checkedUsers.add({
+            'id': uid,
+            'name': m['full_name'] ?? 'Member',
+            'role': m['role'] ?? 'staff',
+          });
+        }
+      }
+      result = await ref.read(whiteboardProvider.notifier).shareBoardBatch(
+            whiteboardId: widget.whiteboardId,
+            mode: 'role_department',
+            department: _selectedOrgDept,
+            role: _selectedOrgRole,
+            roleName: roleName,
+            users: checkedUsers,
+            accessLevel: _accessLevel,
+            capabilities: caps,
+          );
+    } else if (_mode == 'class_sections') {
       final cls = _classes
           .where((c) => c['id']?.toString() == _selectedClassId)
           .firstOrNull;
@@ -1291,8 +1361,12 @@ class _WhiteboardShareDialogState extends ConsumerState<WhiteboardShareDialog> {
                 ),
                 child: Row(
                   children: [
-                    _modeTab('class_sections', Icons.account_tree_outlined,
-                        'Class & Sections', textPrimary, textSecondary),
+                    if (ApiService.isPlatformMode)
+                      _modeTab('role_department', Icons.badge_outlined,
+                          'Role & Department', textPrimary, textSecondary)
+                    else
+                      _modeTab('class_sections', Icons.account_tree_outlined,
+                          'Class & Sections', textPrimary, textSecondary),
                     _modeTab('individual', Icons.person_search_rounded,
                         'Search Individuals', textPrimary, textSecondary),
                     _modeTab('link', Icons.link_rounded, 'Share Link',
@@ -1302,7 +1376,10 @@ class _WhiteboardShareDialogState extends ConsumerState<WhiteboardShareDialog> {
               ),
               const SizedBox(height: 14),
 
-              if (_mode == 'class_sections')
+              if (_mode == 'role_department')
+                _buildRoleDepartmentPane(isDark, menuBg, cardBg, borderColor,
+                    textPrimary, textSecondary)
+              else if (_mode == 'class_sections')
                 _buildClassSectionsPane(isDark, menuBg, cardBg, borderColor,
                     textPrimary, textSecondary)
               else if (_mode == 'individual')
@@ -1897,6 +1974,300 @@ class _WhiteboardShareDialogState extends ConsumerState<WhiteboardShareDialog> {
     );
   }
 
+  List<Map<String, dynamic>> get _visibleOrgMembers {
+    final filter = _orgMemberFilterCtrl.text.trim().toLowerCase();
+    if (filter.isEmpty) return _orgMembers;
+    return _orgMembers.where((m) {
+      final name = (m['full_name'] ?? '').toString().toLowerCase();
+      final email = (m['email'] ?? '').toString().toLowerCase();
+      final dept = (m['department'] ?? '').toString().toLowerCase();
+      final role = (m['role_name'] ?? m['role'] ?? '').toString().toLowerCase();
+      return name.contains(filter) ||
+          email.contains(filter) ||
+          dept.contains(filter) ||
+          role.contains(filter);
+    }).toList();
+  }
+
+  Widget _buildRoleDepartmentPane(
+    bool isDark,
+    Color menuBg,
+    Color cardBg,
+    Color borderColor,
+    Color textPrimary,
+    Color textSecondary,
+  ) {
+    final visibleOrg = _visibleOrgMembers;
+    final selectedVisibleCount = visibleOrg
+        .where((m) => _checkedOrgMemberIds.contains((m['id'] ?? '').toString()))
+        .length;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text('Role',
+                      style: TextStyle(
+                          fontSize: 11.5,
+                          fontWeight: FontWeight.w700,
+                          color: textSecondary)),
+                  const SizedBox(height: 5),
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 10),
+                    decoration: BoxDecoration(
+                      color: cardBg,
+                      borderRadius: BorderRadius.circular(8),
+                      border: Border.all(color: borderColor),
+                    ),
+                    child: DropdownButtonHideUnderline(
+                      child: AppSearchableDropdown<String>.fromMenuItems(
+                        isExpanded: true,
+                        dropdownColor: menuBg,
+                        value: _selectedOrgRole,
+                        style: TextStyle(fontSize: 12.5, color: textPrimary),
+                        items: [
+                          const DropdownMenuItem(
+                              value: 'All', child: Text('All Roles')),
+                          ..._orgRoles.map((r) {
+                            final code = (r['code'] ?? '').toString();
+                            final name = (r['name'] ?? code).toString();
+                            return DropdownMenuItem(
+                              value: code,
+                              child: Text(name, overflow: TextOverflow.ellipsis),
+                            );
+                          }),
+                        ],
+                        onChanged: (val) {
+                          if (val == null) return;
+                          setState(() => _selectedOrgRole = val);
+                          _loadOrgDirectory();
+                        },
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text('Department',
+                      style: TextStyle(
+                          fontSize: 11.5,
+                          fontWeight: FontWeight.w700,
+                          color: textSecondary)),
+                  const SizedBox(height: 5),
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 10),
+                    decoration: BoxDecoration(
+                      color: cardBg,
+                      borderRadius: BorderRadius.circular(8),
+                      border: Border.all(color: borderColor),
+                    ),
+                    child: DropdownButtonHideUnderline(
+                      child: AppSearchableDropdown<String>.fromMenuItems(
+                        isExpanded: true,
+                        dropdownColor: menuBg,
+                        value: _selectedOrgDept,
+                        style: TextStyle(fontSize: 12.5, color: textPrimary),
+                        items: [
+                          const DropdownMenuItem(
+                              value: 'All', child: Text('All Departments')),
+                          ..._orgDepartments.map((d) => DropdownMenuItem(
+                                value: d,
+                                child: Text(d, overflow: TextOverflow.ellipsis),
+                              )),
+                        ],
+                        onChanged: (val) {
+                          if (val == null) return;
+                          setState(() => _selectedOrgDept = val);
+                          _loadOrgDirectory();
+                        },
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 10),
+        Container(
+          decoration: BoxDecoration(
+            color: cardBg,
+            borderRadius: BorderRadius.circular(10),
+            border: Border.all(color: borderColor),
+          ),
+          child: Column(
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(8, 8, 8, 4),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: TextField(
+                        controller: _orgMemberFilterCtrl,
+                        onChanged: (_) => setState(() {}),
+                        style: TextStyle(fontSize: 12, color: textPrimary),
+                        decoration: InputDecoration(
+                          hintText:
+                              'Search corporate team by name, role, or department...',
+                          hintStyle:
+                              TextStyle(fontSize: 11, color: textSecondary),
+                          prefixIcon: Icon(Icons.search,
+                              size: 15, color: textSecondary),
+                          isDense: true,
+                          contentPadding: const EdgeInsets.symmetric(
+                              horizontal: 8, vertical: 6),
+                          border: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(7),
+                              borderSide: BorderSide(color: borderColor)),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 6),
+                    TextButton(
+                      onPressed: () {
+                        setState(() {
+                          for (final m in visibleOrg) {
+                            final id = (m['id'] ?? '').toString();
+                            if (id.isNotEmpty) _checkedOrgMemberIds.add(id);
+                          }
+                        });
+                      },
+                      child: const Text('All', style: TextStyle(fontSize: 11)),
+                    ),
+                    TextButton(
+                      onPressed: () {
+                        setState(() {
+                          for (final m in visibleOrg) {
+                            _checkedOrgMemberIds
+                                .remove((m['id'] ?? '').toString());
+                          }
+                        });
+                      },
+                      child:
+                          const Text('None', style: TextStyle(fontSize: 11)),
+                    ),
+                  ],
+                ),
+              ),
+              Padding(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 10, vertical: 2),
+                child: Align(
+                  alignment: Alignment.centerLeft,
+                  child: Text(
+                    '$selectedVisibleCount of ${visibleOrg.length} member(s) selected',
+                    style: TextStyle(
+                        fontSize: 10.5,
+                        color: textSecondary,
+                        fontWeight: FontWeight.w600),
+                  ),
+                ),
+              ),
+              if (_loadingOrg)
+                const Padding(
+                  padding: EdgeInsets.all(16),
+                  child:
+                      Center(child: CircularProgressIndicator(strokeWidth: 2)),
+                )
+              else if (visibleOrg.isEmpty)
+                Padding(
+                  padding: const EdgeInsets.all(14),
+                  child: Text(
+                      'No team members match the selected role or department.',
+                      style: TextStyle(fontSize: 11.5, color: textSecondary)),
+                )
+              else
+                Material(
+                  type: MaterialType.transparency,
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxHeight: 165),
+                    child: ListView.builder(
+                      shrinkWrap: true,
+                      itemCount: visibleOrg.length,
+                      itemBuilder: (_, idx) {
+                        final m = visibleOrg[idx];
+                        final uid = (m['id'] ?? '').toString();
+                        final checked = _checkedOrgMemberIds.contains(uid);
+                        final roleLbl =
+                            (m['role_name'] ?? m['role'] ?? 'Team Member')
+                                .toString();
+                        final deptLbl = (m['department'] ?? '').toString();
+                        return CheckboxListTile(
+                          dense: true,
+                          visualDensity: VisualDensity.compact,
+                          value: checked,
+                          activeColor: Theme.of(context).colorScheme.primary,
+                          onChanged: (v) {
+                            setState(() {
+                              if (v == true) {
+                                _checkedOrgMemberIds.add(uid);
+                              } else {
+                                _checkedOrgMemberIds.remove(uid);
+                              }
+                            });
+                          },
+                          title: Row(
+                            children: [
+                              Flexible(
+                                child: Text(
+                                  (m['full_name'] ?? 'Member').toString(),
+                                  style: TextStyle(
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.w600,
+                                      color: textPrimary),
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ),
+                              const SizedBox(width: 6),
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                    horizontal: 5, vertical: 1),
+                                decoration: BoxDecoration(
+                                  color: const Color(0xFF3B82F6)
+                                      .withValues(alpha: 0.14),
+                                  borderRadius: BorderRadius.circular(4),
+                                ),
+                                child: Text(
+                                  roleLbl,
+                                  style: const TextStyle(
+                                    fontSize: 9.5,
+                                    fontWeight: FontWeight.bold,
+                                    color: Color(0xFF3B82F6),
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                          subtitle: Text(
+                            deptLbl.isNotEmpty
+                                ? '$deptLbl • ${m['email'] ?? ''}'
+                                : (m['email'] ?? '').toString(),
+                            style:
+                                TextStyle(fontSize: 10.5, color: textSecondary),
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        );
+                      },
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
   Widget _buildIndividualSearchPane(
     bool isDark,
     Color cardBg,
@@ -1912,8 +2283,9 @@ class _WhiteboardShareDialogState extends ConsumerState<WhiteboardShareDialog> {
           onChanged: _onIndividualSearchChanged,
           style: TextStyle(fontSize: 13, color: textPrimary),
           decoration: InputDecoration(
-            hintText:
-                'Search student or teacher by name, email, roll no, or employee ID...',
+            hintText: ApiService.isPlatformMode
+                ? 'Search team member by name, email, role, or department...'
+                : 'Search student or teacher by name, email, roll no, or employee ID...',
             hintStyle: TextStyle(fontSize: 11.5, color: textSecondary),
             prefixIcon: Icon(Icons.person_search_rounded,
                 size: 18, color: textSecondary),
@@ -1950,11 +2322,13 @@ class _WhiteboardShareDialogState extends ConsumerState<WhiteboardShareDialog> {
               spacing: 6,
               runSpacing: 6,
               children: [
-                for (final rf in const [
-                  ('all', 'All Users'),
-                  ('teacher', 'Teachers / Staff'),
-                  ('student', 'Students')
-                ])
+                for (final rf in (ApiService.isPlatformMode
+                    ? const [('all', 'All Team'), ('teacher', 'Staff / Admins')]
+                    : const [
+                        ('all', 'All Users'),
+                        ('teacher', 'Teachers / Staff'),
+                        ('student', 'Students')
+                      ]))
                   ChoiceChip(
                     label: Text(rf.$2,
                         style: TextStyle(

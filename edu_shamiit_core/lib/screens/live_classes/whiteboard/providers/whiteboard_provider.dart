@@ -238,6 +238,12 @@ class WhiteboardNotifier extends StateNotifier<WhiteboardState> {
   WhiteboardNotifier() : super(const WhiteboardState()) {
     _ws.onEvent = _handleWsEvent;
     _ws.onConnectionChanged = _handleWsConnection;
+    _ws.onReconnected = () {
+      final docId = state.document?.id;
+      if (docId != null && docId.isNotEmpty) {
+        unawaited(loadWhiteboard(docId));
+      }
+    };
     _laserCleanupTimer = Timer.periodic(const Duration(milliseconds: 250), (_) {
       if (state.laserPoints.isEmpty) return;
       final cutoff =
@@ -448,6 +454,9 @@ class WhiteboardNotifier extends StateNotifier<WhiteboardState> {
     if (opId != null) _appliedOpIds.add(opId);
 
     final rev = (event['revision'] as num?)?.toInt() ?? doc.currentRevision;
+    if (rev < doc.currentRevision && evType != 'whiteboard.opened') {
+      return;
+    }
     final pageId = (event['page_id'] ?? state.activePageId ?? '').toString();
     final opType = (payload['operation_type'] ?? '').toString();
     final objId = payload['object_id']?.toString();
@@ -2384,6 +2393,19 @@ class WhiteboardNotifier extends StateNotifier<WhiteboardState> {
   }) =>
       _api.searchShareUsers(query: query, roleFilter: roleFilter, limit: limit);
 
+  Future<Map<String, dynamic>> fetchShareOrgMembers({
+    String query = '',
+    String? department,
+    String? role,
+    int limit = 150,
+  }) =>
+      _api.fetchShareOrgMembers(
+        query: query,
+        department: department,
+        role: role,
+        limit: limit,
+      );
+
   Future<Map<String, dynamic>?> shareBoardBatch({
     String? whiteboardId,
     required String mode,
@@ -2392,6 +2414,9 @@ class WhiteboardNotifier extends StateNotifier<WhiteboardState> {
     List<Map<String, dynamic>> sections = const [],
     bool includeStudents = true,
     bool includeTeachers = true,
+    String? department,
+    String? role,
+    String? roleName,
     List<Map<String, dynamic>> users = const [],
     String accessLevel = 'VIEW',
     Map<String, dynamic> capabilities = const {},
@@ -2399,7 +2424,7 @@ class WhiteboardNotifier extends StateNotifier<WhiteboardState> {
   }) async {
     final wbId = whiteboardId ?? state.document?.id;
     if (wbId == null) return null;
-    return await _api.shareWhiteboardBatch(
+    final res = await _api.shareWhiteboardBatch(
       wbId,
       mode: mode,
       classId: classId,
@@ -2407,11 +2432,18 @@ class WhiteboardNotifier extends StateNotifier<WhiteboardState> {
       sections: sections,
       includeStudents: includeStudents,
       includeTeachers: includeTeachers,
+      department: department,
+      role: role,
+      roleName: roleName,
       users: users,
       accessLevel: accessLevel,
       capabilities: capabilities,
       targetLabel: targetLabel,
     );
+    if (res != null) {
+      await refreshHistoryBoards();
+    }
+    return res;
   }
 
   Future<WhiteboardShareItem?> shareBoard({
@@ -2442,7 +2474,11 @@ class WhiteboardNotifier extends StateNotifier<WhiteboardState> {
   Future<bool> revokeBoardShare(String shareId, [String? whiteboardId]) async {
     final wbId = whiteboardId ?? state.document?.id;
     if (wbId == null) return false;
-    return await _api.revokeShare(wbId, shareId);
+    final ok = await _api.revokeShare(wbId, shareId);
+    if (ok) {
+      await refreshHistoryBoards();
+    }
+    return ok;
   }
 
   Future<Map<String, dynamic>?> uploadAndInsertAsset({

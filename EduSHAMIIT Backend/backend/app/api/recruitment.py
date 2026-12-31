@@ -2824,13 +2824,13 @@ async def hire_candidate(
             employee_id=result.get("employee_id"),
             joining_date=joining_date_disp,
             department=data.department or job.get("department"),
-            application_reference=app.get("application_reference")
+            application_reference=sp_res.get("application_reference")
         )
 
         await log_recruitment_activity(
             institute_id, "EMAIL_DISPATCHED", "Hiring",
             f"Appointment welcome email dispatched to {cand_email} (Employee ID: {result.get('employee_id')})",
-            candidate_id=id, job_id=str(app["job_id"]), user_id=user.get("id")
+            candidate_id=id, job_id=str(sp_res.get("job_id") or job.get("id") or ""), user_id=user.get("id")
         )
 
     return {

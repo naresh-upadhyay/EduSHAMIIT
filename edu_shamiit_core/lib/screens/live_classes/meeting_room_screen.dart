@@ -43,6 +43,7 @@ class _MeetingRoomScreenState extends ConsumerState<MeetingRoomScreen> {
   int _sidePanelTab = 0; // 0: Chat, 1: Participants, 2: Q&A
   bool _hasHandledSessionEnd = false;
   StreamSubscription<Map<String, dynamic>>? _roomEventSub;
+  Timer? _waitingRetryTimer;
   final GlobalKey<LiveClassChatPanelState> _chatPanelKey =
       GlobalKey<LiveClassChatPanelState>();
 
@@ -64,6 +65,7 @@ class _MeetingRoomScreenState extends ConsumerState<MeetingRoomScreen> {
 
   @override
   void dispose() {
+    _waitingRetryTimer?.cancel();
     _roomEventSub?.cancel();
     super.dispose();
   }
@@ -110,6 +112,7 @@ class _MeetingRoomScreenState extends ConsumerState<MeetingRoomScreen> {
     });
 
     try {
+      _waitingRetryTimer?.cancel();
       final encodedRef = Uri.encodeComponent(widget.meetingRef.trim());
       final res = await ApiService().post(
         '/live-classes/meetings/$encodedRef/authorize-join',
@@ -184,7 +187,15 @@ class _MeetingRoomScreenState extends ConsumerState<MeetingRoomScreen> {
       if (!mounted) return;
       final msg = e.message;
       int? code;
-      if (msg.toLowerCase().contains('outside organization') ||
+      if (msg.toLowerCase().contains('waiting room') ||
+          msg.toLowerCase().contains('admit') ||
+          msg.toLowerCase().contains('locked')) {
+        code = 423;
+        _waitingRetryTimer?.cancel();
+        _waitingRetryTimer = Timer.periodic(const Duration(seconds: 5), (_) {
+          if (mounted) _authorizeAndConnect();
+        });
+      } else if (msg.toLowerCase().contains('outside organization') ||
           msg.toLowerCase().contains('different organization') ||
           msg.toLowerCase().contains('access denied') ||
           msg.toLowerCase().contains('not assigned') ||
@@ -285,6 +296,7 @@ class _MeetingRoomScreenState extends ConsumerState<MeetingRoomScreen> {
 
     if (_errorMessage != null || _session == null) {
       final isForbidden = _errorStatusCode == 403;
+      final isWaitingOrLocked = _errorStatusCode == 423;
       return Scaffold(
         backgroundColor: const Color(0xFF0B0E17),
         body: Center(
@@ -298,7 +310,9 @@ class _MeetingRoomScreenState extends ConsumerState<MeetingRoomScreen> {
               border: Border.all(
                 color: isForbidden
                     ? const Color(0xFFEF4444).withValues(alpha: 0.45)
-                    : const Color(0xFF334155),
+                    : (isWaitingOrLocked
+                        ? const Color(0xFF3B82F6).withValues(alpha: 0.5)
+                        : const Color(0xFF334155)),
               ),
               boxShadow: [
                 BoxShadow(
@@ -317,17 +331,23 @@ class _MeetingRoomScreenState extends ConsumerState<MeetingRoomScreen> {
                   decoration: BoxDecoration(
                     color: (isForbidden
                             ? const Color(0xFFEF4444)
-                            : const Color(0xFFF59E0B))
+                            : (isWaitingOrLocked
+                                ? const Color(0xFF3B82F6)
+                                : const Color(0xFFF59E0B)))
                         .withValues(alpha: 0.14),
                     shape: BoxShape.circle,
                   ),
                   child: Icon(
                     isForbidden
                         ? Icons.gpp_bad_rounded
-                        : Icons.videocam_off_rounded,
+                        : (isWaitingOrLocked
+                            ? Icons.hourglass_top_rounded
+                            : Icons.videocam_off_rounded),
                     color: isForbidden
                         ? const Color(0xFFF87171)
-                        : const Color(0xFFFBBF24),
+                        : (isWaitingOrLocked
+                            ? const Color(0xFF60A5FA)
+                            : const Color(0xFFFBBF24)),
                     size: 30,
                   ),
                 ),
@@ -335,7 +355,9 @@ class _MeetingRoomScreenState extends ConsumerState<MeetingRoomScreen> {
                 Text(
                   isForbidden
                       ? 'Organization Access Restricted'
-                      : 'Unable to Join Meeting',
+                      : (isWaitingOrLocked
+                          ? 'Waiting for Host / Room Locked'
+                          : 'Unable to Join Meeting'),
                   style: const TextStyle(
                     color: Colors.white,
                     fontSize: 18,

@@ -10,7 +10,10 @@ from datetime import datetime, date, timedelta, timezone
 import csv
 import io
 import json
+import logging
 import math
+
+logger = logging.getLogger(__name__)
 import os
 import time
 import uuid
@@ -129,6 +132,12 @@ async def _assert_student_eligible(institute_id: str, user: dict, exam_id: str) 
     if not _is_student_user(user):
         return
     exam_uuid = _ensure_uuid_or_404(exam_id, "Examination")
+    exists = await exec_sql(
+        "SELECT id FROM public.exams WHERE id = %s::UUID AND institute_id = %s::UUID LIMIT 1;",
+        (exam_uuid, institute_id),
+    )
+    if not exists:
+        raise HTTPException(status_code=404, detail="Examination not found")
     rows = await exec_sql(
         "SELECT public.fn_is_student_eligible_for_exam(%s::UUID, %s::UUID, %s::UUID) AS ok;",
         (institute_id, str(user.get("id")), exam_uuid),
@@ -2950,7 +2959,9 @@ async def get_exam_monitoring_livekit_token(
     identity = f"invigilator_{user_id}" if is_invigilator else f"candidate_{user_id}"
 
     api_key = os.environ.get("LIVEKIT_API_KEY", "devkey")
-    api_secret = os.environ.get("LIVEKIT_API_SECRET", "secretkey_edushamiit_livekit_2026_secure")
+    api_secret = (os.environ.get("LIVEKIT_API_SECRET") or "").strip()
+    if not api_secret:
+        raise HTTPException(status_code=503, detail="LiveKit server secret is not configured")
     now = int(time.time())
 
     video_grant: Dict[str, Any] = {

@@ -38,6 +38,7 @@ class _WorkItemDetailDrawerState extends ConsumerState<WorkItemDetailDrawer>
   late TabController _tabController;
   final TextEditingController _commentController = TextEditingController();
   final ScrollController _commentsScrollController = ScrollController();
+  final Set<String> _mentionedUserIds = <String>{};
   final TextEditingController _newChecklistController = TextEditingController();
   final TextEditingController _newLabelController = TextEditingController();
 
@@ -734,9 +735,12 @@ class _WorkItemDetailDrawerState extends ConsumerState<WorkItemDetailDrawer>
     final updatedDetail = Map<String, dynamic>.from(_fullDetail ?? {});
     updatedDetail['comments'] = currentComments;
 
+    final mentionedIds = _mentionedUserIds.toList();
+
     setState(() {
       _fullDetail = updatedDetail;
       _commentController.clear();
+      _mentionedUserIds.clear();
       _isAddingComment = true;
     });
 
@@ -751,7 +755,11 @@ class _WorkItemDetailDrawerState extends ConsumerState<WorkItemDetailDrawer>
     });
 
     final api = ref.read(workApiServiceProvider);
-    final ok = await api.addComment(item.id, text);
+    final ok = await api.addComment(
+      item.id,
+      text,
+      mentionedUserIds: mentionedIds,
+    );
     if (ok) {
       api.invalidateCache();
       await _loadDetail(item.id, notifyParent: true);
@@ -2231,11 +2239,14 @@ class _WorkItemDetailDrawerState extends ConsumerState<WorkItemDetailDrawer>
     }
   }
 
-  void _insertMention(String userName) {
+  void _insertMention(String userName, {String? userId}) {
     final current = _commentController.text;
     _commentController.text = '$current@$userName ';
     _commentController.selection = TextSelection.fromPosition(
         TextPosition(offset: _commentController.text.length));
+    if (userId != null && userId.trim().isNotEmpty) {
+      _mentionedUserIds.add(userId.trim());
+    }
   }
 
   @override
@@ -3164,7 +3175,7 @@ class _WorkItemDetailDrawerState extends ConsumerState<WorkItemDetailDrawer>
                 const SizedBox(height: 8),
                 Text(
                   item.xpReward <= 0
-                      ? 'No XP points set for this item. Click Edit to assign XP.'
+                      ? 'No XP points were assigned when this item was created.'
                       : (item.xpDisbursed
                           ? 'Disbursed ${item.xpDisbursedPerMember > 0 ? item.xpDisbursedPerMember : item.effectivePerMemberXp()} XP each across ${item.xpDisbursedCount > 0 ? item.xpDisbursedCount : item.assignees.length} member(s) (Total: ${item.xpDisbursedTotal > 0 ? item.xpDisbursedTotal : item.xpReward} XP).'
                           : (item.assignees.length > 1
@@ -3952,8 +3963,7 @@ class _WorkItemDetailDrawerState extends ConsumerState<WorkItemDetailDrawer>
   // ==========================================
   Widget _buildCommentsTab(
       BuildContext context, List<dynamic> comments, bool isDark) {
-    final mentionNames =
-        _assignableUsers.take(8).map((u) => u.fullName).toList();
+    final mentionUsers = _assignableUsers.take(25).toList();
 
     return Padding(
       padding: const EdgeInsets.all(16),
@@ -3983,6 +3993,7 @@ class _WorkItemDetailDrawerState extends ConsumerState<WorkItemDetailDrawer>
                       final author = c['author_name']?.toString() ?? 'Author';
                       final content = c['comment_text']?.toString() ??
                           c['content']?.toString() ??
+                          c['comment']?.toString() ??
                           '';
                       final avatar = c['author_avatar']?.toString() ??
                           c['avatar_url']?.toString() ??
@@ -4077,7 +4088,7 @@ class _WorkItemDetailDrawerState extends ConsumerState<WorkItemDetailDrawer>
                   ),
           ),
           const SizedBox(height: 8),
-          if (mentionNames.isNotEmpty) ...[
+          if (mentionUsers.isNotEmpty) ...[
             Row(
               children: [
                 const Text('Tag user: ',
@@ -4086,7 +4097,7 @@ class _WorkItemDetailDrawerState extends ConsumerState<WorkItemDetailDrawer>
                   child: SingleChildScrollView(
                     scrollDirection: Axis.horizontal,
                     child: Row(
-                      children: mentionNames.map((name) {
+                      children: mentionUsers.map((u) {
                         return Padding(
                           padding: const EdgeInsets.only(right: 6),
                           child: ActionChip(
@@ -4099,10 +4110,11 @@ class _WorkItemDetailDrawerState extends ConsumerState<WorkItemDetailDrawer>
                                     .colorScheme
                                     .primary
                                     .withValues(alpha: 0.3)),
-                            label: Text('@$name',
+                            label: Text('@${u.fullName}',
                                 style: const TextStyle(
                                     fontSize: 10.5, color: Color(0xFF3B82F6))),
-                            onPressed: () => _insertMention(name),
+                            onPressed: () =>
+                                _insertMention(u.fullName, userId: u.userId),
                           ),
                         );
                       }).toList(),

@@ -59,6 +59,8 @@ def authenticate_whiteboard_ws_jwt(websocket: WebSocket) -> Optional[Dict[str, A
                 algorithms=["HS256"],
                 options={"verify_aud": False},
             )
+            if payload.get("mfa_pending"):
+                return None
             user_id = payload.get("auth_user_id") or payload.get("sub") or payload.get("user_id")
             if not user_id:
                 continue
@@ -73,7 +75,6 @@ def authenticate_whiteboard_ws_jwt(websocket: WebSocket) -> Optional[Dict[str, A
                     "company_owner",
                     "platform_super_admin",
                     "platform_staff",
-                    "admin",
                 )
             )
             has_explicit_institute = bool(

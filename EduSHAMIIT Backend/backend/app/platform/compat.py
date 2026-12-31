@@ -1349,8 +1349,10 @@ async def compat_work_item_detail(item_id: str, actor: dict = Depends(require_pl
     # Enrich with comments, checklists, activity logs, and children so WorkItemDetailDrawer has full 1:1 parity
     comments = await exec_sql(
         """
-        SELECT c.id, c.work_item_id, c.author_id, c.comment AS content, c.comment, c.created_at,
-               u.full_name AS author_name, u.avatar_url AS author_avatar
+        SELECT c.id, c.work_item_id, c.author_id,
+               c.comment AS comment_text, c.comment AS content, c.comment, c.created_at,
+               COALESCE(NULLIF(TRIM(u.full_name), ''), NULLIF(TRIM(u.email), ''), 'Team Member') AS author_name,
+               u.avatar_url AS author_avatar
         FROM public.platform_work_comments c
         LEFT JOIN public.platform_users u ON u.id = c.author_id
         WHERE c.work_item_id = %s::UUID
@@ -1396,10 +1398,42 @@ async def compat_work_upsert(
     if not has_platform_permission(actor, req_perm, "platform.work.manage"):
         raise HTTPException(status_code=403, detail=f"Missing required permission: {req_perm}")
     pid, is_root = actor_partner_scope(actor)
-    res = await call_sp("fn_platform_compat_work_upsert_item", "%s::UUID, %s::JSONB, %s::UUID, %s::UUID, %s::BOOLEAN", (_safe_uuid(item_id), json.dumps(payload), actor["id"], pid, is_root)) or {}
+    clean_payload = dict(payload or {})
+    checklists_payload = clean_payload.pop("checklists", None)
+    if item_id is not None:
+        # XP reward can only be assigned during creation
+        clean_payload.pop("xp_reward", None)
+
+    res = await call_sp("fn_platform_compat_work_upsert_item", "%s::UUID, %s::JSONB, %s::UUID, %s::UUID, %s::BOOLEAN", (_safe_uuid(item_id), json.dumps(clean_payload), actor["id"], pid, is_root)) or {}
     if not res.get("success", True):
         raise HTTPException(status_code=404, detail=res.get("error") or "Work item not found")
     saved_id = res.get("id") or item_id
+
+    if saved_id and isinstance(checklists_payload, list):
+        for idx, entry in enumerate(checklists_payload):
+            if isinstance(entry, dict):
+                entry_id = _safe_uuid(entry.get("id"))
+                c_title = str(entry.get("title") or entry.get("text") or "").strip()
+                c_done = bool(entry.get("is_completed", False))
+            else:
+                entry_id = None
+                c_title = str(entry or "").strip()
+                c_done = False
+            if not c_title:
+                continue
+            if entry_id:
+                await exec_sql(
+                    "UPDATE public.platform_work_checklists SET title = %s, is_completed = %s, sort_order = %s WHERE id = %s::UUID AND work_item_id = %s::UUID;",
+                    (c_title, c_done, idx, entry_id, saved_id),
+                    fetch=False,
+                )
+            else:
+                await exec_sql(
+                    "INSERT INTO public.platform_work_checklists (work_item_id, title, is_completed, sort_order) VALUES (%s::UUID, %s, %s, %s);",
+                    (saved_id, c_title, c_done, idx),
+                    fetch=False,
+                )
+
     item_obj = None
     if saved_id:
         all_res = await call_sp("fn_platform_compat_work_items", "%s::UUID, %s::UUID, %s, %s, %s, %s, %s::INT, %s::INT, %s::UUID, %s::BOOLEAN", (None, None, None, None, None, None, 500, 0, pid, is_root)) or {}
@@ -1464,13 +1498,39 @@ async def compat_work_backlog_reorder(payload: dict, actor: dict = Depends(requi
 
 @router.post("/v1-work/items/{item_id}/comments")
 async def compat_work_add_comment(item_id: str, payload: dict, actor: dict = Depends(require_platform_permission("platform.work.screen.main.update", "platform.work.screen.main.create", "platform.work.manage"))):
+    from app.services.work_mention_helper import notify_comment_mentions
+
     pid, is_root = actor_partner_scope(actor)
     if not is_root:
         own = await exec_sql("SELECT id FROM public.platform_work_items WHERE id = %s::uuid AND partner_id = %s::uuid AND deleted_at IS NULL LIMIT 1;", (item_id, pid))
         if not own:
             raise HTTPException(status_code=404, detail="Work item not found")
-    body = str(payload.get("comment") or payload.get("body") or payload.get("content") or "").strip()
-    return await call_sp("fn_platform_compat_work_add_comment", "%s::UUID, %s::UUID, %s", (item_id, actor["id"], body))
+    body = str(
+        payload.get("comment_text")
+        or payload.get("comment")
+        or payload.get("body")
+        or payload.get("content")
+        or ""
+    ).strip()
+    if not body:
+        raise HTTPException(status_code=400, detail="Comment text cannot be empty")
+    res = await call_sp("fn_platform_compat_work_add_comment", "%s::UUID, %s::UUID, %s", (item_id, actor["id"], body)) or {}
+    if isinstance(res, dict) and res.get("success") is False:
+        raise HTTPException(status_code=400, detail=res.get("error") or "Failed to post comment")
+    mentioned = await notify_comment_mentions(
+        item_id=item_id,
+        comment_text=body,
+        actor=actor,
+        mentioned_user_ids=payload.get("mentioned_user_ids"),
+        is_platform_work=True,
+        partner_id=pid,
+        is_root=is_root,
+    )
+    if isinstance(res, dict):
+        res.setdefault("comment_text", body)
+        res.setdefault("content", body)
+        res["mentioned_users"] = mentioned
+    return res
 
 
 @router.post("/v1-work/items/{item_id}/checklists")

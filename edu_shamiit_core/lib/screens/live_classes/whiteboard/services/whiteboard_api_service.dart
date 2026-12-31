@@ -335,6 +335,35 @@ class WhiteboardApiService {
     }
   }
 
+  Future<Map<String, dynamic>> fetchShareOrgMembers({
+    String query = '',
+    String? department,
+    String? role,
+    int limit = 150,
+  }) async {
+    try {
+      final res = await _api.get(
+        '/whiteboards/directory/org-members',
+        query: {
+          'q': query,
+          if (department != null && department.isNotEmpty) 'department': department,
+          if (role != null && role.isNotEmpty) 'role': role,
+          'limit': limit,
+        },
+        useCache: false,
+      );
+      final data = res['data'] as Map<String, dynamic>? ?? {};
+      return {
+        'members': (data['members'] as List? ?? []).whereType<Map<String, dynamic>>().toList(),
+        'roles': (data['roles'] as List? ?? []).whereType<Map<String, dynamic>>().toList(),
+        'departments': (data['departments'] as List? ?? []).map((e) => e.toString()).toList(),
+      };
+    } catch (e) {
+      debugPrint('[WhiteboardApiService] fetchShareOrgMembers error: $e');
+      return {'members': <Map<String, dynamic>>[], 'roles': <Map<String, dynamic>>[], 'departments': <String>[]};
+    }
+  }
+
   Future<Map<String, dynamic>?> shareWhiteboardBatch(
     String whiteboardId, {
     required String mode,
@@ -343,6 +372,9 @@ class WhiteboardApiService {
     List<Map<String, dynamic>> sections = const [],
     bool includeStudents = true,
     bool includeTeachers = true,
+    String? department,
+    String? role,
+    String? roleName,
     List<Map<String, dynamic>> users = const [],
     String accessLevel = 'VIEW',
     Map<String, dynamic> capabilities = const {},
@@ -356,6 +388,9 @@ class WhiteboardApiService {
         'sections': sections,
         'include_students': includeStudents,
         'include_teachers': includeTeachers,
+        if (department != null) 'department': department,
+        if (role != null) 'role': role,
+        if (roleName != null) 'role_name': roleName,
         'users': users,
         'access_level': accessLevel,
         'capabilities': capabilities,

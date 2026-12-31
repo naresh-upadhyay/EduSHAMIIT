@@ -152,16 +152,13 @@ async def _write_lc_audit_log(
 
 
 def _decode_ws_jwt(token: str) -> Optional[Dict[str, Any]]:
-    from jose import jwt
-    secrets = []
-    for s in (getattr(settings, "SUPABASE_JWT_SECRET", None), getattr(settings, "JWT_SECRET", None)):
-        if s and s not in secrets:
-            secrets.append(s)
-    for secret in secrets:
-        try:
-            return jwt.decode(token, secret, algorithms=["HS256"], options={"verify_aud": False})
-        except Exception:
-            continue
+    try:
+        from app.services.central_identity_service import decode_central_token
+        payload = decode_central_token(token)
+        if payload and not payload.get("mfa_pending"):
+            return payload
+    except Exception:
+        pass
     return None
 
 
@@ -1965,10 +1962,13 @@ async def ws_live_chat_admin_inbox(websocket: WebSocket):
     except Exception:
         pass
 
-    from app.services.rbac_service import get_effective_permissions
+    from app.services.rbac_service import get_effective_permissions, has_permission
     from app.middleware.auth import is_cross_institution_caller
     eff = await get_effective_permissions(uid, institute_id, role_name=role or None)
     eff_with_home = {**eff, "institute_id": institute_id}
+    if role in ("student", "parent") or not (eff.get("is_system_root") or has_permission(eff, "live_chat.view", "live_chat.screen.main.view", "live_chat.manage")):
+        await websocket.close(code=4403)
+        return
     is_cross_inst = is_cross_institution_caller(eff_with_home)
     if not is_cross_inst and not institute_id:
         await websocket.close(code=4403)
@@ -2008,11 +2008,16 @@ async def ws_live_chat_conversation(conversation_id: str, websocket: WebSocket):
             await websocket.close(code=4401)
             return
         try:
+            from app.services.rbac_service import get_effective_permissions, has_permission
             conv_check = await exec_sql(
                 "SELECT institute_id::text FROM public.live_chat_conversations WHERE id = %s::uuid LIMIT 1;",
                 (conversation_id,),
             )
             if not conv_check or str(conv_check[0]["institute_id"]) != institute_id:
+                await websocket.close(code=4403)
+                return
+            eff = await get_effective_permissions(uid, institute_id, role_name=str(payload.get("role") or "") or None)
+            if str(payload.get("role") or "").lower() in ("student", "parent") or not (eff.get("is_system_root") or has_permission(eff, "live_chat.view", "live_chat.screen.main.view", "live_chat.manage")):
                 await websocket.close(code=4403)
                 return
         except Exception:

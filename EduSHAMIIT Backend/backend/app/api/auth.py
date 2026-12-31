@@ -21,6 +21,7 @@ import uuid
 import random
 import logging
 import re
+import secrets
 import asyncio
 import psycopg2
 import psycopg2.extras
@@ -2834,7 +2835,7 @@ async def update_user(
                     create_payload = {
                         "id": real_profile_id,
                         "email": target_email,
-                        "password": request.password or "Password123!",
+                        "password": request.password or secrets.token_urlsafe(24),
                         "email_confirm": True,
                         "app_metadata": {
                             "role": target_role
@@ -3409,6 +3410,7 @@ async def _execute_bulk_import_users_logic(
     existing_emails = set(lookups.get("existing_emails") or [])
 
     seen_batch_emails = set()
+    caller_role = str(caller_user.get("role") or "").strip().lower()
     valid_rows: List[Dict[str, Any]] = []
     errors: List[Dict[str, Any]] = []
     is_preview = str(mode or "COMMIT").upper() == "PREVIEW"
@@ -3668,9 +3670,17 @@ async def bulk_update_users(
 ):
     try:
         from app.services.rbac_service import has_permission
+        from app.middleware.auth import is_cross_institution_caller, resolve_institute_id
         if not (user.get("is_system_root") or has_permission(user, "users.feature.bulk_status_delete", "users.screen.main.update")):
             raise HTTPException(status_code=403, detail="Access denied: Missing permission for bulk updates")
             
+        can_cross = is_cross_institution_caller(user)
+        caller_inst = None if can_cross else resolve_institute_id(user)
+        if request.institute_id and not can_cross and str(request.institute_id) != str(caller_inst):
+            raise HTTPException(status_code=403, detail="Cannot reassign users to another institution")
+        if request.role and not can_cross and str(request.role).lower() in ("super_admin", "platform_owner", "company_owner", "platform_super_admin"):
+            raise HTTPException(status_code=403, detail="Cannot elevate users to platform/super_admin role")
+
         sb = get_supabase()
         
         # If institute_id is provided, validate institute is not suspended
@@ -3695,6 +3705,14 @@ async def bulk_update_users(
         
         for uid in request.user_ids:
             try:
+                if not can_cross:
+                    tprof = await sb.table("profiles").select("institute_id, role").eq("id", uid).maybe_single().aexecute()
+                    if not tprof.data or str(tprof.data.get("institute_id") or "") != str(caller_inst):
+                        errors.append({"user_id": uid, "error": "Access denied: user outside your institution"})
+                        continue
+                    if str(tprof.data.get("role") or "").lower() in ("super_admin", "platform_owner", "company_owner"):
+                        errors.append({"user_id": uid, "error": "Access denied: cannot modify privileged platform account"})
+                        continue
                 # Update profiles table
                 await sb.table("profiles").update(update_data).eq("id", uid).aexecute()
                 
@@ -3742,15 +3760,26 @@ async def bulk_delete_users(
 ):
     try:
         from app.services.rbac_service import has_permission
+        from app.middleware.auth import is_cross_institution_caller, resolve_institute_id
         if not (user.get("is_system_root") or has_permission(user, "users.feature.bulk_status_delete", "users.screen.main.delete")):
             raise HTTPException(status_code=403, detail="Access denied: Missing permission for bulk delete")
             
+        can_cross = is_cross_institution_caller(user)
+        caller_inst = None if can_cross else resolve_institute_id(user)
         sb = get_supabase()
         success_count = 0
         errors = []
         
         for uid in request.user_ids:
             try:
+                if not can_cross:
+                    tprof = await sb.table("profiles").select("institute_id, role").eq("id", uid).maybe_single().aexecute()
+                    if not tprof.data or str(tprof.data.get("institute_id") or "") != str(caller_inst):
+                        errors.append({"user_id": uid, "error": "Access denied: user outside your institution"})
+                        continue
+                    if str(tprof.data.get("role") or "").lower() in ("super_admin", "platform_owner", "company_owner"):
+                        errors.append({"user_id": uid, "error": "Access denied: cannot delete privileged platform account"})
+                        continue
                 # Delete from Supabase Auth
                 admin_url = f"{settings.SUPABASE_URL}/auth/v1/admin/users/{uid}"
                 headers = {

@@ -54,6 +54,78 @@ void unlockWebAudio() {
   }
 }
 
+Future<bool> startWebMicAnalyser({String? deviceId}) async {
+  try {
+    js.context.callMethod('eval', ['''
+      (function(devId) {
+        try {
+          if (window._eduMicAnalyserStop) window._eduMicAnalyserStop();
+          const constraints = {
+            audio: devId && devId !== 'default'
+              ? { deviceId: { ideal: devId }, echoCancellation: true, noiseSuppression: true }
+              : { echoCancellation: true, noiseSuppression: true }
+          };
+          navigator.mediaDevices.getUserMedia(constraints).then(function(stream) {
+            const AudioCtx = window.AudioContext || window.webkitAudioContext;
+            if (!AudioCtx) return;
+            const ctx = window._eduMicCtx || (window._eduMicCtx = new AudioCtx());
+            if (ctx.state === 'suspended') ctx.resume().catch(function(){});
+            const src = ctx.createMediaStreamSource(stream);
+            const analyser = ctx.createAnalyser();
+            analyser.fftSize = 64;
+            analyser.smoothingTimeConstant = 0.6;
+            src.connect(analyser);
+            const buf = new Uint8Array(analyser.frequencyBinCount);
+            window._eduMicStream = stream;
+            window._eduMicSrc = src;
+            window._eduMicAnalyser = analyser;
+            window._eduMicBuf = buf;
+          }).catch(function(){});
+        } catch (_) {}
+      })(${deviceId == null ? "null" : jsonEncode(deviceId)});
+    ''']);
+    return true;
+  } catch (_) {
+    return false;
+  }
+}
+
+double readWebMicLevel() {
+  try {
+    final res = js.context.callMethod('eval', ['''
+      (function() {
+        var an = window._eduMicAnalyser;
+        var buf = window._eduMicBuf;
+        if (!an || !buf) return 0.0;
+        an.getByteFrequencyData(buf);
+        var sum = 0;
+        for (var i = 0; i < buf.length; i++) sum += buf[i];
+        return Math.min(1.0, (sum / (buf.length * 128.0)));
+      })();
+    ''']);
+    return (res is num) ? res.toDouble().clamp(0.0, 1.0) : 0.0;
+  } catch (_) {
+    return 0.0;
+  }
+}
+
+void stopWebMicAnalyser() {
+  try {
+    js.context.callMethod('eval', ['''
+      (function() {
+        try {
+          if (window._eduMicSrc) window._eduMicSrc.disconnect();
+          if (window._eduMicStream) window._eduMicStream.getTracks().forEach(function(t){ t.stop(); });
+        } catch (_) {}
+        window._eduMicAnalyser = null;
+        window._eduMicBuf = null;
+        window._eduMicSrc = null;
+        window._eduMicStream = null;
+      })();
+    ''']);
+  } catch (_) {}
+}
+
 void startWebRingtone() {
   try {
     js.context.callMethod('eval', [
@@ -281,6 +353,46 @@ void showWebCallNotification(String callerName, {bool isVideo = false}) {
             body: '$safe is calling you...',
             tag: 'shamiit-incoming-call',
             requireInteraction: true
+          });
+          n.onclick = function() { try { window.focus(); } catch(e) {} n.close(); };
+        }
+      })();
+      '''
+    ]);
+  } catch (_) {}
+}
+
+Future<bool> requestWebNotificationPermission() async {
+  try {
+    js.context.callMethod('eval', [
+      '''
+      (function() {
+        if (!('Notification' in window)) return;
+        if (Notification.permission === 'default') {
+          Notification.requestPermission().catch(function(){});
+        }
+      })();
+      '''
+    ]);
+    return true;
+  } catch (_) {
+    return false;
+  }
+}
+
+void showWebBrowserNotification(String title, String body, {String? tag}) {
+  try {
+    final safeTitle = title.replaceAll("\\", "\\\\").replaceAll("'", "\\'").replaceAll("\n", " ");
+    final safeBody = body.replaceAll("\\", "\\\\").replaceAll("'", "\\'").replaceAll("\n", " ");
+    final safeTag = (tag ?? 'shamiit-alert').replaceAll("'", "\\'");
+    js.context.callMethod('eval', [
+      '''
+      (function() {
+        if (!('Notification' in window)) return;
+        if (Notification.permission === 'granted') {
+          var n = new Notification('$safeTitle', {
+            body: '$safeBody',
+            tag: '$safeTag'
           });
           n.onclick = function() { try { window.focus(); } catch(e) {} n.close(); };
         }

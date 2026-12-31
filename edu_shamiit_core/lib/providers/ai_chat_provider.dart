@@ -555,6 +555,7 @@ class AiChatNotifier extends StateNotifier<AiChatState> {
 
   // ── Submit Feedback (Like/Dislike) ────────────────────────
   Future<void> submitFeedback(ChatMessage msg, int rating, {String? comment}) async {
+    final prevMessages = state.messages;
     try {
       final token = await _token();
       if (token == null) return;
@@ -569,12 +570,16 @@ class AiChatNotifier extends StateNotifier<AiChatState> {
       state = state.copyWith(messages: msgs);
 
       final uri = Uri.parse('${AppConfig.apiBaseUrl}$_chatBase/messages/${msg.id}/feedback');
-      await http.post(
+      final resp = await http.post(
         uri,
         headers: _authHeaders(token),
         body: jsonEncode({'rating': rating, 'comment': comment}),
       ).timeout(AppConfig.apiTimeout);
+      if (resp.statusCode < 200 || resp.statusCode >= 300) {
+        state = state.copyWith(messages: prevMessages, error: 'Failed to submit feedback (HTTP ${resp.statusCode})');
+      }
     } catch (e) {
+      state = state.copyWith(messages: prevMessages, error: 'Error submitting feedback: $e');
       debugPrint('Error submitting feedback: $e');
     }
   }
@@ -602,9 +607,9 @@ class AiChatNotifier extends StateNotifier<AiChatState> {
 
   // ── Delete a session on the server ─────────────────────────
   Future<void> deleteSession(String sessionId) async {
-    _sessionMessagesCache.remove(sessionId);
-    _activeStreamingSessions.remove(sessionId);
-    _activeSessionTitles.remove(sessionId);
+    final prevCache = _sessionMessagesCache[sessionId];
+    final prevStreaming = _activeStreamingSessions[sessionId];
+    final prevTitle = _activeSessionTitles[sessionId];
     try {
       final token = await _token();
       if (token == null) return;
@@ -614,12 +619,24 @@ class AiChatNotifier extends StateNotifier<AiChatState> {
           .timeout(AppConfig.apiTimeout);
 
       if (resp.statusCode == 200) {
+        _sessionMessagesCache.remove(sessionId);
+        _activeStreamingSessions.remove(sessionId);
+        _activeSessionTitles.remove(sessionId);
         if (state.sessionId == sessionId) {
           await startNewChat();
         }
         await loadSessions();
+      } else {
+        if (prevCache != null) _sessionMessagesCache[sessionId] = prevCache;
+        if (prevStreaming != null) _activeStreamingSessions[sessionId] = prevStreaming;
+        if (prevTitle != null) _activeSessionTitles[sessionId] = prevTitle;
+        state = state.copyWith(error: 'Failed to delete session (HTTP ${resp.statusCode})');
       }
     } catch (e) {
+      if (prevCache != null) _sessionMessagesCache[sessionId] = prevCache;
+      if (prevStreaming != null) _activeStreamingSessions[sessionId] = prevStreaming;
+      if (prevTitle != null) _activeSessionTitles[sessionId] = prevTitle;
+      state = state.copyWith(error: 'Failed to delete session: $e');
       debugPrint('Error deleting chat session: $e');
     }
   }

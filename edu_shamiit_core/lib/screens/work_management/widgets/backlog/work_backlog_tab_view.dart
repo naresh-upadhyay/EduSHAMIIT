@@ -334,6 +334,7 @@ class _WorkBacklogTabViewState extends ConsumerState<WorkBacklogTabView> {
   String _assigneeFilter = 'All';
   String _priorityFilter = 'All';
   String _categoryFilter = 'All';
+  String _tagFilter = 'All';
   String _roleFilter = 'All';
   String _departmentFilter = 'All';
   String _classFilter = 'All';
@@ -353,6 +354,7 @@ class _WorkBacklogTabViewState extends ConsumerState<WorkBacklogTabView> {
     if (_teamFilter != 'All') count++;
     if (_classFilter != 'All') count++;
     if (_sectionFilter != 'All') count++;
+    if (_tagFilter != 'All') count++;
     return count;
   }
 
@@ -375,6 +377,7 @@ class _WorkBacklogTabViewState extends ConsumerState<WorkBacklogTabView> {
       _teamFilter = 'All';
       _classFilter = 'All';
       _sectionFilter = 'All';
+      _tagFilter = 'All';
       _currentPage = 1;
     });
   }
@@ -703,6 +706,12 @@ class _WorkBacklogTabViewState extends ConsumerState<WorkBacklogTabView> {
                 boardFilter: _selectedBoard,
               ));
       if (!matchStoryAdv && !matchChildAdv) return false;
+
+      // 8. Tag Filter
+      if (!WorkFilterHelper.matchesTagFilter(story, _tagFilter,
+          includeChildren: true)) {
+        return false;
+      }
 
       return true;
     }).toList();
@@ -1195,6 +1204,22 @@ class _WorkBacklogTabViewState extends ConsumerState<WorkBacklogTabView> {
                 isDark: isDark,
               ),
 
+              // 9. Tag Filter
+              WorkSearchableDropdown(
+                label: 'Tag',
+                value: _tagFilter,
+                items: WorkFilterHelper.collectTagOptions(
+                  ref.watch(workBacklogProvider).stories,
+                  selectedTag: _tagFilter,
+                ),
+                icon: Icons.local_offer_outlined,
+                compact: true,
+                onChanged: (v) => setState(() {
+                  _tagFilter = v;
+                  _currentPage = 1;
+                }),
+              ),
+
               // Clear all
               if (_activeFiltersCount > 0)
                 InkWell(
@@ -1267,6 +1292,14 @@ class _WorkBacklogTabViewState extends ConsumerState<WorkBacklogTabView> {
               'Type: $_typeFilter',
               () => setState(() {
                     _typeFilter = 'All';
+                    _currentPage = 1;
+                  }),
+              isDark),
+        if (_tagFilter != 'All')
+          _buildActiveFilterChip(
+              'Tag: $_tagFilter',
+              () => setState(() {
+                    _tagFilter = 'All';
                     _currentPage = 1;
                   }),
               isDark),

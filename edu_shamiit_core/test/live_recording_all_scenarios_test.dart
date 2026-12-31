@@ -296,12 +296,22 @@ void main() {
           conductSessionData: _buildConductData('sess-live-rec', recordingStatus: 'IDLE'),
         );
         final wbNotifier = WhiteboardNotifier();
+        final hostRoomService = InAppLiveRoomService()
+          ..initRoomConfig(
+            liveClassId: 'sess-live-rec',
+            currentUserId: 'host-1',
+            currentUserName: 'King Doe',
+            currentUserRole: 'host',
+            isHost: true,
+            canRecord: true,
+          );
 
         await tester.pumpWidget(
           ProviderScope(
             overrides: [
               liveClassApiServiceProvider.overrideWithValue(api),
               liveClassManagementProvider.overrideWith((ref) => _ScenarioLiveClassNotifier(api, initState)),
+              liveRoomServiceProvider.overrideWith((ref) => hostRoomService),
               whiteboardProvider.overrideWith((ref) => wbNotifier),
             ],
             child: MaterialApp(

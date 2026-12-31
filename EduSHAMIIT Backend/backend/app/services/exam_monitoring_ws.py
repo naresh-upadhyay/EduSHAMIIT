@@ -111,7 +111,7 @@ class ExamMonitoringWSManager:
                     continue
                 await self._dispatch_local(exam_id, envelope)
         except asyncio.CancelledError:
-            pass
+            raise
         except Exception as exc:
             logger.debug("Redis exam_monitor listener stopped for %s: %s", exam_id, exc)
         finally:

@@ -113,6 +113,9 @@ class CallService {
   final ValueNotifier<String?> statusHint = ValueNotifier(null);
   final ValueNotifier<Map<String, dynamic>?> missedCallEvent = ValueNotifier(null);
   DateTime? _callConnectedAt;
+  DateTime? get callConnectedAt => _callConnectedAt;
+  String? _callEndReason;
+  String? get callEndReason => _callEndReason;
   VoidCallback? onCallHistoryUpdated;
 
   // WebRTC objects
@@ -1033,6 +1036,12 @@ class CallService {
       };
 
       await _attachOrReplaceVideoTrack(videoTrack, _screenStream!);
+      final screenAudio = _screenStream?.getAudioTracks().firstOrNull;
+      if (screenAudio != null && _audioSender != null) {
+        try {
+          await _audioSender!.replaceTrack(screenAudio);
+        } catch (_) {}
+      }
       _bindRendererStream(localRenderer, _screenStream, muted: true);
       onLocalStream?.call(_screenStream!);
 
@@ -1056,6 +1065,12 @@ class CallService {
       final camTrack =
           !_isCameraOff ? _localStream?.getVideoTracks().firstOrNull : null;
       await _attachOrReplaceVideoTrack(camTrack, _localStream);
+      final micTrack = !_isMuted ? _localStream?.getAudioTracks().firstOrNull : null;
+      if (_audioSender != null && micTrack != null) {
+        try {
+          await _audioSender!.replaceTrack(micTrack);
+        } catch (_) {}
+      }
       _bindRendererStream(localRenderer, _localStream, muted: true);
       if (_localStream != null) {
         onLocalStream?.call(_localStream!);
@@ -1465,9 +1480,17 @@ class CallService {
         );
       }
     }
+    _callEndReason = (payload['reason'] ?? 'ended').toString() == 'missed'
+        ? 'No Answer'
+        : 'Call Ended';
+    statusHint.value = _callEndReason;
+    if (activeCall.value != null) {
+      activeCall.value!.state = CallState.ended;
+    }
     incomingCall.value = null;
+    onCallStateChanged?.call();
     onCallHistoryUpdated?.call();
-    _endCallLocally();
+    Future.delayed(const Duration(milliseconds: 1200), _endCallLocally);
   }
 
   void _onCallRejected(Map<String, dynamic> payload) {
@@ -1475,12 +1498,14 @@ class CallService {
     final activeSid = activeCall.value?.sessionId ?? incomingCall.value?.sessionId ?? '';
     if (sid.isNotEmpty && activeSid.isNotEmpty && sid != activeSid) return;
     debugPrint('[CallService] _onCallRejected received');
+    _callEndReason = 'Call Declined';
+    statusHint.value = 'Call Declined';
     incomingCall.value = null;
     if (activeCall.value != null) {
       activeCall.value!.state = CallState.ended;
     }
     onCallStateChanged?.call();
-    _endCallLocally();
+    Future.delayed(const Duration(milliseconds: 1400), _endCallLocally);
   }
 
   // ─────────────────────────────────────────────────────────────────────────

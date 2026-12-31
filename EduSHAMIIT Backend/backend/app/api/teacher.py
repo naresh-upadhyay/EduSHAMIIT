@@ -1077,7 +1077,7 @@ async def teacher_download_exam_pdf(
     if isinstance(tc_list, str):
         try:
             tc_list = json.loads(tc_list)
-        except:
+        except Exception:
             pass
     class_str = ", ".join(tc_list) if isinstance(tc_list, list) else str(tc_list)
     if not class_str:
@@ -1188,7 +1188,7 @@ async def teacher_download_exam_pdf(
         elif isinstance(options_raw, str) and options_raw.strip():
             try:
                 options = json.loads(options_raw)
-            except:
+            except Exception:
                 pass
                 
         if options and q_type in ("mcq", "multi_correct", "single_select", "multi_select"):

@@ -52,6 +52,7 @@ services:
     deploy:
       resources:
         limits:
+          cpus: "${DB_CPU_LIMIT:-2.0}"
           memory: 2G
     networks:
       - edushamiit-net
@@ -461,9 +462,15 @@ services:
       - ./mosquitto/entrypoint.sh:/entrypoint.sh:ro
       - mosquitto_data:/mosquitto/data
       - mosquitto_logs:/mosquitto/log
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
     deploy:
       resources:
         limits:
+          cpus: "0.5"
           memory: 128M
     networks:
       - edushamiit-net
@@ -496,9 +503,15 @@ services:
       AUTH: 0
     volumes:
       - "/var/run/docker.sock:/var/run/docker.sock:ro"
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
     deploy:
       resources:
         limits:
+          cpus: "0.5"
           memory: 128M
     networks:
       - edushamiit-net
@@ -523,15 +536,15 @@ services:
       - DOCKER_PROXY_URL=http://docker-proxy:2375
       - LIVEKIT_URL=http://livekit:7880
       - LIVEKIT_PUBLIC_URL=wss://eduapi.shamiit.com
-      - LIVEKIT_API_KEY=${LIVEKIT_API_KEY:-devkey}
-      - LIVEKIT_API_SECRET=${LIVEKIT_API_SECRET:-secretkey_edushamiit_livekit_2026_secure}
+      - LIVEKIT_API_KEY=${LIVEKIT_API_KEY:?LIVEKIT_API_KEY must be set in .env}
+      - LIVEKIT_API_SECRET=${LIVEKIT_API_SECRET:?LIVEKIT_API_SECRET must be set in .env}
       - COTURN_HOST=${COTURN_HOST:-}
       - COTURN_PORT=${COTURN_PORT:-3488}
       - COTURN_ALT_PORT=${COTURN_ALT_PORT:-3489}
-      - COTURN_SECRET=${COTURN_SECRET:-edushamiit_coturn_secret_2026}
+      - COTURN_SECRET=${COTURN_SECRET:?COTURN_SECRET must be set in .env}
       - MINIO_ENDPOINT=minio:9000
-      - MINIO_ACCESS_KEY=${MINIO_ACCESS_KEY:-edushamiit_minio}
-      - MINIO_SECRET_KEY=${MINIO_SECRET_KEY:-edushamiit_minio_secret_2026}
+      - MINIO_ACCESS_KEY=${MINIO_ACCESS_KEY:?MINIO_ACCESS_KEY must be set in .env}
+      - MINIO_SECRET_KEY=${MINIO_SECRET_KEY:?MINIO_SECRET_KEY must be set in .env}
       - MINIO_BUCKET=${EGRESS_S3_BUCKET:-live-class-recordings}
       - MINIO_SECURE=false
       - API_WORKERS=${API_WORKERS:-2}
@@ -557,10 +570,16 @@ services:
       - WORK_UPLOAD_DIR=/app/volumes/uploads/work_attachments
     extra_hosts:
       - "host.docker.internal:host-gateway"
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:8000/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
     deploy:
       resources:
         limits:
-          memory: ${API_MEMORY_LIMIT:-900M}
+          cpus: "${API_CPU_LIMIT:-2.0}"
+          memory: ${API_MEMORY_LIMIT:-2048M}
         reservations:
           memory: 256M
     depends_on:
@@ -598,9 +617,15 @@ services:
       - ./volumes/web/partners:/usr/share/nginx/html/partners:ro
       - ${NGINX_SSL_CERT_PATH:-./nginx/certs/live/edushamiitapi.shamiit.com/fullchain.pem}:/etc/letsencrypt/live/eduapi.shamiit.com/fullchain.pem:ro
       - ${NGINX_SSL_KEY_PATH:-./nginx/certs/live/edushamiitapi.shamiit.com/privkey.pem}:/etc/letsencrypt/live/eduapi.shamiit.com/privkey.pem:ro
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
     deploy:
       resources:
         limits:
+          cpus: "0.5"
           memory: 128M
         reservations:
           memory: 32M
@@ -631,9 +656,15 @@ services:
       - ./infrastructure/caddy/Caddyfile:/etc/caddy/Caddyfile:ro
       - ./volumes/caddy_data:/data
       - ./volumes/caddy_config:/config
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
     deploy:
       resources:
         limits:
+          cpus: "0.5"
           memory: 128M
         reservations:
           memory: 32M
@@ -654,8 +685,8 @@ services:
     logging: *default-logging
     command: server /data --console-address ":9001"
     environment:
-      - MINIO_ROOT_USER=${MINIO_ACCESS_KEY:-edushamiit_minio}
-      - MINIO_ROOT_PASSWORD=${MINIO_SECRET_KEY:-edushamiit_minio_secret_2026}
+      - MINIO_ROOT_USER=${MINIO_ACCESS_KEY:?MINIO_ACCESS_KEY must be set in .env}
+      - MINIO_ROOT_PASSWORD=${MINIO_SECRET_KEY:?MINIO_SECRET_KEY must be set in .env}
     volumes:
       - minio_data:/data
     healthcheck:
@@ -692,7 +723,7 @@ services:
       - "--fingerprint"
       - "--lt-cred-mech"
       - "--use-auth-secret"
-      - "--static-auth-secret=${COTURN_SECRET:-edushamiit_coturn_secret_2026}"
+      - "--static-auth-secret=${COTURN_SECRET:?COTURN_SECRET must be set in .env}"
       - "--realm=${COTURN_REALM:-eduapi.shamiit.com}"
       - "--no-tls"
       - "--no-cli"
@@ -716,19 +747,27 @@ services:
     logging: *default-logging
     environment:
       - PORT=7880
-      - LIVEKIT_API_KEY=${LIVEKIT_API_KEY:-devkey}
-      - LIVEKIT_API_SECRET=${LIVEKIT_API_SECRET:-secretkey_edushamiit_livekit_2026_secure}
+      - LIVEKIT_API_KEY=${LIVEKIT_API_KEY:?LIVEKIT_API_KEY must be set in .env}
+      - LIVEKIT_API_SECRET=${LIVEKIT_API_SECRET:?LIVEKIT_API_SECRET must be set in .env}
       - REDIS_URL=redis://:${REDIS_PASSWORD}@redis:6379
+      - LIVEKIT_UDP_START=50600
+      - LIVEKIT_UDP_END=50660
       - USE_EXTERNAL_IP=${USE_EXTERNAL_IP:-true}
     ports:
       - "7881:7881/tcp"
-      - "50000-50050:50000-50050/udp"
+      - "50600-50660:50600-50660/udp"
     volumes:
       - ./livekit/entrypoint_livekit.sh:/entrypoint.sh:ro,z
     entrypoint: /entrypoint.sh
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://localhost:7880/"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
     deploy:
       resources:
         limits:
+          cpus: "${LIVEKIT_CPU_LIMIT:-2.0}"
           memory: 2048M
         reservations:
           memory: 512M
@@ -747,18 +786,23 @@ services:
     restart: unless-stopped
     logging: *default-logging
     entrypoint: ["/bin/sh", "/entrypoint_egress.sh"]
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://localhost:7980/health"]
+      interval: 15s
+      timeout: 5s
+      retries: 6
     environment:
       - EGRESS_CONFIG_FILE=/tmp/egress.yaml
-      - LIVEKIT_API_KEY=${LIVEKIT_API_KEY:-devkey}
-      - LIVEKIT_API_SECRET=${LIVEKIT_API_SECRET:-secretkey_edushamiit_livekit_2026_secure}
+      - LIVEKIT_API_KEY=${LIVEKIT_API_KEY:?LIVEKIT_API_KEY must be set in .env}
+      - LIVEKIT_API_SECRET=${LIVEKIT_API_SECRET:?LIVEKIT_API_SECRET must be set in .env}
       - COTURN_HOST=${COTURN_HOST:-}
       - COTURN_PORT=${COTURN_PORT:-3488}
       - COTURN_ALT_PORT=${COTURN_ALT_PORT:-3489}
-      - COTURN_SECRET=${COTURN_SECRET:-edushamiit_coturn_secret_2026}
+      - COTURN_SECRET=${COTURN_SECRET:?COTURN_SECRET must be set in .env}
       - LIVEKIT_WS_URL=${LIVEKIT_WS_URL:-ws://livekit:7880}
       - REDIS_URL=${EGRESS_REDIS_URL:-redis://:${REDIS_PASSWORD}@redis:6379}
-      - S3_ACCESS_KEY=${MINIO_ACCESS_KEY:-edushamiit_minio}
-      - S3_SECRET_KEY=${MINIO_SECRET_KEY:-edushamiit_minio_secret_2026}
+      - S3_ACCESS_KEY=${MINIO_ACCESS_KEY:?MINIO_ACCESS_KEY must be set in .env}
+      - S3_SECRET_KEY=${MINIO_SECRET_KEY:?MINIO_SECRET_KEY must be set in .env}
       - S3_ENDPOINT=${EGRESS_S3_ENDPOINT:-http://minio:9000}
       - S3_BUCKET=${EGRESS_S3_BUCKET:-live-class-recordings}
       - S3_REGION=${REGION:-us-east-1}

@@ -269,6 +269,33 @@ def render_whiteboard_pdf(
     return buf.getvalue()
 
 
+def _load_raster_font(size_px: int, bold: bool = False) -> ImageFont.ImageFont:
+    import os
+    candidates = (
+        [
+            "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf",
+            "/usr/share/fonts/truetype/liberation/LiberationSans-Bold.ttf",
+            "C:\\Windows\\Fonts\\arialbd.ttf",
+        ]
+        if bold
+        else [
+            "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
+            "/usr/share/fonts/truetype/liberation/LiberationSans-Regular.ttf",
+            "C:\\Windows\\Fonts\\arial.ttf",
+        ]
+    )
+    for path in candidates:
+        if os.path.isfile(path):
+            try:
+                return ImageFont.truetype(path, max(10, int(size_px)))
+            except Exception:
+                pass
+    try:
+        return ImageFont.load_default(size=max(10, int(size_px)))
+    except TypeError:
+        return ImageFont.load_default()
+
+
 def render_whiteboard_raster(
     wb_data: Dict[str, Any],
     page_id: Optional[str] = None,
@@ -309,7 +336,6 @@ def render_whiteboard_raster(
     sy = height / 620.0
     scale = min(sx, sy)
 
-    font_default = ImageFont.load_default()
     objs = sorted(target_page.get("objects") or [], key=lambda o: int(o.get("z_index") or 0))
     for obj in objs:
         otype = obj.get("type", "")
@@ -337,6 +363,24 @@ def render_whiteboard_raster(
             if otype == "circle":
                 h = w
             draw.ellipse([x, y, x + w, y + h], outline=col, width=sw)
+        elif otype in ("triangle", "star", "polygon"):
+            lx, ly = float(data.get("x", 0)) * scale, float(data.get("y", 0)) * scale
+            lw, lh = float(data.get("width", 100)) * scale, float(data.get("height", 100)) * scale
+            fill_hex = data.get("bgColor") or data.get("fillColor")
+            fill_c = _parse_hex_color(fill_hex) if fill_hex else None
+            poly_pts = []
+            if otype == "triangle":
+                poly_pts = [(lx + lw / 2, ly), (lx, ly + lh), (lx + lw, ly + lh)]
+            else:
+                cx, cy = lx + lw / 2, ly + lh / 2
+                r_outer = min(lw, lh) / 2
+                n_pts = 10 if otype == "star" else int(data.get("sides", 6))
+                for i in range(n_pts):
+                    ang = -math.pi / 2 + i * (2 * math.pi / n_pts)
+                    r = r_outer if (otype == "polygon" or i % 2 == 0) else r_outer * 0.45
+                    poly_pts.append((cx + r * math.cos(ang), cy + r * math.sin(ang)))
+            if len(poly_pts) >= 3:
+                draw.polygon(poly_pts, fill=fill_c, outline=col, width=sw)
         elif otype in ("text", "sticky_note", "equation"):
             x, y = float(data.get("x", 0)) * scale, float(data.get("y", 0)) * scale
             w, h = float(data.get("width", 220)) * scale, float(data.get("height", 60)) * scale
@@ -344,7 +388,9 @@ def render_whiteboard_raster(
             if bg:
                 draw.rectangle([x, y, x + w, y + h], fill=_parse_hex_color(bg), outline=col, width=1)
             txt = str(data.get("display") or data.get("text") or data.get("latex") or "")
-            draw.multiline_text((x + 10, y + 10), txt, fill=col, font=font_default)
+            font_px = int(max(12.0, float(data.get("fontSize", 16)) * scale * 0.9))
+            font_obj = _load_raster_font(font_px, bold=bool(data.get("bold")))
+            draw.multiline_text((x + 10, y + 10), txt, fill=col, font=font_obj)
 
     out = io.BytesIO()
     img.save(out, format="JPEG" if fmt.upper() in ("JPG", "JPEG") else "PNG")

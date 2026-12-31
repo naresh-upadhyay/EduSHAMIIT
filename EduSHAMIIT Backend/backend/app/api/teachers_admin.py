@@ -1065,7 +1065,7 @@ async def approve_leave(
 @router.put("/leave/{leave_id}/reject")
 async def reject_leave(
     leave_id: str,
-    request: dict = {},
+    request: Optional[dict] = None,
     user=Depends(require_teacher_admin),
     institute_id=Depends(require_institute_id),
 ):

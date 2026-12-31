@@ -117,19 +117,19 @@ class _ProcessStaffPayoutDialogState extends ConsumerState<ProcessStaffPayoutDia
         ? initialMonth
         : _availableMonths.first;
 
-    _basicPayController = TextEditingController(text: '35000');
-    _hraController = TextEditingController(text: '14000');
-    _daController = TextEditingController(text: '5000');
-    _taController = TextEditingController(text: '2500');
-    _allowanceController = TextEditingController(text: '3000');
-    _medicalController = TextEditingController(text: '1500');
+    _basicPayController = TextEditingController(text: '0');
+    _hraController = TextEditingController(text: '0');
+    _daController = TextEditingController(text: '0');
+    _taController = TextEditingController(text: '0');
+    _allowanceController = TextEditingController(text: '0');
+    _medicalController = TextEditingController(text: '0');
     _bonusController = TextEditingController(text: '0');
     _bonusRemarksController = TextEditingController();
 
-    _pfController = TextEditingController(text: '4200');
-    _tdsController = TextEditingController(text: '2500');
-    _ptaxController = TextEditingController(text: '200');
-    _insuranceController = TextEditingController(text: '1000');
+    _pfController = TextEditingController(text: '0');
+    _tdsController = TextEditingController(text: '0');
+    _ptaxController = TextEditingController(text: '0');
+    _insuranceController = TextEditingController(text: '0');
     _advanceDeductionController = TextEditingController(text: '0');
     _otherDeductionsController = TextEditingController(text: '0');
     _otherDeductionsRemarksController = TextEditingController();
@@ -216,18 +216,18 @@ class _ProcessStaffPayoutDialogState extends ConsumerState<ProcessStaffPayoutDia
       _selectedStaffRecord = staff;
 
       // Base Structure Allowances
-      _basicPayController.text = ((staff['basic_pay'] as num?)?.toDouble() ?? 35000.0).toInt().toString();
-      _hraController.text = ((staff['hra'] as num?)?.toDouble() ?? 14000.0).toInt().toString();
-      _daController.text = ((staff['da'] as num?)?.toDouble() ?? 5000.0).toInt().toString();
-      _taController.text = ((staff['ta'] as num?)?.toDouble() ?? 2500.0).toInt().toString();
-      _allowanceController.text = ((staff['special_allowance'] as num?)?.toDouble() ?? 3000.0).toInt().toString();
-      _medicalController.text = ((staff['medical_allowance'] as num?)?.toDouble() ?? 1500.0).toInt().toString();
+      _basicPayController.text = ((staff['basic_pay'] as num?)?.toDouble() ?? 0.0).toInt().toString();
+      _hraController.text = ((staff['hra'] as num?)?.toDouble() ?? 0.0).toInt().toString();
+      _daController.text = ((staff['da'] as num?)?.toDouble() ?? 0.0).toInt().toString();
+      _taController.text = ((staff['ta'] as num?)?.toDouble() ?? 0.0).toInt().toString();
+      _allowanceController.text = ((staff['special_allowance'] as num?)?.toDouble() ?? 0.0).toInt().toString();
+      _medicalController.text = ((staff['medical_allowance'] as num?)?.toDouble() ?? 0.0).toInt().toString();
 
       // Statutory Deductions
-      _pfController.text = ((staff['pf_deduction'] as num?)?.toDouble() ?? 4200.0).toInt().toString();
-      _tdsController.text = ((staff['tds'] as num?)?.toDouble() ?? 2500.0).toInt().toString();
-      _ptaxController.text = ((staff['professional_tax'] as num?)?.toDouble() ?? 200.0).toInt().toString();
-      _insuranceController.text = ((staff['insurance_deduction'] as num?)?.toDouble() ?? 1000.0).toInt().toString();
+      _pfController.text = ((staff['pf_deduction'] as num?)?.toDouble() ?? 0.0).toInt().toString();
+      _tdsController.text = ((staff['tds'] as num?)?.toDouble() ?? 0.0).toInt().toString();
+      _ptaxController.text = ((staff['professional_tax'] as num?)?.toDouble() ?? 0.0).toInt().toString();
+      _insuranceController.text = ((staff['insurance_deduction'] as num?)?.toDouble() ?? 0.0).toInt().toString();
 
       // Tender & Banking
       final bName = staff['bank_name']?.toString() ?? '';

@@ -1282,7 +1282,7 @@ async def cancel_purchase_order(
 @router.post("/purchase-orders/{po_id}/approve")
 async def approve_purchase_order(
     po_id: str,
-    payload: Dict[str, Any] = {},
+    payload: Optional[Dict[str, Any]] = None,
     user=Depends(get_current_user),
 ):
     """Approve a pending purchase order before GRN receipt."""
@@ -1329,7 +1329,7 @@ async def approve_purchase_order(
 @router.post("/purchase-orders/{po_id}/reject")
 async def reject_purchase_order(
     po_id: str,
-    payload: Dict[str, Any] = {},
+    payload: Optional[Dict[str, Any]] = None,
     user=Depends(get_current_user),
 ):
     """Reject a purchase order with mandatory reason."""

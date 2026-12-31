@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
+import '../../../../utils/date_formatter.dart';
 import '../../models/work_models.dart';
-import '../../utils/work_sprint_date_helper.dart';
 
 class WorkItemCard extends StatelessWidget {
   final WorkItemModel item;
@@ -200,43 +200,91 @@ class WorkItemCard extends StatelessWidget {
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                // Due date / Resolution date
-                Expanded(
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(
-                        item.status == 'COMPLETED'
-                            ? Icons.check_circle_outline
-                            : (item.status == 'RESOLVED' ? Icons.task_alt : Icons.calendar_today_outlined),
-                        size: 13,
-                        color: item.status == 'COMPLETED'
-                            ? const Color(0xFF8B5CF6)
-                            : (item.status == 'RESOLVED'
-                                ? const Color(0xFF10B981)
-                                : (item.isOverdue ? const Color(0xFFEF4444) : const Color(0xFF94A3B8))),
-                      ),
-                      const SizedBox(width: 5),
-                      Flexible(
-                        child: Text(
-                          item.status == 'COMPLETED' && item.completedDateStr != null
-                              ? 'Completed: ${item.completedDateStr}'
-                              : (item.status == 'RESOLVED' && item.completedDateStr != null
-                                  ? 'Resolved: ${item.completedDateStr}'
-                                  : 'Due: ${item.dueDateFmt ?? WorkSprintDateHelper.defaultItemDueDateFmt}'),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            fontSize: 11,
-                            fontWeight: FontWeight.w500,
-                            color: item.isOverdue
-                                ? const Color(0xFFEF4444)
-                                : (isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B)),
+                // Due date / Resolution date (No dummy dates; accurate calendar-day overdue status)
+                Builder(
+                  builder: (context) {
+                    final statusUpper = item.status.trim().toUpperCase();
+                    final isDone = statusUpper == 'COMPLETED' ||
+                        statusUpper == 'RESOLVED' ||
+                        statusUpper == 'DONE' ||
+                        statusUpper == 'CLOSED';
+                    final hasDueDate = (item.dueDate != null &&
+                            item.dueDate!.trim().isNotEmpty) ||
+                        (item.dueDateFmt != null &&
+                            item.dueDateFmt!.trim().isNotEmpty);
+                    bool effectiveOverdue = false;
+                    if (!isDone && hasDueDate) {
+                      final parsedDue = item.dueDate != null &&
+                              item.dueDate!.trim().isNotEmpty
+                          ? DateFormatter.parse(item.dueDate,
+                              preserveMidnightDate: true)
+                          : null;
+                      if (parsedDue != null) {
+                        final nowWall = DateFormatter.wallNowInConfig();
+                        final todayCal = DateTime.utc(
+                            nowWall.year, nowWall.month, nowWall.day);
+                        final dueCal = DateTime.utc(
+                            parsedDue.year, parsedDue.month, parsedDue.day);
+                        effectiveOverdue = dueCal.isBefore(todayCal);
+                      } else {
+                        effectiveOverdue = item.isOverdue;
+                      }
+                    }
+                    final formattedDue =
+                        (item.dueDate != null && item.dueDate!.trim().isNotEmpty)
+                            ? DateFormatter.formatShortDate(item.dueDate!,
+                                fallback: item.dueDateFmt ?? '')
+                            : (item.dueDateFmt ?? '');
+                    final dateLabel = statusUpper == 'COMPLETED' &&
+                            item.completedDateStr != null
+                        ? 'Completed: ${item.completedDateStr}'
+                        : (statusUpper == 'RESOLVED' &&
+                                item.completedDateStr != null
+                            ? 'Resolved: ${item.completedDateStr}'
+                            : (formattedDue.isNotEmpty
+                                ? 'Due: $formattedDue'
+                                : 'No due date'));
+
+                    return Expanded(
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(
+                            statusUpper == 'COMPLETED'
+                                ? Icons.check_circle_outline
+                                : (statusUpper == 'RESOLVED'
+                                    ? Icons.task_alt
+                                    : Icons.calendar_today_outlined),
+                            size: 13,
+                            color: statusUpper == 'COMPLETED'
+                                ? const Color(0xFF8B5CF6)
+                                : (statusUpper == 'RESOLVED'
+                                    ? const Color(0xFF10B981)
+                                    : (effectiveOverdue
+                                        ? const Color(0xFFEF4444)
+                                        : const Color(0xFF94A3B8))),
                           ),
-                        ),
+                          const SizedBox(width: 5),
+                          Flexible(
+                            child: Text(
+                              dateLabel,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontSize: 11,
+                                fontWeight: FontWeight.w500,
+                                color: effectiveOverdue
+                                    ? const Color(0xFFEF4444)
+                                    : (isDark
+                                        ? const Color(0xFF94A3B8)
+                                        : const Color(0xFF64748B)),
+                              ),
+                            ),
+                          ),
+                        ],
                       ),
-                    ],
-                  ),
+                    );
+                  },
                 ),
                 const SizedBox(width: 8),
 

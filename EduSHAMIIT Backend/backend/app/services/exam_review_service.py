@@ -1227,7 +1227,7 @@ async def build_exam_review_payload(
                 "status": c.get("status") or "",
             }
             for c in candidates_list
-        ] if is_staff else [],
+        ] if bool(review_access.get("is_staff_view")) else [],
     }
 
 

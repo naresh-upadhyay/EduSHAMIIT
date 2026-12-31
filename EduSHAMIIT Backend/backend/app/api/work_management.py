@@ -438,6 +438,7 @@ class CreateWorkItemRequest(BaseModel):
     # Team assignment
     team_id: Optional[str] = None
     team_name: Optional[str] = None
+    checklists: Optional[List[Any]] = None
 
 
 class PreviewAssigneesRequest(BaseModel):
@@ -690,6 +691,7 @@ class RebalanceWorkloadRequest(BaseModel):
 
 class AddCommentRequest(BaseModel):
     comment_text: str
+    mentioned_user_ids: Optional[List[str]] = None
 
 
 class ToggleChecklistRequest(BaseModel):
@@ -1276,6 +1278,15 @@ async def create_work_item(
             res["term_code"] = None
             res["counts_toward_result"] = clean_counts
             res["xp_reward"] = clean_xp
+            if payload.checklists:
+                for entry in payload.checklists:
+                    c_title = (entry.get("title") or entry.get("text") or "").strip() if isinstance(entry, dict) else str(entry or "").strip()
+                    if c_title:
+                        await exec_sql(
+                            "SELECT public.sp_add_checklist_entry(%s::UUID, %s::UUID, %s, %s::UUID);",
+                            (sid, safe_uuid(new_id), c_title, safe_uuid(uid)),
+                            fetch=False,
+                        )
             if (payload.status or "").strip().upper() in ("DONE", "COMPLETED", "RESOLVED"):
                 xp_summary = await _disburse_work_item_xp(sid, str(new_id), uid)
                 if xp_summary is not None:
@@ -1325,8 +1336,8 @@ async def update_work_item(
             payload_dict["subject_name"] = None
             payload_dict["max_marks"] = 0.0
             payload_dict["counts_toward_result"] = False
-        if "xp_reward" in payload_dict and payload_dict["xp_reward"] is not None:
-            payload_dict["xp_reward"] = max(0, int(payload_dict["xp_reward"]))
+        # Create-only rule: XP reward cannot be changed after creation
+        payload_dict.pop("xp_reward", None)
         if "board_id" in payload_dict and payload_dict["board_id"]:
             resolved_bid = await resolve_board_id(payload_dict["board_id"], sid)
             if resolved_bid:
@@ -4248,16 +4259,32 @@ async def add_item_comment(
     institute_id: Optional[str] = Query(None),
     current_user: Optional[Dict[str, Any]] = Depends(get_current_user)
 ):
-    """Add a comment to a work item."""
+    """Add a comment to a work item and notify any @mentioned users via bell + email."""
+    from app.services.work_mention_helper import notify_comment_mentions
+
     sid = resolve_institute_id(current_user, explicit_institute_id=safe_uuid(institute_id))
     clean_item_id = await _require_work_item_access(sid, item_id, current_user)
     uid = current_user.get("id") if current_user else None
+    clean_text = (payload.comment_text or "").strip()
+    if not clean_text:
+        raise HTTPException(status_code=400, detail="Comment text cannot be empty")
     try:
         rows = await exec_sql(
             "SELECT public.sp_add_work_item_comment(%s::UUID, %s::UUID, %s) AS result;",
-            (clean_item_id, uid, payload.comment_text)
+            (clean_item_id, uid, clean_text)
         )
-        return rows[0]["result"] if rows else {"success": True}
+        res = rows[0]["result"] if rows else {"success": True}
+        mentioned = await notify_comment_mentions(
+            item_id=str(clean_item_id),
+            comment_text=clean_text,
+            actor=current_user,
+            mentioned_user_ids=payload.mentioned_user_ids,
+            is_platform_work=False,
+            institute_id=sid,
+        )
+        if isinstance(res, dict):
+            res["mentioned_users"] = mentioned
+        return res
     except Exception as e:
         logger.error(f"[Add Comment Error]: {e}")
         raise HTTPException(status_code=500, detail=str(e))

@@ -191,7 +191,7 @@ class AuthClient:
         if response.status_code not in (200, 201):
             try:
                 error = response.json()
-            except:
+            except Exception:
                 error = {"msg": response.text}
             raise Exception(self._get_error_message(error, "User creation failed"))
 
@@ -212,7 +212,7 @@ class AuthClient:
             # Try to get error message from JSON response
             try:
                 error = response.json()
-            except:
+            except Exception:
                 error = {"msg": response.text}
             raise Exception(self._get_error_message(error, "User deletion failed"))
 
@@ -232,7 +232,7 @@ class AuthClient:
         if response.status_code not in (200, 204):
             try:
                 error = response.json()
-            except:
+            except Exception:
                 error = {"msg": response.text}
             raise Exception(self._get_error_message(error, "User update failed"))
 

@@ -29,7 +29,7 @@ from app.core.platform_security import (
     require_platform_permission,
 )
 from app.platform.domains import validate_institute_custom_domain
-from app.services.db_pool import call_sp, exec_sql
+from app.services.db_pool import call_sp, exec_one, exec_sql
 from app.services.email_service import get_email_service
 
 router = APIRouter(tags=["Platform Institutes"])

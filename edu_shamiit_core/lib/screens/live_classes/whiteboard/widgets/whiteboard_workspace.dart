@@ -13,6 +13,8 @@ import 'edge_label_editor_dialog.dart';
 import 'equation_editor_dialog.dart';
 import 'whiteboard_canvas_engine.dart';
 import 'whiteboard_dialogs.dart';
+import '../../../../providers/permission_provider.dart';
+import '../../../../services/api_service.dart';
 import '../../../../utils/date_formatter.dart';
 
 const _uuid = Uuid();
@@ -78,6 +80,79 @@ class _WhiteboardWorkspaceState extends ConsumerState<WhiteboardWorkspace> {
     _elapsedTimer = Timer.periodic(const Duration(seconds: 1), (_) {
       if (mounted) setState(() => _elapsedSeconds++);
     });
+  }
+
+  bool _canShareBoard(WhiteboardState wbState, {Map<String, dynamic>? boardItem}) {
+    final permState = ref.watch(permissionProvider);
+    final rawPlat = ApiService.isPlatformMode ? ApiService.platformUser : null;
+    final platPerms = ((rawPlat?['permissions'] as List?) ?? const [])
+        .map((e) => e.toString())
+        .toSet();
+    final platDenied =
+        ((rawPlat?['denied_permissions'] as List?) ?? const [])
+            .map((e) => e.toString())
+            .toSet();
+    final platIsOwner = rawPlat != null &&
+        (rawPlat['is_platform_owner'] == true ||
+            rawPlat['is_company_owner'] == true ||
+            rawPlat['is_system_root'] == true ||
+            platPerms.contains('*'));
+    bool rbacAllowed;
+    if (ApiService.isPlatformMode) {
+      if (permState.isSystemRoot || platIsOwner) {
+        rbacAllowed = true;
+      } else if (permState.deniedKeys
+              .contains('platform.meetings.feature.whiteboard_share') ||
+          platDenied.contains('platform.meetings.feature.whiteboard_share')) {
+        rbacAllowed = false;
+      } else if (permState.isLoaded) {
+        rbacAllowed = permState.hasAnyPermission(const [
+          'platform.meetings.feature.whiteboard_share',
+          'platform.meetings.manage',
+        ]);
+      } else if (platPerms.isNotEmpty) {
+        rbacAllowed =
+            platPerms.contains('platform.meetings.feature.whiteboard_share') ||
+                platPerms.contains('platform.meetings.manage');
+      } else {
+        rbacAllowed = boardItem?['can_share'] as bool? ??
+            wbState.document?.myPermission.canShare ??
+            false;
+      }
+    } else {
+      if (permState.isSystemRoot) {
+        rbacAllowed = true;
+      } else if (permState.deniedKeys
+          .contains('live_classes.feature.whiteboard_share')) {
+        rbacAllowed = false;
+      } else if (permState.isLoaded) {
+        rbacAllowed = permState.hasAnyPermission(const [
+          'live_classes.feature.whiteboard_share',
+          'platform.meetings.feature.whiteboard_share',
+        ]);
+      } else {
+        rbacAllowed = boardItem?['can_share'] as bool? ??
+            wbState.document?.myPermission.canShare ??
+            false;
+      }
+    }
+    if (!rbacAllowed) return false;
+    if (boardItem != null) {
+      if (boardItem['can_share'] == false) return false;
+      if (boardItem['is_shared_with_me'] == true &&
+          boardItem['is_owner'] != true &&
+          boardItem['can_manage_permissions'] != true) {
+        return ApiService.isPlatformMode
+            ? (permState.isSystemRoot || platIsOwner)
+            : permState.isSystemRoot;
+      }
+      return true;
+    }
+    final myPerm = wbState.document?.myPermission;
+    if (myPerm != null) {
+      return myPerm.canShare && myPerm.canManagePermissions;
+    }
+    return true;
   }
 
   void _ensureInitializedForMode() {
@@ -862,7 +937,7 @@ class _WhiteboardWorkspaceState extends ConsumerState<WhiteboardWorkspace> {
                       ),
                       const SizedBox(width: 5),
                       Text(
-                        'History (${wbState.sessionBoards.length})',
+                        'All Boards (${wbState.sessionBoards.length})',
                         style: TextStyle(
                           fontSize: 11,
                           fontWeight: FontWeight.w700,
@@ -1209,12 +1284,14 @@ class _WhiteboardWorkspaceState extends ConsumerState<WhiteboardWorkspace> {
                 );
               }
             }),
-            const SizedBox(width: 6),
-            _outlineActionBtn(Icons.share_outlined, 'Share', () {
-              showDialog(
-                  context: context,
-                  builder: (_) => const WhiteboardShareDialog());
-            }),
+            if (_canShareBoard(wbState)) ...[
+              const SizedBox(width: 6),
+              _outlineActionBtn(Icons.share_outlined, 'Share', () {
+                showDialog(
+                    context: context,
+                    builder: (_) => const WhiteboardShareDialog());
+              }),
+            ],
             const SizedBox(width: 6),
             _outlineActionBtn(Icons.download_outlined, 'Export', () {
               showDialog(
@@ -1652,8 +1729,14 @@ class _WhiteboardWorkspaceState extends ConsumerState<WhiteboardWorkspace> {
       final template = (b['template_type'] ?? '').toString().toLowerCase();
       final hasSession =
           b['session_id'] != null && b['session_id'].toString().isNotEmpty;
+      final isShared = b['is_shared'] == true ||
+          (b['visibility'] ?? '').toString().toLowerCase() == 'shared';
+      final isSharedWithMe = b['is_shared_with_me'] == true;
 
-      if (_historyFilter == 'Offline' && hasSession) return false;
+      if (_historyFilter == 'Private' && isShared) return false;
+      if (_historyFilter == 'Shared' && !isShared && !isSharedWithMe) {
+        return false;
+      }
       if (_historyFilter == 'Live' && !hasSession) return false;
       if (query.isNotEmpty &&
           !title.contains(query) &&
@@ -1684,7 +1767,7 @@ class _WhiteboardWorkspaceState extends ConsumerState<WhiteboardWorkspace> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      'Work History & Sessions',
+                      'All Boards',
                       style: TextStyle(
                           fontSize: 12.5,
                           fontWeight: FontWeight.bold,
@@ -1692,7 +1775,7 @@ class _WhiteboardWorkspaceState extends ConsumerState<WhiteboardWorkspace> {
                       overflow: TextOverflow.ellipsis,
                     ),
                     Text(
-                      '${filtered.length} of ${rawBoards.length} saved boards',
+                      '${filtered.length} of ${rawBoards.length} boards',
                       style: TextStyle(fontSize: 10.5, color: textSecondary),
                     ),
                   ],
@@ -1775,7 +1858,7 @@ class _WhiteboardWorkspaceState extends ConsumerState<WhiteboardWorkspace> {
             onChanged: (v) => setState(() => _historySearchQuery = v),
             style: TextStyle(fontSize: 12, color: textPrimary),
             decoration: InputDecoration(
-              hintText: 'Search old sessions...',
+              hintText: 'Search boards...',
               hintStyle: TextStyle(fontSize: 11.5, color: textSecondary),
               prefixIcon:
                   Icon(Icons.search_rounded, size: 16, color: textSecondary),
@@ -1808,7 +1891,7 @@ class _WhiteboardWorkspaceState extends ConsumerState<WhiteboardWorkspace> {
           padding: const EdgeInsets.symmetric(horizontal: 10),
           child: Row(
             children: [
-              for (final f in const ['All', 'Offline', 'Live']) ...[
+              for (final f in const ['All', 'Private', 'Shared', 'Live']) ...[
                 Expanded(
                   child: Padding(
                     padding: EdgeInsets.only(right: f == 'Live' ? 0 : 4),
@@ -1992,26 +2075,61 @@ class _WhiteboardWorkspaceState extends ConsumerState<WhiteboardWorkspace> {
                                   padding: const EdgeInsets.symmetric(
                                       horizontal: 5, vertical: 1.5),
                                   decoration: BoxDecoration(
-                                    color: hasSession
-                                        ? const Color(0xFF10B981)
-                                            .withValues(alpha: 0.14)
-                                        : Theme.of(context)
-                                            .colorScheme
-                                            .primary
-                                            .withValues(alpha: 0.14),
+                                    color: (item['is_shared_with_me'] == true
+                                            ? const Color(0xFF8B5CF6)
+                                            : (item['is_shared'] == true ||
+                                                    (item['visibility'] ?? '')
+                                                            .toString()
+                                                            .toLowerCase() ==
+                                                        'shared'
+                                                ? const Color(0xFF0EA5E9)
+                                                : const Color(0xFF64748B)))
+                                        .withValues(alpha: 0.14),
                                     borderRadius: BorderRadius.circular(4),
                                   ),
                                   child: Text(
-                                    hasSession ? 'Live Class' : 'Offline',
+                                    item['is_shared_with_me'] == true
+                                        ? 'Shared with me'
+                                        : (item['is_shared'] == true ||
+                                                (item['visibility'] ?? '')
+                                                        .toString()
+                                                        .toLowerCase() ==
+                                                    'shared'
+                                            ? 'Shared'
+                                            : 'Private'),
                                     style: TextStyle(
                                       fontSize: 9.5,
                                       fontWeight: FontWeight.w700,
-                                      color: hasSession
-                                          ? const Color(0xFF10B981)
-                                          : const Color(0xFF3B82F6),
+                                      color: item['is_shared_with_me'] == true
+                                          ? const Color(0xFF8B5CF6)
+                                          : (item['is_shared'] == true ||
+                                                  (item['visibility'] ?? '')
+                                                          .toString()
+                                                          .toLowerCase() ==
+                                                      'shared'
+                                              ? const Color(0xFF0EA5E9)
+                                              : const Color(0xFF64748B)),
                                     ),
                                   ),
                                 ),
+                                if (hasSession)
+                                  Container(
+                                    padding: const EdgeInsets.symmetric(
+                                        horizontal: 5, vertical: 1.5),
+                                    decoration: BoxDecoration(
+                                      color: const Color(0xFF10B981)
+                                          .withValues(alpha: 0.14),
+                                      borderRadius: BorderRadius.circular(4),
+                                    ),
+                                    child: const Text(
+                                      'Live',
+                                      style: TextStyle(
+                                        fontSize: 9.5,
+                                        fontWeight: FontWeight.w700,
+                                        color: Color(0xFF10B981),
+                                      ),
+                                    ),
+                                  ),
                                 Text(
                                   '$pageCount pg • $objCount items',
                                   style: TextStyle(
@@ -2105,15 +2223,17 @@ class _WhiteboardWorkspaceState extends ConsumerState<WhiteboardWorkspace> {
                                     }
                                   },
                                 ),
-                                _drawerActionIcon(
-                                  Icons.share_outlined,
-                                  'Share Board',
-                                  () => showDialog(
-                                    context: context,
-                                    builder: (_) => WhiteboardShareDialog(
-                                        whiteboardId: wbId, boardTitle: title),
+                                if (_canShareBoard(s, boardItem: item))
+                                  _drawerActionIcon(
+                                    Icons.share_outlined,
+                                    'Share Board',
+                                    () => showDialog(
+                                      context: context,
+                                      builder: (_) => WhiteboardShareDialog(
+                                          whiteboardId: wbId,
+                                          boardTitle: title),
+                                    ),
                                   ),
-                                ),
                                 _drawerActionIcon(
                                   Icons.download_outlined,
                                   'Export Board',

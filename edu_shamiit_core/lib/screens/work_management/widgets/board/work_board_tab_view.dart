@@ -82,6 +82,7 @@ class WorkBoardTabViewState extends ConsumerState<WorkBoardTabView> {
   String _teamFilter = 'All';
   String _priorityFilter = 'All';
   String _categoryFilter = 'All';
+  String _tagFilter = 'All';
 
   final TextEditingController _searchController = TextEditingController();
   List<WorkAssigneeModel> _assigneesList = [];
@@ -243,6 +244,7 @@ class WorkBoardTabViewState extends ConsumerState<WorkBoardTabView> {
     if (_sectionFilter != 'All') count++;
     if (_priorityFilter != 'All') count++;
     if (_categoryFilter != 'All') count++;
+    if (_tagFilter != 'All') count++;
     return count;
   }
 
@@ -262,6 +264,7 @@ class WorkBoardTabViewState extends ConsumerState<WorkBoardTabView> {
       _sectionFilter = 'All';
       _priorityFilter = 'All';
       _categoryFilter = 'All';
+      _tagFilter = 'All';
     });
   }
 
@@ -836,6 +839,22 @@ class WorkBoardTabViewState extends ConsumerState<WorkBoardTabView> {
                 isDark: isDark,
               ),
 
+              // 9. Tags / Labels Filter
+              WorkSearchableDropdown(
+                label: 'Tag',
+                value: _tagFilter,
+                items: WorkFilterHelper.collectTagOptions(
+                  ref
+                      .watch(workBoardProvider)
+                      .columns
+                      .expand((c) => c.items),
+                  selectedTag: _tagFilter,
+                ),
+                icon: Icons.local_offer_outlined,
+                compact: true,
+                onChanged: (v) => setState(() => _tagFilter = v),
+              ),
+
               // 9. Clear All action
               if (_activeFiltersCount > 0)
                 InkWell(
@@ -936,6 +955,9 @@ class WorkBoardTabViewState extends ConsumerState<WorkBoardTabView> {
         if (_categoryFilter != 'All')
           _buildActiveFilterChip('Area: $_categoryFilter',
               () => setState(() => _categoryFilter = 'All'), isDark),
+        if (_tagFilter != 'All')
+          _buildActiveFilterChip('Tag: $_tagFilter',
+              () => setState(() => _tagFilter = 'All'), isDark),
         if (!_isFilterBarOpen && _activeFiltersCount > 0)
           TextButton(
             onPressed: _clearAllFilters,
@@ -1319,6 +1341,11 @@ class WorkBoardTabViewState extends ConsumerState<WorkBoardTabView> {
                 if (_categoryFilter != 'All' &&
                     item.category.toLowerCase() !=
                         _categoryFilter.toLowerCase()) {
+                  return false;
+                }
+
+                // 8. Tag filter
+                if (!WorkFilterHelper.matchesTagFilter(item, _tagFilter)) {
                   return false;
                 }
 

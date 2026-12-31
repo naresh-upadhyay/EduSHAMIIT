@@ -183,7 +183,9 @@ class UpdateSettingsRequest(BaseModel):
 def _livekit_creds():
     url = os.environ.get("LIVEKIT_URL", "http://livekit:7882").rstrip("/")
     api_key = os.environ.get("LIVEKIT_API_KEY", "devkey")
-    api_secret = os.environ.get("LIVEKIT_API_SECRET", "secretkey_edushamiit_livekit_2026_secure")
+    api_secret = (os.environ.get("LIVEKIT_API_SECRET") or "").strip()
+    if not api_secret:
+        raise HTTPException(status_code=503, detail="LiveKit server secret is not configured")
     return url, api_key, api_secret
 
 

@@ -53,6 +53,9 @@ class MessageItem {
   final DateTime createdAt;
   final bool isRead;
   final DateTime? readAt;
+  final bool isFailed;
+  final String? receiverId;
+  final String? groupId;
 
   MessageItem({
     required this.id,
@@ -74,7 +77,43 @@ class MessageItem {
     required this.createdAt,
     required this.isRead,
     this.readAt,
+    this.isFailed = false,
+    this.receiverId,
+    this.groupId,
   });
+
+  MessageItem copyWith({
+    String? id,
+    bool? isRead,
+    bool? isFailed,
+    bool? isPinned,
+    Map<String, dynamic>? reactions,
+  }) {
+    return MessageItem(
+      id: id ?? this.id,
+      senderId: senderId,
+      isMe: isMe,
+      senderName: senderName,
+      senderAvatar: senderAvatar,
+      senderRole: senderRole,
+      senderPhone: senderPhone,
+      senderEmail: senderEmail,
+      content: content,
+      attachmentUrl: attachmentUrl,
+      fileName: fileName,
+      fileSize: fileSize,
+      messageType: messageType,
+      replyToId: replyToId,
+      reactions: reactions ?? this.reactions,
+      isPinned: isPinned ?? this.isPinned,
+      createdAt: createdAt,
+      isRead: isRead ?? this.isRead,
+      readAt: readAt,
+      isFailed: isFailed ?? this.isFailed,
+      receiverId: receiverId,
+      groupId: groupId,
+    );
+  }
 
   factory MessageItem.fromJson(Map<String, dynamic> json) {
     final profile = json['profiles'] is Map
@@ -217,6 +256,10 @@ class ChatConversation {
 
 class MessagingState {
   final bool isLoading;
+  final bool isLoadingMore;
+  final bool hasMoreHistory;
+  final String? nextBefore;
+  final String? activeChatId;
   final String? error;
   final List<ChatConversation> conversations;
   final List<MessageItem> chatHistory;
@@ -227,6 +270,10 @@ class MessagingState {
 
   MessagingState({
     this.isLoading = false,
+    this.isLoadingMore = false,
+    this.hasMoreHistory = false,
+    this.nextBefore,
+    this.activeChatId,
     this.error,
     this.conversations = const [],
     this.chatHistory = const [],
@@ -238,6 +285,10 @@ class MessagingState {
 
   MessagingState copyWith({
     bool? isLoading,
+    bool? isLoadingMore,
+    bool? hasMoreHistory,
+    String? nextBefore,
+    String? activeChatId,
     String? error,
     List<ChatConversation>? conversations,
     List<MessageItem>? chatHistory,
@@ -248,6 +299,10 @@ class MessagingState {
   }) {
     return MessagingState(
       isLoading: isLoading ?? this.isLoading,
+      isLoadingMore: isLoadingMore ?? this.isLoadingMore,
+      hasMoreHistory: hasMoreHistory ?? this.hasMoreHistory,
+      nextBefore: nextBefore ?? this.nextBefore,
+      activeChatId: activeChatId ?? this.activeChatId,
       error: error,
       conversations: conversations ?? this.conversations,
       chatHistory: chatHistory ?? this.chatHistory,
@@ -286,6 +341,12 @@ class MessagingNotifier extends StateNotifier<MessagingState> {
       final response =
           await _apiService.get('/messages', useCache: useCache);
       final data = response.containsKey('data') ? response['data'] : response;
+      final serverPinned = (data is Map && data['pinned_conversations'] is List)
+          ? (data['pinned_conversations'] as List).map((e) => e.toString()).toSet()
+          : <String>{};
+      final serverMuted = (data is Map && data['muted_conversations'] is List)
+          ? (data['muted_conversations'] as List).map((e) => e.toString()).toSet()
+          : <String>{};
       final rawConvs = data is List
           ? data
           : (data is Map
@@ -294,12 +355,17 @@ class MessagingNotifier extends StateNotifier<MessagingState> {
       final conversationsList = rawConvs
           .whereType<Map>()
           .map((c) {
-            final conv = ChatConversation.fromJson(Map<String, dynamic>.from(c));
-            return conv.copyWith(
-              isPinned: _pinnedConversationIds.contains(conv.id) || conv.isPinned,
-            );
+            final map = Map<String, dynamic>.from(c);
+            final conv = ChatConversation.fromJson(map);
+            final pinned = serverPinned.contains(conv.id) ||
+                conv.isPinned ||
+                _pinnedConversationIds.contains(conv.id);
+            if (_parseBool(map['is_muted'])) serverMuted.add(conv.id);
+            if (pinned) _pinnedConversationIds.add(conv.id);
+            return conv.copyWith(isPinned: pinned);
           })
           .toList();
+      _mutedConversationIds = {..._mutedConversationIds, ...serverMuted};
 
       conversationsList.sort((a, b) {
         if (a.isPinned != b.isPinned) {
@@ -324,72 +390,124 @@ class MessagingNotifier extends StateNotifier<MessagingState> {
   }
 
   Future<void> toggleMuteConversation(String conversationId) async {
+    final nextMuted = !_mutedConversationIds.contains(conversationId);
+    final prevMuted = Set<String>.from(_mutedConversationIds);
+    if (nextMuted) {
+      _mutedConversationIds.add(conversationId);
+    } else {
+      _mutedConversationIds.remove(conversationId);
+    }
+    state = state.copyWith(
+      mutedConversationIds: Set<String>.from(_mutedConversationIds),
+    );
     try {
+      await _apiService.post('/messages/mute-conversation', {
+        'chat_id': conversationId,
+        'is_muted': nextMuted,
+      });
       final prefs = await SharedPreferences.getInstance();
-      if (_mutedConversationIds.contains(conversationId)) {
-        _mutedConversationIds.remove(conversationId);
-      } else {
-        _mutedConversationIds.add(conversationId);
-      }
       await prefs.setStringList('muted_conversations', _mutedConversationIds.toList());
+    } catch (_) {
+      _mutedConversationIds = prevMuted;
       state = state.copyWith(
         mutedConversationIds: Set<String>.from(_mutedConversationIds),
       );
-    } catch (_) {}
+    }
   }
 
   Future<void> togglePinConversation(String conversationId) async {
-    try {
-      final prefs = await SharedPreferences.getInstance();
-      if (_pinnedConversationIds.contains(conversationId)) {
-        _pinnedConversationIds.remove(conversationId);
-      } else {
-        _pinnedConversationIds.add(conversationId);
+    final nextPinned = !_pinnedConversationIds.contains(conversationId);
+    final prevPinned = Set<String>.from(_pinnedConversationIds);
+    final prevConvs = state.conversations;
+
+    if (nextPinned) {
+      _pinnedConversationIds.add(conversationId);
+    } else {
+      _pinnedConversationIds.remove(conversationId);
+    }
+
+    final updatedList = state.conversations.map((c) {
+      if (c.id == conversationId) {
+        return c.copyWith(isPinned: nextPinned);
       }
-      await prefs.setStringList('pinned_conversations', _pinnedConversationIds.toList());
+      return c;
+    }).toList();
+    updatedList.sort((a, b) {
+      if (a.isPinned != b.isPinned) {
+        return a.isPinned ? -1 : 1;
+      }
+      return b.lastMessageTime.compareTo(a.lastMessageTime);
+    });
+    state = state.copyWith(
+      conversations: updatedList,
+      pinnedConversationIds: Set<String>.from(_pinnedConversationIds),
+    );
 
-      final updatedList = state.conversations.map((c) {
-        if (c.id == conversationId) {
-          return c.copyWith(isPinned: _pinnedConversationIds.contains(conversationId));
-        }
-        return c;
-      }).toList();
-
-      updatedList.sort((a, b) {
-        if (a.isPinned != b.isPinned) {
-          return a.isPinned ? -1 : 1;
-        }
-        return b.lastMessageTime.compareTo(a.lastMessageTime);
+    try {
+      await _apiService.post('/messages/pin-conversation', {
+        'chat_id': conversationId,
+        'is_pinned': nextPinned,
       });
-
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setStringList('pinned_conversations', _pinnedConversationIds.toList());
+    } catch (_) {
+      _pinnedConversationIds = prevPinned;
       state = state.copyWith(
-        conversations: updatedList,
+        conversations: prevConvs,
         pinnedConversationIds: Set<String>.from(_pinnedConversationIds),
       );
-    } catch (_) {}
+    }
   }
 
   Future<void> fetchChatHistory(String chatId,
-      {bool refreshConversations = true}) async {
-    if (state.chatHistory.isEmpty) {
-      state = state.copyWith(isLoading: true, error: null);
+      {bool refreshConversations = true, int limit = 50}) async {
+    final switchedChat = state.activeChatId != chatId;
+    if (switchedChat || state.chatHistory.isEmpty) {
+      state = state.copyWith(
+        isLoading: true,
+        error: null,
+        activeChatId: chatId,
+        hasMoreHistory: false,
+        nextBefore: null,
+      );
     }
     try {
-      final response = await _apiService
-          .get('/messages/chat?chat_id=$chatId', useCache: false);
+      final response = await _apiService.get(
+        '/messages/chat?chat_id=$chatId&limit=$limit',
+        useCache: false,
+      );
       final data = response.containsKey('data') ? response['data'] : response;
       final rawMsgs = data is List
           ? data
           : (data is Map
               ? (data['messages'] as List? ?? data['items'] as List? ?? const [])
               : const []);
-      final history = rawMsgs
+      final fetched = rawMsgs
           .whereType<Map>()
           .map((m) => MessageItem.fromJson(Map<String, dynamic>.from(m)))
           .toList();
+
+      // Retain any failed optimistic outgoing items for this chat until retried
+      final failedLocal = switchedChat
+          ? const <MessageItem>[]
+          : state.chatHistory.where((m) => m.isFailed).toList();
+      final fetchedIds = fetched.map((m) => m.id).toSet();
+      final merged = [
+        ...fetched,
+        ...failedLocal.where((m) => !fetchedIds.contains(m.id)),
+      ];
+
+      final hasMore = _parseBool(
+          data is Map ? (data['has_more'] ?? response['has_more']) : response['has_more']);
+      final nextBefore = (data is Map ? data['next_before'] : response['next_before'])
+          ?.toString();
+
       state = state.copyWith(
         isLoading: false,
-        chatHistory: history,
+        activeChatId: chatId,
+        chatHistory: merged,
+        hasMoreHistory: hasMore,
+        nextBefore: nextBefore ?? (fetched.isNotEmpty ? fetched.first.createdAt.toUtc().toIso8601String() : null),
       );
       // Refresh conversations to clear unread counts locally
       if (refreshConversations) {
@@ -397,6 +515,52 @@ class MessagingNotifier extends StateNotifier<MessagingState> {
       }
     } catch (e) {
       state = state.copyWith(isLoading: false, error: e.toString());
+    }
+  }
+
+  Future<void> loadOlderMessages(String chatId, {int limit = 50}) async {
+    if (state.isLoadingMore || !state.hasMoreHistory) return;
+    final cursor = state.nextBefore ??
+        (state.chatHistory.isNotEmpty
+            ? state.chatHistory.first.createdAt.toUtc().toIso8601String()
+            : null);
+    if (cursor == null || cursor.isEmpty) return;
+
+    state = state.copyWith(isLoadingMore: true, error: null);
+    try {
+      final response = await _apiService.get(
+        '/messages/chat?chat_id=$chatId&before=${Uri.encodeQueryComponent(cursor)}&limit=$limit',
+        useCache: false,
+      );
+      final data = response.containsKey('data') ? response['data'] : response;
+      final rawMsgs = data is List
+          ? data
+          : (data is Map
+              ? (data['messages'] as List? ?? data['items'] as List? ?? const [])
+              : const []);
+      final older = rawMsgs
+          .whereType<Map>()
+          .map((m) => MessageItem.fromJson(Map<String, dynamic>.from(m)))
+          .toList();
+
+      final existingIds = state.chatHistory.map((m) => m.id).toSet();
+      final combined = [
+        ...older.where((m) => !existingIds.contains(m.id)),
+        ...state.chatHistory,
+      ];
+      final hasMore = _parseBool(
+          data is Map ? (data['has_more'] ?? response['has_more']) : response['has_more']);
+      final nextBefore = (data is Map ? data['next_before'] : response['next_before'])
+          ?.toString();
+
+      state = state.copyWith(
+        isLoadingMore: false,
+        chatHistory: combined,
+        hasMoreHistory: hasMore,
+        nextBefore: nextBefore ?? (older.isNotEmpty ? older.first.createdAt.toUtc().toIso8601String() : state.nextBefore),
+      );
+    } catch (e) {
+      state = state.copyWith(isLoadingMore: false, error: e.toString());
     }
   }
 
@@ -444,7 +608,37 @@ class MessagingNotifier extends StateNotifier<MessagingState> {
     int? fileSize,
     String? messageType,
     String? replyToId,
+    String? existingTempId,
   }) async {
+    final activeChatId = groupId ?? receiverId;
+    final tempId = existingTempId ?? 'temp_${DateTime.now().microsecondsSinceEpoch}';
+
+    if (existingTempId == null && activeChatId != null && activeChatId == state.activeChatId) {
+      final optimistic = MessageItem(
+        id: tempId,
+        senderId: 'self',
+        isMe: true,
+        content: content,
+        attachmentUrl: attachmentUrl,
+        fileName: fileName,
+        fileSize: fileSize,
+        messageType: messageType ?? (attachmentUrl != null ? 'file' : 'text'),
+        replyToId: replyToId,
+        createdAt: DateTime.now(),
+        isRead: false,
+        isFailed: false,
+        receiverId: receiverId,
+        groupId: groupId,
+      );
+      state = state.copyWith(chatHistory: [...state.chatHistory, optimistic]);
+    } else if (existingTempId != null) {
+      state = state.copyWith(
+        chatHistory: state.chatHistory
+            .map((m) => m.id == existingTempId ? m.copyWith(isFailed: false) : m)
+            .toList(),
+      );
+    }
+
     try {
       final body = <String, dynamic>{
         'content': content,
@@ -462,8 +656,10 @@ class MessagingNotifier extends StateNotifier<MessagingState> {
 
       await _apiService.post('/messages/send', body);
 
-      // If we are currently viewing this chat, refresh its history
-      final activeChatId = groupId ?? receiverId;
+      // Remove optimistic temp bubble and reload canonical sorted page
+      state = state.copyWith(
+        chatHistory: state.chatHistory.where((m) => m.id != tempId).toList(),
+      );
       if (activeChatId != null) {
         await fetchChatHistory(activeChatId);
       } else {
@@ -471,8 +667,28 @@ class MessagingNotifier extends StateNotifier<MessagingState> {
       }
       return true;
     } catch (e) {
+      state = state.copyWith(
+        error: e.toString(),
+        chatHistory: state.chatHistory
+            .map((m) => m.id == tempId ? m.copyWith(isFailed: true) : m)
+            .toList(),
+      );
       return false;
     }
+  }
+
+  Future<bool> retrySendMessage(MessageItem failedMsg, {String? receiverId, String? groupId}) {
+    return sendMessage(
+      failedMsg.content,
+      receiverId: failedMsg.receiverId ?? receiverId,
+      groupId: failedMsg.groupId ?? groupId,
+      attachmentUrl: failedMsg.attachmentUrl,
+      fileName: failedMsg.fileName,
+      fileSize: failedMsg.fileSize,
+      messageType: failedMsg.messageType,
+      replyToId: failedMsg.replyToId,
+      existingTempId: failedMsg.id,
+    );
   }
 
   Future<String?> uploadMessageFile(Uint8List bytes, String filename) async {

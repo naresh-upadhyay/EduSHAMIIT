@@ -1627,7 +1627,7 @@ async def list_leave_applications(
 
 
 @router.put("/leave/{leave_id}/approve")
-async def approve_leave(leave_id: str, request: dict = {}, user=Depends(require_student_admin), institute_id=Depends(require_institute_id)):
+async def approve_leave(leave_id: str, request: Optional[dict] = None, user=Depends(require_student_admin), institute_id=Depends(require_institute_id)):
     res = await call_sp(
         "fn_process_leave_action",
         "%s::UUID, %s::UUID, %s, %s::UUID, %s",
@@ -1639,7 +1639,7 @@ async def approve_leave(leave_id: str, request: dict = {}, user=Depends(require_
 
 
 @router.put("/leave/{leave_id}/reject")
-async def reject_leave(leave_id: str, request: dict = {}, user=Depends(require_student_admin), institute_id=Depends(require_institute_id)):
+async def reject_leave(leave_id: str, request: Optional[dict] = None, user=Depends(require_student_admin), institute_id=Depends(require_institute_id)):
     res = await call_sp(
         "fn_process_leave_action",
         "%s::UUID, %s::UUID, %s, %s::UUID, %s",

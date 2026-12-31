@@ -53,7 +53,9 @@ async def _collect_upcoming_schedules() -> int:
             WHERE s.deleted_at IS NULL
               AND COALESCE(LOWER(s.status), '') NOT IN ('cancelled', 'completed', 'done')
               AND s.start_time >= NOW()
-              AND s.start_time <= NOW() + INTERVAL '35 minutes'
+              AND s.start_time <= NOW() + make_interval(
+                  mins => LEAST(GREATEST(COALESCE(s.reminder_minutes, (s.metadata->>'reminder_minutes')::int, 30), 5), 1440)
+              )
             LIMIT 100;
             """
         ) or []
@@ -116,7 +118,9 @@ async def _collect_upcoming_platform_events() -> int:
             WHERE e.deleted_at IS NULL
               AND COALESCE(LOWER(e.status), '') NOT IN ('cancelled', 'completed', 'done')
               AND e.start_at >= NOW()
-              AND e.start_at <= NOW() + INTERVAL '35 minutes'
+              AND e.start_at <= NOW() + make_interval(
+                  mins => LEAST(GREATEST(COALESCE(e.reminder_minutes, 30), 5), 1440)
+              )
             LIMIT 100;
             """
         ) or []

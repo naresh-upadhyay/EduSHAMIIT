@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends, HTTPException, UploadFile, File
+from fastapi import APIRouter, Depends, HTTPException, Query, UploadFile, File
 from typing import Optional, Any
 import httpx
 import os
@@ -273,11 +273,33 @@ async def get_messages(user=Depends(get_current_user), institute_id=Depends(requ
             if sender_id == contact_id and not is_read:
                 conversations[key]["unread_count"] += 1
                 
-    # Sort conversations by last message timestamp descending
+    # Sort conversations by pin state then last message timestamp descending
+    pinned_set: set[str] = set()
+    muted_set: set[str] = set()
+    try:
+        pref_res = await sb.table("profiles").select("pinned_conversations, muted_conversations").eq("id", caller_id).maybe_single().aexecute()
+        if pref_res.data:
+            pinned_set = {str(x) for x in (pref_res.data.get("pinned_conversations") or [])}
+            muted_set = {str(x) for x in (pref_res.data.get("muted_conversations") or [])}
+    except Exception:
+        pass
+
     conversations_list = list(conversations.values())
-    conversations_list.sort(key=lambda x: x["last_message_time"], reverse=True)
-    
-    return {"success": True, "institute_id": institute_id, "data": {"conversations": conversations_list}}
+    for c in conversations_list:
+        cid = str(c.get("id") or "")
+        c["is_pinned"] = cid in pinned_set
+        c["is_muted"] = cid in muted_set
+    conversations_list.sort(key=lambda x: (1 if x.get("is_pinned") else 0, str(x.get("last_message_time") or "")), reverse=True)
+
+    return {
+        "success": True,
+        "institute_id": institute_id,
+        "data": {
+            "conversations": conversations_list,
+            "pinned_conversations": list(pinned_set),
+            "muted_conversations": list(muted_set),
+        },
+    }
 
 
 @router.post("/messages/send")
@@ -358,37 +380,67 @@ async def send_message(request: dict, user=Depends(get_current_user), institute_
 
 
 @router.get("/messages/chat")
-async def get_chat(chat_id: str = "", user=Depends(get_current_user), institute_id=Depends(require_institute_id)):
+async def get_chat(
+    chat_id: str = "",
+    before: Optional[str] = Query(None),
+    limit: int = Query(50, ge=1, le=200),
+    user=Depends(get_current_user),
+    institute_id=Depends(require_institute_id),
+):
     sb = get_supabase()
     if not chat_id:
-        return {"success": True, "institute_id": institute_id, "data": {"messages": []}}
-        
+        return {"success": True, "institute_id": institute_id, "data": {"messages": [], "has_more": False, "next_before": None}}
+
     caller = await _get_caller_profile(user, sb)
     caller_id = str(caller.get("id") or user.get("id"))
-    
+    before_iso = before.strip() if before and before.strip() else None
+
     # Check if chat_id matches a group
     group_res = await sb.table("groups").select("*").eq("id", chat_id).maybe_single().aexecute()
-    
+
     if group_res.data:
-        # Mark group messages sent by others as read
-        await sb.table("messages").update({"is_read": True, "read_at": "now()"}).eq("group_id", chat_id).neq("sender_id", caller_id).eq("is_read", False).aexecute()
-        # Fetch group messages and include sender profiles
-        messages = (await sb.table("messages")
-                    .select("*, profiles!sender_id(id, full_name, avatar_url, role, phone, email, is_verified)")
-                    .eq("group_id", chat_id)
-                    .order("created_at")
-                    .aexecute()).data or []
+        if not before_iso:
+            await sb.table("messages").update({"is_read": True, "read_at": "now()"}).eq("group_id", chat_id).neq("sender_id", caller_id).eq("is_read", False).aexecute()
+        q = (
+            sb.table("messages")
+            .select("*, profiles!sender_id(id, full_name, avatar_url, role, phone, email, is_verified)")
+            .eq("group_id", chat_id)
+        )
+        if before_iso:
+            q = q.lt("created_at", before_iso)
+        raw_desc = (await q.order("created_at", desc=True).limit(limit + 1).aexecute()).data or []
+        has_more = len(raw_desc) > limit
+        messages = list(reversed(raw_desc[:limit]))
     else:
         # Fetch private direct messages between user and contact
         contact_uuid = await _resolve_profile_id(chat_id, sb) or chat_id
-        res1 = await sb.table("messages").select("*, profiles!sender_id(id, full_name, avatar_url, role, phone, email, is_verified)").eq("institute_id", institute_id).eq("sender_id", caller_id).eq("receiver_id", contact_uuid).aexecute()
-        res2 = await sb.table("messages").select("*, profiles!sender_id(id, full_name, avatar_url, role, phone, email, is_verified)").eq("institute_id", institute_id).eq("sender_id", contact_uuid).eq("receiver_id", caller_id).aexecute()
-        messages = (res1.data or []) + (res2.data or [])
-        messages.sort(key=lambda x: x['created_at'])
-        
-        # Mark incoming messages as read
-        await sb.table("messages").update({"is_read": True, "read_at": "now()"}).eq("sender_id", contact_uuid).eq("receiver_id", caller_id).eq("is_read", False).aexecute()
-        
+        q1 = (
+            sb.table("messages")
+            .select("*, profiles!sender_id(id, full_name, avatar_url, role, phone, email, is_verified)")
+            .eq("institute_id", institute_id)
+            .eq("sender_id", caller_id)
+            .eq("receiver_id", contact_uuid)
+        )
+        q2 = (
+            sb.table("messages")
+            .select("*, profiles!sender_id(id, full_name, avatar_url, role, phone, email, is_verified)")
+            .eq("institute_id", institute_id)
+            .eq("sender_id", contact_uuid)
+            .eq("receiver_id", caller_id)
+        )
+        if before_iso:
+            q1 = q1.lt("created_at", before_iso)
+            q2 = q2.lt("created_at", before_iso)
+        res1 = await q1.order("created_at", desc=True).limit(limit + 1).aexecute()
+        res2 = await q2.order("created_at", desc=True).limit(limit + 1).aexecute()
+        combined = (res1.data or []) + (res2.data or [])
+        combined.sort(key=lambda x: x["created_at"], reverse=True)
+        has_more = len(combined) > limit
+        messages = list(reversed(combined[:limit]))
+
+        if not before_iso:
+            await sb.table("messages").update({"is_read": True, "read_at": "now()"}).eq("sender_id", contact_uuid).eq("receiver_id", caller_id).eq("is_read", False).aexecute()
+
     # Format messages
     result = []
     for m in messages:
@@ -413,8 +465,57 @@ async def get_chat(chat_id: str = "", user=Depends(get_current_user), institute_
             "sender_avatar": sender.get("avatar_url"),
             "sender_role": sender.get("role"),
         })
-        
-    return {"success": True, "institute_id": institute_id, "data": {"messages": result}}
+
+    next_before = result[0]["created_at"] if result else None
+    return {
+        "success": True,
+        "institute_id": institute_id,
+        "has_more": has_more,
+        "next_before": next_before,
+        "data": {"messages": result, "has_more": has_more, "next_before": next_before},
+    }
+
+
+async def _toggle_profile_conv_flag(sb, caller_id: str, column: str, chat_id: str, enabled: bool) -> list[str]:
+    try:
+        prof = await sb.table("profiles").select(column).eq("id", caller_id).maybe_single().aexecute()
+        existing = list((prof.data or {}).get(column) or [])
+    except Exception:
+        existing = []
+    cid = str(chat_id).strip()
+    if enabled:
+        if cid and cid not in existing:
+            existing.append(cid)
+    else:
+        existing = [x for x in existing if x != cid]
+    await sb.table("profiles").update({column: existing}).eq("id", caller_id).aexecute()
+    return existing
+
+
+@router.post("/messages/pin-conversation")
+async def pin_conversation(request: dict, user=Depends(get_current_user), institute_id=Depends(require_institute_id)):
+    sb = get_supabase()
+    caller = await _get_caller_profile(user, sb)
+    caller_id = str(caller.get("id") or user.get("id"))
+    chat_id = str(request.get("chat_id") or request.get("conversation_id") or "").strip()
+    if not chat_id:
+        raise HTTPException(status_code=400, detail="chat_id is required")
+    is_pinned = bool(request.get("is_pinned", True))
+    pinned = await _toggle_profile_conv_flag(sb, caller_id, "pinned_conversations", chat_id, is_pinned)
+    return {"success": True, "is_pinned": is_pinned, "pinned_conversations": pinned}
+
+
+@router.post("/messages/mute-conversation")
+async def mute_conversation(request: dict, user=Depends(get_current_user), institute_id=Depends(require_institute_id)):
+    sb = get_supabase()
+    caller = await _get_caller_profile(user, sb)
+    caller_id = str(caller.get("id") or user.get("id"))
+    chat_id = str(request.get("chat_id") or request.get("conversation_id") or "").strip()
+    if not chat_id:
+        raise HTTPException(status_code=400, detail="chat_id is required")
+    is_muted = bool(request.get("is_muted", True))
+    muted = await _toggle_profile_conv_flag(sb, caller_id, "muted_conversations", chat_id, is_muted)
+    return {"success": True, "is_muted": is_muted, "muted_conversations": muted}
 
 
 @router.post("/messages/react")

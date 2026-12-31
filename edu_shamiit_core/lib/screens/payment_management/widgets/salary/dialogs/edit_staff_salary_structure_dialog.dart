@@ -21,8 +21,8 @@ class EditStaffSalaryStructureDialog extends ConsumerStatefulWidget {
     this.staffId,
     this.staffName,
     this.initialStructure,
-    this.currentBasic = 35000.0,
-    this.currentHra = 14000.0,
+    this.currentBasic = 0.0,
+    this.currentHra = 0.0,
     this.initialBankName,
     this.initialAccountNumber,
   });
@@ -81,25 +81,25 @@ class _EditStaffSalaryStructureDialogState
     _hraController = TextEditingController(
         text: (s?.hra ?? widget.currentHra).toInt().toString());
     _daController =
-        TextEditingController(text: (s?.da ?? 5000.0).toInt().toString());
+        TextEditingController(text: (s?.da ?? 0.0).toInt().toString());
     _taController =
-        TextEditingController(text: (s?.ta ?? 3000.0).toInt().toString());
+        TextEditingController(text: (s?.ta ?? 0.0).toInt().toString());
     _specialController = TextEditingController(
-        text: (s?.specialAllowance ?? 4000.0).toInt().toString());
+        text: (s?.specialAllowance ?? 0.0).toInt().toString());
     _medicalController = TextEditingController(
-        text: (s?.medicalAllowance ?? 2000.0).toInt().toString());
+        text: (s?.medicalAllowance ?? 0.0).toInt().toString());
 
     _pfController = TextEditingController(
-        text: (s?.pfDeduction ?? 4200.0).toInt().toString());
+        text: (s?.pfDeduction ?? 0.0).toInt().toString());
     _tdsController =
-        TextEditingController(text: (s?.tds ?? 2500.0).toInt().toString());
+        TextEditingController(text: (s?.tds ?? 0.0).toInt().toString());
     _ptaxController = TextEditingController(
-        text: (s?.professionalTax ?? 200.0).toInt().toString());
+        text: (s?.professionalTax ?? 0.0).toInt().toString());
     _insuranceController = TextEditingController(
-        text: (s?.insuranceDeduction ?? 1000.0).toInt().toString());
+        text: (s?.insuranceDeduction ?? 0.0).toInt().toString());
 
     _bankNameController = TextEditingController(
-        text: s?.bankName ?? widget.initialBankName ?? 'HDFC Bank');
+        text: s?.bankName ?? widget.initialBankName ?? '');
     _accountNumController = TextEditingController(
         text: s?.accountNumber ?? widget.initialAccountNumber ?? '');
     _ifscController = TextEditingController(text: s?.ifscCode ?? '');
@@ -927,17 +927,17 @@ class _EditStaffSalaryStructureDialogState
     final ok =
         await ref.read(staffSalaryProvider.notifier).saveSalaryStructure({
       'staff_id': targetStaffId,
-      'basic_pay': double.tryParse(_basicController.text) ?? 35000.0,
-      'hra': double.tryParse(_hraController.text) ?? 14000.0,
-      'da': double.tryParse(_daController.text) ?? 5000.0,
-      'ta': double.tryParse(_taController.text) ?? 3000.0,
-      'special_allowance': double.tryParse(_specialController.text) ?? 4000.0,
-      'medical_allowance': double.tryParse(_medicalController.text) ?? 2000.0,
-      'pf_deduction': double.tryParse(_pfController.text) ?? 4200.0,
-      'tds': double.tryParse(_tdsController.text) ?? 2500.0,
-      'professional_tax': double.tryParse(_ptaxController.text) ?? 200.0,
+      'basic_pay': double.tryParse(_basicController.text) ?? 0.0,
+      'hra': double.tryParse(_hraController.text) ?? 0.0,
+      'da': double.tryParse(_daController.text) ?? 0.0,
+      'ta': double.tryParse(_taController.text) ?? 0.0,
+      'special_allowance': double.tryParse(_specialController.text) ?? 0.0,
+      'medical_allowance': double.tryParse(_medicalController.text) ?? 0.0,
+      'pf_deduction': double.tryParse(_pfController.text) ?? 0.0,
+      'tds': double.tryParse(_tdsController.text) ?? 0.0,
+      'professional_tax': double.tryParse(_ptaxController.text) ?? 0.0,
       'insurance_deduction':
-          double.tryParse(_insuranceController.text) ?? 1000.0,
+          double.tryParse(_insuranceController.text) ?? 0.0,
       'payment_mode': _paymentMode,
       'bank_name': _bankNameController.text.trim(),
       'account_number': _accountNumController.text.trim(),
