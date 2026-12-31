@@ -34,6 +34,7 @@ from pydantic import BaseModel, Field
 from app.config import settings
 from app.middleware.auth import get_current_user, require_institute_id, require_non_student_admin, require_module_rbac
 from app.api.recruitment import exec_sql, _serialize_datetime
+from app.services.db_pool import call_sp
 from app.services.email_service import get_email_service
 
 logger = logging.getLogger(__name__)

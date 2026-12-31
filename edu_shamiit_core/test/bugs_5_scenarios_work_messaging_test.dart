@@ -155,7 +155,6 @@ class _MockPermNotifier extends PermissionNotifier {
     state = s;
   }
 
-  @override
   Future<void> loadMyPermissions({bool forceRefresh = false}) async {}
 }
 
