@@ -53,11 +53,8 @@ class _LeavePermissionsTabState extends ConsumerState<LeavePermissionsTab> {
         if (mounted) {
           final targetLeaveId = widget.initialLeaveId?.trim();
           if (targetLeaveId != null && targetLeaveId.isNotEmpty) {
-            final match = ref
-                .read(attendanceProvider)
-                .leaveRequests
-                .where((r) => r.id == targetLeaveId)
-                .firstOrNull;
+            final match = await notifier.findLeaveRequestById(targetLeaveId);
+            if (!mounted) return;
             if (match != null) {
               _openLeaveDrawer(match);
             } else {

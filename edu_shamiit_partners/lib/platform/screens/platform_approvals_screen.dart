@@ -90,9 +90,29 @@ class _PlatformApprovalsScreenState
         return 'Work Review';
       case 'notice_approval':
         return 'Notice Approval';
+      case 'document_approval':
+        return 'Document Approval';
+      case 'space_booking':
+        return 'Space Booking';
+      case 'schedule_approval':
+        return 'Schedule Approval';
+      case 'xp_transaction':
+        return 'XP Approval';
+      case 'xp_goal_milestone':
+        return 'Goal Milestone';
       default:
         return 'Approval';
     }
+  }
+
+  String _inspectRouteFor(Map<String, dynamic> item) {
+    final raw = '${item['action_url'] ?? item['_route'] ?? ''}'.trim();
+    if (raw.isEmpty ||
+        raw == '/platform/dashboard' ||
+        raw == '/admin/dashboard') {
+      return '';
+    }
+    return raw;
   }
 
   List<Map<String, dynamic>> _allItems() {
@@ -102,7 +122,7 @@ class _PlatformApprovalsScreenState
           .map((item) => {
                 ...item,
                 '_domain': _domainLabelOf(item),
-                '_route': '${item['action_url'] ?? item['_route'] ?? '/platform/dashboard'}',
+                '_route': _inspectRouteFor(item),
               })
           .toList();
     }
@@ -119,14 +139,79 @@ class _PlatformApprovalsScreenState
     }
 
     addAll('support_sessions', 'support_session', 'Support Access', '/platform/support-sessions');
-    addAll('module_requests', 'module_request', 'Module Request', '/platform/modules');
+    addAll('module_requests', 'module_request', 'Module Request', '/platform/modules?tab=3');
     addAll('deletion_requests', 'dpdp_deletion', 'DPDP Erasure', '/platform/data-management/deletions');
-    addAll('leave_applications', 'leave_application', 'Leave Approval', '/platform/calendar');
-    addAll('vouchers', 'finance_voucher', 'Voucher Approval', '/platform/institutes');
-    addAll('hr_policies', 'hr_policy', 'HR Policy', '/platform/institutes');
+    addAll('leave_applications', 'leave_application', 'Leave Approval', '');
+    addAll('vouchers', 'finance_voucher', 'Voucher Approval', '');
+    addAll('hr_policies', 'hr_policy', 'HR Policy', '');
     addAll('work_items', 'work_review', 'Work Review', '/platform/work/board');
     addAll('notices', 'notice_approval', 'Notice Approval', '/platform/announcements');
     return combined;
+  }
+
+  void _openItemPreview(Map<String, dynamic> item) {
+    final dom = _domainLabelOf(item);
+    final title = '${item['title'] ?? item['id'] ?? 'Approval Item'}';
+    final sub = '${item['subtitle'] ?? item['reason'] ?? ''}'.trim();
+    final req = '${item['requester_name'] ?? ''}'.trim();
+    final status = '${item['status'] ?? 'Pending'}';
+    final inst = '${item['institute_id'] ?? ''}'.trim();
+    final created = '${item['created_at'] ?? ''}'.split('T').first;
+    showDialog<void>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text('$dom Details'),
+        content: SizedBox(
+          width: 440,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(title, style: GoogleFonts.outfit(fontWeight: FontWeight.w700, fontSize: 15)),
+              const SizedBox(height: 8),
+              if (sub.isNotEmpty) Text(sub, style: const TextStyle(fontSize: 13)),
+              const SizedBox(height: 12),
+              if (req.isNotEmpty) Text('Requester: $req', style: const TextStyle(fontSize: 12.5)),
+              Text('Status: $status', style: const TextStyle(fontSize: 12.5)),
+              if (created.isNotEmpty) Text('Raised: $created', style: const TextStyle(fontSize: 12.5)),
+              if (inst.isNotEmpty) Text('Institute ID: $inst', style: const TextStyle(fontSize: 12)),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Close')),
+          OutlinedButton(
+            style: OutlinedButton.styleFrom(foregroundColor: const Color(0xFFEF4444)),
+            onPressed: _busy
+                ? null
+                : () {
+                    Navigator.pop(ctx);
+                    _decideItem(item, false);
+                  },
+            child: const Text('Reject'),
+          ),
+          FilledButton(
+            style: FilledButton.styleFrom(backgroundColor: const Color(0xFF10B981)),
+            onPressed: _busy
+                ? null
+                : () {
+                    Navigator.pop(ctx);
+                    _decideItem(item, true);
+                  },
+            child: const Text('Approve'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  void _inspectItem(Map<String, dynamic> item) {
+    final route = _inspectRouteFor(item);
+    if (route.isNotEmpty && route.startsWith('/platform/')) {
+      context.go(route);
+      return;
+    }
+    _openItemPreview(item);
   }
 
   Future<String?> _promptRejectReason(String label) async {
@@ -173,6 +258,9 @@ class _PlatformApprovalsScreenState
     final rawDomain = '${item['domain'] ?? ''}'.trim();
     final label = _domainLabelOf(item);
     final id = '${item['id'] ?? ''}'.trim();
+    final instId = '${item['institute_id'] ?? ''}'.trim();
+    final extraHeaders = instId.isNotEmpty ? {'X-Institute-Id': instId} : null;
+    final meta = item['metadata'] is Map ? Map<String, dynamic>.from(item['metadata'] as Map) : const <String, dynamic>{};
     if (id.isEmpty) return;
 
     String? reason;
@@ -214,9 +302,10 @@ class _PlatformApprovalsScreenState
         case 'Finance Vouchers':
         case 'Voucher Approval':
           await api.post('/finance/vouchers/$id/decide', {
+            if (instId.isNotEmpty) 'institute_id': instId,
             'decision': approve ? 'approve' : 'reject',
             if (reason != null) 'reason': reason,
-          });
+          }, extraHeaders: extraHeaders);
           break;
         case 'hr_policy':
         case 'HR Policies':
@@ -226,23 +315,40 @@ class _PlatformApprovalsScreenState
             approve
                 ? {'comments': 'Approved via My Approvals inbox'}
                 : {'rejection_reason': reason},
+            extraHeaders: extraHeaders,
           );
           break;
         case 'leave_application':
         case 'Leave Approval':
         case 'Leave Requests':
-          await api.put(
-            '/students/leave/$id/${approve ? 'approve' : 'reject'}',
-            approve ? {'remarks': 'Approved via My Approvals inbox'} : {'reason': reason},
+          await api.post(
+            '/attendance/leave-requests/$id/action',
+            {
+              'action': approve ? 'APPROVE' : 'REJECT',
+              'remarks': approve ? 'Approved via My Approvals inbox' : reason,
+            },
+            extraHeaders: extraHeaders,
           );
           break;
         case 'work_review':
         case 'Work Reviews':
         case 'Work Review':
-          await api.patch('/work-management/items/$id', {
-            'status': approve ? 'DONE' : 'IN_PROGRESS',
-            if (reason != null) 'resolution_notes': reason,
-          });
+          final workScope = '${meta['work_scope'] ?? 'platform'}'.toLowerCase();
+          if (workScope == 'institute') {
+            await api.post(
+              '/work-management/items/$id/transition',
+              {
+                'new_status': approve ? 'DONE' : 'IN_PROGRESS',
+                if (reason != null) 'notes': reason,
+              },
+              extraHeaders: extraHeaders,
+            );
+          } else {
+            await api.post('/v1/work/items/$id/transition', {
+              'new_status': approve ? 'DONE' : 'IN_PROGRESS',
+              if (reason != null) 'notes': reason,
+            });
+          }
           break;
         case 'notice_approval':
         case 'Notices':
@@ -250,11 +356,57 @@ class _PlatformApprovalsScreenState
           await api.post(
             '/notices/$id/${approve ? 'approve' : 'reject'}',
             approve ? {} : {'reason': reason},
+            extraHeaders: extraHeaders,
           );
           break;
+        case 'document_approval':
+          await api.post(
+            '/documents/$id/${approve ? 'approve' : 'reject'}',
+            approve ? {'comments': 'Approved via My Approvals inbox'} : {'reason': reason},
+            extraHeaders: extraHeaders,
+          );
+          break;
+        case 'space_booking':
+          await api.post(
+            '/space-bookings/decision/$id',
+            {
+              'action': approve ? 'APPROVE' : 'REJECT',
+              if (reason != null) 'comments': reason,
+            },
+            extraHeaders: extraHeaders,
+          );
+          break;
+        case 'schedule_approval':
+          await api.post(
+            '/schedules/$id/decision',
+            {
+              'decision': approve ? 'approve' : 'reject',
+              if (reason != null) 'reason': reason,
+            },
+            extraHeaders: extraHeaders,
+          );
+          break;
+        case 'xp_transaction':
+          await api.post(
+            '/v1/xp/transactions/$id/${approve ? 'approve' : 'reject'}',
+            {'comments': approve ? 'Approved via My Approvals inbox' : reason},
+            extraHeaders: extraHeaders,
+          );
+          break;
+        case 'xp_goal_milestone':
+          if (!approve) {
+            _inspectItem(item);
+            return;
+          }
+          final goalId = '${meta['goal_id'] ?? ''}'.trim();
+          if (goalId.isEmpty) {
+            _inspectItem(item);
+            return;
+          }
+          await api.post('/v1/xp/goals/$goalId/milestones/$id/approve', {}, extraHeaders: extraHeaders);
+          break;
         default:
-          final route = '${item['_route'] ?? '/platform/dashboard'}';
-          if (mounted) context.go(route);
+          _inspectItem(item);
           return;
       }
       if (mounted) {
@@ -461,13 +613,9 @@ class _PlatformApprovalsScreenState
                           spacing: 6,
                           runSpacing: 6,
                           children: [
-                            ShamiitRouteLink(
-                              route: route,
-                              onTapOverride: () => context.go(route),
-                              child: OutlinedButton(
-                                onPressed: () => context.go(route),
-                                child: const Text('Inspect'),
-                              ),
+                            OutlinedButton(
+                              onPressed: () => _inspectItem(item),
+                              child: const Text('Inspect'),
                             ),
                             if (ref.watch(platformAuthProvider).canUpdate('platform.approvals.screen.main') ||
                                 ref.watch(platformAuthProvider).canUseFeature('platform.approvals.feature.decide')) ...[

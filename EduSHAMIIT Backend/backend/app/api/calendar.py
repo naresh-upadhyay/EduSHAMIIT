@@ -2596,6 +2596,7 @@ async def decide_schedule_approval(
     user=Depends(get_current_user),
 ):
     """Approve or reject a calendar schedule requiring administrative approval."""
+    from app.services.db_pool import call_sp
     institute_id = user.get("institute_id")
     user_id = user.get("id")
     role = str(user.get("role") or "").lower()
@@ -2604,43 +2605,32 @@ async def decide_schedule_approval(
     if body.decision == "reject" and not (body.reason or "").strip():
         raise HTTPException(status_code=400, detail="Rejection reason is mandatory when rejecting a schedule.")
 
-    rows = await exec_sql(
-        "SELECT id, title, created_by, institute_id FROM public.schedules WHERE id = %s::uuid AND deleted_at IS NULL LIMIT 1;",
-        (schedule_id,),
-    ) or []
-    if not rows:
-        raise HTTPException(status_code=404, detail="Schedule not found.")
-    sch = rows[0]
-    if str(sch.get("created_by") or "") == str(user_id) and not bool(user.get("is_company_owner")):
-        raise HTTPException(status_code=403, detail="Schedule requester cannot approve their own schedule request.")
+    res = await call_sp(
+        "fn_calendar_decide_schedule",
+        "%s::UUID, %s, %s::UUID, %s, %s::BOOLEAN",
+        (schedule_id, body.decision, user_id, body.reason, bool(user.get("is_company_owner"))),
+    ) or {}
+    if not res.get("success"):
+        raise HTTPException(status_code=int(res.get("status_code") or 400), detail=res.get("error") or "Failed to process schedule decision.")
 
-    new_status = "scheduled" if body.decision == "approve" else "rejected"
-    await exec_sql(
-        """
-        UPDATE public.schedules
-        SET status = %s,
-            approved_by = %s::uuid,
-            approved_at = NOW(),
-            updated_at = NOW()
-        WHERE id = %s::uuid;
-        """,
-        (new_status, user_id, schedule_id),
-        fetch=False,
-    )
-    if sch.get("created_by") and str(sch["created_by"]) != str(user_id):
+    new_status = str(res.get("status") or ("scheduled" if body.decision == "approve" else "rejected"))
+    if res.get("created_by") and str(res["created_by"]) != str(user_id):
         try:
             from app.services.notification_hub import emit_notification
+            is_plat = bool(user.get("is_company_owner") or user.get("is_platform_owner") or str(user.get("portal_scope") or "").lower() == "platform")
+            scope_prefix = "/platform/calendar" if is_plat else "/admin/calendar"
             await emit_notification(
-                title=f"Schedule {'Approved' if body.decision == 'approve' else 'Rejected'}: {sch.get('title')}",
-                message=body.reason or f"Your schedule request '{sch.get('title')}' was {new_status}.",
+                title=f"Schedule {'Approved' if body.decision == 'approve' else 'Rejected'}: {res.get('title')}",
+                message=body.reason or f"Your schedule request '{res.get('title')}' was {new_status}.",
                 notif_type="calendar_schedule",
                 category="Calendar",
                 priority="high" if body.decision == "reject" else "normal",
-                institute_id=str(sch.get("institute_id") or institute_id or "") or None,
-                user_id=str(sch["created_by"]),
+                institute_id=str(res.get("institute_id") or institute_id or "") or None,
+                user_id=str(res["created_by"]),
                 reference_id=schedule_id,
                 reference_type="schedule",
-                action_url=f"/calendar?schedule_id={schedule_id}",
+                action_url=f"{scope_prefix}?event_id={schedule_id}",
+                portal_scope="platform" if is_plat else "admin",
                 actor_id=user_id,
                 actor_name=user.get("full_name"),
             )

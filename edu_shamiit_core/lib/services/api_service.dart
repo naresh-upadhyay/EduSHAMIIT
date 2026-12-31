@@ -411,13 +411,18 @@ class ApiService {
 
   /// PUT request
   Future<Map<String, dynamic>> put(
-      String endpoint, Map<String, dynamic> data) async {
+      String endpoint, Map<String, dynamic> data,
+      {Map<String, String>? extraHeaders}) async {
     try {
       final uri = Uri.parse('${AppConfig.apiBaseUrl}${rewriteEndpoint(endpoint)}');
+      final headers = await _headers;
+      if (extraHeaders != null) {
+        headers.addAll(extraHeaders);
+      }
       final response = await _client
           .put(
             uri,
-            headers: await _headers,
+            headers: headers,
             body: jsonEncode(data),
           )
           .timeout(AppConfig.apiTimeout);
@@ -432,13 +437,18 @@ class ApiService {
 
   /// PATCH request
   Future<Map<String, dynamic>> patch(
-      String endpoint, Map<String, dynamic> data) async {
+      String endpoint, Map<String, dynamic> data,
+      {Map<String, String>? extraHeaders}) async {
     try {
       final uri = Uri.parse('${AppConfig.apiBaseUrl}${rewriteEndpoint(endpoint)}');
+      final headers = await _headers;
+      if (extraHeaders != null) {
+        headers.addAll(extraHeaders);
+      }
       final response = await _client
           .patch(
             uri,
-            headers: await _headers,
+            headers: headers,
             body: jsonEncode(data),
           )
           .timeout(AppConfig.apiTimeout);

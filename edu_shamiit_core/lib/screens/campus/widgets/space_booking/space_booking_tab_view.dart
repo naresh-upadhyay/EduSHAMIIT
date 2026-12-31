@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import '../../models/space_booking_models.dart';
 import '../../providers/space_booking_provider.dart';
+import '../../services/space_booking_api_service.dart';
 import 'space_booking_kpis_bar.dart';
 import 'space_booking_left_panel.dart';
 import 'space_booking_center_panel.dart';
@@ -10,13 +11,46 @@ import 'dialogs/create_edit_booking_dialog.dart';
 import 'dialogs/booking_details_drawer.dart';
 
 class SpaceBookingTabView extends ConsumerStatefulWidget {
-  const SpaceBookingTabView({super.key});
+  final String? initialBookingId;
+  const SpaceBookingTabView({super.key, this.initialBookingId});
 
   @override
   ConsumerState<SpaceBookingTabView> createState() => _SpaceBookingTabViewState();
 }
 
 class _SpaceBookingTabViewState extends ConsumerState<SpaceBookingTabView> {
+  String? _handledBookingId;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) => _checkDeepLinkedBooking());
+  }
+
+  @override
+  void didUpdateWidget(covariant SpaceBookingTabView oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.initialBookingId != oldWidget.initialBookingId) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _checkDeepLinkedBooking());
+    }
+  }
+
+  Future<void> _checkDeepLinkedBooking() async {
+    final targetId = (widget.initialBookingId ?? Uri.base.queryParameters['booking_id'] ?? '').trim();
+    if (targetId.isEmpty || targetId == _handledBookingId) return;
+    _handledBookingId = targetId;
+    var items = ref.read(spaceBookingProvider).bookingRequests.items;
+    var match = items.where((b) => b.id == targetId).firstOrNull;
+    if (match == null) {
+      try {
+        final resp = await SpaceBookingApiService.instance.getRequests(pageSize: 100);
+        match = resp.items.where((b) => b.id == targetId).firstOrNull;
+      } catch (_) {}
+    }
+    if (mounted && match != null) {
+      _openDetailsDrawer(match);
+    }
+  }
   void _openCreateBookingModal({SpaceBookingRequestItem? item}) {
     showDialog(
       context: context,

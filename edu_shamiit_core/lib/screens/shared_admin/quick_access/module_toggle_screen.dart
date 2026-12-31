@@ -8,7 +8,8 @@ import 'package:edu_shamiit_core/edu_shamiit_core.dart';
 
 class ModuleToggleScreen extends ConsumerStatefulWidget {
   final int initialTab;
-  const ModuleToggleScreen({super.key, this.initialTab = 0});
+  final String? initialRequestId;
+  const ModuleToggleScreen({super.key, this.initialTab = 0, this.initialRequestId});
 
   @override
   ConsumerState<ModuleToggleScreen> createState() => _ModuleToggleScreenState();
@@ -750,7 +751,15 @@ class _ModuleToggleScreenState extends ConsumerState<ModuleToggleScreen> {
 
           if (requestsRes['success'] == true) {
             _requests = requestsRes['data'] as List<dynamic>? ?? [];
-            if (_requests.isNotEmpty && _selectedRequest == null) {
+            final targetReqId = widget.initialRequestId?.trim() ?? '';
+            if (targetReqId.isNotEmpty) {
+              final match = _requests.where((r) => '${r['id'] ?? ''}' == targetReqId).firstOrNull;
+              if (match != null) {
+                _selectedRequest = match;
+                _requestsSearchQuery = '${match['module_name'] ?? match['institute_name'] ?? targetReqId}';
+                _requestsSearchController.text = _requestsSearchQuery;
+              }
+            } else if (_requests.isNotEmpty && _selectedRequest == null) {
               _selectedRequest = _requests[0];
             }
           }

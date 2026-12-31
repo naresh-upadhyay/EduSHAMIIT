@@ -55,9 +55,10 @@ class _UniversalCalendarScreenState extends ConsumerState<UniversalCalendarScree
   Future<void> _checkDeepLinkedEvent() async {
     String? eventId;
     try {
-      eventId = GoRouterState.of(context).uri.queryParameters['event_id'];
+      final qp = GoRouterState.of(context).uri.queryParameters;
+      eventId = qp['event_id'] ?? qp['schedule_id'];
     } catch (_) {
-      eventId = Uri.base.queryParameters['event_id'];
+      eventId = Uri.base.queryParameters['event_id'] ?? Uri.base.queryParameters['schedule_id'];
     }
     if (eventId == null || eventId.trim().isEmpty || eventId == _lastDeepLinkedEventId) {
       return;

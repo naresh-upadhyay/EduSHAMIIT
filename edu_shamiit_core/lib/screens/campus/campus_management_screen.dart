@@ -51,10 +51,12 @@ import '../../widgets/bulk_data_transfer_dialog.dart';
 
 class CampusManagementScreen extends ConsumerStatefulWidget {
   final int initialTab;
+  final String? initialBookingId;
 
   const CampusManagementScreen({
     super.key,
     this.initialTab = 0,
+    this.initialBookingId,
   });
 
   @override
@@ -1010,7 +1012,7 @@ class _CampusManagementScreenState extends ConsumerState<CampusManagementScreen>
                   if (state.activeCampusTab == 1)
                     const Expanded(child: FacilitiesTabView())
                   else if (state.activeCampusTab == 2)
-                    const Expanded(child: SpaceBookingTabView())
+                    Expanded(child: SpaceBookingTabView(initialBookingId: widget.initialBookingId))
                   else if (state.activeCampusTab == 3)
                     const Expanded(child: MaintenanceTabView())
                   else if (state.activeCampusTab == 4)

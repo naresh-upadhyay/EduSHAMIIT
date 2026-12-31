@@ -979,7 +979,7 @@ final routerProvider = Provider<GoRouter>((ref) {
           GoRoute(
             path: '/admin/documents',
             pageBuilder: (_, state) {
-              final docId = state.uri.queryParameters['doc_id'];
+              final docId = state.uri.queryParameters['doc_id'] ?? state.uri.queryParameters['id'];
               return NoTransitionPage(
                 key: ValueKey('adm_docs_${docId ?? 'all'}'),
                 child: DocumentsScreen(initialDocId: docId),
@@ -1559,19 +1559,33 @@ final routerProvider = Provider<GoRouter>((ref) {
             path: '/admin/work',
             pageBuilder: (_, state) {
               final tab = int.tryParse(state.uri.queryParameters['tab'] ?? '0') ?? 0;
-              return NoTransitionPage(child: WorkManagementScreen(initialTabIndex: tab));
+              final itemId = state.uri.queryParameters['item_id'];
+              return NoTransitionPage(
+                key: ValueKey('adm_work_${tab}_${itemId ?? 'all'}'),
+                child: WorkManagementScreen(initialTabIndex: tab, initialItemId: itemId),
+              );
             },
           ),
           GoRoute(
             path: '/work',
             pageBuilder: (_, state) {
               final tab = int.tryParse(state.uri.queryParameters['tab'] ?? '0') ?? 0;
-              return NoTransitionPage(child: WorkManagementScreen(initialTabIndex: tab));
+              final itemId = state.uri.queryParameters['item_id'];
+              return NoTransitionPage(
+                key: ValueKey('work_${tab}_${itemId ?? 'all'}'),
+                child: WorkManagementScreen(initialTabIndex: tab, initialItemId: itemId),
+              );
             },
           ),
           GoRoute(
             path: '/admin/work/board',
-            pageBuilder: (_, __) => const NoTransitionPage(child: WorkManagementScreen(initialTabIndex: 0)),
+            pageBuilder: (_, state) {
+              final itemId = state.uri.queryParameters['item_id'];
+              return NoTransitionPage(
+                key: ValueKey('adm_work_0_${itemId ?? 'all'}'),
+                child: WorkManagementScreen(initialTabIndex: 0, initialItemId: itemId),
+              );
+            },
           ),
           GoRoute(
             path: '/admin/work/list',
@@ -1606,7 +1620,22 @@ final routerProvider = Provider<GoRouter>((ref) {
           ),
           GoRoute(
             path: '/admin/campus/space-booking',
-            pageBuilder: (_, __) => const NoTransitionPage(child: CampusManagementScreen(initialTab: 2)),
+            pageBuilder: (_, state) {
+              final bookingId = state.uri.queryParameters['booking_id'];
+              return NoTransitionPage(
+                key: ValueKey('adm_space_${bookingId ?? 'all'}'),
+                child: CampusManagementScreen(initialTab: 2, initialBookingId: bookingId),
+              );
+            },
+          ),
+          GoRoute(
+            path: '/admin/space-booking',
+            redirect: (_, state) {
+              final bookingId = state.uri.queryParameters['booking_id'];
+              return bookingId != null
+                  ? '/admin/campus/space-booking?booking_id=$bookingId'
+                  : '/admin/campus/space-booking';
+            },
           ),
           GoRoute(
             path: '/admin/campus/maintenance',
@@ -1674,8 +1703,20 @@ final routerProvider = Provider<GoRouter>((ref) {
           GoRoute(
             path: '/admin/finance',
             pageBuilder: (_, state) {
-              final tabIdx = int.tryParse(state.uri.queryParameters['tab'] ?? '0') ?? 0;
-              return NoTransitionPage(child: DeferredScreen(chunkId: 'd_finance_tab', loader: d_finance_tab.loadLibrary, builder: (_) => d_finance_tab.FinanceTab(initialTab: tabIdx)));
+              final voucherId = state.uri.queryParameters['id'];
+              final tabIdx = int.tryParse(state.uri.queryParameters['tab'] ?? '') ??
+                  (voucherId != null ? 4 : 0);
+              return NoTransitionPage(
+                key: ValueKey('adm_fin_${tabIdx}_${voucherId ?? 'all'}'),
+                child: DeferredScreen(
+                  chunkId: 'd_finance_tab',
+                  loader: d_finance_tab.loadLibrary,
+                  builder: (_) => d_finance_tab.FinanceTab(
+                    initialTab: tabIdx,
+                    initialVoucherId: voucherId,
+                  ),
+                ),
+              );
             },
           ),
           GoRoute(
@@ -1966,6 +2007,15 @@ final routerProvider = Provider<GoRouter>((ref) {
           GoRoute(
             path: '/admin/live-classes/attendance',
             redirect: (_, __) => '/admin/attendance',
+          ),
+          GoRoute(
+            path: '/admin/leaderboard',
+            redirect: (_, state) {
+              final tab = state.uri.queryParameters['tab'];
+              return tab != null
+                  ? '/admin/leaderboard-xp?tab=$tab'
+                  : '/admin/leaderboard-xp';
+            },
           ),
           GoRoute(
             path: '/admin/leaderboard-xp',

@@ -1490,41 +1490,32 @@ async def approve_policy(
 ):
     """Transition PENDING_REVIEW -> APPROVED."""
     check_hr_permission(user, "policies.approve")
-    rows = await exec_sql("SELECT * FROM public.hr_policies WHERE id = %s AND institute_id = %s;", (policy_id, institute_id))
-    if not rows:
-        raise HTTPException(status_code=404, detail="Policy not found.")
-    p = rows[0]
-    if str(p.get("status") or "").upper() != "PENDING_REVIEW":
-        raise HTTPException(status_code=400, detail=f"Only PENDING_REVIEW policies can be approved (current: {p.get('status')}).")
-    if p.get("created_by") and str(p.get("created_by")) == str(user.get("id")):
-        raise HTTPException(status_code=403, detail="Policy author cannot approve their own policy submission.")
-
-    sql = """
-        UPDATE public.hr_policies 
-        SET status = 'APPROVED', approved_at = NOW(), approved_by = %s, approved_by_name = %s,
-            updated_at = NOW(), updated_by = %s 
-        WHERE id = %s AND institute_id = %s 
-        RETURNING *;
-    """
-    updated = await exec_sql(sql, (user.get("id"), user.get("email"), user.get("id"), policy_id, institute_id))
-
-    await exec_sql("""
-        INSERT INTO public.hr_policy_approvals (
-            institute_id, policy_id, version_number, from_status, to_status,
-            performed_by, performer_name, performer_role, comments
-        ) VALUES (%s, %s, %s, %s, 'APPROVED', %s, %s, %s, %s);
-    """, (institute_id, policy_id, p["current_version"], p["status"], user.get("id"), user.get("email"), user.get("role"), payload.comments), fetch=False)
-
-    if p.get("created_by"):
+    res = await call_sp(
+        "fn_hr_decide_policy",
+        "%s::UUID, %s::UUID, %s, %s::UUID, %s, %s, %s, %s::BOOLEAN",
+        (
+            institute_id,
+            policy_id,
+            "approve",
+            user.get("id"),
+            user.get("email"),
+            user.get("role") or "admin",
+            payload.comments,
+            False,
+        ),
+    ) or {}
+    if not res.get("success"):
+        raise HTTPException(status_code=int(res.get("status_code") or 400), detail=res.get("error") or "Policy approval failed.")
+    data = res.get("data") or {}
+    if res.get("created_by"):
         await create_hr_notification(
-            institute_id, p["created_by"],
-            f"Policy Approved: {p['title']}",
-            payload.comments or f"Your institutional policy '{p['title']}' has been approved by {user.get('email')}.",
+            institute_id, res["created_by"],
+            f"Policy Approved: {res.get('title') or data.get('title', 'Policy')}",
+            payload.comments or f"Your institutional policy '{res.get('title') or data.get('title', '')}' has been approved by {user.get('email')}.",
             reference_id=policy_id
         )
-
-    await log_hr_activity(institute_id, "POLICY", policy_id, "Approved", f"Policy '{p['title']}' approved.", user)
-    return {"success": True, "message": "Policy approved.", "data": _serialize_datetime(updated[0])}
+    await log_hr_activity(institute_id, "POLICY", policy_id, "Approved", f"Policy '{res.get('title') or ''}' approved.", user)
+    return {"success": True, "message": "Policy approved.", "data": _serialize_datetime(data)}
 
 
 @router.post("/policies/{policy_id}/reject")
@@ -1538,37 +1529,32 @@ async def reject_policy(
     check_hr_permission(user, "policies.approve")
     if not payload.rejection_reason or not payload.rejection_reason.strip():
         raise HTTPException(status_code=400, detail="Rejection reason is mandatory.")
-
-    rows = await exec_sql("SELECT * FROM public.hr_policies WHERE id = %s AND institute_id = %s;", (policy_id, institute_id))
-    if not rows:
-        raise HTTPException(status_code=404, detail="Policy not found.")
-    p = rows[0]
-
-    sql = """
-        UPDATE public.hr_policies 
-        SET status = 'REJECTED', rejection_reason = %s, updated_at = NOW(), updated_by = %s 
-        WHERE id = %s AND institute_id = %s 
-        RETURNING *;
-    """
-    updated = await exec_sql(sql, (payload.rejection_reason.strip(), user.get("id"), policy_id, institute_id))
-
-    await exec_sql("""
-        INSERT INTO public.hr_policy_approvals (
-            institute_id, policy_id, version_number, from_status, to_status,
-            performed_by, performer_name, performer_role, comments
-        ) VALUES (%s, %s, %s, %s, 'REJECTED', %s, %s, %s, %s);
-    """, (institute_id, policy_id, p["current_version"], p["status"], user.get("id"), user.get("email"), user.get("role"), payload.rejection_reason), fetch=False)
-
-    if p.get("created_by"):
+    res = await call_sp(
+        "fn_hr_decide_policy",
+        "%s::UUID, %s::UUID, %s, %s::UUID, %s, %s, %s, %s::BOOLEAN",
+        (
+            institute_id,
+            policy_id,
+            "reject",
+            user.get("id"),
+            user.get("email"),
+            user.get("role") or "admin",
+            payload.rejection_reason.strip(),
+            False,
+        ),
+    ) or {}
+    if not res.get("success"):
+        raise HTTPException(status_code=int(res.get("status_code") or 400), detail=res.get("error") or "Policy rejection failed.")
+    data = res.get("data") or {}
+    if res.get("created_by"):
         await create_hr_notification(
-            institute_id, p["created_by"],
-            f"Policy Revision Required: {p['title']}",
-            f"Policy '{p['title']}' was reviewed and returned for changes: {payload.rejection_reason.strip()}",
+            institute_id, res["created_by"],
+            f"Policy Revision Required: {res.get('title') or data.get('title', 'Policy')}",
+            f"Policy '{res.get('title') or ''}' was reviewed and returned for changes: {payload.rejection_reason.strip()}",
             reference_id=policy_id
         )
-
-    await log_hr_activity(institute_id, "POLICY", policy_id, "Rejected", f"Policy '{p['title']}' rejected. Reason: {payload.rejection_reason}", user)
-    return {"success": True, "message": "Policy rejected.", "data": _serialize_datetime(updated[0])}
+    await log_hr_activity(institute_id, "POLICY", policy_id, "Rejected", f"Policy '{res.get('title') or ''}' rejected. Reason: {payload.rejection_reason}", user)
+    return {"success": True, "message": "Policy rejected.", "data": _serialize_datetime(data)}
 
 
 @router.post("/policies/{policy_id}/publish")

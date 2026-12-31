@@ -12,7 +12,8 @@ import 'platform_data_backups_dialogs.dart';
 
 class PlatformDataBackupsScreen extends ConsumerStatefulWidget {
   final int initialTab;
-  const PlatformDataBackupsScreen({super.key, this.initialTab = 0});
+  final String? initialRequestId;
+  const PlatformDataBackupsScreen({super.key, this.initialTab = 0, this.initialRequestId});
 
   @override
   ConsumerState<PlatformDataBackupsScreen> createState() =>
@@ -110,6 +111,20 @@ class _PlatformDataBackupsScreenState
               Map<String, dynamic>.from(d['tenant_integrity'] as Map? ?? {});
           _loading = false;
         });
+        final targetReq = widget.initialRequestId?.trim() ?? '';
+        if (targetReq.isNotEmpty) {
+          final match = _deletions.where((r) => '${r['id'] ?? ''}' == targetReq).firstOrNull;
+          if (match != null && mounted) {
+            WidgetsBinding.instance.addPostFrameCallback((_) {
+              if (!mounted) return;
+              if (_tabCtrl.index != 2) _tabCtrl.animateTo(2);
+              showPlatformToast(
+                context,
+                'Focused DPDP Erasure ${match['request_code'] ?? match['id']}: ${match['target_scope'] ?? ''}',
+              );
+            });
+          }
+        }
       } else {
         if (!mounted) return;
         setState(() {

@@ -1938,6 +1938,19 @@ class AttendanceNotifier extends StateNotifier<AttendanceState> {
     }
   }
 
+  Future<AttendanceLeaveRequestModel?> findLeaveRequestById(String id) async {
+    final target = id.trim();
+    if (target.isEmpty) return null;
+    final inState = state.leaveRequests.where((r) => r.id == target).firstOrNull;
+    if (inState != null) return inState;
+    try {
+      final all = await _api.getLeaveRequests(status: 'ALL', role: 'ALL');
+      return all.where((r) => r.id == target).firstOrNull;
+    } catch (_) {
+      return null;
+    }
+  }
+
   Future<void> fetchLeaveTypes({bool force = false}) async {
     if (state.isLeaveTypesLoaded && !force && state.leaveTypes.isNotEmpty) {
       return;

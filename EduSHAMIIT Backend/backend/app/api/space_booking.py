@@ -29,7 +29,7 @@ from psycopg2.extras import RealDictCursor, register_uuid
 register_uuid()
 
 from app.config import settings
-from app.middleware.auth import get_current_user, require_module_rbac
+from app.middleware.auth import get_current_user, require_module_rbac, require_institute_id
 
 logger = logging.getLogger(__name__)
 router = APIRouter(dependencies=[Depends(require_module_rbac(
@@ -536,6 +536,7 @@ async def check_space_slot_availability(
 async def decide_booking_approval(
     booking_id: str,
     decision: ApprovalDecisionSchema,
+    institute_id: str = Depends(require_institute_id),
     current_user: Optional[Dict[str, Any]] = Depends(get_current_user)
 ):
     role = str((current_user or {}).get("role") or "").strip().lower()
@@ -547,7 +548,6 @@ async def decide_booking_approval(
     act = (decision.action or "").strip().lower()
     if act == "reject" and not (decision.comments or "").strip():
         raise HTTPException(status_code=400, detail="Rejection reason/comments is required when rejecting a booking request")
-    institute_id = get_institute_id(current_user)
     user_id = get_user_id(current_user)
 
     sql = "SELECT public.fn_space_booking_decide_approval(%s::UUID, %s::UUID, %s::VARCHAR, %s::UUID, %s::TEXT) AS result;"

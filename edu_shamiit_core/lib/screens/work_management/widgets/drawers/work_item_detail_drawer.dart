@@ -770,6 +770,59 @@ class _WorkItemDetailDrawerState extends ConsumerState<WorkItemDetailDrawer>
     }
   }
 
+  Future<void> _reviewSignOff(bool approve) async {
+    final item = _effectiveItem;
+    if (item == null) return;
+    String? notes;
+    if (!approve) {
+      final ctrl = TextEditingController();
+      notes = await showDialog<String>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: const Text('Request Changes'),
+          content: SizedBox(
+            width: 380,
+            child: TextField(
+              controller: ctrl,
+              maxLines: 3,
+              autofocus: true,
+              decoration: const InputDecoration(
+                labelText: 'Review Feedback *',
+                hintText: 'Describe what needs revision before sign-off...',
+                border: OutlineInputBorder(),
+              ),
+            ),
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
+            FilledButton(
+              style: FilledButton.styleFrom(backgroundColor: const Color(0xFFEF4444)),
+              onPressed: () {
+                if (ctrl.text.trim().isEmpty) {
+                  _showSnack('Review feedback is mandatory.');
+                  return;
+                }
+                Navigator.pop(ctx, ctrl.text.trim());
+              },
+              child: const Text('Send Back'),
+            ),
+          ],
+        ),
+      );
+      if (notes == null || notes.trim().isEmpty) return;
+    }
+    final nextStatus = approve ? 'DONE' : 'IN PROGRESS';
+    await ref.read(workBoardProvider.notifier).transitionStatus(
+          item.id,
+          nextStatus,
+          notes: notes ?? (approve ? 'Approved via Work Item Review' : null),
+        );
+    ref.read(workApiServiceProvider).invalidateCache();
+    await _loadDetail(item.id, notifyParent: true);
+    _refreshAllProviders();
+    _showSnack(approve ? 'Work item approved and marked Done.' : 'Changes requested; returned to In Progress.');
+  }
+
   Future<void> _changeStatus(String newStatus) async {
     final item = _effectiveItem;
     if (item == null) return;
@@ -2534,6 +2587,53 @@ class _WorkItemDetailDrawerState extends ConsumerState<WorkItemDetailDrawer>
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
+          if (item.status.toUpperCase().replaceAll(' ', '_') == 'IN_REVIEW') ...[
+            Container(
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: const Color(0xFF6366F1).withValues(alpha: 0.10),
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(color: const Color(0xFF6366F1).withValues(alpha: 0.30)),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Awaiting Reviewer Sign-Off',
+                    style: TextStyle(
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w700,
+                      color: isDark ? Colors.white : const Color(0xFF312E81),
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: OutlinedButton(
+                          style: OutlinedButton.styleFrom(
+                            foregroundColor: const Color(0xFFEF4444),
+                            side: const BorderSide(color: Color(0xFFEF4444)),
+                          ),
+                          onPressed: () => _reviewSignOff(false),
+                          child: const Text('Request Changes'),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: FilledButton(
+                          style: FilledButton.styleFrom(backgroundColor: const Color(0xFF10B981)),
+                          onPressed: () => _reviewSignOff(true),
+                          child: const Text('Approve & Close'),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 14),
+          ],
           // Status
           _buildPropertyRow(
             label: 'Status:',

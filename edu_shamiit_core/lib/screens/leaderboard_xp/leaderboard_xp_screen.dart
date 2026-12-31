@@ -42,6 +42,7 @@ int parseXpTabIndex(String? raw) {
     case 'analytics':
       return 6;
     case 'settings':
+    case 'approvals':
       return 7;
     default:
       return 0;

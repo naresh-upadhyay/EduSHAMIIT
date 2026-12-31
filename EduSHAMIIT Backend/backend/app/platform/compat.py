@@ -1448,7 +1448,18 @@ async def compat_work_upsert(
 async def compat_work_transition(item_id: str, payload: dict, actor: dict = Depends(require_platform_permission("platform.work.screen.main.update", "platform.work.manage"))):
     pid, is_root = actor_partner_scope(actor)
     new_status = payload.get("new_status") or payload.get("status") or payload.get("target_status")
-    res = await call_sp("fn_platform_compat_work_upsert_item", "%s::UUID, %s::JSONB, %s::UUID, %s::UUID, %s::BOOLEAN", (_safe_uuid(item_id), json.dumps({"status": new_status}), actor["id"], pid, is_root)) or {}
+    notes = str(
+        payload.get("notes")
+        or payload.get("reason")
+        or payload.get("resolution_notes")
+        or payload.get("comments")
+        or ""
+    ).strip() or None
+    res = await call_sp(
+        "fn_platform_compat_work_transition",
+        "%s::UUID, %s, %s::UUID, %s::UUID, %s::BOOLEAN, %s",
+        (_safe_uuid(item_id), new_status, actor["id"], pid, is_root, notes),
+    ) or {}
     if not res.get("success", True):
         raise HTTPException(status_code=404, detail=res.get("error") or "Work item not found")
     return res

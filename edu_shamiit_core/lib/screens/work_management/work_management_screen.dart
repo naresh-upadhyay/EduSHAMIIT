@@ -25,10 +25,12 @@ import 'utils/work_filter_helper.dart';
 
 class WorkManagementScreen extends ConsumerStatefulWidget {
   final int initialTabIndex;
+  final String? initialItemId;
 
   const WorkManagementScreen({
     super.key,
     this.initialTabIndex = 0,
+    this.initialItemId,
   });
 
   @override
@@ -50,17 +52,19 @@ class _WorkManagementScreenState extends ConsumerState<WorkManagementScreen> {
   String? _lastDeepLinkedItemId;
 
   Future<void> _checkDeepLinkedWorkItem() async {
-    String? itemId;
-    try {
-      itemId = GoRouterState.of(context).uri.queryParameters['item_id'];
-    } catch (_) {
-      itemId = Uri.base.queryParameters['item_id'];
+    String? itemId = widget.initialItemId?.trim();
+    if (itemId == null || itemId.isEmpty) {
+      try {
+        itemId = GoRouterState.of(context).uri.queryParameters['item_id'];
+      } catch (_) {
+        itemId = Uri.base.queryParameters['item_id'];
+      }
     }
-    if (itemId == null || itemId.trim().isEmpty || itemId == _lastDeepLinkedItemId) {
+    if (itemId == null || itemId.trim().isEmpty || itemId.trim() == _lastDeepLinkedItemId) {
       return;
     }
-    _lastDeepLinkedItemId = itemId;
-    final item = await WorkApiService.instance.getItemDetail(itemId.trim());
+    _lastDeepLinkedItemId = itemId.trim();
+    final item = await WorkApiService.instance.getItemDetail(_lastDeepLinkedItemId!);
     if (!mounted) return;
     if (item != null) {
       setState(() => _activeBoardDrawerItem = item);

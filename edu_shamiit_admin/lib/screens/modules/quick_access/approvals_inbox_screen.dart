@@ -80,9 +80,38 @@ class _AdminApprovalsInboxScreenState
         return 'HR Policy';
       case 'work_review':
         return 'Work Review';
+      case 'document_approval':
+        return 'Document Approval';
+      case 'space_booking':
+        return 'Space Booking';
+      case 'schedule_approval':
+        return 'Schedule Approval';
+      case 'xp_transaction':
+        return 'XP Approval';
+      case 'xp_goal_milestone':
+        return 'Goal Milestone';
+      case 'inventory_po':
+        return 'Purchase Order';
+      case 'hostel_outing':
+        return 'Hostel Outing';
+      case 'hostel_refund':
+        return 'Hostel Refund';
+      case 'visitor_appointment':
+        return 'Visitor Request';
+      case 'library_request':
+        return 'Library Request';
       default:
         return 'Approval';
     }
+  }
+
+  void _inspectItem(Map<String, dynamic> item) {
+    final route = '${item['action_url'] ?? ''}'.trim();
+    if (route.isNotEmpty && route != '/admin/dashboard' && route.startsWith('/')) {
+      context.go(route);
+      return;
+    }
+    showPlatformToast(context, 'Opening inline review is unavailable for this record.', isError: true);
   }
 
   Future<String?> _promptRejectReason(String label) async {
@@ -129,6 +158,7 @@ class _AdminApprovalsInboxScreenState
     final rawDomain = '${item['domain'] ?? ''}'.trim();
     final label = _domainLabelOf(item);
     final id = '${item['id'] ?? ''}'.trim();
+    final meta = item['metadata'] is Map ? Map<String, dynamic>.from(item['metadata'] as Map) : const <String, dynamic>{};
     if (id.isEmpty) return;
 
     String? reason;
@@ -148,9 +178,12 @@ class _AdminApprovalsInboxScreenState
           });
           break;
         case 'leave_application':
-          await api.put(
-            '/students/leave/$id/${approve ? 'approve' : 'reject'}',
-            approve ? {'remarks': 'Approved via My Approvals inbox'} : {'reason': reason},
+          await api.post(
+            '/attendance/leave-requests/$id/action',
+            {
+              'action': approve ? 'APPROVE' : 'REJECT',
+              'remarks': approve ? 'Approved via My Approvals inbox' : reason,
+            },
           );
           break;
         case 'notice_approval':
@@ -166,14 +199,74 @@ class _AdminApprovalsInboxScreenState
           );
           break;
         case 'work_review':
-          await api.patch('/work-management/items/$id', {
-            'status': approve ? 'DONE' : 'IN_PROGRESS',
-            if (reason != null) 'resolution_notes': reason,
+          await api.post('/work-management/items/$id/transition', {
+            'new_status': approve ? 'DONE' : 'IN_PROGRESS',
+            if (reason != null) 'notes': reason,
+          });
+          break;
+        case 'document_approval':
+          await api.post(
+            '/documents/$id/${approve ? 'approve' : 'reject'}',
+            approve ? {'comments': 'Approved via My Approvals inbox'} : {'reason': reason},
+          );
+          break;
+        case 'space_booking':
+          await api.post('/space-bookings/decision/$id', {
+            'action': approve ? 'APPROVE' : 'REJECT',
+            if (reason != null) 'comments': reason,
+          });
+          break;
+        case 'schedule_approval':
+          await api.post('/schedules/$id/decision', {
+            'decision': approve ? 'approve' : 'reject',
+            if (reason != null) 'reason': reason,
+          });
+          break;
+        case 'xp_transaction':
+          await api.post('/v1/xp/transactions/$id/${approve ? 'approve' : 'reject'}', {
+            'comments': approve ? 'Approved via My Approvals inbox' : reason,
+          });
+          break;
+        case 'xp_goal_milestone':
+          final goalId = '${meta['goal_id'] ?? ''}'.trim();
+          if (!approve || goalId.isEmpty) {
+            _inspectItem(item);
+            return;
+          }
+          await api.post('/v1/xp/goals/$goalId/milestones/$id/approve', {});
+          break;
+        case 'inventory_po':
+          await api.post(
+            '/inventory/purchase-orders/$id/${approve ? 'approve' : 'reject'}',
+            approve ? {'comments': 'Approved via My Approvals inbox'} : {'reason': reason},
+          );
+          break;
+        case 'hostel_outing':
+          await api.post(
+            '/hostel/leave-outing/$id/${approve ? 'approve' : 'reject'}',
+            approve ? {'approval_note': 'Approved via My Approvals inbox'} : {'reason': reason},
+          );
+          break;
+        case 'hostel_refund':
+          await api.patch(
+            '/hostel/refunds/$id/${approve ? 'approve' : 'reject'}',
+            approve ? {'notes': 'Approved via My Approvals inbox'} : {'rejection_reason': reason},
+          );
+          break;
+        case 'visitor_appointment':
+          await api.post(
+            '/visitors/appointments/$id/${approve ? 'approve' : 'reject'}',
+            {'reason': approve ? 'Approved via My Approvals inbox' : reason},
+          );
+          break;
+        case 'library_request':
+          await api.post('/library/requests/$id/approve', {
+            'approved': approve,
+            'comments': approve ? 'Approved via My Approvals inbox' : reason,
           });
           break;
         default:
-          final route = '${item['action_url'] ?? '/admin/dashboard'}';
-          if (mounted) context.go(route);
+          _inspectItem(item);
           return;
       }
       if (mounted) {
@@ -381,13 +474,9 @@ class _AdminApprovalsInboxScreenState
                           spacing: 6,
                           runSpacing: 6,
                           children: [
-                            ShamiitRouteLink(
-                              route: route,
-                              onTapOverride: () => context.go(route),
-                              child: OutlinedButton(
-                                onPressed: () => context.go(route),
-                                child: const Text('Inspect'),
-                              ),
+                            OutlinedButton(
+                              onPressed: () => _inspectItem(item),
+                              child: const Text('Inspect'),
                             ),
                             if (ref.watch(permissionProvider).canUpdate('approvals.screen.main') ||
                                 ref.watch(permissionProvider).canUseFeature('approvals.feature.decide')) ...[

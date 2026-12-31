@@ -732,10 +732,20 @@ final partnersRouterProvider = Provider<GoRouter>((ref) {
           ),
           GoRoute(
             path: '/platform/data-management/deletions',
-            pageBuilder: (_, __) => NoTransitionPage(
-              key: ValueKey('plat_data_2'),
-              child: DeferredScreen(chunkId: 'd_platform_data_backups_screen', loader: d_platform_data_backups_screen.loadLibrary, builder: (_) => d_platform_data_backups_screen.PlatformDataBackupsScreen(initialTab: 2)),
-            ),
+            pageBuilder: (_, state) {
+              final reqId = state.uri.queryParameters['request_id'];
+              return NoTransitionPage(
+                key: ValueKey('plat_data_2_${reqId ?? 'all'}'),
+                child: DeferredScreen(
+                  chunkId: 'd_platform_data_backups_screen',
+                  loader: d_platform_data_backups_screen.loadLibrary,
+                  builder: (_) => d_platform_data_backups_screen.PlatformDataBackupsScreen(
+                    initialTab: 2,
+                    initialRequestId: reqId,
+                  ),
+                ),
+              );
+            },
           ),
           GoRoute(
             path: '/platform/data-management/integrity',
@@ -761,11 +771,16 @@ final partnersRouterProvider = Provider<GoRouter>((ref) {
           GoRoute(
             path: '/platform/modules',
             pageBuilder: (_, state) {
+              final reqId = state.uri.queryParameters['request_id'];
               final tab =
-                  int.tryParse(state.uri.queryParameters['tab'] ?? '0') ?? 0;
+                  int.tryParse(state.uri.queryParameters['tab'] ?? '') ??
+                  (reqId != null ? 3 : 0);
               return NoTransitionPage(
-                key: ValueKey('plat_modules_$tab'),
-                child: ModuleToggleScreen(initialTab: tab),
+                key: ValueKey('plat_modules_${tab}_${reqId ?? 'all'}'),
+                child: ModuleToggleScreen(
+                  initialTab: tab,
+                  initialRequestId: reqId,
+                ),
               );
             },
           ),
@@ -855,25 +870,41 @@ final partnersRouterProvider = Provider<GoRouter>((ref) {
             pageBuilder: (_, state) {
               final tab =
                   int.tryParse(state.uri.queryParameters['tab'] ?? '0') ?? 0;
+              final itemId = state.uri.queryParameters['item_id'];
               return NoTransitionPage(
-                key: ValueKey('plat_work_$tab'),
-                child: WorkManagementScreen(initialTabIndex: tab),
+                key: ValueKey('plat_work_${tab}_${itemId ?? 'all'}'),
+                child: WorkManagementScreen(
+                  initialTabIndex: tab,
+                  initialItemId: itemId,
+                ),
               );
             },
           ),
           GoRoute(
             path: '/platform/work/board',
-            pageBuilder: (_, __) => const NoTransitionPage(
-              key: ValueKey('plat_work_0'),
-              child: WorkManagementScreen(initialTabIndex: 0),
-            ),
+            pageBuilder: (_, state) {
+              final itemId = state.uri.queryParameters['item_id'];
+              return NoTransitionPage(
+                key: ValueKey('plat_work_0_${itemId ?? 'all'}'),
+                child: WorkManagementScreen(
+                  initialTabIndex: 0,
+                  initialItemId: itemId,
+                ),
+              );
+            },
           ),
           GoRoute(
             path: '/platform/work/list',
-            pageBuilder: (_, __) => const NoTransitionPage(
-              key: ValueKey('plat_work_1'),
-              child: WorkManagementScreen(initialTabIndex: 1),
-            ),
+            pageBuilder: (_, state) {
+              final itemId = state.uri.queryParameters['item_id'];
+              return NoTransitionPage(
+                key: ValueKey('plat_work_1_${itemId ?? 'all'}'),
+                child: WorkManagementScreen(
+                  initialTabIndex: 1,
+                  initialItemId: itemId,
+                ),
+              );
+            },
           ),
           GoRoute(
             path: '/platform/work/backlog',
