@@ -112,9 +112,8 @@ async def lifespan(app: FastAPI):
                     swept = cleanup_expired_snapshots(PUBLIC_CACHE_TTL_SECONDS)
                     if swept:
                         print(f"[SEOCache] Swept {swept} expired public snapshots (>24h).", flush=True)
-                except Exception:
-                    pass
-                    print(f"[Auto Archive] Log cleanup skipped: {e}", flush=True)
+                except Exception as e:
+                    print(f"[SEOCache] Snapshot cleanup skipped: {e}", flush=True)
 
         async def _optimization_scheduler():
             while True:

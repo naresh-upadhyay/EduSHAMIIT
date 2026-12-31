@@ -43,6 +43,61 @@ PYEOF
       echo "JWT_SECRET=${SUPA_JWT}" >> /root/app/.env
     fi
   fi
+  python3 - <<'PYEOF'
+import os, secrets, subprocess
+from pathlib import Path
+
+env_path = Path('/root/app/.env')
+lines = env_path.read_text(encoding='utf-8').splitlines()
+existing = {}
+for l in lines:
+    s = l.strip()
+    if s and not s.startswith('#') and '=' in s:
+        k, v = s.split('=', 1)
+        existing[k.strip()] = v.strip()
+
+def inspect_env(container: str, key: str) -> str | None:
+    try:
+        r = subprocess.run(
+            ['docker', 'inspect', container, '--format', '{{range .Config.Env}}{{println .}}{{end}}'],
+            capture_output=True, text=True, timeout=5, check=False
+        )
+        if r.returncode != 0:
+            return None
+        for ln in r.stdout.splitlines():
+            if ln.startswith(key + '='):
+                val = ln.split('=', 1)[1].strip()
+                if val:
+                    return val
+    except Exception:
+        return None
+    return None
+
+additions = []
+if not existing.get('MINIO_ACCESS_KEY'):
+    additions.append('MINIO_ACCESS_KEY=' + (inspect_env('edushamiit-minio', 'MINIO_ROOT_USER') or ('edu_minio_' + secrets.token_hex(6))))
+if not existing.get('MINIO_SECRET_KEY'):
+    additions.append('MINIO_SECRET_KEY=' + (inspect_env('edushamiit-minio', 'MINIO_ROOT_PASSWORD') or secrets.token_hex(24)))
+if not existing.get('LIVEKIT_API_KEY'):
+    additions.append('LIVEKIT_API_KEY=' + (inspect_env('edushamiit-api', 'LIVEKIT_API_KEY') or ('lk_' + secrets.token_hex(8))))
+if not existing.get('LIVEKIT_API_SECRET'):
+    additions.append('LIVEKIT_API_SECRET=' + (inspect_env('edushamiit-api', 'LIVEKIT_API_SECRET') or secrets.token_hex(24)))
+if not existing.get('COTURN_SECRET'):
+    additions.append('COTURN_SECRET=' + (inspect_env('edushamiit-api', 'COTURN_SECRET') or secrets.token_hex(24)))
+
+if additions:
+    added_keys = {item.split('=', 1)[0] for item in additions}
+    kept = [
+        ln for ln in lines
+        if not (('=' in ln) and ln.split('=', 1)[0].strip() in added_keys and not ln.split('=', 1)[1].strip())
+    ]
+    with env_path.open('w', encoding='utf-8') as fh:
+        if kept:
+            fh.write('\n'.join(kept).rstrip('\n') + '\n')
+        fh.write('\n'.join(additions) + '\n')
+    os.chmod(env_path, 0o600)
+    print(f'Backfilled {len(additions)} missing required EduSHAMIIT .env variable(s)')
+PYEOF
 fi
 
 echo ">>> Applying pending EduSHAMIIT database migrations BEFORE switching API traffic..."
