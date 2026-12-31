@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_webrtc/flutter_webrtc.dart';
 import 'package:edu_shamiit_core/config/app_config.dart';
 import '../../services/call_service.dart';
+import '../../utils/js_helper.dart';
 
 /// Enterprise WhatsApp-Style WebRTC Call Screen.
 /// - Mounts remote RTCVideoView in both audio & video modes so Web Audio ALWAYS plays cleanly.
@@ -41,6 +42,16 @@ class _CallScreenState extends State<CallScreen> with TickerProviderStateMixin {
 
     _initRenderers();
     _bindCallService();
+    if (kIsWeb) {
+      unlockWebAudio();
+    }
+  }
+
+  void _safeMute(RTCVideoRenderer renderer, bool mute) {
+    if (renderer.srcObject == null) return;
+    try {
+      renderer.muted = mute;
+    } catch (_) {}
   }
 
   Future<void> _initRenderers() async {
@@ -52,11 +63,13 @@ class _CallScreenState extends State<CallScreen> with TickerProviderStateMixin {
     _callService.localRenderer = _localRenderer;
     _callService.remoteRenderer = _remoteRenderer;
 
-    if (_callService.localStream != null) {
-      _localRenderer.srcObject = _callService.localStream;
+    if (_callService.activeLocalPreviewStream != null) {
+      _localRenderer.srcObject = _callService.activeLocalPreviewStream;
+      _safeMute(_localRenderer, true);
     }
     if (_callService.remoteStream != null) {
       _remoteRenderer.srcObject = _callService.remoteStream;
+      _safeMute(_remoteRenderer, false);
       if (_callService.activeCall.value?.state == CallState.active) {
         _startDurationTimer();
       }
@@ -65,13 +78,17 @@ class _CallScreenState extends State<CallScreen> with TickerProviderStateMixin {
     _callService.onLocalStream = (stream) {
       if (mounted) {
         _localRenderer.srcObject = stream;
+        _safeMute(_localRenderer, true);
         setState(() {});
       }
     };
     _callService.onRemoteStream = (stream) {
       if (mounted) {
         _remoteRenderer.srcObject = stream;
-        _startDurationTimer();
+        _safeMute(_remoteRenderer, false);
+        if (_callService.activeCall.value?.state == CallState.active) {
+          _startDurationTimer();
+        }
         setState(() {});
       }
     };
@@ -143,16 +160,19 @@ class _CallScreenState extends State<CallScreen> with TickerProviderStateMixin {
         return ValueListenableBuilder<RemoteMediaState>(
           valueListenable: _callService.remoteMediaState,
           builder: (context, remoteState, __) {
+            final hasLiveRemoteTrack = _callService.hasActiveRemoteVideo;
             final showRemoteVideo = _renderersInitialized &&
-                (_callService.remoteStream?.getVideoTracks().isNotEmpty == true ||
-                    remoteState.hasRemoteVideoTrack ||
-                    remoteState.isScreenSharing) &&
-                (!remoteState.isCameraOff || remoteState.isScreenSharing);
+                (hasLiveRemoteTrack ||
+                    ((_callService.remoteStream?.getVideoTracks().isNotEmpty == true ||
+                            remoteState.hasRemoteVideoTrack ||
+                            remoteState.isScreenSharing) &&
+                        (!remoteState.isCameraOff || remoteState.isScreenSharing)));
 
+            final previewStream = _callService.activeLocalPreviewStream;
             final showLocalPreview = _renderersInitialized &&
                 (_callService.isScreenSharing ||
                     (!_callService.isCameraOff &&
-                        (_callService.localStream?.getVideoTracks().isNotEmpty == true)));
+                        (previewStream?.getVideoTracks().isNotEmpty == true)));
 
             final isCallingOrRinging =
                 call.state == CallState.calling || call.state == CallState.ringing;
@@ -175,25 +195,17 @@ class _CallScreenState extends State<CallScreen> with TickerProviderStateMixin {
               body: SafeArea(
                 child: Stack(
                   children: [
-                    // Always keep remote RTCVideoView mounted so WebAudio plays in Voice Calls too!
+                    // Always keep ONE remote RTCVideoView permanently mounted so WebAudio & video never tear down on toggle
                     if (_renderersInitialized)
-                      showRemoteVideo
-                          ? Positioned.fill(
-                              child: RTCVideoView(
-                                _remoteRenderer,
-                                objectFit: remoteState.isScreenSharing
-                                    ? RTCVideoViewObjectFit.RTCVideoViewObjectFitContain
-                                    : RTCVideoViewObjectFit.RTCVideoViewObjectFitCover,
-                              ),
-                            )
-                          : Positioned(
-                              width: 1,
-                              height: 1,
-                              child: Opacity(
-                                opacity: 0.01,
-                                child: RTCVideoView(_remoteRenderer),
-                              ),
-                            ),
+                      Positioned.fill(
+                        key: const ValueKey('remote_rtc_video_layer'),
+                        child: RTCVideoView(
+                          _remoteRenderer,
+                          objectFit: remoteState.isScreenSharing
+                              ? RTCVideoViewObjectFit.RTCVideoViewObjectFitContain
+                              : RTCVideoViewObjectFit.RTCVideoViewObjectFitCover,
+                        ),
+                      ),
 
                     if (!showRemoteVideo)
                       _buildAudioBackground(

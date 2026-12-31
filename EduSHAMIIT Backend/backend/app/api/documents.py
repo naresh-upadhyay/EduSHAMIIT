@@ -86,6 +86,12 @@ async def exec_sql(sql: str, params: tuple = (), fetch: bool = True):
     return await _pooled_exec_sql(sql, params, fetch=fetch)
 
 
+async def call_sp(fn_name: str, arg_casts: str = "", params: tuple = ()):
+    """Execute a PostgreSQL stored procedure/function via the shared db_pool."""
+    from app.services.db_pool import call_sp as _pooled_call_sp
+    return await _pooled_call_sp(fn_name, arg_casts, params)
+
+
 def _serialize_datetime(val: Any) -> Any:
     """Format dates, datetimes, and UUIDs for JSON serialization."""
     if isinstance(val, (datetime, date, time)):
@@ -801,12 +807,12 @@ async def _save_room_to_database(room, user: dict) -> dict:
             curr_ver = int(curr_ver.lstrip("vV").split(".")[0])
         except Exception:
             curr_ver = 1
-    max_rows = await exec_sql(
-        "SELECT COALESCE(MAX(version_number), 0) AS max_ver FROM document_versions WHERE document_id = %s::uuid;",
-        (doc_id,),
-    )
-    db_max_ver = int((max_rows[0] or {}).get("max_ver") or 0) if max_rows else 0
-    new_ver = max(int(curr_ver), db_max_ver) + 1
+    ver_res = await call_sp(
+        "fn_next_document_version_number",
+        "%s::UUID, %s::INTEGER",
+        (doc_id, int(curr_ver)),
+    ) or {}
+    new_ver = int(ver_res.get("next_version") or (int(curr_ver) + 1))
     version_display = f"v{new_ver}.0"
     version_id = str(uuid.uuid4())
 
@@ -849,27 +855,25 @@ async def _save_room_to_database(room, user: dict) -> dict:
     except Exception:
         pass
 
-    v_sql = """
-        INSERT INTO document_versions (
-            id, document_id, version_number, file_url, file_name, file_size, mime_type, storage_path, checksum, change_summary, uploaded_by_id
-        ) VALUES (%s, %s::uuid, %s, %s, %s, %s, %s, %s, %s, %s, %s::uuid)
-        RETURNING *;
-    """
-    await exec_sql(v_sql, (
-        version_id, doc_id, new_ver, version_file_url, safe_name, file_size,
-        doc.get("mime_type") or "application/octet-stream", storage_path, checksum,
-        f"Collaborative edit saved by {user_name}", user_id
-    ), fetch=False)
-
     saved_content = room.data.get("content") if isinstance(room.data, dict) else None
-    await exec_sql("""
-        UPDATE user_documents
-        SET version_number = %s, current_version_id = %s::uuid, file_size = %s,
-            storage_path = %s, file_url = %s,
-            content = COALESCE(%s, content),
-            updated_at = NOW(), updated_by = %s
-        WHERE id = %s;
-    """, (new_ver, version_id, file_size, storage_path, version_file_url, saved_content, user_id, doc_id), fetch=False)
+    await call_sp(
+        "sp_save_collaborative_document_version",
+        "%s::UUID, %s::UUID, %s::INTEGER, %s, %s, %s::BIGINT, %s, %s, %s, %s, %s::UUID, %s",
+        (
+            doc_id,
+            version_id,
+            new_ver,
+            version_file_url,
+            safe_name,
+            file_size,
+            doc.get("mime_type") or "application/octet-stream",
+            storage_path,
+            checksum,
+            f"Collaborative edit saved by {user_name}",
+            user_id or None,
+            saved_content,
+        ),
+    )
 
     await log_document_activity(
         institute_id=institute_id,
@@ -1401,31 +1405,25 @@ async def post_collab_restore_version(doc_id: str, version_id: str, request: Req
         raise HTTPException(status_code=404, detail="Document not found")
 
     clean_vid = _clean_uuid_or_none(version_id, "version_id")
-    v_res = await exec_sql("SELECT * FROM document_versions WHERE id = %s::uuid AND document_id = %s::uuid;", (clean_vid, doc_id))
-    if not v_res:
-        raise HTTPException(status_code=404, detail="Version not found")
-
-    target_ver = v_res[0]
     target_institute = str(doc.get("institute_id") or "")
     actor_id = str((user or {}).get("id") or "")
-    await exec_sql("""
-        UPDATE user_documents
-        SET current_version_id = %s::uuid, version_number = %s, file_url = %s, file_name = %s, file_size = %s,
-            mime_type = %s, storage_path = %s, updated_by = %s::uuid, updated_at = NOW()
-        WHERE id = %s::uuid;
-    """, (
-        clean_vid, target_ver["version_number"], target_ver["file_url"], target_ver["file_name"],
-        target_ver["file_size"], target_ver["mime_type"], target_ver["storage_path"], actor_id, doc_id
-    ), fetch=False)
-    await collab_hub.invalidate_room(doc_id, restored_version=target_ver["version_number"])
+    restored = await call_sp(
+        "sp_restore_document_version",
+        "%s::UUID, %s::UUID, %s::UUID, %s",
+        (doc_id, clean_vid, actor_id or None, None),
+    ) or {}
+    if not restored.get("success"):
+        raise HTTPException(status_code=404, detail=restored.get("error") or "Version not found")
+    restored_ver_num = restored.get("version_number")
+    await collab_hub.invalidate_room(doc_id, restored_version=restored_ver_num)
     await log_document_activity(
         institute_id=target_institute,
         document_id=doc_id,
         user_id=actor_id,
         action="version_restore",
-        action_details={"restored_version": target_ver["version_number"]},
+        action_details={"restored_version": restored_ver_num},
     )
-    return {"success": True, "version_number": target_ver["version_number"]}
+    return {"success": True, "version_number": restored_ver_num}
 
 
 @router.get("/{doc_id}/collab/shares")
@@ -3483,31 +3481,25 @@ async def restore_version(
     user_id = user["id"]
     await _require_document_access(institute_id, doc_id, user_id, min_rank=3)
 
-    v_res = await exec_sql("SELECT * FROM document_versions WHERE id = %s::uuid AND document_id = %s::uuid;", (version_id, doc_id))
-    if not v_res:
-        raise HTTPException(status_code=404, detail="Version not found")
-
-    target_ver = v_res[0]
-    await exec_sql("""
-        UPDATE user_documents
-        SET current_version_id = %s::uuid, version_number = %s, file_url = %s, file_name = %s, file_size = %s,
-            mime_type = %s, storage_path = %s, updated_by = %s::uuid, updated_at = NOW()
-        WHERE id = %s::uuid AND institute_id = %s;
-    """, (
-        version_id, target_ver["version_number"], target_ver["file_url"], target_ver["file_name"], target_ver["file_size"],
-        target_ver["mime_type"], target_ver["storage_path"], user_id, doc_id, institute_id
-    ), fetch=False)
-    await collab_hub.invalidate_room(doc_id, restored_version=target_ver["version_number"])
+    restored = await call_sp(
+        "sp_restore_document_version",
+        "%s::UUID, %s::UUID, %s::UUID, %s",
+        (doc_id, version_id, user_id or None, institute_id),
+    ) or {}
+    if not restored.get("success"):
+        raise HTTPException(status_code=404, detail=restored.get("error") or "Version not found")
+    restored_ver_num = restored.get("version_number")
+    await collab_hub.invalidate_room(doc_id, restored_version=restored_ver_num)
 
     await log_document_activity(
         institute_id=institute_id,
         document_id=doc_id,
         user_id=user_id,
         action="version_restore",
-        action_details={"restored_version": target_ver["version_number"]},
+        action_details={"restored_version": restored_ver_num},
     )
 
-    return {"success": True, "message": f"Restored Version {target_ver['version_number']} as current document"}
+    return {"success": True, "message": f"Restored Version {restored_ver_num} as current document"}
 
 
 # ============================================================================

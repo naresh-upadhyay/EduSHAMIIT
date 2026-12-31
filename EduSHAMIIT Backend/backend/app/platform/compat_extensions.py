@@ -669,20 +669,21 @@ def _find_work_attachment_file(scope_seg: str, item_id: str, att_id: str, file_n
 @router.post("/v1-work/items/{item_id}/attachments")
 async def compat_work_add_attachment(item_id: str, payload: dict, actor: dict = Depends(require_platform_permission("platform.work.screen.main.create", "platform.work.screen.main.update", "platform.work.manage"))):
     iid = _require_uuid(item_id, "item_id")
-    await _ensure_work_item_owner(actor, iid, "platform.work.screen.main.create", "platform.work.screen.main.update", "platform.work.manage")
+    _require_work_perm(actor, "platform.work.screen.main.create", "platform.work.screen.main.update", "platform.work.manage")
+    pid, is_root = actor_partner_scope(actor)
+    if not is_root and not pid:
+        raise HTTPException(status_code=403, detail="Partner tenant scope required")
     file_name = _safe_work_filename(payload.get("file_name"))
     file_size = int(payload.get("file_size") or payload.get("file_size_bytes") or 0)
     mime_type = str(payload.get("mime_type") or payload.get("file_type") or mimetypes.guess_type(file_name)[0] or "application/octet-stream")
-    row = await exec_one(
-        """
-        INSERT INTO public.platform_work_attachments (work_item_id, file_name, file_url, file_size, mime_type, uploaded_by)
-        VALUES (%s::uuid, %s, %s, %s::BIGINT, %s, %s::uuid)
-        RETURNING id::text AS id, work_item_id::text AS work_item_id, file_name, file_url,
-                  file_size, file_size AS file_size_bytes, mime_type, mime_type AS file_type, created_at;
-        """,
-        (iid, file_name, str(payload.get("file_url") or ""), file_size, mime_type, actor["id"]),
-    )
-    return {"success": True, "attachment_id": (row or {}).get("id"), "data": row}
+    res = await call_sp(
+        "fn_platform_compat_work_add_attachment",
+        "%s::UUID, %s::UUID, %s, %s, %s::BIGINT, %s, %s::UUID, %s::UUID, %s::BOOLEAN",
+        (None, iid, file_name, str(payload.get("file_url") or ""), file_size, mime_type, actor["id"], pid, is_root),
+    ) or {}
+    if not res.get("success"):
+        raise HTTPException(status_code=404, detail=res.get("error") or "Work item not found")
+    return res
 
 
 @router.post("/v1-work/items/{item_id}/attachments/upload")
@@ -692,10 +693,10 @@ async def compat_work_upload_attachment(
     actor: dict = Depends(require_platform_permission("platform.work.screen.main.create", "platform.work.screen.main.update", "platform.work.manage")),
 ):
     iid = _require_uuid(item_id, "item_id")
-    await _ensure_work_item_owner(actor, iid, "platform.work.screen.main.create", "platform.work.screen.main.update", "platform.work.manage")
-    exists = await exec_one("SELECT id FROM public.platform_work_items WHERE id = %s::uuid AND deleted_at IS NULL LIMIT 1;", (iid,))
-    if not exists:
-        raise HTTPException(status_code=404, detail="Work item not found")
+    _require_work_perm(actor, "platform.work.screen.main.create", "platform.work.screen.main.update", "platform.work.manage")
+    pid, is_root = actor_partner_scope(actor)
+    if not is_root and not pid:
+        raise HTTPException(status_code=403, detail="Partner tenant scope required")
 
     file_bytes = await file.read()
     file_size = len(file_bytes)
@@ -714,15 +715,17 @@ async def compat_work_upload_attachment(
 
     detected_mime = file.content_type or mimetypes.guess_type(safe_name)[0] or "application/octet-stream"
     file_url = f"/api/platform/compat/v1-work/attachments/{att_id}/download"
-    row = await exec_one(
-        """
-        INSERT INTO public.platform_work_attachments (id, work_item_id, file_name, file_url, file_size, mime_type, uploaded_by)
-        VALUES (%s::uuid, %s::uuid, %s, %s, %s::BIGINT, %s, %s::uuid)
-        RETURNING id::text AS id, work_item_id::text AS work_item_id, file_name, file_url,
-                  file_size, file_size AS file_size_bytes, mime_type, mime_type AS file_type, created_at;
-        """,
-        (att_id, iid, safe_name, file_url, file_size, detected_mime, actor["id"]),
-    )
+    res = await call_sp(
+        "fn_platform_compat_work_add_attachment",
+        "%s::UUID, %s::UUID, %s, %s, %s::BIGINT, %s, %s::UUID, %s::UUID, %s::BOOLEAN",
+        (att_id, iid, safe_name, file_url, file_size, detected_mime, actor["id"], pid, is_root),
+    ) or {}
+    if not res.get("success"):
+        try:
+            os.remove(dest_path)
+        except Exception:
+            pass
+        raise HTTPException(status_code=404, detail=res.get("error") or "Work item not found")
     return {
         "success": True,
         "attachment_id": att_id,
@@ -731,7 +734,7 @@ async def compat_work_upload_attachment(
         "file_size": file_size,
         "file_size_bytes": file_size,
         "mime_type": detected_mime,
-        "data": row,
+        "data": res.get("data"),
     }
 
 
@@ -742,22 +745,17 @@ async def compat_work_download_attachment(
     actor: dict = Depends(require_platform_permission("platform.work.screen.main.view", "platform.work.screen.main.read", "platform.work.read", "platform.work.manage")),
 ):
     aid = _require_uuid(attachment_id, "attachment_id")
-    att = await exec_one(
-        "SELECT id::text AS id, work_item_id::text AS work_item_id, file_name, file_url, mime_type FROM public.platform_work_attachments WHERE id = %s::uuid LIMIT 1;",
-        (aid,),
-    )
+    pid, is_root = actor_partner_scope(actor)
+    if not is_root and not pid:
+        raise HTTPException(status_code=403, detail="Partner tenant scope required")
+    res = await call_sp(
+        "fn_platform_compat_work_get_attachment",
+        "%s::UUID, %s::UUID, %s::BOOLEAN",
+        (aid, pid, is_root),
+    ) or {}
+    att = res.get("data") if res.get("success") else None
     if not att:
         raise HTTPException(status_code=404, detail="Attachment not found")
-    pid, is_root = actor_partner_scope(actor)
-    if not is_root:
-        if not pid:
-            raise HTTPException(status_code=403, detail="Partner tenant scope required")
-        owned = await exec_one(
-            "SELECT id FROM public.platform_work_items WHERE id = %s::uuid AND partner_id = %s::uuid LIMIT 1;",
-            (str(att["work_item_id"]), pid),
-        )
-        if not owned:
-            raise HTTPException(status_code=404, detail="Attachment not found")
 
     file_name = att.get("file_name") or "attachment"
     file_url = str(att.get("file_url") or "")
@@ -779,12 +777,18 @@ async def compat_work_download_attachment(
 @router.delete("/v1-work/attachments/{attachment_id}")
 async def compat_work_delete_attachment(attachment_id: str, actor: dict = Depends(require_platform_permission("platform.work.screen.main.delete", "platform.work.screen.main.update", "platform.work.manage"))):
     aid = _require_uuid(attachment_id, "attachment_id")
-    att = await exec_one("SELECT work_item_id::text AS work_item_id, file_name FROM public.platform_work_attachments WHERE id = %s::uuid LIMIT 1;", (aid,))
-    if not att:
-        raise HTTPException(status_code=404, detail="Attachment not found")
-    await _ensure_work_item_owner(actor, str(att["work_item_id"]), "platform.work.screen.main.delete", "platform.work.screen.main.update", "platform.work.manage")
-    await exec_sql("DELETE FROM public.platform_work_attachments WHERE id = %s::uuid;", (aid,), fetch=False)
-    local_path = _find_work_attachment_file("platform", str(att["work_item_id"]), aid, str(att.get("file_name") or ""))
+    _require_work_perm(actor, "platform.work.screen.main.delete", "platform.work.screen.main.update", "platform.work.manage")
+    pid, is_root = actor_partner_scope(actor)
+    if not is_root and not pid:
+        raise HTTPException(status_code=403, detail="Partner tenant scope required")
+    res = await call_sp(
+        "fn_platform_compat_work_delete_attachment",
+        "%s::UUID, %s::UUID, %s::BOOLEAN",
+        (aid, pid, is_root),
+    ) or {}
+    if not res.get("success"):
+        raise HTTPException(status_code=404, detail=res.get("error") or "Attachment not found")
+    local_path = _find_work_attachment_file("platform", str(res.get("work_item_id") or ""), aid, str(res.get("file_name") or ""))
     if local_path:
         try:
             os.remove(local_path)

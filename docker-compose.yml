@@ -525,6 +525,10 @@ services:
       - LIVEKIT_PUBLIC_URL=wss://eduapi.shamiit.com
       - LIVEKIT_API_KEY=${LIVEKIT_API_KEY:-devkey}
       - LIVEKIT_API_SECRET=${LIVEKIT_API_SECRET:-secretkey_edushamiit_livekit_2026_secure}
+      - COTURN_HOST=${COTURN_HOST:-}
+      - COTURN_PORT=${COTURN_PORT:-3488}
+      - COTURN_ALT_PORT=${COTURN_ALT_PORT:-3489}
+      - COTURN_SECRET=${COTURN_SECRET:-edushamiit_coturn_secret_2026}
       - MINIO_ENDPOINT=minio:9000
       - MINIO_ACCESS_KEY=${MINIO_ACCESS_KEY:-edushamiit_minio}
       - MINIO_SECRET_KEY=${MINIO_SECRET_KEY:-edushamiit_minio_secret_2026}
@@ -668,6 +672,40 @@ services:
     networks:
       - edushamiit-net
 
+  coturn:
+    container_name: edushamiit-coturn
+    image: coturn/coturn:latest
+    restart: unless-stopped
+    logging: *default-logging
+    ports:
+      - "${COTURN_PORT:-3488}:3478/udp"
+      - "${COTURN_PORT:-3488}:3478/tcp"
+      - "${COTURN_ALT_PORT:-3489}:3479/tcp"
+      - "50221-50240:50221-50240/udp"
+    command:
+      - "-n"
+      - "--listening-ip=0.0.0.0"
+      - "--listening-port=3478"
+      - "--alt-listening-port=3479"
+      - "--min-port=50221"
+      - "--max-port=50240"
+      - "--fingerprint"
+      - "--lt-cred-mech"
+      - "--use-auth-secret"
+      - "--static-auth-secret=${COTURN_SECRET:-edushamiit_coturn_secret_2026}"
+      - "--realm=${COTURN_REALM:-eduapi.shamiit.com}"
+      - "--no-tls"
+      - "--no-cli"
+      - "--allow-loopback-peers"
+      - "--no-multicast-peers"
+      - "--stale-nonce=600"
+    deploy:
+      resources:
+        limits:
+          memory: 256M
+    networks:
+      - edushamiit-net
+
   # ============================================================
   # LIVEKIT – WebRTC SFU Server
   # ============================================================
@@ -678,6 +716,10 @@ services:
     logging: *default-logging
     environment:
       - PORT=7880
+      - LIVEKIT_API_KEY=${LIVEKIT_API_KEY:-devkey}
+      - LIVEKIT_API_SECRET=${LIVEKIT_API_SECRET:-secretkey_edushamiit_livekit_2026_secure}
+      - REDIS_URL=redis://:${REDIS_PASSWORD}@redis:6379
+      - USE_EXTERNAL_IP=${USE_EXTERNAL_IP:-true}
     ports:
       - "7881:7881/tcp"
       - "50000-50050:50000-50050/udp"
@@ -709,6 +751,10 @@ services:
       - EGRESS_CONFIG_FILE=/tmp/egress.yaml
       - LIVEKIT_API_KEY=${LIVEKIT_API_KEY:-devkey}
       - LIVEKIT_API_SECRET=${LIVEKIT_API_SECRET:-secretkey_edushamiit_livekit_2026_secure}
+      - COTURN_HOST=${COTURN_HOST:-}
+      - COTURN_PORT=${COTURN_PORT:-3488}
+      - COTURN_ALT_PORT=${COTURN_ALT_PORT:-3489}
+      - COTURN_SECRET=${COTURN_SECRET:-edushamiit_coturn_secret_2026}
       - LIVEKIT_WS_URL=${LIVEKIT_WS_URL:-ws://livekit:7880}
       - REDIS_URL=${EGRESS_REDIS_URL:-redis://:${REDIS_PASSWORD}@redis:6379}
       - S3_ACCESS_KEY=${MINIO_ACCESS_KEY:-edushamiit_minio}

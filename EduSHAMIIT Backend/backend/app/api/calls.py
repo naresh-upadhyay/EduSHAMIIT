@@ -55,37 +55,46 @@ def _is_uuid(val: Optional[str]) -> bool:
 
 
 def _generate_turn_credentials(user_id: str, request_host: str = "") -> dict:
-    coturn_secret = os.environ.get("COTURN_SECRET", "")
+    ice_servers: List[Dict[str, Any]] = [
+        {"urls": "stun:stun.l.google.com:19302"},
+        {"urls": "stun:stun1.l.google.com:19302"},
+        {"urls": "stun:stun.cloudflare.com:3478"},
+    ]
+    coturn_secret = (os.environ.get("COTURN_SECRET") or "").strip()
     coturn_host = (os.environ.get("COTURN_HOST") or "").strip()
+    coturn_port = (os.environ.get("COTURN_PORT") or "3478").strip() or "3478"
+    coturn_alt_port = (os.environ.get("COTURN_ALT_PORT") or "3479").strip() or "3479"
     clean_req_host = (request_host or "").split(":")[0].strip().lower()
     if (not coturn_host or coturn_host in ("127.0.0.1", "localhost")) and clean_req_host and clean_req_host not in ("127.0.0.1", "localhost", "testserver"):
         coturn_host = clean_req_host
     if not coturn_host:
         coturn_host = "127.0.0.1"
 
-    expiry = math.floor(time.time()) + 86400
-    username = f"{expiry}:{user_id}"
-    password = hmac.new(
-        coturn_secret.encode("utf-8"),
-        username.encode("utf-8"),
-        hashlib.sha1,
-    ).digest()
-    credential = base64.b64encode(password).decode("utf-8")
-
-    return {
-        "iceServers": [
-            {"urls": "stun:stun.l.google.com:19302"},
-            {"urls": "stun:stun1.l.google.com:19302"},
-            {"urls": f"stun:{coturn_host}:3478"},
+    if coturn_secret:
+        expiry = math.floor(time.time()) + 86400
+        username = f"{expiry}:{user_id}"
+        password = hmac.new(
+            coturn_secret.encode("utf-8"),
+            username.encode("utf-8"),
+            hashlib.sha1,
+        ).digest()
+        credential = base64.b64encode(password).decode("utf-8")
+        ice_servers.extend([
+            {"urls": f"stun:{coturn_host}:{coturn_port}"},
             {
                 "urls": [
-                    f"turn:{coturn_host}:3478?transport=udp",
-                    f"turn:{coturn_host}:3479?transport=tcp",
+                    f"turn:{coturn_host}:{coturn_port}?transport=udp",
+                    f"turn:{coturn_host}:{coturn_port}?transport=tcp",
+                    f"turn:{coturn_host}:{coturn_alt_port}?transport=tcp",
                 ],
                 "username": username,
                 "credential": credential,
             },
-        ]
+        ])
+
+    return {
+        "iceServers": ice_servers,
+        "iceCandidatePoolSize": 2,
     }
 
 
@@ -288,6 +297,104 @@ _ALLOWED_SIGNAL_TYPES = frozenset({
 
 _PENDING_OFFERS_MEM: Dict[str, Tuple[Dict[str, Any], float]] = {}
 _PENDING_OFFER_TTL = 55.0
+
+
+_PENDING_ICE_MEM: Dict[str, Tuple[List[Dict[str, Any]], float]] = {}
+_PENDING_ICE_TTL = 90.0
+
+
+async def _store_pending_ice(targets: Iterable[str], ice_event: Dict[str, Any]):
+    sid = str(ice_event.get("session_id") or "").strip()
+    if not sid or not isinstance(ice_event.get("candidate"), dict):
+        return
+    exp = time.monotonic() + _PENDING_ICE_TTL
+    payload_str = json.dumps(ice_event)
+    target_list = [str(t) for t in targets if t]
+    for tid in target_list:
+        k = f"{tid}:{sid}"
+        bucket, _ = _PENDING_ICE_MEM.get(k, ([], 0.0))
+        if len(bucket) < 60:
+            bucket.append(ice_event)
+        _PENDING_ICE_MEM[k] = (bucket, exp)
+    try:
+        rc = _call_hub._build_redis()
+        try:
+            for tid in target_list:
+                rkey = f"edu:call:ice:{tid}:{sid}"
+                await rc.rpush(rkey, payload_str)
+                await rc.ltrim(rkey, -60, -1)
+                await rc.expire(rkey, int(_PENDING_ICE_TTL))
+        finally:
+            await rc.aclose()
+    except Exception:
+        pass
+
+
+async def _clear_pending_ice(session_id: str):
+    sid = str(session_id or "").strip()
+    if not sid:
+        return
+    for k in list(_PENDING_ICE_MEM.keys()):
+        if k.endswith(f":{sid}"):
+            _PENDING_ICE_MEM.pop(k, None)
+    try:
+        rc = _call_hub._build_redis()
+        try:
+            async for key in rc.scan_iter(match=f"edu:call:ice:*:{sid}", count=50):
+                await rc.delete(key)
+        finally:
+            await rc.aclose()
+    except Exception:
+        pass
+
+
+async def _fetch_pending_ice(actor: Dict[str, Any], session_id: str) -> List[Dict[str, Any]]:
+    sid = str(session_id or "").strip()
+    if not sid:
+        return []
+    keys_to_check = [str(x) for x in (actor.get("alt_ids") or [actor["id"]]) if x]
+    self_ids = set(keys_to_check)
+    now = time.monotonic()
+    out: List[Dict[str, Any]] = []
+    seen_cand: Set[str] = set()
+
+    def _push(ev: Any):
+        if not isinstance(ev, dict):
+            return
+        if str(ev.get("sender_id") or "") in self_ids:
+            return
+        cand = ev.get("candidate")
+        cstr = json.dumps(cand, sort_keys=True) if isinstance(cand, dict) else ""
+        if cstr and cstr not in seen_cand:
+            seen_cand.add(cstr)
+            out.append(ev)
+
+    for tid in keys_to_check:
+        k = f"{tid}:{sid}"
+        entry = _PENDING_ICE_MEM.get(k)
+        if entry:
+            items, exp = entry
+            if exp <= now:
+                _PENDING_ICE_MEM.pop(k, None)
+            else:
+                for ev in items:
+                    _push(ev)
+    try:
+        rc = _call_hub._build_redis()
+        try:
+            for tid in keys_to_check:
+                rkey = f"edu:call:ice:{tid}:{sid}"
+                raw_items = await rc.lrange(rkey, 0, -1) or []
+                for raw in raw_items:
+                    try:
+                        _push(json.loads(raw))
+                    except Exception:
+                        pass
+        finally:
+            await rc.aclose()
+    except Exception:
+        pass
+    return out
 
 
 async def _store_pending_offer(targets: Iterable[str], offer_event: Dict[str, Any]):
@@ -661,7 +768,12 @@ class _CallSignalingHub:
             if not out_event.get("caller_name"):
                 out_event["caller_name"] = actor.get("name") or "User"
             await _store_pending_offer(targets, out_event)
-        elif ev_type in ("call_answer", "call_hangup", "call_rejected", "call_busy") and session_id:
+        elif ev_type == "ice_candidate" and session_id:
+            await _store_pending_ice(targets, out_event)
+        elif ev_type in ("call_hangup", "call_rejected", "call_busy") and session_id:
+            await _clear_pending_offer(session_id)
+            await _clear_pending_ice(session_id)
+        elif ev_type == "call_answer" and session_id:
             await _clear_pending_offer(session_id)
 
         local_count = await self._deliver_local_counted(targets, out_event)
@@ -762,6 +874,13 @@ async def get_pending_incoming_calls(request: Request):
     actor = await _resolve_call_actor(request)
     offers = await _fetch_pending_offers(actor)
     return {"success": True, "calls": offers}
+
+
+@router.get("/calls/{session_id}/candidates")
+async def get_pending_ice_candidates(session_id: str, request: Request):
+    actor = await _resolve_call_actor(request)
+    candidates = await _fetch_pending_ice(actor, session_id)
+    return {"success": True, "candidates": candidates}
 
 
 # ---------------------------------------------------------------------------
@@ -1125,6 +1244,8 @@ async def update_call_status(session_id: str, payload: dict, request: Request):
         raise HTTPException(status_code=400, detail=f"status must be one of {valid}")
 
     await _clear_pending_offer(session_id)
+    if new_status in ("ended", "rejected", "missed"):
+        await _clear_pending_ice(session_id)
 
     if actor["mode"] == "platform":
         if not _is_uuid(session_id):

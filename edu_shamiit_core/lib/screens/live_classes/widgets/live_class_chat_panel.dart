@@ -111,10 +111,14 @@ class LiveClassChatPanelState extends ConsumerState<LiveClassChatPanel>
                   ?.id);
       if (type == 'question.created' ||
           type == 'question.answered' ||
+          type == 'question.upvoted' ||
+          type == 'whiteboard.updated' ||
           type == 'participant_joined' ||
           type == 'participant_left' ||
           type == 'media_state_changed' ||
-          type == 'role_assigned') {
+          type == 'role_assigned' ||
+          type == 'session.host_reassigned' ||
+          type == 'recording.status_changed') {
         if (activeSessId != null && activeSessId.isNotEmpty) {
           ref
               .read(liveClassManagementProvider.notifier)
@@ -142,9 +146,11 @@ class LiveClassChatPanelState extends ConsumerState<LiveClassChatPanel>
             percentage: 0.0,
           );
         }).toList();
+        final resolvedPollId = (pollData?['id'] ?? pollData?['poll_id'])?.toString();
         final item = LiveClassPollItem(
-          id: pollData?['id']?.toString() ??
-              'poll_${DateTime.now().millisecondsSinceEpoch}',
+          id: (resolvedPollId != null && resolvedPollId.isNotEmpty)
+              ? resolvedPollId
+              : 'poll_${DateTime.now().millisecondsSinceEpoch}',
           title: pollData?['title'] ?? qText,
           question: qText,
           pollType: 'SINGLE',
@@ -171,7 +177,9 @@ class LiveClassChatPanelState extends ConsumerState<LiveClassChatPanel>
               .read(liveClassManagementProvider.notifier)
               .loadConductSession(sessId);
         }
-      } else if (type == 'poll_vote' || type == 'poll.vote') {
+      } else if (type == 'poll_vote' ||
+          type == 'poll.vote' ||
+          type == 'poll.updated') {
         final sessId =
             ref.read(liveClassManagementProvider).currentConductSessionId ??
                 ref

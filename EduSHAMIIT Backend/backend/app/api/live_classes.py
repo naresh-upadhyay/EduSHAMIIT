@@ -46,6 +46,26 @@ router = APIRouter(dependencies=[Depends(require_module_rbac(
         update_keys=("live_classes.screen.main.update", "academic_teacher_portal.screen.live_classes.update"),
         delete_keys=("live_classes.screen.main.delete", "academic_teacher_portal.screen.live_classes.delete"),
         public_path_prefixes=("/api/live-classes/guest/", "/api/live-classes/join-code/", "/api/livekit/guest-token"),
+        public_path_suffixes=(
+            "/authorize-join",
+            "/livekit/token",
+            "/conduct",
+            "/chat",
+            "/questions",
+            "/answer",
+            "/upvote",
+            "/respond",
+            "/polls",
+            "/whiteboard",
+            "/media-state",
+            "/heartbeat",
+            "/leave",
+            "/attendance/mark",
+            "/event",
+            "/recording/start",
+            "/recording/stop",
+            "/recordings/toggle",
+        ),
     ))])
 _SSOT_PROCS_READY = False
 _SSOT_PROCS_LOCK = asyncio.Lock()
@@ -341,10 +361,10 @@ async def generate_livekit_token(
         "video": {
             "roomJoin": True,
             "room": room,
-            "canPublish": is_teacher,
+            "canPublish": True,
             "canSubscribe": True,
             "canPublishData": True,
-            "canPublishSources": ["camera", "microphone", "screen_share"] if is_teacher else [],
+            "canPublishSources": ["camera", "microphone", "screen_share"],
             "canUpdateOwnMetadata": True,
             "roomAdmin": is_teacher,
             "roomCreate": is_teacher
@@ -362,7 +382,7 @@ async def generate_livekit_token(
         admin_claims = {
             "iss": api_key,
             "sub": "admin_backend",
-            "video": {"roomAdmin": True},
+            "video": {"roomAdmin": True, "roomRecord": True},
             "exp": now + 60
         }
         admin_token = jwt.encode(admin_claims, api_secret, algorithm="HS256")
@@ -387,15 +407,30 @@ async def generate_livekit_token(
     except Exception as e:
         print(f"[LiveKit] Non-fatal check active recording error: {e}")
 
+    ice_cfg = {}
+    try:
+        from app.api.calls import _generate_turn_credentials
+        req_host = (request.headers.get("x-forwarded-host") or request.headers.get("host") or "").strip() if request else ""
+        ice_cfg = _generate_turn_credentials(str(identity), req_host)
+    except Exception:
+        ice_cfg = {}
+
+    is_co_host = bool(auth_res.get("is_co_host", False))
+    can_record = bool(auth_res.get("can_record", is_teacher or is_co_host))
+
     return {
         "success": True,
         "token": token,
         "is_recording": is_recording,
+        "is_host": is_teacher,
+        "is_co_host": is_co_host,
+        "can_record": can_record,
+        "ice_servers": ice_cfg.get("iceServers") or [],
+        "livekit_url": resolve_browser_livekit_url(request),
         "room": room,
         "identity": identity,
         "name": name,
         "role": role,
-        "livekit_url": resolve_browser_livekit_url(request),
     }
 
 
@@ -461,10 +496,10 @@ async def authorize_meeting_join(
         "video": {
             "roomJoin": True,
             "room": lc_id,
-            "canPublish": is_host,
+            "canPublish": True,
             "canSubscribe": True,
             "canPublishData": True,
-            "canPublishSources": ["camera", "microphone", "screen_share"] if is_host else [],
+            "canPublishSources": ["camera", "microphone", "screen_share"],
             "canUpdateOwnMetadata": True,
             "roomAdmin": is_host,
             "roomCreate": is_host,
@@ -475,21 +510,31 @@ async def authorize_meeting_join(
     }
     lk_token = jwt.encode(lk_claims, api_secret, algorithm="HS256")
 
-    for peer in list(_active_connections.get(lc_id, [])):
-        try:
-            await peer.send_json({"type": "participant_joined", "user_id": user_id, "name": full_name})
-        except Exception:
-            pass
+    await _live_class_ws_publish(lc_id, {"type": "participant_joined", "user_id": user_id, "name": full_name})
+
+    ice_cfg = {}
+    try:
+        from app.api.calls import _generate_turn_credentials
+        req_host = (request.headers.get("x-forwarded-host") or request.headers.get("host") or "").strip()
+        ice_cfg = _generate_turn_credentials(str(user_id), req_host)
+    except Exception:
+        ice_cfg = {}
+
+    is_co_host = bool(res.get("is_co_host"))
+    can_record = bool(res.get("can_record", is_host or is_co_host))
 
     return {
         "success": True,
         "data": {
             "authorized": True,
             "is_host": is_host,
+            "is_co_host": is_co_host,
+            "can_record": can_record,
             "institute_id": str(institute_id),
             "join_token": join_token,
             "livekit_token": lk_token,
             "livekit_url": resolve_browser_livekit_url(request),
+            "ice_servers": ice_cfg.get("iceServers") or [],
             "meeting_ref": room_code,
             "session": res.get("session") or {},
         },
@@ -1077,21 +1122,9 @@ async def _finalize_end_live_class(
             fetch=False,
         )
 
-    # Notify all connected WebSocket participants immediately that the host ended the meeting
-    end_payload = {"type": "session_ended", "session_id": live_class_id, "reason": reason}
-    for peer in list(_active_connections.get(live_class_id, [])):
-        try:
-            await peer.send_json(end_payload)
-        except Exception:
-            pass
-
-    if live_class_id in _active_connections:
-        event = {"type": "meeting.ended", "session_id": live_class_id, "reason": reason}
-        for peer in list(_active_connections[live_class_id]):
-            try:
-                await peer.send_json(event)
-            except Exception:
-                pass
+    # Notify all connected WebSocket participants immediately across all workers
+    await _live_class_ws_publish(live_class_id, {"type": "session_ended", "session_id": live_class_id, "reason": reason})
+    await _live_class_ws_publish(live_class_id, {"type": "meeting.ended", "session_id": live_class_id, "reason": reason})
 
     if was_recording:
         await cleanup_room_egress_and_delete(live_class_id, elapsed_sec or 60)
@@ -1111,53 +1144,6 @@ async def end_live_class(
     """End a live class session for all participants, calculate attendance, and finalize egress."""
     await _finalize_end_live_class(live_class_id, institute_id, background_tasks, reason="ended_by_host")
     return {"success": True, "auto_ended": False, "ended": True, "message": "Class ended for all participants and attendance calculated successfully"}
-
-
-@router.post("/live-classes/{live_class_id}/media-state")
-async def update_participant_media_state(
-    live_class_id: str,
-    payload: Dict[str, Any] = Body(...),
-    user=Depends(get_current_user),
-    institute_id=Depends(require_institute_id),
-):
-    """Persist and broadcast local or host-enforced mic/camera state."""
-    await _ensure_ssot_procs()
-    target_user_id = payload.get("target_user_id")
-    is_mic_muted = payload.get("is_mic_muted")
-    is_cam_off = payload.get("is_cam_off")
-    action = payload.get("action")
-
-    # If target_user_id is 'all' or another user, require host permission
-    if target_user_id and str(target_user_id) != str(user["id"]):
-        from app.services.rbac_service import has_permission
-        if not (user.get("is_system_root") or has_permission(user, "live_classes.feature.host_control", "live_classes.feature.host_controls", "academic_teacher_portal.feature.host_live_class")):
-            raise HTTPException(status_code=403, detail="Only host/teacher can control remote participants")
-
-    db_target = None if (target_user_id == "all") else (target_user_id or user["id"])
-    await exec_sql(
-        "SELECT public.sp_update_participant_media_state(%s::UUID, %s::UUID, %s::BOOLEAN, %s::BOOLEAN);",
-        (live_class_id, db_target, is_mic_muted, is_cam_off),
-        fetch=False,
-    )
-
-    for peer in list(_active_connections.get(live_class_id, [])):
-        try:
-            await peer.send_json({
-                "type": "media_state_changed",
-                "user_id": target_user_id or user["id"],
-                "is_mic_muted": is_mic_muted,
-                "is_cam_off": is_cam_off,
-            })
-            if action:
-                await peer.send_json({
-                    "type": "participant_control",
-                    "action": action,
-                    "targetUserId": target_user_id or user["id"],
-                })
-        except Exception:
-            pass
-
-    return {"success": True}
 
 
 @router.post("/live-classes/{live_class_id}/heartbeat")
@@ -1215,6 +1201,7 @@ async def student_leave_live_class(
     )
 
     remaining = await _count_remaining_active_participants(live_class_id, exclude_user_id=str(user["id"]))
+    await _live_class_ws_publish(live_class_id, {"type": "participant_left", "user_id": str(user["id"])})
 
     if remaining <= 0:
         # Nobody left in the meeting -> auto-end cleanly
@@ -2425,12 +2412,8 @@ async def send_chat_message(
         "time": datetime.now(timezone.utc).isoformat(),
     }
 
-    # Broadcast real-time chat message to all connected WebSocket peers in this room
-    for peer in list(_active_connections.get(live_class_id, [])):
-        try:
-            await peer.send_json({"type": "chat", "message": saved_msg})
-        except Exception:
-            pass
+    # Broadcast real-time chat message to all connected WebSocket peers across all workers
+    await _live_class_ws_publish(live_class_id, {"type": "chat", "message": saved_msg})
 
     return {"success": True, "message": "Chat sent", "data": saved_msg}
 
@@ -2465,11 +2448,15 @@ async def update_participant_media_state(
     is_cam_off = payload.get("is_cam_off")
     action = payload.get("action")
 
-    # If target_user_id is 'all' or another user, require host permission
     if target_user_id and str(target_user_id) != str(user["id"]):
         from app.services.rbac_service import has_permission
-        if not (user.get("is_system_root") or has_permission(user, "live_classes.feature.host_control", "live_classes.feature.host_controls", "academic_teacher_portal.feature.host_live_class")):
-            raise HTTPException(status_code=403, detail="Only host/teacher can control remote participants")
+        chk_rows = await exec_sql(
+            "SELECT public.sp_check_live_class_host_or_cohost(%s::UUID, %s::UUID, %s::UUID) AS chk;",
+            (live_class_id, str(user["id"]), str(institute_id)),
+        )
+        can_ctrl = bool((chk_rows[0].get("chk") or {}).get("can_record")) if chk_rows else False
+        if not (can_ctrl or user.get("is_system_root") or has_permission(user, "live_classes.feature.host_control", "live_classes.feature.host_controls", "academic_teacher_portal.feature.host_live_class")):
+            raise HTTPException(status_code=403, detail="Only host/co-host can control remote participants")
 
     db_target = None if (target_user_id == "all") else (target_user_id or user["id"])
     await exec_sql(
@@ -2478,43 +2465,19 @@ async def update_participant_media_state(
         fetch=False,
     )
 
-    for peer in list(_active_connections.get(live_class_id, [])):
-        try:
-            await peer.send_json({
-                "type": "media_state_changed",
-                "user_id": target_user_id or user["id"],
-                "is_mic_muted": is_mic_muted,
-                "is_cam_off": is_cam_off,
-            })
-            if action:
-                await peer.send_json({
-                    "type": "participant_control",
-                    "action": action,
-                    "targetUserId": target_user_id or user["id"],
-                })
-        except Exception:
-            pass
+    await _live_class_ws_publish(live_class_id, {
+        "type": "media_state_changed",
+        "user_id": target_user_id or user["id"],
+        "is_mic_muted": is_mic_muted,
+        "is_cam_off": is_cam_off,
+    })
+    if action:
+        await _live_class_ws_publish(live_class_id, {
+            "type": "participant_control",
+            "action": action,
+            "targetUserId": target_user_id or user["id"],
+        })
 
-    return {"success": True}
-
-
-@router.post("/live-classes/{live_class_id}/leave")
-async def leave_live_class_participant(
-    live_class_id: str,
-    user=Depends(get_current_user),
-    institute_id=Depends(require_institute_id),
-):
-    await _ensure_ssot_procs()
-    await exec_sql(
-        "SELECT public.sp_leave_live_class_participant(%s::UUID, %s::UUID);",
-        (live_class_id, user["id"]),
-        fetch=False,
-    )
-    for peer in list(_active_connections.get(live_class_id, [])):
-        try:
-            await peer.send_json({"type": "participant_left", "user_id": user["id"]})
-        except Exception:
-            pass
     return {"success": True}
 
 
@@ -2821,33 +2784,147 @@ async def cleanup_room_egress_and_delete(
 # 9. REAL-TIME WEBSOCKET FOR CLASSROOM CHAT, HAND RAISE, AND REACTIONS
 # ============================================================================
 
+_LIVE_CLASS_REDIS_CHANNEL = "edu:live_class_events"
+_LIVE_WORKER_ID = str(uuid.uuid4())
 _active_connections: Dict[str, List[WebSocket]] = {}
+_live_ws_redis_task: Optional[asyncio.Task] = None
+
+
+def _build_live_redis():
+    import redis.asyncio as aioredis
+    redis_url = os.getenv("REDIS_URL", "redis://127.0.0.1:6379")
+    if "localhost" in redis_url:
+        redis_url = redis_url.replace("localhost", "127.0.0.1")
+    ssl_params = {"ssl_cert_reqs": None} if redis_url.startswith("rediss://") else {}
+    redis_pass = os.getenv("REDIS_PASSWORD", "redis_password_2026")
+    if redis_pass and "@" not in redis_url:
+        if redis_url.startswith("redis://"):
+            redis_url = redis_url.replace("redis://", f"redis://:{redis_pass}@")
+        elif redis_url.startswith("rediss://"):
+            redis_url = redis_url.replace("rediss://", f"rediss://:{redis_pass}@")
+    return aioredis.from_url(
+        redis_url,
+        decode_responses=True,
+        socket_timeout=None,
+        socket_connect_timeout=2.0,
+        health_check_interval=30,
+        **ssl_params,
+    )
+
+
+async def _deliver_local_ws_event(session_id: str, event: Dict[str, Any], exclude_ws: Optional[WebSocket] = None) -> None:
+    peers = list(_active_connections.get(str(session_id), []))
+    if not peers:
+        return
+    dead: List[WebSocket] = []
+    for peer in peers:
+        if exclude_ws is not None and peer == exclude_ws:
+            continue
+        try:
+            await peer.send_json(event)
+        except Exception:
+            dead.append(peer)
+    if dead and str(session_id) in _active_connections:
+        for d in dead:
+            if d in _active_connections[str(session_id)]:
+                _active_connections[str(session_id)].remove(d)
+
+
+async def _live_class_redis_loop():
+    while True:
+        rc = None
+        pubsub = None
+        try:
+            rc = _build_live_redis()
+            pubsub = rc.pubsub(ignore_subscribe_messages=True)
+            await pubsub.subscribe(_LIVE_CLASS_REDIS_CHANNEL)
+            async for item in pubsub.listen():
+                if item.get("type") != "message":
+                    continue
+                raw = item.get("data")
+                if not raw:
+                    continue
+                try:
+                    envelope = json.loads(raw)
+                    if envelope.get("_worker_id") == _LIVE_WORKER_ID:
+                        continue
+                    sid = envelope.get("session_id")
+                    evt = envelope.get("event")
+                    if sid and isinstance(evt, dict):
+                        await _deliver_local_ws_event(sid, evt)
+                except Exception:
+                    pass
+        except asyncio.CancelledError:
+            break
+        except Exception as exc:
+            logger.debug("[LiveClassWS] Redis listener reconnecting: %s", exc)
+            await asyncio.sleep(2)
+        finally:
+            try:
+                if pubsub is not None:
+                    await pubsub.close()
+                if rc is not None:
+                    await rc.aclose()
+            except Exception:
+                pass
+
+
+def _ensure_live_class_redis_listener():
+    global _live_ws_redis_task
+    try:
+        loop = asyncio.get_running_loop()
+        if not _live_ws_redis_task or _live_ws_redis_task.done():
+            _live_ws_redis_task = loop.create_task(_live_class_redis_loop())
+    except RuntimeError:
+        pass
+
+
+async def _live_class_ws_publish(
+    session_id: Optional[str],
+    event: Dict[str, Any],
+    exclude_ws: Optional[WebSocket] = None,
+) -> None:
+    if not session_id:
+        return
+    sid = str(session_id)
+    _ensure_live_class_redis_listener()
+    await _deliver_local_ws_event(sid, event, exclude_ws=exclude_ws)
+    try:
+        rc = _build_live_redis()
+        try:
+            payload_str = json.dumps(
+                {
+                    "_worker_id": _LIVE_WORKER_ID,
+                    "session_id": sid,
+                    "event": event,
+                },
+                default=str,
+            )
+            await rc.publish(_LIVE_CLASS_REDIS_CHANNEL, payload_str)
+        finally:
+            await rc.aclose()
+    except Exception as exc:
+        logger.debug("[LiveClassWS] Redis publish notice: %s", exc)
+
 
 @router.websocket("/live-classes/{session_id}/ws")
 async def live_class_websocket(websocket: WebSocket, session_id: str):
     await websocket.accept()
+    _ensure_live_class_redis_listener()
     if session_id not in _active_connections:
         _active_connections[session_id] = []
     _active_connections[session_id].append(websocket)
     try:
         while True:
             data = await websocket.receive_json()
-            # Broadcast to peers in the same session
-            dead = []
-            for peer in _active_connections[session_id]:
-                if peer != websocket:
-                    try:
-                        await peer.send_json(data)
-                    except Exception:
-                        dead.append(peer)
-            for d in dead:
-                _active_connections[session_id].remove(d)
+            if isinstance(data, dict):
+                await _live_class_ws_publish(session_id, data, exclude_ws=websocket)
     except WebSocketDisconnect:
         if session_id in _active_connections and websocket in _active_connections[session_id]:
             _active_connections[session_id].remove(websocket)
         if not _active_connections.get(session_id):
             async def _auto_end_empty_after_grace(sid: str):
-                await asyncio.sleep(4.0)
+                await asyncio.sleep(6.0)
                 if _active_connections.get(sid):
                     return
                 try:
@@ -2978,14 +3055,8 @@ async def submit_question(
         raise HTTPException(status_code=400, detail="Failed to submit question")
     
     data = rows[0]["data"]
-    # Broadcast to room WebSocket peers
-    if session_id in _active_connections:
-        event = {"type": "question.created", "question": data}
-        for peer in _active_connections[session_id]:
-            try:
-                await peer.send_json(event)
-            except Exception:
-                pass
+    # Broadcast to room WebSocket peers across all workers
+    await _live_class_ws_publish(session_id, {"type": "question.created", "session_id": session_id, "question": data})
 
     return {"success": True, "data": data}
 
@@ -3012,14 +3083,9 @@ async def answer_question(
         raise HTTPException(status_code=400, detail="Failed to answer question")
 
     data = rows[0]["data"]
-    session_id = payload.get("session_id")
-    if session_id and session_id in _active_connections:
-        event = {"type": "question.answered", "question_id": question_id, "reply": data.get("reply")}
-        for peer in _active_connections[session_id]:
-            try:
-                await peer.send_json(event)
-            except Exception:
-                pass
+    session_id = payload.get("session_id") or data.get("session_id")
+    if session_id:
+        await _live_class_ws_publish(session_id, {"type": "question.answered", "session_id": session_id, "question_id": question_id, "reply": data.get("reply")})
 
     return {"success": True, "data": data}
 
@@ -3029,7 +3095,7 @@ async def upvote_question(
     question_id: str,
     user=Depends(get_current_user),
 ):
-    """Students upvote a question."""
+    """Participants upvote a question."""
     rows = await exec_sql(
         "SELECT public.sp_upvote_live_class_question(%s::UUID, %s::UUID) AS data;",
         (question_id, user["id"])
@@ -3037,17 +3103,22 @@ async def upvote_question(
     if not rows or not rows[0].get("data"):
         raise HTTPException(status_code=400, detail="Failed to upvote question")
 
-    return {"success": True, "data": rows[0]["data"]}
+    data = rows[0]["data"]
+    session_id = data.get("session_id")
+    if session_id:
+        await _live_class_ws_publish(session_id, {"type": "question.upvoted", "session_id": session_id, "question_id": question_id, "data": data})
+
+    return {"success": True, "data": data}
 
 
 @router.post("/live-classes/sessions/{session_id}/polls")
 async def create_and_launch_poll(
     session_id: str,
     payload: Dict[str, Any] = Body(...),
-    user=Depends(require_live_class_host),
+    user=Depends(get_current_user),
     institute_id=Depends(require_institute_id),
 ):
-    """Teacher creates and launches a new live poll/quiz."""
+    """Teacher, host, or authorized meeting participant creates and launches a live poll/quiz."""
     title = payload.get("title", "Live Class Poll")
     question = payload.get("question", "")
     options = payload.get("options", [])
@@ -3059,14 +3130,13 @@ async def create_and_launch_poll(
     )
     res = rows[0]["data"] if rows else {"poll_id": str(uuid.uuid4())}
 
-    # Broadcast to room WebSocket peers only for genuinely new polls
-    if session_id in _active_connections and not res.get("is_duplicate_suppressed"):
-        event = {"type": "poll.launched", "poll": payload}
-        for peer in _active_connections[session_id]:
-            try:
-                await peer.send_json(event)
-            except Exception:
-                pass
+    # Broadcast complete saved poll payload across all workers
+    if not res.get("is_duplicate_suppressed"):
+        await _live_class_ws_publish(session_id, {
+            "type": "poll.launched",
+            "session_id": session_id,
+            "poll": res,
+        })
 
     return {"success": True, "data": res}
 
@@ -3077,7 +3147,7 @@ async def respond_to_poll(
     payload: Dict[str, Any] = Body(...),
     user=Depends(get_current_user),
 ):
-    """Students vote/respond on an active poll."""
+    """Participants vote/respond on an active poll."""
     session_id = payload.get("session_id")
     option_id = payload.get("option_id")
     if not session_id or not option_id:
@@ -3091,14 +3161,7 @@ async def respond_to_poll(
         raise HTTPException(status_code=400, detail="Failed to record poll response")
 
     data = rows[0]["data"]
-    # Broadcast updated poll tallies
-    if session_id in _active_connections:
-        event = {"type": "poll.updated", "poll_id": poll_id, "data": data}
-        for peer in _active_connections[session_id]:
-            try:
-                await peer.send_json(event)
-            except Exception:
-                pass
+    await _live_class_ws_publish(session_id, {"type": "poll.updated", "session_id": session_id, "poll_id": poll_id, "data": data})
 
     return {"success": True, "data": data}
 
@@ -3107,7 +3170,7 @@ async def respond_to_poll(
 async def save_whiteboard(
     session_id: str,
     payload: Dict[str, Any] = Body(...),
-    user=Depends(require_live_class_host),
+    user=Depends(get_current_user),
     institute_id=Depends(require_institute_id),
 ):
     """Saves collaborative whiteboard elements and syncs state."""
@@ -3119,13 +3182,7 @@ async def save_whiteboard(
     )
     wb_data = rows[0]["data"] if rows and rows[0].get("data") else {"session_id": session_id, "teacher_only_mode": teacher_only}
 
-    if session_id in _active_connections:
-        event = {"type": "whiteboard.updated", "canvas_data": canvas_data}
-        for peer in _active_connections[session_id]:
-            try:
-                await peer.send_json(event)
-            except Exception:
-                pass
+    await _live_class_ws_publish(session_id, {"type": "whiteboard.updated", "session_id": session_id, "canvas_data": canvas_data})
 
     return {"success": True, "data": wb_data}
 
@@ -3148,24 +3205,17 @@ async def mute_participant(
         "UPDATE public.live_class_guest_participants SET is_mic_muted = %s, updated_at = NOW() WHERE session_id = %s::UUID AND (id::TEXT = %s OR guest_reference = %s);",
         (is_muted, session_id, participant_id, participant_id)
     )
-    if session_id in _active_connections:
-        event = {
-            "type": "participant.muted",
-            "participant_id": participant_id,
-            "target_user_id": participant_id,
-            "is_muted": is_muted
-        }
-        event2 = {
-            "type": "participant_control",
-            "action": "mute" if is_muted else "unmute",
-            "targetUserId": participant_id
-        }
-        for peer in _active_connections[session_id]:
-            try:
-                await peer.send_json(event)
-                await peer.send_json(event2)
-            except Exception:
-                pass
+    await _live_class_ws_publish(session_id, {
+        "type": "participant.muted",
+        "participant_id": participant_id,
+        "target_user_id": participant_id,
+        "is_muted": is_muted,
+    })
+    await _live_class_ws_publish(session_id, {
+        "type": "participant_control",
+        "action": "mute" if is_muted else "unmute",
+        "targetUserId": participant_id,
+    })
     return {"success": True, "message": f"Participant {'muted' if is_muted else 'unmuted'}"}
 
 
@@ -3185,23 +3235,16 @@ async def remove_participant(
         "UPDATE public.live_class_guest_participants SET last_leave_at = NOW(), approval_status = 'REMOVED', updated_at = NOW() WHERE session_id = %s::UUID AND (id::TEXT = %s OR guest_reference = %s);",
         (session_id, participant_id, participant_id)
     )
-    if session_id in _active_connections:
-        event = {
-            "type": "participant.removed",
-            "participant_id": participant_id,
-            "target_user_id": participant_id
-        }
-        event2 = {
-            "type": "participant_control",
-            "action": "remove_participant",
-            "targetUserId": participant_id
-        }
-        for peer in _active_connections[session_id]:
-            try:
-                await peer.send_json(event)
-                await peer.send_json(event2)
-            except Exception:
-                pass
+    await _live_class_ws_publish(session_id, {
+        "type": "participant.removed",
+        "participant_id": participant_id,
+        "target_user_id": participant_id,
+    })
+    await _live_class_ws_publish(session_id, {
+        "type": "participant_control",
+        "action": "remove_participant",
+        "targetUserId": participant_id,
+    })
     return {"success": True, "message": "Participant removed from live class"}
 
 
@@ -3209,7 +3252,8 @@ async def remove_participant(
 async def start_recording_alias(
     session_id: str,
     background_tasks: BackgroundTasks,
-    user=Depends(require_live_class_host),
+    user=Depends(get_current_user),
+    institute_id=Depends(require_institute_id),
 ):
     return await toggle_recording(
         session_id=session_id,
@@ -3217,6 +3261,7 @@ async def start_recording_alias(
         action="start",
         payload={"action": "start"},
         user=user,
+        institute_id=institute_id,
     )
 
 
@@ -3224,7 +3269,8 @@ async def start_recording_alias(
 async def stop_recording_alias(
     session_id: str,
     background_tasks: BackgroundTasks,
-    user=Depends(require_live_class_host),
+    user=Depends(get_current_user),
+    institute_id=Depends(require_institute_id),
 ):
     return await toggle_recording(
         session_id=session_id,
@@ -3232,6 +3278,7 @@ async def stop_recording_alias(
         action="stop",
         payload={"action": "stop"},
         user=user,
+        institute_id=institute_id,
     )
 
 
@@ -3241,63 +3288,54 @@ async def toggle_recording(
     background_tasks: BackgroundTasks,
     action: Optional[str] = Query(default=None),
     payload: Optional[Dict[str, Any]] = Body(default=None),
-    user=Depends(require_live_class_host),
+    user=Depends(get_current_user),
+    institute_id=Depends(require_institute_id),
 ):
-    """Start, stop, or toggle Egress recording during active class (supports explicit action='start'|'stop')."""
-    rows = await exec_sql(
-        "SELECT recording_status, actual_start_at, updated_at FROM public.live_classes WHERE id = %s;",
-        (session_id,),
-    )
-    if not rows:
-        raise HTTPException(status_code=404, detail="Session not found")
-
-    current_status = rows[0].get("recording_status", "IDLE")
+    """Start, stop, or toggle recording strictly for Host or Co-Host and broadcast notification to all peers."""
     requested_action = (
         (action or "")
         or (str(payload.get("action") or "") if isinstance(payload, dict) else "")
     ).strip().lower()
 
-    if requested_action == "start":
-        want_stop = False
-    elif requested_action == "stop":
-        want_stop = True
-    else:
-        want_stop = current_status in ("RECORDING", "ACTIVE")
+    rows = await exec_sql(
+        "SELECT public.sp_toggle_live_class_recording(%s::UUID, %s::UUID, %s::UUID, %s::TEXT) AS data;",
+        (session_id, str(institute_id), str(user["id"]), requested_action or None),
+    )
+    res = rows[0].get("data") if rows else None
+    if not isinstance(res, dict):
+        raise HTTPException(status_code=500, detail="Failed to toggle recording")
 
-    if want_stop:
-        new_status = "COMPLETED"
-        start_ts = rows[0].get("updated_at") or rows[0].get("actual_start_at")
-        elapsed_sec = 60
-        if start_ts:
-            try:
-                now_utc = datetime.now(timezone.utc)
-                if start_ts.tzinfo is None:
-                    start_ts = start_ts.replace(tzinfo=timezone.utc)
-                elapsed_sec = max(60, int((now_utc - start_ts).total_seconds()))
-            except Exception:
-                elapsed_sec = 60
-        await exec_sql("UPDATE public.live_classes SET recording_status = 'COMPLETED', updated_at = NOW() WHERE id = %s;", (session_id,))
+    if not res.get("success"):
+        http_status = int(res.get("http_status") or 403)
+        raise HTTPException(status_code=http_status, detail=res.get("error") or "Only host or co-host can record this session.")
+
+    new_status = str(res.get("recording_status") or "IDLE")
+    prev_status = str(res.get("previous_status") or "IDLE")
+    elapsed_sec = int(res.get("elapsed_seconds") or 60)
+
+    if new_status == "COMPLETED":
         await cleanup_room_egress_and_delete(session_id, elapsed_sec, create_recording=True, delete_room=False)
-    else:
-        new_status = "RECORDING"
-        await exec_sql("UPDATE public.live_classes SET recording_status = 'RECORDING', recording_enabled = TRUE, updated_at = NOW() WHERE id = %s;", (session_id,))
-        if current_status not in ("RECORDING", "ACTIVE"):
-            background_tasks.add_task(initiate_room_egress, session_id)
+    elif new_status == "RECORDING" and prev_status not in ("RECORDING", "ACTIVE"):
+        background_tasks.add_task(initiate_room_egress, session_id)
 
-    if session_id in _active_connections:
-        event = {"type": "recording.status_changed", "recording_status": new_status}
-        for peer in _active_connections[session_id]:
-            try:
-                await peer.send_json(event)
-            except Exception:
-                pass
+    started_by = str(res.get("started_by") or user.get("full_name") or user.get("name") or "Host")
+    await _live_class_ws_publish(session_id, {
+        "type": "recording.status_changed",
+        "session_id": session_id,
+        "recording_status": new_status,
+        "is_recording": new_status == "RECORDING",
+        "started_by": started_by,
+        "started_by_id": str(user["id"]),
+    })
 
     return {
         "success": True,
         "recording_status": new_status,
         "data": {
             "recording_status": new_status,
-            "is_recording": new_status == "RECORDING"
+            "is_recording": new_status == "RECORDING",
+            "started_by": started_by,
+            "started_by_id": str(user["id"]),
         }
     }
 
@@ -3408,20 +3446,15 @@ async def request_guest_join(
 
     # Real-time WebSocket notification to host in session
     session_id = res.get("session_id")
-    if session_id and session_id in _active_connections:
-        event_payload = {
+    if session_id:
+        await _live_class_ws_publish(session_id, {
             "type": "guest.approval.pending",
             "request_id": res.get("request_id"),
             "display_name": display_name,
             "purpose": purpose,
             "organization": organization,
             "guest_reference": res.get("guest_reference"),
-        }
-        for peer in _active_connections[session_id]:
-            try:
-                await peer.send_json(event_payload)
-            except Exception:
-                pass
+        })
 
     return {"success": True, "data": res}
 
@@ -3482,19 +3515,13 @@ async def review_guest_request(
     res = rows[0]["data"]
 
     # Real-time WebSocket notification to all room peers (including waiting guests)
-    if session_id in _active_connections:
-        event_type = "guest.approved" if decision == "ADMIT" else "guest.rejected"
-        event_payload = {
-            "type": event_type,
-            "request_id": request_id,
-            "guest_id": res.get("guest_id"),
-            "decision": res.get("decision"),
-        }
-        for peer in _active_connections[session_id]:
-            try:
-                await peer.send_json(event_payload)
-            except Exception:
-                pass
+    event_type = "guest.approved" if decision == "ADMIT" else "guest.rejected"
+    await _live_class_ws_publish(session_id, {
+        "type": event_type,
+        "request_id": request_id,
+        "guest_id": res.get("guest_id"),
+        "decision": res.get("decision"),
+    })
 
     return {"success": True, "data": res}
 
@@ -3652,13 +3679,7 @@ async def create_breakout_room(
         raise HTTPException(status_code=400, detail="Failed to create breakout room")
     res = rows[0]["data"]
 
-    if session_id in _active_connections:
-        event = {"type": "breakout.created", "room": res.get("room")}
-        for peer in _active_connections[session_id]:
-            try:
-                await peer.send_json(event)
-            except Exception:
-                pass
+    await _live_class_ws_publish(session_id, {"type": "breakout.created", "room": res.get("room")})
 
     return {"success": True, "data": res}
 
@@ -3674,13 +3695,7 @@ async def close_breakout_room(
         "SELECT public.sp_close_live_class_breakout_room(%s::UUID) AS data;",
         (room_id,)
     )
-    if session_id in _active_connections:
-        event = {"type": "breakout.closed", "room_id": room_id}
-        for peer in _active_connections[session_id]:
-            try:
-                await peer.send_json(event)
-            except Exception:
-                pass
+    await _live_class_ws_publish(session_id, {"type": "breakout.closed", "room_id": room_id})
 
     return {"success": True, "message": "Breakout room closed successfully"}
 
@@ -3726,32 +3741,14 @@ async def update_session_settings(
     res = rows[0]["data"]
     updated_settings = res.get("settings", payload)
 
-    # Real-time WebRTC and signaling broadcast
-    if session_id in _active_connections:
-        event = {"type": "session.settings_updated", "settings": updated_settings}
-        for peer in _active_connections[session_id]:
-            try:
-                await peer.send_json(event)
-            except Exception:
-                pass
+    # Real-time WebRTC and signaling broadcast across all workers
+    await _live_class_ws_publish(session_id, {"type": "session.settings_updated", "settings": updated_settings})
 
-        # If microphone disabled, broadcast mute enforcement to all peers
-        if updated_settings.get("allow_student_mic") is False:
-            mute_event = {"type": "participant_control", "action": "mute", "targetUserId": "all"}
-            for peer in _active_connections[session_id]:
-                try:
-                    await peer.send_json(mute_event)
-                except Exception:
-                    pass
+    if updated_settings.get("allow_student_mic") is False:
+        await _live_class_ws_publish(session_id, {"type": "participant_control", "action": "mute", "targetUserId": "all"})
 
-        # If camera disabled, broadcast camera_off enforcement to all peers
-        if updated_settings.get("allow_student_cam") is False:
-            cam_event = {"type": "participant_control", "action": "camera_off", "targetUserId": "all"}
-            for peer in _active_connections[session_id]:
-                try:
-                    await peer.send_json(cam_event)
-                except Exception:
-                    pass
+    if updated_settings.get("allow_student_cam") is False:
+        await _live_class_ws_publish(session_id, {"type": "participant_control", "action": "camera_off", "targetUserId": "all"})
 
     return {"success": True, "data": updated_settings, "message": "Session settings updated successfully"}
 
@@ -3777,12 +3774,20 @@ async def reassign_session_host(
         raise HTTPException(status_code=400, detail="Failed to reassign host role")
     res = rows[0]["data"]
 
-    if session_id in _active_connections:
-        event = {"type": "session.host_reassigned", "target_user_id": target_user_id, "role": role}
-        for peer in _active_connections[session_id]:
-            try:
-                await peer.send_json(event)
-            except Exception:
-                pass
+    display_role = (
+        "Co-Host"
+        if role in ("co_host", "co-host", "cohost")
+        else ("Host" if role == "host" else "Student")
+    )
+    await _live_class_ws_publish(session_id, {
+        "type": "session.host_reassigned",
+        "target_user_id": target_user_id,
+        "role": role,
+    })
+    await _live_class_ws_publish(session_id, {
+        "type": "role_assigned",
+        "userId": str(target_user_id),
+        "newRole": display_role,
+    })
 
     return {"success": True, "data": res}

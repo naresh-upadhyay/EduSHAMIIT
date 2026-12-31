@@ -1604,25 +1604,31 @@ class LiveClassNotifier extends StateNotifier<LiveClassState> {
   }
 
   Future<bool> createPoll(Map<String, dynamic> pollData, [String? targetSessionId]) async {
+    final created = await createPollWithResult(pollData, targetSessionId);
+    return created != null;
+  }
+
+  Future<LiveClassPollItem?> createPollWithResult(
+    Map<String, dynamic> pollData, [
+    String? targetSessionId,
+  ]) async {
     final sessId = targetSessionId ??
         state.currentConductSessionId ??
         state.conductSessionData?.activeSession?.id ??
         state.joinDashboard?.activeSession?.id;
     final questionText = (pollData['question'] as String? ?? 'Live Poll').trim();
 
-    // Multi-click & Concurrency Lock
     if (_isCreatingPoll) {
       debugPrint('[Poll] Concurrency lock: createPoll is already executing. Suppressing extra clicks.');
-      return false;
+      return null;
     }
 
-    // Rapid duplicate suppression within 4 seconds for identical question
     final now = DateTime.now();
     if (_lastPollQuestion == questionText &&
         _lastPollLaunchTime != null &&
         now.difference(_lastPollLaunchTime!) < const Duration(seconds: 4)) {
       debugPrint('[Poll] Duplicate poll suppressed: "$questionText" was launched within 4 seconds.');
-      return false;
+      return null;
     }
 
     _isCreatingPoll = true;
@@ -1631,17 +1637,17 @@ class LiveClassNotifier extends StateNotifier<LiveClassState> {
 
     try {
       if (sessId == null || sessId.isEmpty) {
-        return false;
+        return null;
       }
 
       final created = await _api.createPoll(sessId, pollData);
       if (created == null) {
-        return false;
+        return null;
       }
 
       setLocalActivePoll(created);
       await loadConductSession(sessId);
-      return true;
+      return created;
     } finally {
       _isCreatingPoll = false;
     }
@@ -1742,19 +1748,26 @@ class LiveClassNotifier extends StateNotifier<LiveClassState> {
     final serverStarted = res['success'] == true &&
         (res['recording_status'] == 'RECORDING' || res['data']?['is_recording'] == true);
 
-    if (!captureStart.started && !kIsWeb && !serverStarted) {
+    if (!serverStarted) {
+      if (kIsWeb && recorder.isRecording) {
+        try {
+          await recorder.stopAndCollect();
+        } catch (_) {}
+      }
       InAppLiveRoomService.instance.setIsRecording(false);
+      final errMsg = (res['detail'] ?? res['error'] ?? res['message'])?.toString();
       return {
         'success': false,
         'is_recording': false,
-        'message': 'Could not start recording.',
+        'message': (errMsg != null && errMsg.isNotEmpty)
+            ? errMsg
+            : 'Only the host or co-host can start recording.',
       };
     }
+
     if (kIsWeb && !captureStart.started) {
       InAppLiveRoomService.instance.setIsRecording(false);
-      if (serverStarted) {
-        unawaited(_api.toggleRecording(sessId, action: 'stop'));
-      }
+      unawaited(_api.toggleRecording(sessId, action: 'stop'));
       return {
         'success': false,
         'is_recording': false,
@@ -1762,6 +1775,10 @@ class LiveClassNotifier extends StateNotifier<LiveClassState> {
       };
     }
 
+    InAppLiveRoomService.instance.setIsRecording(
+      true,
+      startedBy: res['data']?['started_by']?.toString(),
+    );
     unawaited(loadConductSession(sessId));
     return {
       'success': true,

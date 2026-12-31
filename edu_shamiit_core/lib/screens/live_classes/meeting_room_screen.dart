@@ -129,6 +129,12 @@ class _MeetingRoomScreenState extends ConsumerState<MeetingRoomScreen> {
           Map<String, dynamic>.from(data['session'] as Map? ?? {});
       final session = ActiveLiveSession.fromJson(sessionMap);
       final isHost = data['is_host'] == true;
+      final isCoHost = data['is_co_host'] == true;
+      final canRecord = data['can_record'] == true || isHost || isCoHost;
+      final prefetchedToken = data['livekit_token']?.toString();
+      final prefetchedSfuUrl = data['livekit_url']?.toString();
+      final iceServers = data['ice_servers'] is List ? List<dynamic>.from(data['ice_servers'] as List) : null;
+      final sessionIsRecording = session.recordingStatus.toUpperCase() == 'RECORDING' || session.recordingStatus.toUpperCase() == 'ACTIVE';
 
       final auth = _resolveAuthUser();
       final roomService = ref.read(liveRoomServiceProvider);
@@ -136,7 +142,17 @@ class _MeetingRoomScreenState extends ConsumerState<MeetingRoomScreen> {
         liveClassId: session.id,
         currentUserId: auth['id']!,
         currentUserName: auth['name']!,
-        currentUserRole: auth['role']!,
+        currentUserRole: isHost
+            ? 'host'
+            : (isCoHost ? 'co_host' : auth['role']!),
+        prefetchedToken: prefetchedToken,
+        prefetchedSfuUrl: prefetchedSfuUrl,
+        iceServers: iceServers,
+        isHost: isHost,
+        isCoHost: isCoHost,
+        canRecord: canRecord,
+        isRecording: sessionIsRecording,
+        recordingStartedBy: session.teacherName,
       );
       roomService.updatePermissions(
         allowStudentMic: session.allowStudentMic,
@@ -148,7 +164,7 @@ class _MeetingRoomScreenState extends ConsumerState<MeetingRoomScreen> {
 
       roomService
           .initializeRoom()
-          .timeout(const Duration(seconds: 18))
+          .timeout(const Duration(seconds: 20))
           .catchError((e) {
         debugPrint('[MeetingRoomScreen] LiveKit SFU async connect notice: $e');
       });

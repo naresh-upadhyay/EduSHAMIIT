@@ -126,6 +126,23 @@ class CallService {
 
   MediaStream? get localStream => _localStream;
   MediaStream? get remoteStream => _remoteStream;
+  MediaStream? get screenStream => _screenStream;
+  MediaStream? get activeLocalPreviewStream =>
+      _isScreenSharing ? (_screenStream ?? _localStream) : _localStream;
+  bool get hasActiveRemoteVideo {
+    final tracks = _remoteStream?.getVideoTracks() ?? const <MediaStreamTrack>[];
+    return tracks.any((t) => t.enabled && t.muted != true);
+  }
+
+  void _bindRendererStream(RTCVideoRenderer? renderer, MediaStream? stream, {required bool muted}) {
+    if (renderer == null) return;
+    renderer.srcObject = stream;
+    if (stream != null) {
+      try {
+        renderer.muted = muted;
+      } catch (_) {}
+    }
+  }
 
   // Dedicated FastAPI WebSocket signaling socket (/api/ws/calls)
   WebSocketChannel? _wsChannel;
@@ -138,6 +155,16 @@ class CallService {
   Timer? _wsHeartbeatTimer;
   Timer? _deferredInitTimer;
   Timer? _ringTimeoutTimer;
+  Timer? _iceWatchdogTimer;
+
+  // Perfect Negotiation & ICE recovery state
+  bool _makingOffer = false;
+  bool _isSettingRemoteAnswerPending = false;
+  bool _ignoreOffer = false;
+  bool _needsRenegotiate = false;
+  bool _renegotiating = false;
+  bool _iceRestartAttempted = false;
+  final Set<String> _seenIceKeys = {};
 
   // Peer targets keyed by session_id so ICE/answer/renegotiate/hangup route cleanly
   final Map<String, List<String>> _sessionPeers = {};
@@ -661,16 +688,23 @@ class CallService {
       );
       onCallStateChanged?.call();
 
-      // 3. Create PeerConnection & capture resilient local media
+      // 3. Create PeerConnection & pre-negotiate bidirectional SendRecv audio + video transceivers
       await _createPeerConnection();
-      await _acquireAndAttachLocalMedia(callType);
+      await _acquireLocalMedia(callType);
+      await _attachOffererTransceivers();
 
       // 4. Create & send SDP offer over /api/ws/calls (+ HTTP fallback)
-      final offer = await _peerConnection!.createOffer({
-        'offerToReceiveAudio': true,
-        'offerToReceiveVideo': true,
-      });
-      await _peerConnection!.setLocalDescription(offer);
+      _makingOffer = true;
+      late RTCSessionDescription offer;
+      try {
+        offer = await _peerConnection!.createOffer({
+          'offerToReceiveAudio': true,
+          'offerToReceiveVideo': true,
+        });
+        await _peerConnection!.setLocalDescription(offer);
+      } finally {
+        _makingOffer = false;
+      }
 
       await _sendSignal({
         'type': 'call_offer',
@@ -761,10 +795,12 @@ class CallService {
       onCallStateChanged?.call();
 
       await _createPeerConnection();
-      await _acquireAndAttachLocalMedia(incoming.callType);
+      await _acquireLocalMedia(incoming.callType);
 
       await _peerConnection!.setRemoteDescription(incoming.offer);
+      await _bindCalleeTransceivers();
       await _flushPendingIceCandidates();
+      unawaited(_fetchAndAddBufferedIceCandidates(incoming.sessionId));
 
       final answer = await _peerConnection!.createAnswer({
         'offerToReceiveAudio': true,
@@ -782,6 +818,7 @@ class CallService {
       });
 
       await _broadcastLocalMediaState();
+      _startIceWatchdog(incoming.sessionId);
 
       if (incoming.sessionId.isNotEmpty &&
           !incoming.sessionId.startsWith('call_') &&
@@ -915,13 +952,17 @@ class CallService {
             track.enabled = false;
             await track.stop();
           } catch (_) {}
-          _localStream!.removeTrack(track);
+          try {
+            await _localStream!.removeTrack(track);
+          } catch (_) {}
         }
       }
-      if (!_isScreenSharing && _videoSender != null) {
-        try {
-          await _videoSender!.replaceTrack(null);
-        } catch (_) {}
+      if (!_isScreenSharing) {
+        await _attachOrReplaceVideoTrack(null, null);
+      }
+      _bindRendererStream(localRenderer, activeLocalPreviewStream, muted: true);
+      if (activeLocalPreviewStream != null) {
+        onLocalStream?.call(activeLocalPreviewStream!);
       }
     } else {
       if (_isScreenSharing) {
@@ -942,6 +983,7 @@ class CallService {
           if (_localStream != newStream) {
             await _localStream!.addTrack(videoTrack);
           }
+          _bindRendererStream(localRenderer, _localStream, muted: true);
           onLocalStream?.call(_localStream!);
           call.callType = CallType.video;
           await _attachOrReplaceVideoTrack(videoTrack, _localStream!);
@@ -991,6 +1033,7 @@ class CallService {
       };
 
       await _attachOrReplaceVideoTrack(videoTrack, _screenStream!);
+      _bindRendererStream(localRenderer, _screenStream, muted: true);
       onLocalStream?.call(_screenStream!);
 
       _isScreenSharing = true;
@@ -1012,9 +1055,8 @@ class CallService {
 
       final camTrack =
           !_isCameraOff ? _localStream?.getVideoTracks().firstOrNull : null;
-      if (_videoSender != null) {
-        await _videoSender!.replaceTrack(camTrack);
-      }
+      await _attachOrReplaceVideoTrack(camTrack, _localStream);
+      _bindRendererStream(localRenderer, _localStream, muted: true);
       if (_localStream != null) {
         onLocalStream?.call(_localStream!);
       }
@@ -1030,35 +1072,84 @@ class CallService {
   }
 
   Future<void> _attachOrReplaceVideoTrack(
-      MediaStreamTrack track, MediaStream stream) async {
+      MediaStreamTrack? track, MediaStream? stream) async {
     if (_peerConnection == null) return;
-    if (_videoSender != null) {
-      await _videoSender!.replaceTrack(track);
-      await _renegotiatePeer();
-      return;
-    }
-    final senders = await _peerConnection!.getSenders();
-    for (final sender in senders) {
-      if (sender.track?.kind == 'video') {
-        _videoSender = sender;
-        await sender.replaceTrack(track);
-        await _renegotiatePeer();
-        return;
+    RTCRtpSender? targetSender = _videoSender;
+    if (targetSender == null) {
+      final transceivers = await _peerConnection!.getTransceivers();
+      for (final t in transceivers) {
+        if (t.stoped) continue;
+        final kind = t.receiver.track?.kind ?? t.sender.track?.kind;
+        if (kind == 'video') {
+          targetSender = t.sender;
+          _videoSender = targetSender;
+          break;
+        }
       }
     }
-    // Started as audio-only call -> add video/screen track and renegotiate SDP
-    _videoSender = await _peerConnection!.addTrack(track, stream);
-    await _renegotiatePeer();
+
+    if (targetSender != null) {
+      await targetSender.replaceTrack(track);
+      if (track != null) {
+        bool alreadySendable = false;
+        try {
+          final transceivers = await _peerConnection!.getTransceivers();
+          for (final t in transceivers) {
+            if (t.sender.senderId == targetSender.senderId ||
+                (t.receiver.track?.kind == 'video' && !t.stoped)) {
+              final curDir = await t.getCurrentDirection();
+              if (curDir == TransceiverDirection.SendRecv ||
+                  curDir == TransceiverDirection.SendOnly) {
+                alreadySendable = true;
+              } else {
+                await t.setDirection(TransceiverDirection.SendRecv);
+              }
+              break;
+            }
+          }
+        } catch (_) {}
+        if (!alreadySendable) {
+          await _renegotiatePeer();
+        }
+      }
+      return;
+    }
+
+    if (track != null && stream != null) {
+      _videoSender = await _peerConnection!.addTrack(track, stream);
+      await _renegotiatePeer();
+    }
   }
 
-  Future<void> _renegotiatePeer() async {
+  Future<void> _renegotiatePeer({bool iceRestart = false}) async {
     final call = activeCall.value;
     if (_peerConnection == null || call == null) return;
+    if (_renegotiating) {
+      _needsRenegotiate = true;
+      return;
+    }
+
     try {
+      final sigState = await _peerConnection!.getSignalingState();
+      if (sigState != RTCSignalingState.RTCSignalingStateStable) {
+        _needsRenegotiate = true;
+        return;
+      }
+
+      _renegotiating = true;
+      _makingOffer = true;
+      _needsRenegotiate = false;
+
       final offer = await _peerConnection!.createOffer({
         'offerToReceiveAudio': true,
         'offerToReceiveVideo': true,
+        if (iceRestart) 'iceRestart': true,
       });
+      if (await _peerConnection!.getSignalingState() !=
+          RTCSignalingState.RTCSignalingStateStable) {
+        _needsRenegotiate = true;
+        return;
+      }
       await _peerConnection!.setLocalDescription(offer);
       final targets = _sessionPeers[call.sessionId] ??
           (call.peerId.isNotEmpty ? [call.peerId] : const <String>[]);
@@ -1071,6 +1162,9 @@ class CallService {
       });
     } catch (e) {
       debugPrint('[CallService] Renegotiation error: $e');
+    } finally {
+      _makingOffer = false;
+      _renegotiating = false;
     }
   }
 
@@ -1173,19 +1267,41 @@ class CallService {
       _ringTimeoutTimer = null;
       _stopRingbackTone();
 
-      await _peerConnection!.setRemoteDescription(answer);
+      _isSettingRemoteAnswerPending = true;
+      try {
+        await _peerConnection!.setRemoteDescription(answer);
+      } finally {
+        _isSettingRemoteAnswerPending = false;
+      }
       await _flushPendingIceCandidates();
+      unawaited(_fetchAndAddBufferedIceCandidates(callInfo.sessionId));
 
       if (!callInfo.sessionId.startsWith('call_') && !callInfo.sessionId.startsWith('incoming_')) {
         unawaited(_updateCallStatus(callInfo.sessionId, 'answered').catchError((_) {}));
       }
 
       if (activeCall.value != null) {
-        activeCall.value!.state = CallState.active;
-        statusHint.value = null;
+        final iceNow = await _peerConnection!.getIceConnectionState();
+        final connNow = await _peerConnection!.getConnectionState();
+        final isActuallyConnected =
+            iceNow == RTCIceConnectionState.RTCIceConnectionStateConnected ||
+            iceNow == RTCIceConnectionState.RTCIceConnectionStateCompleted ||
+            connNow == RTCPeerConnectionState.RTCPeerConnectionStateConnected;
+        if (isActuallyConnected) {
+          activeCall.value!.state = CallState.active;
+          _callConnectedAt ??= DateTime.now();
+          statusHint.value = null;
+        } else {
+          activeCall.value!.state = CallState.connecting;
+          _startIceWatchdog(callInfo.sessionId);
+        }
         _notifyCallChanged();
       }
-      debugPrint('[CallService] Call answered successfully. WebRTC connected!');
+      if (_needsRenegotiate) {
+        _needsRenegotiate = false;
+        unawaited(_renegotiatePeer());
+      }
+      debugPrint('[CallService] Call answer applied, awaiting/checking WebRTC media');
     } catch (e) {
       debugPrint('[CallService] Error setting remote answer: $e');
     }
@@ -1199,10 +1315,30 @@ class CallService {
     if (sdpMap == null) return;
 
     try {
+      final polite = !activeCall.value!.isOutgoing;
+      final sigState = await _peerConnection!.getSignalingState();
+      final readyForOffer = !_makingOffer &&
+          (sigState == RTCSignalingState.RTCSignalingStateStable ||
+              _isSettingRemoteAnswerPending);
+      final offerCollision = !readyForOffer;
+      _ignoreOffer = !polite && offerCollision;
+      if (_ignoreOffer) {
+        debugPrint('[CallService] Ignoring colliding renegotiation offer (impolite peer)');
+        return;
+      }
+
+      if (offerCollision && polite) {
+        await _peerConnection!.setLocalDescription(
+          RTCSessionDescription('', 'rollback'),
+        );
+      }
       await _peerConnection!.setRemoteDescription(
         RTCSessionDescription(sdpMap['sdp'] as String, sdpMap['type'] as String),
       );
       await _flushPendingIceCandidates();
+
+      await _syncSendersToTransceivers();
+
       final answer = await _peerConnection!.createAnswer({
         'offerToReceiveAudio': true,
         'offerToReceiveVideo': true,
@@ -1231,10 +1367,19 @@ class CallService {
     final sdpMap = payload['sdp'] as Map<String, dynamic>?;
     if (sdpMap == null) return;
     try {
-      await _peerConnection!.setRemoteDescription(
-        RTCSessionDescription(sdpMap['sdp'] as String, sdpMap['type'] as String),
-      );
+      _isSettingRemoteAnswerPending = true;
+      try {
+        await _peerConnection!.setRemoteDescription(
+          RTCSessionDescription(sdpMap['sdp'] as String, sdpMap['type'] as String),
+        );
+      } finally {
+        _isSettingRemoteAnswerPending = false;
+      }
       await _flushPendingIceCandidates();
+      if (_needsRenegotiate) {
+        _needsRenegotiate = false;
+        unawaited(_renegotiatePeer());
+      }
     } catch (e) {
       debugPrint('[CallService] Error handling renegotiation answer: $e');
     }
@@ -1345,6 +1490,20 @@ class CallService {
     _peerConnection = await createPeerConnection(_iceConfig);
     _audioSender = null;
     _videoSender = null;
+    _makingOffer = false;
+    _isSettingRemoteAnswerPending = false;
+    _ignoreOffer = false;
+    _needsRenegotiate = false;
+    _renegotiating = false;
+    _iceRestartAttempted = false;
+    _seenIceKeys.clear();
+
+    _peerConnection!.onSignalingState = (RTCSignalingState state) {
+      if (state == RTCSignalingState.RTCSignalingStateStable && _needsRenegotiate) {
+        _needsRenegotiate = false;
+        unawaited(_renegotiatePeer());
+      }
+    };
 
     _peerConnection!.onIceCandidate = (RTCIceCandidate candidate) {
       if (candidate.candidate == null || candidate.candidate!.isEmpty) return;
@@ -1365,30 +1524,84 @@ class CallService {
       });
     };
 
+    void handleMediaConnected() {
+      _ringTimeoutTimer?.cancel();
+      _ringTimeoutTimer = null;
+      _iceWatchdogTimer?.cancel();
+      _iceWatchdogTimer = null;
+      _iceRestartAttempted = false;
+      _stopAllTones();
+      if (activeCall.value != null) {
+        activeCall.value!.state = CallState.active;
+        _callConnectedAt ??= DateTime.now();
+        statusHint.value = null;
+        _notifyCallChanged();
+      }
+    }
+
     _peerConnection!.onIceConnectionState = (RTCIceConnectionState state) {
       debugPrint('[CallService] ICE connection state: $state');
       if (state == RTCIceConnectionState.RTCIceConnectionStateConnected ||
           state == RTCIceConnectionState.RTCIceConnectionStateCompleted) {
-        _ringTimeoutTimer?.cancel();
-        _ringTimeoutTimer = null;
-        _stopAllTones();
-        if (activeCall.value != null) {
-          activeCall.value!.state = CallState.active;
-          _callConnectedAt ??= DateTime.now();
-          statusHint.value = null;
-          _notifyCallChanged();
+        handleMediaConnected();
+      } else if (state == RTCIceConnectionState.RTCIceConnectionStateDisconnected) {
+        statusHint.value = 'Reconnecting media...';
+        _notifyCallChanged();
+        final sid = activeCall.value?.sessionId;
+        if (sid != null) {
+          _scheduleIceRestart(sid);
         }
-      } else if (state == RTCIceConnectionState.RTCIceConnectionStateFailed ||
-          state == RTCIceConnectionState.RTCIceConnectionStateClosed) {
+      } else if (state == RTCIceConnectionState.RTCIceConnectionStateFailed) {
+        final sid = activeCall.value?.sessionId;
+        if (!_iceRestartAttempted && sid != null && activeCall.value?.isOutgoing == true) {
+          _scheduleIceRestart(sid, immediate: true);
+        } else {
+          _endCallLocally();
+        }
+      } else if (state == RTCIceConnectionState.RTCIceConnectionStateClosed) {
         _endCallLocally();
       }
     };
 
-    _peerConnection!.onTrack = (RTCTrackEvent event) {
-      MediaStream? stream = event.streams.isNotEmpty ? event.streams[0] : _remoteStream;
-      if (stream != null) {
-        _remoteStream = stream;
-        if (event.track.kind == 'video') {
+    _peerConnection!.onConnectionState = (RTCPeerConnectionState state) {
+      debugPrint('[CallService] PeerConnection state: $state');
+      if (state == RTCPeerConnectionState.RTCPeerConnectionStateConnected) {
+        handleMediaConnected();
+      } else if (state == RTCPeerConnectionState.RTCPeerConnectionStateFailed) {
+        final sid = activeCall.value?.sessionId;
+        if (!_iceRestartAttempted && sid != null && activeCall.value?.isOutgoing == true) {
+          _scheduleIceRestart(sid, immediate: true);
+        }
+      }
+    };
+
+    _peerConnection!.onTrack = (RTCTrackEvent event) async {
+      final track = event.track;
+      _remoteStream ??= event.streams.isNotEmpty
+          ? event.streams[0]
+          : await createLocalMediaStream(
+              'remote_${activeCall.value?.sessionId ?? "call"}');
+
+      final trackId = track.id ?? '';
+      if (trackId.isEmpty || _remoteStream!.getTrackById(trackId) == null) {
+        for (final existing in List<MediaStreamTrack>.from(
+          track.kind == 'video'
+              ? _remoteStream!.getVideoTracks()
+              : _remoteStream!.getAudioTracks(),
+        )) {
+          if (existing.id != trackId) {
+            try {
+              await _remoteStream!.removeTrack(existing, removeFromNative: false);
+            } catch (_) {}
+          }
+        }
+        try {
+          await _remoteStream!.addTrack(track, addToNative: true);
+        } catch (_) {}
+      }
+
+      track.onUnMute = () {
+        if (track.kind == 'video') {
           remoteMediaState.value = remoteMediaState.value.copyWith(
             hasRemoteVideoTrack: true,
             isCameraOff: false,
@@ -1396,14 +1609,36 @@ class CallService {
           );
           activeCall.value?.callType = CallType.video;
         }
-        onRemoteStream?.call(_remoteStream!);
+        _bindRendererStream(remoteRenderer, _remoteStream, muted: false);
+        if (_remoteStream != null) {
+          onRemoteStream?.call(_remoteStream!);
+        }
         onCallStateChanged?.call();
-        debugPrint('[CallService] Remote ${event.track.kind} track attached');
+      };
+      track.onMute = () {
+        onCallStateChanged?.call();
+      };
+
+      if (track.kind == 'video') {
+        remoteMediaState.value = remoteMediaState.value.copyWith(
+          hasRemoteVideoTrack: true,
+          isCameraOff: track.muted == true ? remoteMediaState.value.isCameraOff : false,
+          callType: CallType.video,
+        );
+        if (track.muted != true) {
+          activeCall.value?.callType = CallType.video;
+        }
       }
+      _bindRendererStream(remoteRenderer, _remoteStream, muted: false);
+      if (_remoteStream != null) {
+        onRemoteStream?.call(_remoteStream!);
+      }
+      onCallStateChanged?.call();
+      debugPrint('[CallService] Remote ${track.kind} track attached (muted=${track.muted})');
     };
   }
 
-  Future<void> _acquireAndAttachLocalMedia(CallType callType) async {
+  Future<void> _acquireLocalMedia(CallType callType) async {
     try {
       _localStream = await _getUserMedia(callType);
     } catch (e) {
@@ -1428,26 +1663,177 @@ class CallService {
       }
     }
 
-    if (_localStream != null) {
-      onLocalStream?.call(_localStream!);
-      for (final track in _localStream!.getTracks()) {
-        final sender = await _peerConnection!.addTrack(track, _localStream!);
-        if (track.kind == 'audio') _audioSender = sender;
-        if (track.kind == 'video') _videoSender = sender;
-      }
+    _localStream ??= await createLocalMediaStream(
+      'local_${activeCall.value?.sessionId ?? DateTime.now().millisecondsSinceEpoch}',
+    );
+    _bindRendererStream(localRenderer, _localStream, muted: true);
+    onLocalStream?.call(_localStream!);
+  }
+
+  Future<void> _attachOffererTransceivers() async {
+    if (_peerConnection == null) return;
+    final stream = _localStream;
+    final audioTrack = stream?.getAudioTracks().firstOrNull;
+    final videoTrack =
+        (activeCall.value?.callType == CallType.video && !_isCameraOff)
+            ? stream?.getVideoTracks().firstOrNull
+            : null;
+
+    if (audioTrack != null && stream != null) {
+      _audioSender = await _peerConnection!.addTrack(audioTrack, stream);
     } else {
-      // Receive-only transceivers so SDP still negotiates media cleanly without local hardware
-      try {
-        await _peerConnection!.addTransceiver(
-          kind: RTCRtpMediaType.RTCRtpMediaTypeAudio,
-          init: RTCRtpTransceiverInit(direction: TransceiverDirection.RecvOnly),
-        );
-        await _peerConnection!.addTransceiver(
-          kind: RTCRtpMediaType.RTCRtpMediaTypeVideo,
-          init: RTCRtpTransceiverInit(direction: TransceiverDirection.RecvOnly),
-        );
-      } catch (_) {}
+      final t = await _peerConnection!.addTransceiver(
+        kind: RTCRtpMediaType.RTCRtpMediaTypeAudio,
+        init: RTCRtpTransceiverInit(
+          direction: TransceiverDirection.SendRecv,
+          streams: stream != null ? [stream] : null,
+        ),
+      );
+      _audioSender = t.sender;
     }
+
+    if (videoTrack != null && stream != null) {
+      _videoSender = await _peerConnection!.addTrack(videoTrack, stream);
+    } else {
+      final t = await _peerConnection!.addTransceiver(
+        kind: RTCRtpMediaType.RTCRtpMediaTypeVideo,
+        init: RTCRtpTransceiverInit(
+          direction: TransceiverDirection.SendRecv,
+          streams: stream != null ? [stream] : null,
+        ),
+      );
+      _videoSender = t.sender;
+    }
+  }
+
+  Future<void> _bindCalleeTransceivers() async {
+    if (_peerConnection == null) return;
+    final localAudio = _localStream?.getAudioTracks().firstOrNull;
+    final localVideo = _isScreenSharing
+        ? _screenStream?.getVideoTracks().firstOrNull
+        : (!_isCameraOff ? _localStream?.getVideoTracks().firstOrNull : null);
+
+    final transceivers = await _peerConnection!.getTransceivers();
+    for (final t in transceivers) {
+      if (t.stoped) continue;
+      final kind = t.receiver.track?.kind ?? t.sender.track?.kind;
+      if (kind == 'audio' && _audioSender == null) {
+        _audioSender = t.sender;
+        await t.setDirection(TransceiverDirection.SendRecv);
+        if (localAudio != null) {
+          await t.sender.replaceTrack(localAudio);
+        }
+      } else if (kind == 'video' && _videoSender == null) {
+        _videoSender = t.sender;
+        await t.setDirection(TransceiverDirection.SendRecv);
+        if (localVideo != null) {
+          await t.sender.replaceTrack(localVideo);
+        }
+      }
+    }
+
+    if (_audioSender == null && localAudio != null && _localStream != null) {
+      _audioSender = await _peerConnection!.addTrack(localAudio, _localStream!);
+    }
+    if (_videoSender == null && localVideo != null && _localStream != null) {
+      _videoSender = await _peerConnection!.addTrack(localVideo, _localStream!);
+    }
+  }
+
+  Future<void> _syncSendersToTransceivers() async {
+    if (_peerConnection == null) return;
+    final localAudio = _localStream?.getAudioTracks().firstOrNull;
+    final localVideo = _isScreenSharing
+        ? _screenStream?.getVideoTracks().firstOrNull
+        : (!_isCameraOff ? _localStream?.getVideoTracks().firstOrNull : null);
+    final transceivers = await _peerConnection!.getTransceivers();
+    for (final t in transceivers) {
+      if (t.stoped) continue;
+      final kind = t.receiver.track?.kind ?? t.sender.track?.kind;
+      if (kind == 'audio' && _audioSender == null) {
+        _audioSender = t.sender;
+        await t.setDirection(TransceiverDirection.SendRecv);
+        if (localAudio != null && t.sender.track == null) {
+          await t.sender.replaceTrack(localAudio);
+        }
+      } else if (kind == 'video' && _videoSender == null) {
+        _videoSender = t.sender;
+        await t.setDirection(TransceiverDirection.SendRecv);
+        if (localVideo != null && t.sender.track == null) {
+          await t.sender.replaceTrack(localVideo);
+        }
+      }
+    }
+  }
+
+  void _startIceWatchdog(String sessionId) {
+    _iceWatchdogTimer?.cancel();
+    _iceWatchdogTimer = Timer(const Duration(seconds: 6), () async {
+      final call = activeCall.value;
+      if (_disposed || call == null || call.sessionId != sessionId) return;
+      if (call.state == CallState.active) return;
+      await _fetchAndAddBufferedIceCandidates(sessionId);
+      if (call.isOutgoing && !_iceRestartAttempted) {
+        _scheduleIceRestart(sessionId, immediate: true);
+      }
+    });
+  }
+
+  void _scheduleIceRestart(String sessionId, {bool immediate = false}) {
+    if (_iceRestartAttempted || activeCall.value?.sessionId != sessionId) return;
+    Future.delayed(Duration(milliseconds: immediate ? 200 : 2500), () async {
+      final call = activeCall.value;
+      if (_disposed || _peerConnection == null || call == null || call.sessionId != sessionId) {
+        return;
+      }
+      final iceState = await _peerConnection!.getIceConnectionState();
+      if (iceState == RTCIceConnectionState.RTCIceConnectionStateConnected ||
+          iceState == RTCIceConnectionState.RTCIceConnectionStateCompleted) {
+        return;
+      }
+      if (!call.isOutgoing || _iceRestartAttempted) return;
+      _iceRestartAttempted = true;
+      debugPrint('[CallService] Attempting WebRTC ICE restart for $sessionId');
+      statusHint.value = 'Re-establishing media connection...';
+      _notifyCallChanged();
+      await _renegotiatePeer(iceRestart: true);
+    });
+  }
+
+  Future<void> _fetchAndAddBufferedIceCandidates(String sessionId) async {
+    if (_peerConnection == null || sessionId.isEmpty) return;
+    try {
+      final headers = await _buildAuthHeaders();
+      if (!headers.containsKey('Authorization')) return;
+      final resp = await http
+          .get(Uri.parse('$_fastApiBaseUrl/api/calls/$sessionId/candidates'), headers: headers)
+          .timeout(const Duration(seconds: 4));
+      if (resp.statusCode != 200) return;
+      final body = jsonDecode(resp.body);
+      final list = (body is Map) ? body['candidates'] : null;
+      if (list is! List) return;
+      for (final item in list) {
+        if (item is! Map) continue;
+        final cmap = item['candidate'];
+        if (cmap is! Map) continue;
+        final candStr = (cmap['candidate'] ?? '').toString();
+        if (candStr.isEmpty || _seenIceKeys.contains(candStr)) continue;
+        _seenIceKeys.add(candStr);
+        final candidate = RTCIceCandidate(
+          candStr,
+          cmap['sdpMid'] as String?,
+          cmap['sdpMLineIndex'] as int?,
+        );
+        final remoteDesc = await _peerConnection!.getRemoteDescription();
+        if (remoteDesc == null) {
+          _pendingIceCandidates.add(candidate);
+        } else {
+          try {
+            await _peerConnection!.addCandidate(candidate);
+          } catch (_) {}
+        }
+      }
+    } catch (_) {}
   }
 
   Future<MediaStream> _getUserMedia(CallType callType) async {
@@ -1484,7 +1870,17 @@ class CallService {
     try {
       _ringTimeoutTimer?.cancel();
       _ringTimeoutTimer = null;
+      _iceWatchdogTimer?.cancel();
+      _iceWatchdogTimer = null;
       _stopAllTones();
+
+      _makingOffer = false;
+      _isSettingRemoteAnswerPending = false;
+      _ignoreOffer = false;
+      _needsRenegotiate = false;
+      _renegotiating = false;
+      _iceRestartAttempted = false;
+      _seenIceKeys.clear();
 
       final sid = activeCall.value?.sessionId;
       if (sid != null) {

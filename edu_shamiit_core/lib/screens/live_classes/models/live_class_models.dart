@@ -69,6 +69,7 @@ class ActiveLiveSession {
   final String sectionName;
   final String classSection;
   final String? teacherId;
+  final String? coHostId;
   final String teacherName;
   final String teacherRole;
   final int durationMinutes;
@@ -100,6 +101,7 @@ class ActiveLiveSession {
     required this.sectionName,
     required this.classSection,
     this.teacherId,
+    this.coHostId,
     required this.teacherName,
     required this.teacherRole,
     required this.durationMinutes,
@@ -132,6 +134,7 @@ class ActiveLiveSession {
     String? sectionName,
     String? classSection,
     String? teacherId,
+    String? coHostId,
     String? teacherName,
     String? teacherRole,
     int? durationMinutes,
@@ -163,6 +166,7 @@ class ActiveLiveSession {
       sectionName: sectionName ?? this.sectionName,
       classSection: classSection ?? this.classSection,
       teacherId: teacherId ?? this.teacherId,
+      coHostId: coHostId ?? this.coHostId,
       teacherName: teacherName ?? this.teacherName,
       teacherRole: teacherRole ?? this.teacherRole,
       durationMinutes: durationMinutes ?? this.durationMinutes,
@@ -199,6 +203,7 @@ class ActiveLiveSession {
       sectionName: json['section_name'] ?? '',
       classSection: json['class_section'] ?? '',
       teacherId: json['teacher_id'],
+      coHostId: json['co_host_id']?.toString(),
       teacherName: json['teacher_name'] ?? 'Instructor',
       teacherRole: json['teacher_role'] ?? 'teacher',
       durationMinutes: (json['duration_minutes'] as num?)?.toInt() ?? 0,
@@ -2141,6 +2146,7 @@ class MyClassItem {
   final String topic;
   final String description;
   final String? teacherId;
+  final String? coHostId;
   final String teacherName;
   final String coTeacherName;
   final String scheduledDateStr;
@@ -2171,6 +2177,7 @@ class MyClassItem {
     required this.topic,
     required this.description,
     this.teacherId,
+    this.coHostId,
     required this.teacherName,
     required this.coTeacherName,
     required this.scheduledDateStr,
@@ -2203,6 +2210,7 @@ class MyClassItem {
       topic: json['topic'] ?? 'Quadratic Equations – Part 1',
       description: json['description'] ?? '',
       teacherId: json['teacher_id'],
+      coHostId: json['co_host_id']?.toString(),
       teacherName: json['teacher_name'] ?? 'Instructor',
       coTeacherName: json['co_teacher_name'] ?? 'Assistant',
       scheduledDateStr: json['scheduled_date_str'] ?? '',

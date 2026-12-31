@@ -93,13 +93,35 @@ class InAppLiveRoomService extends ChangeNotifier {
 
   Room? _room;
   bool get isConnected => _room != null;
+  bool get isSfuConnected => _room != null && _room!.connectionState == ConnectionState.connected;
   Future<void> broadcastData(Map<String, dynamic> data) async => _broadcastData(data);
   bool _isScreenSharing = false;
   bool _isMicMuted = true;
   bool _isCamOff = true;
   bool _isRecording = false;
+  bool _isHost = false;
+  bool _isCoHost = false;
+  bool _canRecord = false;
+  String _recordingStartedBy = '';
+  bool _isInitializing = false;
+  Completer<void>? _connectCompleter;
+  String _initializedRoomKey = '';
+  String? _prefetchedToken;
+  String? _prefetchedSfuUrl;
+  List<dynamic> _iceServers = [];
+  Timer? _wsReconnectTimer;
+  bool _micToggleBusy = false;
   bool _isWhiteboardShared = false;
   bool get isWhiteboardShared => _isWhiteboardShared;
+  bool get isHost => _isHost;
+  bool get isCoHost => _isCoHost;
+  bool get canRecord =>
+      _canRecord ||
+      _isHost ||
+      _isCoHost ||
+      const {'host', 'co_host', 'co-host', 'cohost'}.contains(currentUserRole.toLowerCase());
+  String get recordingStartedBy => _recordingStartedBy;
+  bool get isInitializing => _isInitializing;
 
   Future<void> setWhiteboardShared(bool shared) async {
     _isWhiteboardShared = shared;
@@ -171,11 +193,16 @@ class InAppLiveRoomService extends ChangeNotifier {
     if (allowChat != null) _allowChat = allowChat;
     if (allowReactions != null) _allowReactions = allowReactions;
 
-    final isStudent = currentUserRole.toLowerCase() != 'teacher' &&
-        currentUserRole.toLowerCase() != 'host' &&
-        currentUserRole.toLowerCase() != 'co-host' &&
-        currentUserRole.toLowerCase() != 'super_admin' &&
-        currentUserRole.toLowerCase() != 'admin';
+    final roleLower = currentUserRole.toLowerCase();
+    final isStudent = roleLower != 'teacher' &&
+        roleLower != 'host' &&
+        roleLower != 'co-host' &&
+        roleLower != 'co_host' &&
+        roleLower != 'cohost' &&
+        roleLower != 'super_admin' &&
+        roleLower != 'admin' &&
+        !_isHost &&
+        !_isCoHost;
 
     if (isStudent) {
       if (!_allowStudentMic && !_isMicMuted) {
@@ -254,6 +281,7 @@ class InAppLiveRoomService extends ChangeNotifier {
     if (_isDisposed || liveClassId.isEmpty) return;
     if (_wsSessionId == liveClassId && _wsChannel != null) return;
     await _closeBackendWs();
+    _wsReconnectTimer?.cancel();
     try {
       final base = AppConfig.apiBaseUrl;
       final wsBase = base.startsWith('https://')
@@ -283,20 +311,42 @@ class InAppLiveRoomService extends ChangeNotifier {
               _safeRoomUpdate();
             } else if (type == 'question.created' ||
                 type == 'question.answered' ||
+                type == 'question.upvoted' ||
                 type == 'poll_launched' ||
                 type == 'poll.launched' ||
+                type == 'poll.updated' ||
                 type == 'poll_vote' ||
-                type == 'poll.vote') {
+                type == 'poll.vote' ||
+                type == 'whiteboard.updated') {
               _pollStreamController.add(data);
               _safeNotify();
               _safeRoomUpdate();
+            } else if (type == 'recording.status_changed') {
+              final recStatus = (data['recording_status'] ?? '').toString().toUpperCase();
+              final active = data['is_recording'] == true || recStatus == 'RECORDING' || recStatus == 'ACTIVE';
+              final startedBy = (data['started_by'] ?? 'Host').toString();
+              setIsRecording(
+                active,
+                startedBy: startedBy,
+                startedById: data['started_by_id']?.toString(),
+                emitEvent: true,
+              );
             } else if (type == 'session_ended' ||
                 type == 'class_ended' ||
                 type == 'meeting.ended') {
               _dispatchSessionEnded(data['reason']?.toString() ?? 'ended_by_host');
-            } else if (type == 'media_state_changed' || type == 'role_assigned') {
-              if (type == 'role_assigned' && data['userId'] != null && data['newRole'] != null) {
-                _customRoles[data['userId'].toString()] = data['newRole'].toString();
+            } else if (type == 'media_state_changed' || type == 'role_assigned' || type == 'session.host_reassigned') {
+              final rUid = (data['userId'] ?? data['target_user_id'])?.toString();
+              final rRole = (data['newRole'] ?? data['role'])?.toString();
+              if (rUid != null && rRole != null) {
+                _customRoles[rUid] = rRole;
+                if (rUid == currentUserId) {
+                  final rl = rRole.toLowerCase();
+                  _isHost = rl == 'host';
+                  _isCoHost = rl == 'co_host' || rl == 'co-host' || rl == 'cohost';
+                  _canRecord = _isHost || _isCoHost;
+                  currentUserRole = rl;
+                }
               }
               _pollStreamController.add(data);
               _safeNotify();
@@ -318,18 +368,34 @@ class InAppLiveRoomService extends ChangeNotifier {
             }
           } catch (_) {}
         },
-        onError: (_) {},
+        onError: (_) {
+          _scheduleWsReconnect();
+        },
         onDone: () {
           _wsChannel = null;
           _wsSessionId = null;
+          _scheduleWsReconnect();
         },
       );
     } catch (e) {
       debugPrint('[LiveRoomService] Backend WS connect notice: $e');
+      _scheduleWsReconnect();
     }
   }
 
+  void _scheduleWsReconnect() {
+    if (_isDisposed || liveClassId.isEmpty) return;
+    _wsReconnectTimer?.cancel();
+    _wsReconnectTimer = Timer(const Duration(seconds: 3), () {
+      if (!_isDisposed && liveClassId.isNotEmpty) {
+        unawaited(_connectBackendWs());
+      }
+    });
+  }
+
   Future<void> _closeBackendWs() async {
+    _wsReconnectTimer?.cancel();
+    _wsReconnectTimer = null;
     await _wsSub?.cancel();
     _wsSub = null;
     try {
@@ -495,10 +561,32 @@ class InAppLiveRoomService extends ChangeNotifier {
   bool get isMicMuted => _isMicMuted;
   bool get isCamOff => _isCamOff;
   bool get isRecording => _isRecording;
-  void setIsRecording(bool val) {
-    if (_isRecording != val) {
-      _isRecording = val;
-      notifyListeners();
+  void setIsRecording(
+    bool val, {
+    String? startedBy,
+    String? startedById,
+    bool emitEvent = false,
+  }) {
+    final changed = _isRecording != val ||
+        (startedBy != null && startedBy.isNotEmpty && startedBy != _recordingStartedBy);
+    _isRecording = val;
+    if (startedBy != null && startedBy.isNotEmpty) {
+      _recordingStartedBy = startedBy;
+    } else if (!val) {
+      _recordingStartedBy = '';
+    }
+    if (emitEvent && !_pollStreamController.isClosed) {
+      _pollStreamController.add({
+        'type': 'recording.status_changed',
+        'recording_status': val ? 'RECORDING' : 'COMPLETED',
+        'is_recording': val,
+        if (_recordingStartedBy.isNotEmpty) 'started_by': _recordingStartedBy,
+        if (startedById != null) 'started_by_id': startedById,
+      });
+    }
+    if (changed) {
+      _safeNotify();
+      _safeRoomUpdate();
     }
   }
   List<LiveRoomChatMessage> get chatMessages => _chatMessages;
@@ -510,6 +598,7 @@ class InAppLiveRoomService extends ChangeNotifier {
   DateTime? get lastCongestionAlertTime => _lastCongestionAlertTime;
 
   int get currentRttMs {
+    if (!isSfuConnected) return 0;
     final q = _lastConnectionQuality ?? _room?.localParticipant?.connectionQuality;
     if (q == ConnectionQuality.excellent) return 38;
     if (q == ConnectionQuality.good) return 74;
@@ -518,6 +607,7 @@ class InAppLiveRoomService extends ChangeNotifier {
   }
 
   double get currentPacketLoss {
+    if (!isSfuConnected) return 0.0;
     final q = _lastConnectionQuality ?? _room?.localParticipant?.connectionQuality;
     if (q == ConnectionQuality.poor) return 3.2;
     if (q == ConnectionQuality.good) return 0.2;
@@ -525,6 +615,8 @@ class InAppLiveRoomService extends ChangeNotifier {
   }
 
   String get connectionStatusLabel {
+    if (_isInitializing) return 'Connecting';
+    if (!isSfuConnected) return 'Signaling';
     final q = _lastConnectionQuality ?? _room?.localParticipant?.connectionQuality;
     if (q == ConnectionQuality.poor) return 'Poor';
     if (q == ConnectionQuality.good) return 'Good';
@@ -549,15 +641,50 @@ class InAppLiveRoomService extends ChangeNotifier {
     required String currentUserId,
     required String currentUserName,
     required String currentUserRole,
+    String? prefetchedToken,
+    String? prefetchedSfuUrl,
+    List<dynamic>? iceServers,
+    bool? isHost,
+    bool? isCoHost,
+    bool? canRecord,
+    bool? isRecording,
+    String? recordingStartedBy,
   }) {
     setupMediaStreamInterception();
 
-    // If already initialized for this exact live class and user, preserve active media states & tracks!
+    if (isHost != null) _isHost = isHost;
+    if (isCoHost != null) _isCoHost = isCoHost;
+    if (canRecord != null) _canRecord = canRecord;
+    if (prefetchedToken != null && prefetchedToken.isNotEmpty) {
+      _prefetchedToken = prefetchedToken;
+    }
+    if (prefetchedSfuUrl != null && prefetchedSfuUrl.isNotEmpty) {
+      _prefetchedSfuUrl = prefetchedSfuUrl;
+    }
+    if (iceServers != null && iceServers.isNotEmpty) {
+      _iceServers = iceServers;
+    }
+    if (isRecording != null) {
+      _isRecording = isRecording;
+    }
+    if (recordingStartedBy != null && recordingStartedBy.isNotEmpty) {
+      _recordingStartedBy = recordingStartedBy;
+    }
+
+    // If already initialized or connecting for this exact live class and user, preserve active media states & tracks!
     final isSameSession = this.liveClassId == liveClassId && this.currentUserId == currentUserId;
-    if (isSameSession && (_room != null || _localAudioTrack != null || _localCameraTrack != null || !_isMicMuted || !_isCamOff)) {
+    if (isSameSession &&
+        (_isInitializing ||
+            _initializedRoomKey == liveClassId ||
+            _room != null ||
+            _localAudioTrack != null ||
+            _localCameraTrack != null ||
+            !_isMicMuted ||
+            !_isCamOff)) {
       debugPrint('[InAppLiveRoomService] Already active for liveClassId: $liveClassId. Preserving microphone ($_isMicMuted) and camera ($_isCamOff).');
       this.currentUserName = currentUserName;
       this.currentUserRole = currentUserRole;
+      _safeNotify();
       return;
     }
 
@@ -565,6 +692,7 @@ class InAppLiveRoomService extends ChangeNotifier {
     this.currentUserId = currentUserId;
     this.currentUserName = currentUserName;
     this.currentUserRole = currentUserRole;
+    _initializedRoomKey = '';
     _isMicMuted = true;
     _isCamOff = true;
     _isScreenSharing = false;
@@ -581,7 +709,7 @@ class InAppLiveRoomService extends ChangeNotifier {
     _localScreenShareTrack?.dispose();
     _localScreenShareTrack = null;
     releaseHardwareMediaTracks(releaseVideo: true, releaseAudio: true);
-    notifyListeners();
+    _safeNotify();
   }
 
   List<LiveKitParticipantTrack> get participantTracks {
@@ -701,59 +829,94 @@ class InAppLiveRoomService extends ChangeNotifier {
     return tracks;
   }
 
+  List<RTCIceServer> _buildIceServers(List<dynamic>? raw) {
+    final out = <RTCIceServer>[];
+    if (raw == null) return out;
+    for (final item in raw) {
+      if (item is! Map) continue;
+      final urlsRaw = item['urls'];
+      final urls = urlsRaw is List
+          ? urlsRaw.map((e) => e.toString()).where((e) => e.isNotEmpty).toList()
+          : (urlsRaw != null && urlsRaw.toString().isNotEmpty
+              ? <String>[urlsRaw.toString()]
+              : <String>[]);
+      if (urls.isEmpty) continue;
+      out.add(RTCIceServer(
+        urls: urls,
+        username: item['username']?.toString(),
+        credential: item['credential']?.toString(),
+      ));
+    }
+    return out;
+  }
+
   Future<void> initializeRoom() async {
+    if (liveClassId.isEmpty) return;
+    if (_isInitializing && _connectCompleter != null) {
+      return _connectCompleter!.future;
+    }
+    if (isSfuConnected && _initializedRoomKey == liveClassId) {
+      return;
+    }
+
+    _isInitializing = true;
+    final completer = Completer<void>();
+    _connectCompleter = completer;
+    final sessionIdSnapshot = liveClassId;
+    _initializedRoomKey = sessionIdSnapshot;
+
     try {
       final apiService = ApiService();
 
-      // 1. Backend Join Event
-      try {
-        await apiService.post('/live-classes/$liveClassId/event', {
-          'action': 'join',
-          'role': currentUserRole,
-          'user_id': currentUserId,
-        });
-      } catch (e) {
-        debugPrint('[LiveKitService] Join event notice: $e');
-      }
-
-      // 2. Start heartbeat timer every 30s for resilient attendance tracking
-      _heartbeatTimer?.cancel();
-      _heartbeatTimer = Timer.periodic(const Duration(seconds: 30), (_) async {
-        try {
-          await apiService.post('/live-classes/$liveClassId/event', {
-            'action': 'heartbeat',
-            'user_id': currentUserId,
-          });
-        } catch (_) {}
-      });
-
-      // 3. Fetch Token from Backend
-      Map<String, dynamic> tokenResponse;
-      if (currentUserRole == 'guest') {
-        try {
+      // Fetch Token from Backend only if not already provided by authorize-join
+      String token = _prefetchedToken ?? '';
+      String? rawSfuUrl = _prefetchedSfuUrl;
+      if (token.isEmpty) {
+        Map<String, dynamic> tokenResponse;
+        if (currentUserRole == 'guest') {
+          try {
+            tokenResponse = await apiService.get(
+              '/livekit/guest-token?request_id=${Uri.encodeComponent(sessionIdSnapshot)}'
+            );
+          } catch (_) {
+            tokenResponse = await apiService.get(
+              '/livekit/token?room=$sessionIdSnapshot&identity=$currentUserId&name=${Uri.encodeComponent(currentUserName)}'
+            );
+          }
+        } else {
           tokenResponse = await apiService.get(
-            '/livekit/guest-token?request_id=${Uri.encodeComponent(liveClassId)}'
-          );
-        } catch (_) {
-          tokenResponse = await apiService.get(
-            '/livekit/token?room=$liveClassId&identity=$currentUserId&name=${Uri.encodeComponent(currentUserName)}'
+            '/livekit/token?room=$sessionIdSnapshot&identity=$currentUserId&name=${Uri.encodeComponent(currentUserName)}'
           );
         }
-      } else {
-        tokenResponse = await apiService.get(
-          '/livekit/token?room=$liveClassId&identity=$currentUserId&name=${Uri.encodeComponent(currentUserName)}'
-        );
+        token = tokenResponse['token']?.toString() ?? '';
+        rawSfuUrl ??= tokenResponse['livekit_url']?.toString();
+        if (tokenResponse['is_host'] == true) _isHost = true;
+        if (tokenResponse['is_co_host'] == true) _isCoHost = true;
+        if (tokenResponse['can_record'] == true) _canRecord = true;
+        if (tokenResponse['ice_servers'] is List && _iceServers.isEmpty) {
+          _iceServers = List<dynamic>.from(tokenResponse['ice_servers'] as List);
+        }
+        if (!_isRecording && tokenResponse['is_recording'] == true) {
+          setIsRecording(true, emitEvent: true);
+        }
       }
-      final String token = tokenResponse['token'] ?? '';
-      if (!_isRecording) {
-        _isRecording = tokenResponse['is_recording'] ?? false;
-      }
-      final String sfuUrl =
-          AppConfig.resolveSfuUrl(tokenResponse['livekit_url']?.toString());
+      if (_isDisposed) return;
+      // Connect Backend WebSocket & Heartbeat immediately after session authorization
+      unawaited(_connectBackendWs());
+      unawaited(_sendParticipantHeartbeat());
+      _heartbeatTimer?.cancel();
+      _heartbeatTimer = Timer.periodic(const Duration(seconds: 10), (_) {
+        if (!_isDisposed && liveClassId.isNotEmpty) {
+          unawaited(_sendParticipantHeartbeat());
+        }
+      });
+      final String sfuUrl = AppConfig.resolveSfuUrl(rawSfuUrl);
+      final iceServers = _buildIceServers(_iceServers);
 
-      debugPrint('[LiveKitService] Connecting to SFU: $sfuUrl for room: $liveClassId');
+      debugPrint('[LiveKitService] Connecting to SFU: $sfuUrl for room: $sessionIdSnapshot');
 
       _sessionEndDispatched = false;
+      _room?.disconnect().catchError((_) {});
       _room = Room(
         roomOptions: RoomOptions(
           defaultCameraCaptureOptions: const CameraCaptureOptions(
@@ -764,7 +927,9 @@ class InAppLiveRoomService extends ChangeNotifier {
             videoCodec: 'vp8',
             degradationPreference: DegradationPreference.maintainResolution,
             videoEncoding: VideoEncoding(
-              maxBitrate: currentUserRole == 'teacher' ? 3000 * 1000 : 1500 * 1000,
+              maxBitrate: (_isHost || _isCoHost || currentUserRole == 'teacher')
+                  ? 3000 * 1000
+                  : 1500 * 1000,
               maxFramerate: 30,
             ),
             simulcast: true,
@@ -795,7 +960,12 @@ class InAppLiveRoomService extends ChangeNotifier {
             .connect(
               sfuUrl,
               token,
-              connectOptions: const ConnectOptions(autoSubscribe: true),
+              connectOptions: ConnectOptions(
+                autoSubscribe: true,
+                rtcConfiguration: iceServers.isNotEmpty
+                    ? RTCConfiguration(iceServers: iceServers, iceCandidatePoolSize: 2)
+                    : const RTCConfiguration(),
+              ),
             )
             .timeout(const Duration(seconds: 15));
         try {
@@ -806,53 +976,94 @@ class InAppLiveRoomService extends ChangeNotifier {
         _room = null;
       }
 
-      // Default state: Camera and Microphone are disabled on join (like Zoom / Google Meet)
-      _isMicMuted = true;
-      _isCamOff = true;
-      _isScreenSharing = false;
-      try {
-        await _room?.localParticipant?.setMicrophoneEnabled(false);
-      } catch (_) {}
-      try {
-        await _room?.localParticipant?.setCameraEnabled(false);
-      } catch (_) {}
-
-      // Connect backend WebSocket & load initial chat regardless of LiveKit SFU outcome
-      unawaited(_connectBackendWs());
-      unawaited(_sendParticipantHeartbeat());
-      _heartbeatTimer?.cancel();
-      _heartbeatTimer = Timer.periodic(const Duration(seconds: 10), (_) {
-        if (!_isDisposed && liveClassId.isNotEmpty) {
-          unawaited(_sendParticipantHeartbeat());
+      // Preserve user's mic/cam/screen choices if toggled while connecting; publish onto connected SFU
+      if (_room != null && _room!.connectionState == ConnectionState.connected) {
+        if (!_isMicMuted) {
+          try {
+            if (_localAudioTrack != null) {
+              await _localAudioTrack!.stop();
+              await _localAudioTrack!.dispose();
+              _localAudioTrack = null;
+            }
+            await _room!.localParticipant?.setMicrophoneEnabled(true);
+          } catch (_) {}
         }
-      });
+        if (!_isCamOff) {
+          try {
+            if (_localCameraTrack != null) {
+              await _localCameraTrack!.stop();
+              await _localCameraTrack!.dispose();
+              _localCameraTrack = null;
+            }
+            await _room!.localParticipant?.setCameraEnabled(
+              true,
+              cameraCaptureOptions: const CameraCaptureOptions(
+                cameraPosition: CameraPosition.front,
+                params: VideoParametersPresets.h720_169,
+              ),
+            );
+          } catch (_) {}
+        }
+        if (_isScreenSharing) {
+          try {
+            if (_localScreenShareTrack != null) {
+              await _localScreenShareTrack!.stop();
+              await _localScreenShareTrack!.dispose();
+              _localScreenShareTrack = null;
+            }
+            await _room!.localParticipant?.setScreenShareEnabled(true);
+          } catch (_) {}
+        }
+      }
+
       await refreshChatHistory();
 
       if (_isRecording) {
         _addSystemMessage("Recording in progress");
       }
 
-      notifyListeners();
-      _roomUpdateController.add(null);
+      _safeNotify();
+      _safeRoomUpdate();
     } catch (e) {
       debugPrint('[LiveKitService] Error connecting: $e');
       _room = null;
-      notifyListeners();
-      _roomUpdateController.add(null);
+      _safeNotify();
+      _safeRoomUpdate();
+    } finally {
+      _isInitializing = false;
+      if (!completer.isCompleted) {
+        completer.complete();
+      }
+      if (identical(_connectCompleter, completer)) {
+        _connectCompleter = null;
+      }
     }
   }
 
   Future<bool> toggleMic() async {
+    if (_micToggleBusy) {
+      return !_isMicMuted;
+    }
+    _micToggleBusy = true;
     final enable = _isMicMuted;
     try {
       if (enable) {
-        // Turning ON Microphone -> Re-acquire device audio stream
         bool sfuStarted = false;
         if (_room != null && _room!.connectionState == ConnectionState.connected) {
           try {
-            await _room?.localParticipant?.setMicrophoneEnabled(true);
-            sfuStarted = true;
-          } catch (_) {}
+            if (_localAudioTrack != null) {
+              await _localAudioTrack!.stop();
+              await _localAudioTrack!.dispose();
+              _localAudioTrack = null;
+            }
+            await _room!.localParticipant?.setMicrophoneEnabled(true);
+            sfuStarted = _room!.localParticipant?.audioTrackPublications.any(
+                  (p) => p.source == TrackSource.microphone && p.track != null && !p.muted,
+                ) ==
+                true;
+          } catch (e) {
+            debugPrint('[LiveKitService] SFU setMicrophoneEnabled(true) fallback notice: $e');
+          }
         }
         if (!sfuStarted) {
           if (_localAudioTrack != null) {
@@ -871,7 +1082,6 @@ class InAppLiveRoomService extends ChangeNotifier {
         }
         _isMicMuted = false;
       } else {
-        // Turning OFF Microphone -> Completely release microphone hardware
         try {
           if (_room != null && _room!.connectionState == ConnectionState.connected) {
             await _room?.localParticipant?.setMicrophoneEnabled(
@@ -908,8 +1118,8 @@ class InAppLiveRoomService extends ChangeNotifier {
         releaseHardwareMediaTracks(releaseVideo: false, releaseAudio: true);
         _isMicMuted = true;
       }
-      notifyListeners();
-      _roomUpdateController.add(null);
+      _safeNotify();
+      _safeRoomUpdate();
       unawaited(_syncMediaStateToBackend(isMicMuted: _isMicMuted));
       return !_isMicMuted;
     } catch (e) {
@@ -924,9 +1134,11 @@ class InAppLiveRoomService extends ChangeNotifier {
         _localAudioTrack = null;
       }
       releaseHardwareMediaTracks(releaseVideo: false, releaseAudio: true);
-      notifyListeners();
-      _roomUpdateController.add(null);
+      _safeNotify();
+      _safeRoomUpdate();
       rethrow;
+    } finally {
+      _micToggleBusy = false;
     }
   }
 
@@ -1088,23 +1300,29 @@ class InAppLiveRoomService extends ChangeNotifier {
         } catch (_) {}
       } else {
         // Stopping screen sharing -> cleanly unpublish and stop hardware capture
+        _isScreenSharing = false;
         try {
           if (_room != null && _room!.connectionState == ConnectionState.connected) {
-            await _room?.localParticipant?.setScreenShareEnabled(false);
+            await _room?.localParticipant
+                ?.setScreenShareEnabled(false)
+                .timeout(const Duration(seconds: 2));
           }
         } catch (_) {}
 
         final localParticipant = _room?.localParticipant;
         if (localParticipant != null) {
           for (final pub in List.from(localParticipant.videoTrackPublications)) {
-            if (pub.source == TrackSource.screenShareVideo) {
+            if (pub.source == TrackSource.screenShareVideo ||
+                pub.source == TrackSource.screenShareAudio) {
               try {
-                await localParticipant.removePublishedTrack(pub.sid, notify: true);
+                await localParticipant
+                    .removePublishedTrack(pub.sid, notify: true)
+                    .timeout(const Duration(seconds: 2));
               } catch (_) {}
               try {
                 await pub.track?.mediaStreamTrack.stop();
-                await pub.track?.stop();
-                await pub.track?.dispose();
+                await pub.track?.stop().timeout(const Duration(seconds: 2));
+                await pub.track?.dispose().timeout(const Duration(seconds: 2));
               } catch (_) {}
             }
           }
@@ -1113,13 +1331,14 @@ class InAppLiveRoomService extends ChangeNotifier {
         if (_localScreenShareTrack != null) {
           try {
             await _localScreenShareTrack!.mediaStreamTrack.stop();
-            await _localScreenShareTrack!.stop();
-            await _localScreenShareTrack!.dispose();
+            await _localScreenShareTrack!.stop().timeout(const Duration(seconds: 2));
+            await _localScreenShareTrack!.dispose().timeout(const Duration(seconds: 2));
           } catch (_) {}
           _localScreenShareTrack = null;
         }
-        await ScreenShareService.stopService();
-        _isScreenSharing = false;
+        try {
+          await ScreenShareService.stopService().timeout(const Duration(seconds: 2));
+        } catch (_) {}
         final stopPayload = {
           'type': 'screen_share_changed',
           'isSharing': false,
@@ -1201,8 +1420,13 @@ class InAppLiveRoomService extends ChangeNotifier {
           time: DateTime.now(),
         );
 
-    if (_room != null) {
+    final hasRoom = _room != null;
+    if (hasRoom) {
       await _broadcastData({'type': 'chat', 'message': msg.toJson()});
+    } else if (saved == null) {
+      try {
+        _wsChannel?.sink.add(json.encode({'type': 'chat', 'message': msg.toJson()}));
+      } catch (_) {}
     }
     if (!_chatMessages.any((m) => m.id == msg.id)) {
       _chatMessages.add(msg);
@@ -1212,15 +1436,16 @@ class InAppLiveRoomService extends ChangeNotifier {
   }
 
   Future<void> _broadcastData(Map<String, dynamic> data) async {
-    if (_room == null) return;
-    try {
-      final bytes = utf8.encode(json.encode(data));
-      await _room?.localParticipant?.publishData(
-        Uint8List.fromList(bytes),
-        reliable: true,
-      );
-    } catch (e) {
-      debugPrint('[LiveKitService] Error broadcasting data: $e');
+    if (_room != null && _room!.connectionState == ConnectionState.connected) {
+      try {
+        final bytes = utf8.encode(json.encode(data));
+        await _room?.localParticipant?.publishData(
+          Uint8List.fromList(bytes),
+          reliable: true,
+        );
+      } catch (e) {
+        debugPrint('[LiveKitService] Error broadcasting data: $e');
+      }
     }
   }
 
@@ -1241,6 +1466,7 @@ class InAppLiveRoomService extends ChangeNotifier {
       if (event is TrackSubscribedEvent && event.track is AudioTrack) {
         try {
           await _room?.startAudio();
+          await (event.track as AudioTrack).start();
         } catch (_) {}
       }
       if (event is LocalTrackUnpublishedEvent &&
@@ -1286,6 +1512,16 @@ class InAppLiveRoomService extends ChangeNotifier {
         if (type == 'session_ended' || type == 'class_ended' || type == 'meeting.ended') {
           _dispatchSessionEnded(decoded['reason']?.toString() ?? 'ended_by_host');
           return;
+        } else if (type == 'recording.status_changed') {
+          final recStatus = (decoded['recording_status'] ?? '').toString().toUpperCase();
+          final active = decoded['is_recording'] == true || recStatus == 'RECORDING' || recStatus == 'ACTIVE';
+          setIsRecording(
+            active,
+            startedBy: decoded['started_by']?.toString(),
+            startedById: decoded['started_by_id']?.toString(),
+            emitEvent: true,
+          );
+          return;
         } else if (type == 'screen_share_changed') {
           _pollStreamController.add(Map<String, dynamic>.from(decoded));
           _safeNotify();
@@ -1326,7 +1562,11 @@ class InAppLiveRoomService extends ChangeNotifier {
           if (uId != null && newRole != null) {
             _customRoles[uId] = newRole;
             if (uId == currentUserId) {
-              currentUserRole = newRole.toLowerCase();
+              final rl = newRole.toLowerCase();
+              _isHost = rl == 'host';
+              _isCoHost = rl == 'co_host' || rl == 'co-host' || rl == 'cohost';
+              _canRecord = _isHost || _isCoHost;
+              currentUserRole = rl;
             }
             _addSystemMessage("Participant role updated: $newRole");
             _safeNotify();
@@ -1343,12 +1583,15 @@ class InAppLiveRoomService extends ChangeNotifier {
               allowReactions: settings['allow_reactions'] as bool?,
             );
           }
-        } else if (type == 'poll_launched' || type == 'poll.launched') {
-          if (!_pollStreamController.isClosed) {
-            _pollStreamController.add(Map<String, dynamic>.from(decoded));
-          }
-          _safeNotify();
-        } else if (type == 'poll_vote' || type == 'poll.vote') {
+        } else if (type == 'poll_launched' ||
+            type == 'poll.launched' ||
+            type == 'poll.updated' ||
+            type == 'poll_vote' ||
+            type == 'poll.vote' ||
+            type == 'question.created' ||
+            type == 'question.answered' ||
+            type == 'question.upvoted' ||
+            type == 'whiteboard.updated') {
           if (!_pollStreamController.isClosed) {
             _pollStreamController.add(Map<String, dynamic>.from(decoded));
           }
@@ -1522,6 +1765,12 @@ class InAppLiveRoomService extends ChangeNotifier {
       await _room!.disconnect();
       _room = null;
     }
+    _initializedRoomKey = '';
+    _prefetchedToken = null;
+    _prefetchedSfuUrl = null;
+    _isHost = false;
+    _isCoHost = false;
+    _canRecord = false;
     await ScreenShareService.stopService();
     _safeNotify();
     _safeRoomUpdate();
@@ -1530,6 +1779,7 @@ class InAppLiveRoomService extends ChangeNotifier {
   @override
   void dispose() {
     _isDisposed = true;
+    _wsReconnectTimer?.cancel();
     ScreenShareService.stopService();
     _heartbeatTimer?.cancel();
     if (_localAudioTrack != null) {

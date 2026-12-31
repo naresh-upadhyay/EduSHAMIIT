@@ -1367,20 +1367,7 @@ async def compat_work_item_detail(item_id: str, actor: dict = Depends(require_pl
         """,
         (item_id,),
     ) or []
-    attachments = await exec_sql(
-        """
-        SELECT id::text AS id, work_item_id::text AS work_item_id, file_name, file_url,
-               COALESCE(file_size, 0) AS file_size,
-               COALESCE(file_size, 0) AS file_size_bytes,
-               COALESCE(mime_type, 'application/octet-stream') AS mime_type,
-               COALESCE(mime_type, 'document') AS file_type,
-               uploaded_by::text AS uploaded_by, created_at
-        FROM public.platform_work_attachments
-        WHERE work_item_id = %s::UUID
-        ORDER BY created_at DESC
-        """,
-        (item_id,),
-    ) or []
+    attachments = await call_sp("fn_platform_compat_work_attachments_list", "%s::UUID", (item_id,)) or []
     target["comments"] = comments
     target["checklists"] = checklists
     target["attachments"] = attachments or target.get("attachments") or []
