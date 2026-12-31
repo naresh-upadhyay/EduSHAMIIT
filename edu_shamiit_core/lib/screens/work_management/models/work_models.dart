@@ -441,6 +441,7 @@ class WorkSprintModel {
   final String color;
   final int totalItems;
   final int completedItems;
+  final bool isArchived;
 
   const WorkSprintModel({
     required this.id,
@@ -466,6 +467,7 @@ class WorkSprintModel {
     this.color = '#2563EB',
     this.totalItems = 0,
     this.completedItems = 0,
+    this.isArchived = false,
   }) : _durationDays = durationDays;
 
   double get progressPercentage =>
@@ -558,6 +560,7 @@ class WorkSprintModel {
       color: json['color']?.toString() ?? '#2563EB',
       totalItems: (json['total_items'] as num?)?.toInt() ?? 0,
       completedItems: (json['completed_items'] as num?)?.toInt() ?? 0,
+      isArchived: json['is_archived'] == true || (json['status']?.toString().toUpperCase() == 'ARCHIVED'),
     );
   }
 
@@ -1858,6 +1861,7 @@ class TeamDirectoryItemModel {
   final String color;
   final String status;
   final bool isActive;
+  final bool isArchived;
   final List<String> tags;
   final String goal;
   final String? createdAt;
@@ -1880,6 +1884,7 @@ class TeamDirectoryItemModel {
     required this.color,
     required this.status,
     required this.isActive,
+    this.isArchived = false,
     required this.tags,
     required this.goal,
     this.createdAt,
@@ -1912,6 +1917,8 @@ class TeamDirectoryItemModel {
       color: json['color']?.toString() ?? '#2563EB',
       status: json['status']?.toString() ?? 'ACTIVE',
       isActive: json['is_active'] != false,
+      isArchived: json['is_archived'] == true ||
+          (json['status']?.toString().toUpperCase() == 'ARCHIVED'),
       tags: tagsList,
       goal: json['goal']?.toString() ?? '',
       createdAt: json['created_at']?.toString(),

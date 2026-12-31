@@ -405,6 +405,7 @@ class WorkApiService {
   Future<List<WorkSprintModel>> getSprints({
     String? boardId,
     bool forceRefresh = false,
+    bool includeArchived = false,
     String sortBy = 'sprint_number',
     bool sortAsc = true,
   }) async {
@@ -414,6 +415,7 @@ class WorkApiService {
         'sort_by': sortBy,
         'sort_dir': sortAsc ? 'ASC' : 'DESC',
         'sort_order': sortAsc ? 'ASC' : 'DESC',
+        if (includeArchived) 'include_archived': 'true',
       };
       if (boardId != null) query['board_id'] = boardId;
       final res = await _api.get('/v1/work/sprints', query: query, useCache: !forceRefresh);
@@ -556,6 +558,19 @@ class WorkApiService {
   Future<bool> deleteSprint(String sprintId) async {
     try {
       final res = await _api.delete('/v1/work/sprints/$sprintId');
+      if (res['success'] == true) {
+        invalidateCache();
+        return true;
+      }
+      return false;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  Future<bool> restoreSprint(String sprintId) async {
+    try {
+      final res = await _api.post('/v1/work/sprints/$sprintId/restore', {});
       if (res['success'] == true) {
         invalidateCache();
         return true;
@@ -1757,6 +1772,20 @@ class WorkApiService {
   Future<bool> deleteWorkTeam(String teamId, {bool hard = false}) async {
     try {
       final res = await _api.delete('/v1/work/teams/$teamId${hard ? "?hard=true" : ""}');
+      if (res['success'] == true) {
+        invalidateCache();
+        WorkFilterHelper.clearCache();
+        return true;
+      }
+      return false;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  Future<bool> restoreWorkTeam(String teamId) async {
+    try {
+      final res = await _api.post('/v1/work/teams/$teamId/restore', {});
       if (res['success'] == true) {
         invalidateCache();
         WorkFilterHelper.clearCache();

@@ -380,12 +380,13 @@ async def list_platform_institutes(
     sort_dir: str = Query("desc"),
     page: int = Query(1, ge=1),
     page_size: int = Query(20, ge=1, le=200),
+    include_archived: bool = Query(False),
     actor: dict = Depends(require_platform_permission("platform.institutes.read")),
 ):
     pid, _ = actor_partner_scope(actor)
     data = await call_sp(
         "fn_platform_list_institutes",
-        "%s, %s, %s, %s, %s::TIMESTAMPTZ, %s::TIMESTAMPTZ, %s, %s, %s::INT, %s::INT, %s::UUID, %s::UUID",
+        "%s, %s, %s, %s, %s::TIMESTAMPTZ, %s::TIMESTAMPTZ, %s, %s, %s::INT, %s::INT, %s::UUID, %s::BOOLEAN",
         (
             search,
             status,
@@ -398,10 +399,10 @@ async def list_platform_institutes(
             page,
             page_size,
             actor["id"],
-            pid,
+            bool(include_archived),
         ),
     )
-    return {"success": True, "data": data or {"items": [], "total": 0, "page": page, "page_size": page_size}}
+    return {"success": True, "data": data or {"items": [], "total": 0, "page": page, "page_size": page_size, "summary": {}}}
 
 
 @router.get("/institutes/export")
@@ -409,13 +410,14 @@ async def export_platform_institutes(
     request: Request,
     status: Optional[str] = Query(None),
     plan_code: Optional[str] = Query(None),
+    include_archived: bool = Query(False),
     actor: dict = Depends(require_platform_permission("platform.institutes.read")),
 ):
     pid, _ = actor_partner_scope(actor)
     data = await call_sp(
         "fn_platform_list_institutes",
-        "%s, %s, %s, %s, %s::TIMESTAMPTZ, %s::TIMESTAMPTZ, %s, %s, %s::INT, %s::INT, %s::UUID, %s::UUID",
-        (None, status, None, plan_code, None, None, "created_at", "desc", 1, 200, actor["id"], pid),
+        "%s, %s, %s, %s, %s::TIMESTAMPTZ, %s::TIMESTAMPTZ, %s, %s, %s::INT, %s::INT, %s::UUID, %s::BOOLEAN",
+        (None, status, None, plan_code, None, None, "created_at", "desc", 1, 200, actor["id"], bool(include_archived)),
     )
     items = (data or {}).get("items") or []
     buf = io.StringIO()
@@ -637,6 +639,9 @@ async def register_institute_and_invite(
                 "code": body.institute_code or res.get("institute_code"),
                 "org_type": "INSTITUTE",
                 "app_code": "edushamiit_admin",
+                "parent_org_id": pid,
+                "root_partner_id": pid,
+                "partner_id": pid,
                 "primary_domain": validated_domain or "",
                 "owner_email": body.admin_email,
                 "owner_name": body.admin_name,
@@ -809,12 +814,18 @@ async def update_institute_profile(
     try:
         from app.services.master_hub_client import schedule_master_sync
         eff_email = (body.owner_email or old_owner_email or "").strip().lower()
+        pid_rows = await exec_sql("SELECT partner_id::text AS pid FROM public.institutes WHERE id = %s::uuid LIMIT 1;", (institute_id,))
+        resolved_pid = str((pid_rows[0] or {}).get("pid") or "").strip() if pid_rows else ""
+        if not resolved_pid:
+            scope_pid, _ = actor_partner_scope(actor)
+            resolved_pid = str(scope_pid or "").strip()
         schedule_master_sync(
             organizations=[{
                 "id": institute_id,
                 "name": body.name or str(prev.get("name") or ""),
                 "org_type": "INSTITUTE",
                 "app_code": "edushamiit_admin",
+                **({"parent_org_id": resolved_pid, "root_partner_id": resolved_pid, "partner_id": resolved_pid} if resolved_pid else {}),
                 "primary_domain": (body.custom_domain or "").strip(),
                 "owner_email": eff_email,
                 "owner_name": body.owner_name or str(prev.get("owner_name") or ""),

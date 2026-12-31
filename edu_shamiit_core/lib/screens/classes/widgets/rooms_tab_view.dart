@@ -327,7 +327,11 @@ class RoomsTabView extends ConsumerWidget {
           },
         );
 
-        final statusItems = ['ALL', ...activeStatuses.map((s) => s.code)];
+        final statusItems = <String>[
+          'ALL',
+          ...activeStatuses.map((s) => s.code),
+          if (!activeStatuses.any((s) => s.code.toUpperCase() == 'ARCHIVED')) 'ARCHIVED',
+        ];
         final statusDropdown = Container(
           height: 38,
           padding: const EdgeInsets.symmetric(horizontal: 10),
@@ -357,6 +361,9 @@ class RoomsTabView extends ConsumerWidget {
                       value: s.code,
                       child: Text('Status: ${s.label}'),
                     )),
+                if (!activeStatuses.any((s) => s.code.toUpperCase() == 'ARCHIVED'))
+                  const DropdownMenuItem(
+                      value: 'ARCHIVED', child: Text('Status: Archived')),
               ],
               onChanged: (v) {
                 if (v != null) notifier.setRoomStatusFilter(v);
@@ -902,14 +909,30 @@ class RoomsTabView extends ConsumerWidget {
                                     onPressed: () => _showEditDialog(
                                         context, room, state, notifier),
                                   ),
-                                  IconButton(
-                                    icon: const Icon(Icons.delete_outline,
-                                        size: 18),
-                                    color: const Color(0xFFEF4444),
-                                    tooltip: 'Archive Room',
-                                    onPressed: () => _showArchiveDialog(
-                                        context, room, notifier),
-                                  ),
+                                  if (room.status.toUpperCase() == 'ARCHIVED')
+                                    IconButton(
+                                      icon: const Icon(Icons.restore_from_trash_rounded,
+                                          size: 18),
+                                      color: const Color(0xFF10B981),
+                                      tooltip: 'Restore Room',
+                                      onPressed: () async {
+                                        final ok = await notifier.restoreRoom(room.id);
+                                        if (ok && context.mounted) {
+                                          ScaffoldMessenger.of(context).showSnackBar(
+                                            SnackBar(content: Text('Room "${room.name}" restored')),
+                                          );
+                                        }
+                                      },
+                                    )
+                                  else
+                                    IconButton(
+                                      icon: const Icon(Icons.delete_outline,
+                                          size: 18),
+                                      color: const Color(0xFFEF4444),
+                                      tooltip: 'Archive Room',
+                                      onPressed: () => _showArchiveDialog(
+                                          context, room, notifier),
+                                    ),
                                 ],
                               ),
                             ),

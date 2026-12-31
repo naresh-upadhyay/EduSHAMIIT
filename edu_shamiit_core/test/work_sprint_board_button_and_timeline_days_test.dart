@@ -13,7 +13,11 @@ class MockWorkAllSprintsNotifier extends WorkAllSprintsNotifier {
       : super(ref, null, WorkAllSprintsState(isLoading: false, sprints: sprints));
 
   @override
-  Future<void> loadSprints({String? boardId, bool forceRefresh = false}) async {
+  Future<void> loadSprints({
+    String? boardId,
+    bool forceRefresh = false,
+    bool? includeArchived,
+  }) async {
     // Keep test sprints in mock state
   }
 }

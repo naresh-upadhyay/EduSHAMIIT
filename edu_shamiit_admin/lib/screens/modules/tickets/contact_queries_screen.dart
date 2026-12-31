@@ -941,6 +941,7 @@ class _ContactQueriesScreenState extends ConsumerState<ContactQueriesScreen> {
       ('WAITING', 'Waiting (${_kpis.waitingForResponse})'),
       ('RESOLVED', 'Resolved (${_kpis.resolved})'),
       ('SPAM', 'Spam (${_kpis.spam})'),
+      ('ARCHIVED', 'Archived (${_kpis.archived})'),
     ];
     return SingleChildScrollView(
       scrollDirection: Axis.horizontal,
@@ -1229,9 +1230,15 @@ class _ContactQueriesScreenState extends ConsumerState<ContactQueriesScreen> {
           OutlinedButton(
               onPressed: () => _runBulk('MARK_SPAM', {}),
               child: const Text('Mark Spam', style: TextStyle(fontSize: 11.5))),
-          OutlinedButton(
-              onPressed: () => _runBulk('ARCHIVE', {}),
-              child: const Text('Archive', style: TextStyle(fontSize: 11.5))),
+          if (_statusTab == 'ARCHIVED')
+            OutlinedButton.icon(
+                onPressed: () => _runBulk('UNARCHIVE', {}),
+                icon: const Icon(Icons.unarchive_outlined, size: 14, color: Color(0xFF10B981)),
+                label: const Text('Unarchive', style: TextStyle(fontSize: 11.5, color: Color(0xFF10B981))))
+          else
+            OutlinedButton(
+                onPressed: () => _runBulk('ARCHIVE', {}),
+                child: const Text('Archive', style: TextStyle(fontSize: 11.5))),
           TextButton(
               onPressed: () => setState(() => _selectedIds.clear()),
               child: const Text('Clear')),
@@ -1840,9 +1847,19 @@ class _ContactQueriesScreenState extends ConsumerState<ContactQueriesScreen> {
                 label: const Text('Mark Spam', style: TextStyle(fontSize: 12)),
               ),
               OutlinedButton.icon(
-                onPressed: () => _updateSelectedMeta(isArchived: true),
-                icon: const Icon(Icons.archive_outlined, size: 15),
-                label: const Text('Archive', style: TextStyle(fontSize: 12)),
+                onPressed: () => _updateSelectedMeta(isArchived: !q.isArchived),
+                icon: Icon(
+                  q.isArchived ? Icons.unarchive_outlined : Icons.archive_outlined,
+                  size: 15,
+                  color: q.isArchived ? const Color(0xFF10B981) : null,
+                ),
+                label: Text(
+                  q.isArchived ? 'Unarchive' : 'Archive',
+                  style: TextStyle(
+                    fontSize: 12,
+                    color: q.isArchived ? const Color(0xFF10B981) : null,
+                  ),
+                ),
               ),
             ],
           ),

@@ -2060,6 +2060,8 @@ async def bulk_delete_work_items(
 async def list_sprints(
     board_id: Optional[str] = Query(None),
     institute_id: Optional[str] = Query(None),
+    include_archived: bool = Query(False),
+    archived_only: bool = Query(False),
     sort_by: Optional[str] = Query("sprint_number"),
     sort_dir: str = Query("ASC"),
     sort_order: Optional[str] = Query(None),
@@ -2086,6 +2088,7 @@ async def list_sprints(
         "capacity_hours": "COALESCE(s.capacity_hours, 0)",
     }
     order_expr = sort_cols.get(sb, "s.sprint_number")
+    arch_clause = "TRUE" if include_archived else ("COALESCE(s.is_archived, FALSE) = TRUE" if archived_only else "COALESCE(s.is_archived, FALSE) = FALSE")
     try:
         rows = await exec_sql(
             f"""
@@ -2094,6 +2097,7 @@ async def list_sprints(
                    to_char(s.start_date, 'Mon DD, YYYY') AS start_date_fmt,
                    to_char(s.end_date, 'Mon DD, YYYY') AS end_date_fmt,
                    s.start_date, s.end_date, s.capacity_hours, s.total_points,
+                   COALESCE(s.is_archived, FALSE) AS is_archived,
                    COALESCE(GREATEST(1, (s.end_date - s.start_date + 1)), 14) AS duration_days,
                    COALESCE(s.color, '#2563EB') AS color,
                    COALESCE(COUNT(DISTINCT w.id), 0) AS total_items,
@@ -2104,7 +2108,7 @@ async def list_sprints(
               AND w.deleted_at IS NULL
               AND (NOT %s OR w.id IN (SELECT acc.work_item_id FROM public.fn_user_accessible_work_item_ids(%s::UUID, %s::UUID) acc))
             WHERE s.institute_id = %s::UUID
-              AND COALESCE(s.is_archived, FALSE) = FALSE
+              AND {arch_clause}
               AND ( %s::UUID IS NULL OR s.board_id = %s::UUID )
             GROUP BY s.id
             HAVING (NOT %s OR COUNT(DISTINCT w.id) > 0)
@@ -2297,6 +2301,30 @@ async def delete_sprint(
     except Exception as e:
         logger.error(f"[Delete Sprint Error]: {e}", exc_info=True)
         raise HTTPException(status_code=500, detail=str(e))
+
+
+@router.post("/sprints/{sprint_id}/restore")
+async def restore_sprint(
+    sprint_id: str,
+    institute_id: Optional[str] = Query(None),
+    current_user: Optional[Dict[str, Any]] = Depends(get_current_user),
+):
+    """Restore an archived sprint via SP."""
+    _require_unrestricted_work_user(current_user)
+    sid = resolve_institute_id(current_user, explicit_institute_id=safe_uuid(institute_id))
+    clean_sprint_id = safe_uuid(sprint_id)
+    if not clean_sprint_id:
+        raise HTTPException(status_code=400, detail="Invalid sprint id")
+    rows = await exec_sql(
+        "SELECT public.fn_work_restore_sprint(%s::UUID, %s::UUID) AS res;",
+        (sid, clean_sprint_id),
+    )
+    res = (rows[0] or {}).get("res") if rows else {}
+    if isinstance(res, str):
+        res = json.loads(res)
+    if not isinstance(res, dict) or not res.get("success"):
+        raise HTTPException(status_code=404, detail=(res or {}).get("error") or "Sprint not found")
+    return res
 
 
 @router.post("/sprints/{sprint_id}/duplicate")
@@ -3292,6 +3320,30 @@ async def delete_work_team(
     except Exception as e:
         logger.error(f"[Delete Work Team Error]: {e}", exc_info=True)
         raise HTTPException(status_code=500, detail=str(e))
+
+
+@router.post("/teams/{team_id}/restore")
+async def restore_work_team(
+    team_id: str,
+    institute_id: Optional[str] = Query(None),
+    current_user: Optional[Dict[str, Any]] = Depends(get_current_user),
+):
+    """Restore an archived work team via SP."""
+    _require_unrestricted_work_user(current_user)
+    sid = resolve_institute_id(current_user, explicit_institute_id=safe_uuid(institute_id))
+    clean_team_id = safe_uuid(team_id)
+    if not clean_team_id:
+        raise HTTPException(status_code=400, detail="Invalid team id")
+    rows = await exec_sql(
+        "SELECT public.fn_work_restore_team(%s::UUID, %s::UUID) AS res;",
+        (sid, clean_team_id),
+    )
+    res = (rows[0] or {}).get("res") if rows else {}
+    if isinstance(res, str):
+        res = json.loads(res)
+    if not isinstance(res, dict) or not res.get("success"):
+        raise HTTPException(status_code=404, detail=(res or {}).get("error") or "Team not found")
+    return res
 
 
 @router.post("/teams/{team_id}/members")

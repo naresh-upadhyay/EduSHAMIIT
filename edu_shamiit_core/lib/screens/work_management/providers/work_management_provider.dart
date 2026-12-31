@@ -2070,6 +2070,15 @@ class WorkSprintTeamNotifier extends StateNotifier<WorkSprintTeamState> {
     return success;
   }
 
+  Future<bool> restoreTeam(String teamId) async {
+    final success = await _api.restoreWorkTeam(teamId);
+    if (success) {
+      await loadTeams(forceRefresh: true);
+      _notifyCrossTabTeamUpdates();
+    }
+    return success;
+  }
+
   Future<bool> addMember(String teamId, Map<String, dynamic> data) async {
     final success = await _api.addTeamMember(teamId, data);
     if (success) {
@@ -2961,12 +2970,16 @@ class WorkAllSprintsNotifier extends StateNotifier<WorkAllSprintsState> {
     }
   }
 
-  Future<void> loadSprints({String? boardId, bool forceRefresh = false}) async {
+  bool _lastIncludeArchived = false;
+
+  Future<void> loadSprints({String? boardId, bool forceRefresh = false, bool? includeArchived}) async {
+    if (includeArchived != null) _lastIncludeArchived = includeArchived;
     state = state.copyWith(isLoading: true);
     try {
       final sprints = await _api.getSprints(
         boardId: boardId,
         forceRefresh: forceRefresh,
+        includeArchived: _lastIncludeArchived,
         sortBy: state.sortBy,
         sortAsc: state.sortAsc,
       );
@@ -3043,6 +3056,17 @@ class WorkAllSprintsNotifier extends StateNotifier<WorkAllSprintsState> {
       final nextSprintId = state.activeSprint?.id ?? (state.sprints.isNotEmpty ? state.sprints.first.id : 's8');
       selectSprint(nextSprintId);
       await ref?.read(workSprintDashboardProvider.notifier).loadSprintDashboard(sprintId: nextSprintId, forceRefresh: true);
+      ref?.read(workBoardProvider.notifier).loadBoard(forceRefresh: true);
+      ref?.read(workListProvider.notifier).loadPagedItems(forceRefresh: true);
+      ref?.read(workBacklogProvider.notifier).loadBacklog(forceRefresh: true);
+    }
+    return success;
+  }
+
+  Future<bool> restoreSprint(String sprintId) async {
+    final success = await _api.restoreSprint(sprintId);
+    if (success) {
+      await loadSprints(forceRefresh: true);
       ref?.read(workBoardProvider.notifier).loadBoard(forceRefresh: true);
       ref?.read(workListProvider.notifier).loadPagedItems(forceRefresh: true);
       ref?.read(workBacklogProvider.notifier).loadBacklog(forceRefresh: true);

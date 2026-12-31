@@ -767,6 +767,17 @@ class _PolicyDetailDrawerState extends State<PolicyDetailDrawer>
                 style: TextStyle(color: Colors.amber, fontSize: 12)),
           ),
         ],
+        if (status == 'ARCHIVED') ...[
+          ElevatedButton.icon(
+            onPressed: () => _transitionStatus('restore'),
+            icon: const Icon(Icons.restore_from_trash_rounded,
+                size: 14, color: Colors.white),
+            label: const Text('Restore Policy',
+                style: TextStyle(color: Colors.white, fontSize: 12)),
+            style: ElevatedButton.styleFrom(
+                backgroundColor: const Color(0xFF10B981)),
+          ),
+        ],
         OutlinedButton.icon(
           onPressed: () {
             showDialog(

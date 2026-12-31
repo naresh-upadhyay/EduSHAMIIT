@@ -472,7 +472,11 @@ class _SubjectsTabViewState extends ConsumerState<SubjectsTabView> {
           final activeStatuses =
               AcademicLookupHelper.instance.getCachedLookup('ACADEMIC_STATUS');
           final typeItems = ['ALL', ...activeTypes.map((t) => t.label)];
-          final statusItems = ['ALL', ...activeStatuses.map((s) => s.code)];
+          final statusItems = <String>[
+            'ALL',
+            ...activeStatuses.map((s) => s.code),
+            if (!activeStatuses.any((s) => s.code.toUpperCase() == 'ARCHIVED')) 'ARCHIVED',
+          ];
 
           final typeDropdown = Container(
             height: 42,
@@ -565,6 +569,8 @@ class _SubjectsTabViewState extends ConsumerState<SubjectsTabView> {
                       value: 'ALL', child: Text('Status: All Status')),
                   ...activeStatuses.map((s) =>
                       DropdownMenuItem(value: s.code, child: Text(s.label))),
+                  if (!activeStatuses.any((s) => s.code.toUpperCase() == 'ARCHIVED'))
+                    const DropdownMenuItem(value: 'ARCHIVED', child: Text('Archived')),
                 ],
                 onChanged: (v) =>
                     setState(() => _selectedStatusFilter = v ?? 'ALL'),

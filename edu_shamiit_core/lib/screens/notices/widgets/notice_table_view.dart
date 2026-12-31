@@ -227,6 +227,22 @@ class NoticeTableView extends ConsumerWidget {
                               style: TextStyle(
                                   fontSize: 12, fontWeight: FontWeight.w600)),
                         ),
+                        if (state.activeTab.toLowerCase() == 'archived')
+                          OutlinedButton.icon(
+                            onPressed: () async {
+                              await notifier.performBulkAction('restore');
+                              if (context.mounted) {
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  const SnackBar(
+                                      content: Text('Selected notices restored to draft')),
+                                );
+                              }
+                            },
+                            icon: const Icon(Icons.restore_from_trash_rounded, size: 16, color: Color(0xFF10B981)),
+                            label: const Text('Restore',
+                                style: TextStyle(
+                                    fontSize: 12, fontWeight: FontWeight.w600, color: Color(0xFF10B981))),
+                          ),
                         OutlinedButton.icon(
                           onPressed: () async {
                             final confirmed = await showDialog<bool>(
@@ -802,6 +818,8 @@ class NoticeTableView extends ConsumerWidget {
                                 notifier.duplicateNotice(notice.id);
                               } else if (val == 'archive') {
                                 notifier.archiveNotice(notice.id);
+                              } else if (val == 'restore') {
+                                notifier.restoreNotice(notice.id);
                               } else if (val == 'delete') {
                                 notifier.deleteNotice(notice.id);
                               } else if (val == 'pin') {
@@ -920,21 +938,38 @@ class NoticeTableView extends ConsumerWidget {
                               ),
                               if (isAdmin || isAuthor) ...[
                                 const PopupMenuDivider(),
-                                const PopupMenuItem(
-                                  value: 'archive',
-                                  child: Row(
-                                    children: [
-                                      Icon(Icons.archive_outlined,
-                                          size: 16, color: Color(0xFFF97316)),
-                                      SizedBox(width: 8),
-                                      Text('Archive',
-                                          style: TextStyle(
-                                              fontSize: 12,
-                                              fontWeight: FontWeight.w600,
-                                              color: Color(0xFFF97316))),
-                                    ],
+                                if (notice.status.toLowerCase() == 'archived')
+                                  const PopupMenuItem(
+                                    value: 'restore',
+                                    child: Row(
+                                      children: [
+                                        Icon(Icons.restore_from_trash_rounded,
+                                            size: 16, color: Color(0xFF10B981)),
+                                        SizedBox(width: 8),
+                                        Text('Restore Notice',
+                                            style: TextStyle(
+                                                fontSize: 12,
+                                                fontWeight: FontWeight.w600,
+                                                color: Color(0xFF10B981))),
+                                      ],
+                                    ),
+                                  )
+                                else
+                                  const PopupMenuItem(
+                                    value: 'archive',
+                                    child: Row(
+                                      children: [
+                                        Icon(Icons.archive_outlined,
+                                            size: 16, color: Color(0xFFF97316)),
+                                        SizedBox(width: 8),
+                                        Text('Archive',
+                                            style: TextStyle(
+                                                fontSize: 12,
+                                                fontWeight: FontWeight.w600,
+                                                color: Color(0xFFF97316))),
+                                      ],
+                                    ),
                                   ),
-                                ),
                                 const PopupMenuItem(
                                   value: 'delete',
                                   child: Row(

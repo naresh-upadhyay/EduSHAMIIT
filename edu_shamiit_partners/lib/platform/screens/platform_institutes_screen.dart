@@ -20,6 +20,8 @@ class _PlatformInstitutesScreenState extends ConsumerState<PlatformInstitutesScr
   bool _loading = true;
   List<Map<String, dynamic>> _institutes = [];
   int _total = 0;
+  Map<String, dynamic> _summary = {};
+  bool _includeArchived = false;
   int _page = 1;
   int _pageSize = 20;
   int _gridSelectionReset = 0;
@@ -67,6 +69,7 @@ class _PlatformInstitutesScreenState extends ConsumerState<PlatformInstitutesScr
           if (_search.isNotEmpty) 'search': _search,
           if (_statusFilter != 'All') 'status': _statusFilter,
           if (_planFilter != 'All') 'plan_code': _planFilter,
+          if (_includeArchived) 'include_archived': 'true',
           'sort_by': _sortBy,
           'sort_dir': _sortDir,
           'page': _page,
@@ -82,6 +85,7 @@ class _PlatformInstitutesScreenState extends ConsumerState<PlatformInstitutesScr
               .map((e) => Map<String, dynamic>.from(e))
               .toList();
           _total = (d['total'] as num?)?.toInt() ?? _institutes.length;
+          _summary = Map<String, dynamic>.from((d['summary'] as Map?) ?? {});
           _loading = false;
         });
       }
@@ -390,21 +394,24 @@ class _PlatformInstitutesScreenState extends ConsumerState<PlatformInstitutesScr
   @override
   Widget build(BuildContext context) {
     final lookups = ref.watch(platformLookupsProvider);
-    final statusOpts = ['All', ...lookups.optionsFor('INSTITUTE_STATUS').map((e) => e.code)];
+    final statusOpts = ['All', 'all_incl_archived', ...lookups.optionsFor('INSTITUTE_STATUS').map((e) => e.code)];
     for (final st in const ['active', 'trial', 'grace_period', 'suspended', 'inactive', 'archived']) {
       if (!statusOpts.any((s) => s.toLowerCase() == st)) {
         statusOpts.add(st);
       }
     }
+    final activeTotal = (_summary['active_total'] as num?)?.toInt() ?? _total;
+    final archivedCount = (_summary['archived_count'] as num?)?.toInt() ?? 0;
 
     return Padding(
       padding: const EdgeInsets.all(20),
       child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           PlatformPageHeader(
             eyebrow: 'Tenant Ecosystem',
             title: 'Institute Directory',
-            subtitle: 'Manage multi-tenant institutes, subscription states, quotas, and audited support access.',
+            subtitle: 'Manage multi-tenant institutes, subscription states, quotas, audited support access & archived recovery.',
             icon: Icons.apartment_rounded,
             isLoading: _loading,
             onRefresh: _load,
@@ -436,7 +443,51 @@ class _PlatformInstitutesScreenState extends ConsumerState<PlatformInstitutesScr
               ),
             ],
           ),
-          const SizedBox(height: 16),
+          const SizedBox(height: 12),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              ChoiceChip(
+                label: Text('Active Institutes ($activeTotal)', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700)),
+                selected: _statusFilter.toLowerCase() != 'archived' && !_includeArchived,
+                onSelected: (_) {
+                  setState(() {
+                    _statusFilter = 'All';
+                    _includeArchived = false;
+                    _page = 1;
+                  });
+                  _load();
+                },
+              ),
+              ChoiceChip(
+                label: Text('Archived ($archivedCount)', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700)),
+                selected: _statusFilter.toLowerCase() == 'archived',
+                selectedColor: const Color(0xFFD97706).withValues(alpha: 0.2),
+                onSelected: (_) {
+                  setState(() {
+                    _statusFilter = 'archived';
+                    _includeArchived = false;
+                    _page = 1;
+                  });
+                  _load();
+                },
+              ),
+              ChoiceChip(
+                label: const Text('All (incl. Archived)', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700)),
+                selected: _includeArchived,
+                onSelected: (_) {
+                  setState(() {
+                    _statusFilter = 'all_incl_archived';
+                    _includeArchived = true;
+                    _page = 1;
+                  });
+                  _load();
+                },
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
           Expanded(
             child: CommonGrid<Map<String, dynamic>>(
               title: 'Registered Institutes',
@@ -490,15 +541,17 @@ class _PlatformInstitutesScreenState extends ConsumerState<PlatformInstitutesScr
                   ),
                 ),
                 SizedBox(
-                  width: 150,
+                  width: 170,
                   child: AppSearchableDropdown<String>(
-                    value: _statusFilter,
+                    value: statusOpts.contains(_statusFilter) ? _statusFilter : 'All',
                     label: 'Status',
                     items: statusOpts,
+                    itemLabel: (c) => c == 'all_incl_archived' ? 'All (incl. Archived)' : (c == 'All' ? 'Active (Non-Archived)' : c),
                     onChanged: (v) {
                       if (v != null) {
                         setState(() {
                           _statusFilter = v;
+                          _includeArchived = v == 'all_incl_archived';
                           _page = 1;
                         });
                         _load();

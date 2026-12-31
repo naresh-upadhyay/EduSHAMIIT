@@ -1432,6 +1432,27 @@ async def archive_policy_post(
     return await delete_or_archive_policy(policy_id, user, institute_id)
 
 
+@router.post("/policies/{policy_id}/restore")
+async def restore_archived_policy(
+    policy_id: str,
+    user=Depends(require_non_student_admin),
+    institute_id=Depends(require_institute_id),
+):
+    """Restore an archived HR policy via SP."""
+    check_hr_permission(user, "policies.update")
+    rows = await exec_sql(
+        "SELECT public.fn_hr_restore_policy(%s::uuid, %s::uuid) AS res;",
+        (institute_id, policy_id),
+    )
+    res = (rows[0] or {}).get("res") if rows else {}
+    if isinstance(res, str):
+        res = json.loads(res)
+    if not isinstance(res, dict) or not res.get("success"):
+        raise HTTPException(status_code=404, detail=(res or {}).get("error") or "Policy not found.")
+    await log_hr_activity(institute_id, "POLICY", policy_id, "Restored", f"Policy '{res.get('title')}' restored from archive.", user)
+    return {"success": True, "message": "Policy restored.", "data": res}
+
+
 # ============================================================================
 # 4. POLICY APPROVAL WORKFLOW & STATE TRANSITIONS
 # ============================================================================
@@ -1925,7 +1946,7 @@ async def list_documents(
         s_up = status.upper()
         if s_up == "ARCHIVED":
             conditions = [c for c in conditions if c != "d.is_deleted = false"]
-            conditions.append("d.status = 'ARCHIVED'")
+            conditions.append("(d.status = 'ARCHIVED' OR COALESCE(d.is_archived, false) = true OR d.is_deleted = true)")
         else:
             conditions.append("d.status = %s")
             params.append(s_up)
@@ -2645,6 +2666,27 @@ async def archive_document_post(
 ):
     """Archive HR document via POST."""
     return await delete_document(document_id, user, institute_id)
+
+
+@router.post("/documents/{document_id}/restore")
+async def restore_archived_document(
+    document_id: str,
+    user=Depends(require_non_student_admin),
+    institute_id=Depends(require_institute_id),
+):
+    """Restore an archived HR document via SP."""
+    check_hr_permission(user, "documents.update")
+    rows = await exec_sql(
+        "SELECT public.fn_hr_restore_document(%s::uuid, %s::uuid) AS res;",
+        (institute_id, document_id),
+    )
+    res = (rows[0] or {}).get("res") if rows else {}
+    if isinstance(res, str):
+        res = json.loads(res)
+    if not isinstance(res, dict) or not res.get("success"):
+        raise HTTPException(status_code=404, detail=(res or {}).get("error") or "Document not found.")
+    await log_hr_activity(institute_id, "DOCUMENT", document_id, "Restored", f"Document '{res.get('document_name')}' restored from archive.", user)
+    return {"success": True, "message": "Document restored.", "data": res}
 
 
 # ============================================================================
@@ -3746,6 +3788,23 @@ async def perform_bulk_action(
             await log_hr_activity(institute_id, "POLICY", r["id"], "Archived", "Policy bulk archived.", user)
         for r in res_tmpls:
             await log_hr_activity(institute_id, "TEMPLATE", r["id"], "Archived", "Template bulk deactivated.", user)
+
+    elif payload.action == "restore":
+        res_docs = await exec_sql(
+            "SELECT public.fn_hr_restore_document(%s::uuid, id) AS res FROM public.hr_documents WHERE id = ANY(%s::uuid[]) AND institute_id = %s;",
+            (institute_id, payload.ids, institute_id)
+        )
+        res_pols = await exec_sql(
+            "SELECT public.fn_hr_restore_policy(%s::uuid, id) AS res FROM public.hr_policies WHERE id = ANY(%s::uuid[]) AND institute_id = %s;",
+            (institute_id, payload.ids, institute_id)
+        )
+        res_tmpls = await exec_sql(
+            "UPDATE public.hr_document_templates SET is_active = true, updated_at = NOW() WHERE id = ANY(%s::uuid[]) AND institute_id = %s RETURNING id;",
+            (payload.ids, institute_id)
+        )
+        affected = len(res_docs) + len(res_pols) + len(res_tmpls)
+        for idx_id in payload.ids:
+            await log_hr_activity(institute_id, (payload.entity_type or "DOCUMENT").upper(), idx_id, "Restored", "Bulk restored from archive.", user)
 
     elif payload.action == "remind" and payload.entity_type == "acknowledgement":
         res = await exec_sql("""

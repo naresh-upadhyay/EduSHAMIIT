@@ -554,7 +554,11 @@ class _SectionsTabViewState extends ConsumerState<SectionsTabView> {
           final activeStatuses =
               AcademicLookupHelper.instance.getCachedLookup('ACADEMIC_STATUS');
           final floorItems = ['ALL', ...activeFloors.map((f) => f.label)];
-          final statusItems = ['ALL', ...activeStatuses.map((s) => s.code)];
+          final statusItems = <String>[
+            'ALL',
+            ...activeStatuses.map((s) => s.code),
+            if (!activeStatuses.any((s) => s.code.toUpperCase() == 'ARCHIVED')) 'ARCHIVED',
+          ];
 
           final floorDropdown = Container(
             height: 42,
@@ -613,6 +617,8 @@ class _SectionsTabViewState extends ConsumerState<SectionsTabView> {
                       value: 'ALL', child: Text('Status: All Status')),
                   ...activeStatuses.map((s) =>
                       DropdownMenuItem(value: s.code, child: Text(s.label))),
+                  if (!activeStatuses.any((s) => s.code.toUpperCase() == 'ARCHIVED'))
+                    const DropdownMenuItem(value: 'ARCHIVED', child: Text('Archived')),
                 ],
                 onChanged: (v) =>
                     setState(() => _selectedStatusFilter = v ?? 'ALL'),
@@ -1259,6 +1265,14 @@ class _SectionsTabViewState extends ConsumerState<SectionsTabView> {
                                       } else if (val == 'archive') {
                                         _showArchiveDialog(
                                             context, sec, notifier);
+                                      } else if (val == 'restore') {
+                                        notifier.restoreSection(sec.id).then((ok) {
+                                          if (ok && context.mounted) {
+                                            ScaffoldMessenger.of(context).showSnackBar(
+                                              SnackBar(content: Text('Section "${sec.name}" restored cleanly')),
+                                            );
+                                          }
+                                        });
                                       }
                                     },
                                     itemBuilder: (ctx) => [
@@ -1275,11 +1289,19 @@ class _SectionsTabViewState extends ConsumerState<SectionsTabView> {
                                           value: 'students',
                                           child: Text('Assign Students')),
                                       const PopupMenuDivider(),
-                                      const PopupMenuItem(
-                                          value: 'archive',
-                                          child: Text('Archive Section',
-                                              style: TextStyle(
-                                                  color: Color(0xFFEF4444)))),
+                                      if (sec.status.toUpperCase() == 'ARCHIVED')
+                                        const PopupMenuItem(
+                                            value: 'restore',
+                                            child: Text('Restore Section',
+                                                style: TextStyle(
+                                                    color: Color(0xFF10B981),
+                                                    fontWeight: FontWeight.w600)))
+                                      else
+                                        const PopupMenuItem(
+                                            value: 'archive',
+                                            child: Text('Archive Section',
+                                                style: TextStyle(
+                                                    color: Color(0xFFEF4444)))),
                                     ],
                                   ),
                                 ],

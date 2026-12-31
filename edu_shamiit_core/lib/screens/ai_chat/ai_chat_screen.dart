@@ -575,6 +575,7 @@ class _AiChatScreenState extends ConsumerState<AiChatScreen>
                         timeStr: timeStr,
                         isSelected: isSelected,
                         isPinned: isPinned,
+                        isArchivedView: chatState.isArchivedView,
                         onTap: () {
                           ref.read(aiChatProvider.notifier).selectSession(
                                 sid,
@@ -595,6 +596,10 @@ class _AiChatScreenState extends ConsumerState<AiChatScreen>
                             ref
                                 .read(aiChatProvider.notifier)
                                 .toggleArchiveSession(sid, true);
+                          if (action == 'unarchive')
+                            ref
+                                .read(aiChatProvider.notifier)
+                                .toggleArchiveSession(sid, false);
                           if (action == 'export') _exportCurrentConversation();
                           if (action == 'delete') _confirmDeleteSession(sid);
                         },
@@ -613,6 +618,7 @@ class _AiChatScreenState extends ConsumerState<AiChatScreen>
     required String timeStr,
     required bool isSelected,
     required bool isPinned,
+    bool isArchivedView = false,
     required VoidCallback onTap,
     required ValueChanged<String> onMenuSelected,
   }) {
@@ -737,7 +743,10 @@ class _AiChatScreenState extends ConsumerState<AiChatScreen>
                 PopupMenuItem(
                     value: 'pin', child: Text(isPinned ? 'Unpin' : 'Pin')),
                 const PopupMenuItem(value: 'rename', child: Text('Rename')),
-                const PopupMenuItem(value: 'archive', child: Text('Archive')),
+                PopupMenuItem(
+                  value: isArchivedView ? 'unarchive' : 'archive',
+                  child: Text(isArchivedView ? 'Restore / Unarchive' : 'Archive'),
+                ),
                 const PopupMenuItem(
                     value: 'export', child: Text('Export Chat')),
                 const PopupMenuItem(

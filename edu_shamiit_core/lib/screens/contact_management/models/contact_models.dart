@@ -6,6 +6,7 @@ class ContactKpis {
   final int waitingForResponse;
   final int resolved;
   final int spam;
+  final int archived;
   final int unassigned;
   final int overdue;
 
@@ -17,6 +18,7 @@ class ContactKpis {
     this.waitingForResponse = 0,
     this.resolved = 0,
     this.spam = 0,
+    this.archived = 0,
     this.unassigned = 0,
     this.overdue = 0,
   });
@@ -32,6 +34,7 @@ class ContactKpis {
       waitingForResponse: readInt('waiting_for_response'),
       resolved: readInt('resolved'),
       spam: readInt('spam'),
+      archived: readInt('archived'),
       unassigned: readInt('unassigned'),
       overdue: readInt('overdue'),
     );

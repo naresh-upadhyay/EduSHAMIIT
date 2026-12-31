@@ -235,6 +235,28 @@ class _DocumentDetailDrawerState extends State<DocumentDetailDrawer>
     }
   }
 
+  Future<void> _restoreDocument() async {
+    try {
+      final res =
+          await _api.post('/hr/documents/${widget.documentId}/restore', {});
+      if (res['success'] == true) {
+        widget.onDocumentUpdated();
+        await _fetchDocument();
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('Document restored from archive')),
+          );
+        }
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Restore failed: $e'), backgroundColor: Colors.red),
+        );
+      }
+    }
+  }
+
   Future<void> _archiveDocument() async {
     final confirm = await showDialog<bool>(
       context: context,
@@ -408,14 +430,26 @@ class _DocumentDetailDrawerState extends State<DocumentDetailDrawer>
                                 label: const Text('Replace File',
                                     style: TextStyle(fontSize: 12)),
                               ),
-                              OutlinedButton.icon(
-                                onPressed: _archiveDocument,
-                                icon: const Icon(Icons.archive_outlined,
-                                    size: 14, color: Colors.amber),
-                                label: const Text('Archive',
-                                    style: TextStyle(
-                                        color: Colors.amber, fontSize: 12)),
-                              ),
+                              if ((_docData?['status']?.toString().toUpperCase() == 'ARCHIVED') ||
+                                  _docData?['is_deleted'] == true ||
+                                  _docData?['is_archived'] == true)
+                                OutlinedButton.icon(
+                                  onPressed: _restoreDocument,
+                                  icon: const Icon(Icons.restore_from_trash_rounded,
+                                      size: 14, color: Color(0xFF10B981)),
+                                  label: const Text('Restore',
+                                      style: TextStyle(
+                                          color: Color(0xFF10B981), fontSize: 12)),
+                                )
+                              else
+                                OutlinedButton.icon(
+                                  onPressed: _archiveDocument,
+                                  icon: const Icon(Icons.archive_outlined,
+                                      size: 14, color: Colors.amber),
+                                  label: const Text('Archive',
+                                      style: TextStyle(
+                                          color: Colors.amber, fontSize: 12)),
+                                ),
                             ],
                           ),
                         ],

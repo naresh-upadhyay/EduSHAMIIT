@@ -708,7 +708,12 @@ class _SprintTeamTabViewState extends ConsumerState<SprintTeamTabView> {
                     _buildFilterDropdown(
                       label: 'Status',
                       value: state.statusFilter,
-                      items: [const DropdownMenuItem(value: 'ALL', child: Text('Status: All', overflow: TextOverflow.ellipsis)), ...SystemLookupService.instance.cachedOptions('RECORD_STATUS', platformMode: false, fallback: const [SystemLookupOption(code: 'ACTIVE', label: 'Status: Active'), SystemLookupOption(code: 'INACTIVE', label: 'Status: Inactive')]).map((o) => DropdownMenuItem(value: o.code, child: Text(o.label, overflow: TextOverflow.ellipsis)))],
+                      items: [
+                        const DropdownMenuItem(value: 'ALL', child: Text('Status: All', overflow: TextOverflow.ellipsis)),
+                        ...SystemLookupService.instance.cachedOptions('RECORD_STATUS', platformMode: false, fallback: const [SystemLookupOption(code: 'ACTIVE', label: 'Status: Active'), SystemLookupOption(code: 'INACTIVE', label: 'Status: Inactive')]).map((o) => DropdownMenuItem(value: o.code, child: Text(o.label, overflow: TextOverflow.ellipsis))),
+                        const DropdownMenuItem(value: 'ARCHIVED', child: Text('Status: Archived', overflow: TextOverflow.ellipsis)),
+                        const DropdownMenuItem(value: 'ALL_INCL_ARCHIVED', child: Text('All (incl. Archived)', overflow: TextOverflow.ellipsis)),
+                      ],
                       onChanged: (v) => ref
                           .read(workSprintTeamProvider.notifier)
                           .setStatusFilter(v ?? 'ALL'),
@@ -1314,15 +1319,29 @@ class _SprintTeamTabViewState extends ConsumerState<SprintTeamTabView> {
                 ),
               ),
               const SizedBox(width: 4),
-              InkWell(
-                onTap: () => _confirmDeleteTeam(team, isDark),
-                borderRadius: BorderRadius.circular(4),
-                child: const Padding(
-                  padding: EdgeInsets.all(3),
-                  child: Icon(Icons.delete_outline,
-                      size: 15, color: Color(0xFFEF4444)),
+              if (team.isArchived)
+                InkWell(
+                  onTap: () => ref.read(workSprintTeamProvider.notifier).restoreTeam(team.id),
+                  borderRadius: BorderRadius.circular(4),
+                  child: const Tooltip(
+                    message: 'Restore Archived Team',
+                    child: Padding(
+                      padding: EdgeInsets.all(3),
+                      child: Icon(Icons.restore_from_trash_rounded,
+                          size: 16, color: Color(0xFF10B981)),
+                    ),
+                  ),
+                )
+              else
+                InkWell(
+                  onTap: () => _confirmDeleteTeam(team, isDark),
+                  borderRadius: BorderRadius.circular(4),
+                  child: const Padding(
+                    padding: EdgeInsets.all(3),
+                    child: Icon(Icons.delete_outline,
+                        size: 15, color: Color(0xFFEF4444)),
+                  ),
                 ),
-              ),
             ],
           ),
         ];
@@ -1489,16 +1508,29 @@ class _SprintTeamTabViewState extends ConsumerState<SprintTeamTabView> {
                                     minWidth: 24, minHeight: 24),
                                 padding: EdgeInsets.zero,
                               ),
-                              IconButton(
-                                icon: const Icon(Icons.delete_outline,
-                                    size: 16, color: Color(0xFFEF4444)),
-                                tooltip: 'Archive Team',
-                                onPressed: () =>
-                                    _confirmDeleteTeam(team, isDark),
-                                constraints: const BoxConstraints(
-                                    minWidth: 24, minHeight: 24),
-                                padding: EdgeInsets.zero,
-                              ),
+                              if (team.isArchived)
+                                IconButton(
+                                  icon: const Icon(Icons.restore_from_trash_rounded,
+                                      size: 17, color: Color(0xFF10B981)),
+                                  tooltip: 'Restore Team',
+                                  onPressed: () => ref
+                                      .read(workSprintTeamProvider.notifier)
+                                      .restoreTeam(team.id),
+                                  constraints: const BoxConstraints(
+                                      minWidth: 24, minHeight: 24),
+                                  padding: EdgeInsets.zero,
+                                )
+                              else
+                                IconButton(
+                                  icon: const Icon(Icons.delete_outline,
+                                      size: 16, color: Color(0xFFEF4444)),
+                                  tooltip: 'Archive Team',
+                                  onPressed: () =>
+                                      _confirmDeleteTeam(team, isDark),
+                                  constraints: const BoxConstraints(
+                                      minWidth: 24, minHeight: 24),
+                                  padding: EdgeInsets.zero,
+                                ),
                             ],
                           ),
                         ],

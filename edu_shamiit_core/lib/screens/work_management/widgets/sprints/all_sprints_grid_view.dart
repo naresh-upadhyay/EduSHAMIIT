@@ -31,6 +31,7 @@ class _AllSprintsGridViewState extends ConsumerState<AllSprintsGridView> {
   String _boardFilter = 'All Boards';
   String _teamFilter = 'All';
   bool _isMoreFiltersOpen = false;
+  bool _showArchived = false;
 
   int get _extraFiltersCount {
     int count = 0;
@@ -45,6 +46,10 @@ class _AllSprintsGridViewState extends ConsumerState<AllSprintsGridView> {
       _statusFilter = 'All';
       _boardFilter = 'All Boards';
       _teamFilter = 'All';
+      if (_showArchived) {
+        _showArchived = false;
+        ref.read(allSprintsProvider.notifier).loadSprints(forceRefresh: true, includeArchived: false);
+      }
     });
   }
 
@@ -67,9 +72,14 @@ class _AllSprintsGridViewState extends ConsumerState<AllSprintsGridView> {
 
     // Filter sprints
     final filtered = sprints.where((s) {
-      if (_statusFilter != 'All' &&
-          s.status.toUpperCase() != _statusFilter.toUpperCase()) {
-        return false;
+      if (_statusFilter == 'ARCHIVED') {
+        if (!s.isArchived && s.status.toUpperCase() != 'ARCHIVED') return false;
+      } else {
+        if (!_showArchived && s.isArchived) return false;
+        if (_statusFilter != 'All' &&
+            s.status.toUpperCase() != _statusFilter.toUpperCase()) {
+          return false;
+        }
       }
       if (_boardFilter != 'All Boards') {
         final resolvedBoardId =
@@ -354,19 +364,25 @@ class _AllSprintsGridViewState extends ConsumerState<AllSprintsGridView> {
               ? 'All'
               : _statusFilter.substring(0, 1).toUpperCase() +
                   _statusFilter.substring(1).toLowerCase(),
-          items: const ['All', 'Active', 'Completed', 'Planned'],
+          items: const ['All', 'Active', 'Completed', 'Planned', 'Archived'],
           icon: Icons.filter_list_rounded,
           compact: true,
           itemColors: const {
             'Active': Color(0xFF10B981),
             'Planned': Color(0xFF3B82F6),
             'Completed': Color(0xFF6B7280),
+            'Archived': Color(0xFFD97706),
           },
           onChanged: (v) {
+            final up = v.toUpperCase();
+            final wantArch = up == 'ARCHIVED';
             setState(() {
-              _statusFilter =
-                  v.toUpperCase() == 'ALL' ? 'All' : v.toUpperCase();
+              _statusFilter = up == 'ALL' ? 'All' : up;
+              if (wantArch && !_showArchived) _showArchived = true;
             });
+            if (wantArch) {
+              ref.read(allSprintsProvider.notifier).loadSprints(forceRefresh: true, includeArchived: true);
+            }
           },
         );
 
@@ -1078,41 +1094,61 @@ class _AllSprintsGridViewState extends ConsumerState<AllSprintsGridView> {
                   }
                 },
               ),
-              IconButton(
-                tooltip: 'Delete / Archive Sprint',
-                padding: const EdgeInsets.all(5),
-                constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
-                splashRadius: 18,
-                icon: const Icon(Icons.delete_outline_rounded,
-                    size: 16, color: Color(0xFFEF4444)),
-                onPressed: () async {
-                  final confirmed = await showDialog<bool>(
-                    context: context,
-                    builder: (ctx) => AlertDialog(
-                      title: Text('Delete ${sprint.name}?'),
-                      content: const Text(
-                          'Are you sure you want to delete this sprint? Any assigned work items will be safely returned to the product backlog.'),
-                      actions: [
-                        TextButton(
-                            onPressed: () => Navigator.of(ctx).pop(false),
-                            child: const Text('Cancel')),
-                        ElevatedButton(
-                          style: ElevatedButton.styleFrom(
-                              backgroundColor: const Color(0xFFEF4444)),
-                          onPressed: () => Navigator.of(ctx).pop(true),
-                          child: const Text('Delete Sprint',
-                              style: TextStyle(color: Colors.white)),
-                        ),
-                      ],
-                    ),
-                  );
-                  if (confirmed == true) {
-                    await ref
+              if (sprint.isArchived || sprint.status.toUpperCase() == 'ARCHIVED')
+                IconButton(
+                  tooltip: 'Restore Archived Sprint',
+                  padding: const EdgeInsets.all(5),
+                  constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
+                  splashRadius: 18,
+                  icon: const Icon(Icons.restore_from_trash_rounded,
+                      size: 17, color: Color(0xFF10B981)),
+                  onPressed: () async {
+                    final ok = await ref
                         .read(allSprintsProvider.notifier)
-                        .deleteSprint(sprint.id);
-                  }
-                },
-              ),
+                        .restoreSprint(sprint.id);
+                    if (ok && context.mounted) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(content: Text('Restored ${sprint.name} cleanly')),
+                      );
+                    }
+                  },
+                )
+              else
+                IconButton(
+                  tooltip: 'Archive Sprint',
+                  padding: const EdgeInsets.all(5),
+                  constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
+                  splashRadius: 18,
+                  icon: const Icon(Icons.delete_outline_rounded,
+                      size: 16, color: Color(0xFFEF4444)),
+                  onPressed: () async {
+                    final confirmed = await showDialog<bool>(
+                      context: context,
+                      builder: (ctx) => AlertDialog(
+                        title: Text('Archive ${sprint.name}?'),
+                        content: const Text(
+                            'Are you sure you want to archive this sprint? Any assigned work items will be safely returned to the product backlog. You can restore it anytime from Status: Archived.'),
+                        actions: [
+                          TextButton(
+                              onPressed: () => Navigator.of(ctx).pop(false),
+                              child: const Text('Cancel')),
+                          ElevatedButton(
+                            style: ElevatedButton.styleFrom(
+                                backgroundColor: const Color(0xFFEF4444)),
+                            onPressed: () => Navigator.of(ctx).pop(true),
+                            child: const Text('Archive Sprint',
+                                style: TextStyle(color: Colors.white)),
+                          ),
+                        ],
+                      ),
+                    );
+                    if (confirmed == true) {
+                      await ref
+                          .read(allSprintsProvider.notifier)
+                          .deleteSprint(sprint.id);
+                    }
+                  },
+                ),
             ],
           ),
         ),

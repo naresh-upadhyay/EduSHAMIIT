@@ -44,6 +44,7 @@ class FakeWorkApiService extends WorkApiService {
   Future<List<WorkSprintModel>> getSprints({
     String? boardId,
     bool forceRefresh = false,
+    bool includeArchived = false,
     String sortBy = 'sprint_number',
     bool sortAsc = true,
   }) async {

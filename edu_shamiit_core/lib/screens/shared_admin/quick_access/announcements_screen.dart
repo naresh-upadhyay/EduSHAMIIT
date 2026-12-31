@@ -904,6 +904,19 @@ class _AnnouncementsScreenState extends ConsumerState<AnnouncementsScreen> {
                                         const EdgeInsets.symmetric(vertical: 8),
                                     child: Row(
                                       children: [
+                                        if ('${ann['status'] ?? ''}'.toLowerCase() == 'archived' &&
+                                            _canUpdateNotice(UnifiedRbacAccessor.read(ref)))
+                                          IconButton(
+                                            icon: const Icon(
+                                                Icons.restore_from_trash_rounded,
+                                                size: 16,
+                                                color: Color(0xFF10B981)),
+                                            onPressed: () async {
+                                              await ApiService().put('/admin/announcements/${ann['id']}', {'status': 'Draft'});
+                                              _refreshData();
+                                            },
+                                            tooltip: "Restore to Draft",
+                                          ),
                                         if (_canUpdateNotice(UnifiedRbacAccessor.read(ref)))
                                           IconButton(
                                             icon: Icon(Icons.edit_rounded,

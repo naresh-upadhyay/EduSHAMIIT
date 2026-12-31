@@ -419,6 +419,24 @@ class _PlatformAnnouncementsScreenState
                                     DataCell(Row(
                                       mainAxisSize: MainAxisSize.min,
                                       children: [
+                                        if ('${a['status']}'.toLowerCase() == 'archived')
+                                          IconButton(
+                                            tooltip: 'Restore Announcement to Draft',
+                                            icon: const Icon(Icons.restore_from_trash_rounded, size: 18, color: Color(0xFF10B981)),
+                                            onPressed: () async {
+                                              await ApiService().put('/platform/announcements/${a['id']}', {
+                                                'title': a['title'],
+                                                'body': a['body'],
+                                                'category': a['category'],
+                                                'priority': a['priority'],
+                                                'status': 'draft',
+                                                'target_scope': a['target_scope'] ?? 'all_institutes',
+                                                'target_institute_ids': <String>[],
+                                              });
+                                              if (mounted) showPlatformToast(context, 'Announcement restored to Draft.');
+                                              _load();
+                                            },
+                                          ),
                                         IconButton(icon: const Icon(Icons.edit_outlined, size: 18), onPressed: () => _openDialog(a)),
                                         IconButton(icon: const Icon(Icons.delete_outline, size: 18, color: Color(0xFFEF4444)), onPressed: () => _deleteAnnouncement(a)),
                                       ],
