@@ -1888,6 +1888,55 @@ async def compat_cal_rsvp_schedule(schedule_id: str, payload: dict, actor: dict 
     return res
 
 
+@router.post("/schedules/{schedule_id}/decision")
+async def compat_cal_decide_schedule(
+    schedule_id: str,
+    payload: dict,
+    actor: dict = Depends(require_platform_permission("platform.calendar.screen.main.update", "platform.calendar.manage")),
+):
+    raw_sid, _ = parse_schedule_id_and_date(schedule_id)
+    clean_sid = _safe_uuid(raw_sid)
+    if not clean_sid:
+        raise HTTPException(status_code=400, detail="Invalid schedule_id")
+    decision = str(payload.get("decision") or payload.get("action") or payload.get("status") or "").strip().lower()
+    if decision in ("approved", "approve"):
+        decision = "approve"
+    elif decision in ("rejected", "reject"):
+        decision = "reject"
+    reason = str(payload.get("reason") or payload.get("comments") or "").strip() or None
+    allow_self = bool(actor.get("is_platform_owner") or actor.get("is_root_platform_owner"))
+    res = await call_sp(
+        "fn_calendar_decide_schedule",
+        "%s::UUID, %s, %s::UUID, %s, %s::BOOLEAN",
+        (clean_sid, decision, actor["id"], reason, allow_self),
+    ) or {}
+    if not res.get("success"):
+        raise HTTPException(status_code=int(res.get("status_code") or 400), detail=res.get("error") or "Failed to decide schedule approval")
+    try:
+        creator_id = str(res.get("created_by") or "")
+        if creator_id and creator_id != str(actor.get("id") or ""):
+            from app.services.notification_hub import emit_notification
+            new_status = str(res.get("status") or ("scheduled" if decision == "approve" else "rejected"))
+            await emit_notification(
+                title=f"Schedule {'Approved' if new_status == 'scheduled' else 'Rejected'}: {res.get('title') or 'Schedule'}",
+                message=reason if new_status == "rejected" else "Your schedule approval request has been approved.",
+                notif_type="calendar_schedule",
+                category="Calendar",
+                priority="high" if new_status == "rejected" else "normal",
+                institute_id=str(res.get("institute_id") or "") or None,
+                user_id=creator_id,
+                reference_id=clean_sid,
+                reference_type="schedule",
+                action_url=f"/admin/calendar?event_id={clean_sid}",
+                portal_scope="admin",
+                actor_id=str(actor.get("id") or "") or None,
+                actor_name=actor.get("full_name"),
+            )
+    except Exception:
+        pass
+    return {"success": True, **res}
+
+
 @router.post("/schedules/{schedule_id}/comments")
 async def compat_cal_comment_schedule(schedule_id: str, payload: dict, actor: dict = Depends(require_platform_permission("platform.calendar.screen.main.update", "platform.calendar.screen.main.create"))):
     raw_sid, _ = parse_schedule_id_and_date(schedule_id)

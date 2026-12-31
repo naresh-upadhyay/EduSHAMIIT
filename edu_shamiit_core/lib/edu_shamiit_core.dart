@@ -292,6 +292,7 @@ export 'widgets/common_grid.dart';
 export 'widgets/resizable_data_table.dart';
 export 'widgets/resizable_table.dart';
 export 'widgets/platform_widgets.dart';
+export 'widgets/approval_inbox_view.dart';
 
 // Shared Multi-Portal Auth / Onboarding & Operations Screens
 export 'screens/auth/institute_activation_screen.dart';

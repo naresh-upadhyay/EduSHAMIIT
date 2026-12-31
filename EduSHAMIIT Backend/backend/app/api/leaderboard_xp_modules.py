@@ -642,6 +642,26 @@ async def approve_goal_milestone(
     return {"success": True, "data": serialize_val(row)}
 
 
+@router.post("/goals/{goal_id}/milestones/{milestone_id}/reject")
+async def reject_goal_milestone(
+    goal_id: str,
+    milestone_id: str,
+    payload: Optional[Dict[str, Any]] = None,
+    institute_id: str = Depends(require_institute_id),
+    user: dict = Depends(get_current_user),
+):
+    await _require_permission(user, "xp.approve")
+    reason = str((payload or {}).get("reason") or (payload or {}).get("comments") or "").strip()
+    res = await call_proc(
+        "fn_xp_reject_milestone",
+        ["%s::UUID", "%s::UUID", "%s::UUID", "%s::UUID", "%s::TEXT"],
+        (institute_id, user.get("id"), goal_id, milestone_id, reason),
+    ) or {}
+    if not isinstance(res, dict) or not res.get("success"):
+        raise HTTPException(status_code=int((res or {}).get("status_code") or 400), detail=(res or {}).get("error") or "Failed to reject milestone")
+    return {"success": True, "data": serialize_val(res.get("data") or res)}
+
+
 @router.delete("/goals/{goal_id}/milestones/{milestone_id}")
 async def delete_goal_milestone(
     goal_id: str,

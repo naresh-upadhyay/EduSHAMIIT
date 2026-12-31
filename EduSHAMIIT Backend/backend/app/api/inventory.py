@@ -1285,45 +1285,41 @@ async def approve_purchase_order(
     payload: Optional[Dict[str, Any]] = None,
     user=Depends(get_current_user),
 ):
-    """Approve a pending purchase order before GRN receipt."""
+    """Approve a pending purchase order before GRN receipt via stored procedure."""
+    from app.services.db_pool import call_sp
+
     _require_inventory_admin(user)
     institute_id = _get_institute_id(user)
     user_id = _get_user_id(user)
-    cond = "id = %s::UUID" if _is_uuid(po_id) else "po_number = %s"
-    rows = await exec_sql(
-        f"SELECT id::TEXT, status, created_by::TEXT FROM public.inventory_purchase_orders WHERE {cond} AND institute_id = %s::UUID LIMIT 1;",
-        (po_id, institute_id),
-    ) or []
-    if not rows:
-        raise HTTPException(status_code=404, detail=f"Purchase order '{po_id}' not found.")
-    po = rows[0]
-    if po.get("created_by") and str(po["created_by"]) == str(user_id) and not user.get("is_company_owner"):
-        raise HTTPException(status_code=403, detail="Purchase order requester cannot self-approve their own PO.")
-    await exec_sql(
-        "UPDATE public.inventory_purchase_orders SET status = 'Approved', approved_by = %s::UUID, approved_at = NOW(), updated_at = NOW() WHERE id = %s::UUID AND institute_id = %s::UUID;",
-        (user_id, po["id"], institute_id),
-        fetch=False,
-    )
-    if po.get("created_by") and str(po["created_by"]) != str(user_id):
+    comments = str((payload or {}).get("comments") or "Purchase order approved for procurement.").strip()
+    allow_self = bool(user.get("is_company_owner") or user.get("is_system_root"))
+    res = await call_sp(
+        "fn_inventory_decide_purchase_order",
+        "%s::UUID, %s, %s, %s::UUID, %s::BOOLEAN, %s",
+        (institute_id, po_id, "approve", user_id, allow_self, comments),
+    ) or {}
+    if not res.get("success"):
+        raise HTTPException(status_code=int(res.get("status_code") or 400), detail=res.get("error") or f"Purchase order '{po_id}' could not be approved.")
+    if res.get("requested_by") and str(res["requested_by"]) != str(user_id):
         try:
             from app.services.notification_hub import emit_notification
             await emit_notification(
                 title="Purchase Order Approved",
-                message=str((payload or {}).get("comments") or "Purchase order approved for procurement."),
+                message=comments,
                 notif_type="inventory_po",
                 category="Inventory",
                 priority="normal",
                 institute_id=institute_id,
-                user_id=str(po["created_by"]),
-                reference_id=str(po["id"]),
+                user_id=str(res["requested_by"]),
+                reference_id=str(res["po_id"]),
                 reference_type="purchase_order",
-                action_url=f"/admin/inventory?po_id={po['id']}",
+                action_url=f"/admin/inventory?po_id={res['po_id']}",
                 actor_id=user_id,
                 actor_name=user.get("full_name"),
             )
         except Exception:
             pass
-    return {"success": True, "po_id": po["id"], "status": "Approved"}
+    return {"success": True, "po_id": res["po_id"], "status": "Approved"}
 
 
 @router.post("/purchase-orders/{po_id}/reject")
@@ -1332,27 +1328,23 @@ async def reject_purchase_order(
     payload: Optional[Dict[str, Any]] = None,
     user=Depends(get_current_user),
 ):
-    """Reject a purchase order with mandatory reason."""
+    """Reject a purchase order with mandatory reason via stored procedure."""
+    from app.services.db_pool import call_sp
+
     _require_inventory_admin(user)
     reason = str((payload or {}).get("reason") or (payload or {}).get("remarks") or "").strip()
     if not reason:
         raise HTTPException(status_code=400, detail="Rejection reason is mandatory")
     institute_id = _get_institute_id(user)
     user_id = _get_user_id(user)
-    cond = "id = %s::UUID" if _is_uuid(po_id) else "po_number = %s"
-    rows = await exec_sql(
-        f"SELECT id::TEXT, created_by::TEXT FROM public.inventory_purchase_orders WHERE {cond} AND institute_id = %s::UUID LIMIT 1;",
-        (po_id, institute_id),
-    ) or []
-    if not rows:
-        raise HTTPException(status_code=404, detail=f"Purchase order '{po_id}' not found.")
-    po = rows[0]
-    await exec_sql(
-        "UPDATE public.inventory_purchase_orders SET status = 'Rejected', notes = COALESCE(notes || E'\\n', '') || %s, updated_at = NOW() WHERE id = %s::UUID AND institute_id = %s::UUID;",
-        (f"Rejected: {reason}", po["id"], institute_id),
-        fetch=False,
-    )
-    if po.get("created_by") and str(po["created_by"]) != str(user_id):
+    res = await call_sp(
+        "fn_inventory_decide_purchase_order",
+        "%s::UUID, %s, %s, %s::UUID, %s::BOOLEAN, %s",
+        (institute_id, po_id, "reject", user_id, True, reason),
+    ) or {}
+    if not res.get("success"):
+        raise HTTPException(status_code=int(res.get("status_code") or 400), detail=res.get("error") or f"Purchase order '{po_id}' could not be rejected.")
+    if res.get("requested_by") and str(res["requested_by"]) != str(user_id):
         try:
             from app.services.notification_hub import emit_notification
             await emit_notification(
@@ -1362,16 +1354,16 @@ async def reject_purchase_order(
                 category="Inventory",
                 priority="high",
                 institute_id=institute_id,
-                user_id=str(po["created_by"]),
-                reference_id=str(po["id"]),
+                user_id=str(res["requested_by"]),
+                reference_id=str(res["po_id"]),
                 reference_type="purchase_order",
-                action_url=f"/admin/inventory?po_id={po['id']}",
+                action_url=f"/admin/inventory?po_id={res['po_id']}",
                 actor_id=user_id,
                 actor_name=user.get("full_name"),
             )
         except Exception:
             pass
-    return {"success": True, "po_id": po["id"], "status": "Rejected"}
+    return {"success": True, "po_id": res["po_id"], "status": "Rejected"}
 
 
 @router.get("/purchase-orders/{po_id}/pdf")

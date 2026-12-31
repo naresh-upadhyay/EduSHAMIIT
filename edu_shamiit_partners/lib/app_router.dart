@@ -935,15 +935,24 @@ final partnersRouterProvider = Provider<GoRouter>((ref) {
           ),
           GoRoute(
             path: '/platform/calendar',
-            pageBuilder: (_, __) => const NoTransitionPage(
-              child: UniversalCalendarScreen(),
-            ),
+            pageBuilder: (_, state) {
+              final eventId = state.uri.queryParameters['event_id'] ??
+                  state.uri.queryParameters['schedule_id'];
+              return NoTransitionPage(
+                key: ValueKey('plat_cal_${eventId ?? 'all'}'),
+                child: const UniversalCalendarScreen(),
+              );
+            },
           ),
           GoRoute(
             path: '/platform/announcements',
-            pageBuilder: (_, __) => const NoTransitionPage(
-              child: AnnouncementsScreen(),
-            ),
+            pageBuilder: (_, state) {
+              final noticeId = state.uri.queryParameters['notice_id'];
+              return NoTransitionPage(
+                key: ValueKey('plat_ann_${noticeId ?? 'all'}'),
+                child: AnnouncementsScreen(initialNoticeId: noticeId),
+              );
+            },
           ),
           GoRoute(
             path: '/platform/messages',

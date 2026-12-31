@@ -30,10 +30,12 @@ import 'widgets/dialogs/inventory_detail_drawer.dart';
 
 class InventoryManagementScreen extends ConsumerStatefulWidget {
   final int initialTab;
+  final String? initialPoId;
 
   const InventoryManagementScreen({
     super.key,
     this.initialTab = 0,
+    this.initialPoId,
   });
 
   @override
@@ -48,19 +50,39 @@ class _InventoryManagementScreenState extends ConsumerState<InventoryManagementS
   PurchaseOrder? _inspectPo;
   SalesOrder? _inspectSo;
   StreamSubscription<TabSyncEvent>? _tabSyncSub;
+  String? _handledPoId;
+
+  Future<void> _applyDeepLink() async {
+    final poId = widget.initialPoId?.trim() ?? '';
+    final targetTab = poId.isNotEmpty ? 2 : widget.initialTab;
+    if (targetTab != 0) {
+      ref.read(inventoryProvider.notifier).setActiveTab(targetTab);
+      updateTabUrl('/admin/inventory', targetTab);
+      dispatchTabChanged();
+    }
+    await ref.read(inventoryProvider.notifier).loadAll();
+    if (!mounted || poId.isEmpty || _handledPoId == poId) return;
+    _handledPoId = poId;
+    var match = ref.read(inventoryProvider).purchaseOrders.where((p) => p.id == poId).firstOrNull;
+    if (match == null) {
+      try {
+        final res = await InventoryApiService.instance.getPurchaseOrder(poId);
+        final raw = res['data'] ?? res['purchase_order'];
+        if (raw is Map) {
+          match = InventoryPurchaseOrder.fromJson(Map<String, dynamic>.from(raw));
+        }
+      } catch (_) {}
+    }
+    if (mounted && match != null) {
+      _inspectPoDetails(match);
+    }
+  }
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) {
-        if (widget.initialTab != 0) {
-          ref.read(inventoryProvider.notifier).setActiveTab(widget.initialTab);
-          updateTabUrl('/admin/inventory', widget.initialTab);
-          dispatchTabChanged();
-        }
-        ref.read(inventoryProvider.notifier).loadAll();
-      }
+      if (mounted) _applyDeepLink();
     });
     _tabSyncSub = listenTabSyncForPath('/admin/inventory', (tab) {
       if (!mounted) return;
@@ -73,11 +95,10 @@ class _InventoryManagementScreenState extends ConsumerState<InventoryManagementS
   @override
   void didUpdateWidget(covariant InventoryManagementScreen oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.initialTab != widget.initialTab) {
+    if (oldWidget.initialTab != widget.initialTab ||
+        oldWidget.initialPoId != widget.initialPoId) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) {
-          ref.read(inventoryProvider.notifier).setActiveTab(widget.initialTab);
-        }
+        if (mounted) _applyDeepLink();
       });
     }
   }

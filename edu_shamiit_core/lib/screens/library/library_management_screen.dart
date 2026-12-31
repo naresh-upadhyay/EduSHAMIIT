@@ -27,7 +27,12 @@ import 'package:edu_shamiit_core/utils/tab_url_sync.dart';
 
 class LibraryManagementScreen extends ConsumerStatefulWidget {
   final int initialTab;
-  const LibraryManagementScreen({super.key, this.initialTab = 0});
+  final String? initialRequestId;
+  const LibraryManagementScreen({
+    super.key,
+    this.initialTab = 0,
+    this.initialRequestId,
+  });
 
   @override
   ConsumerState<LibraryManagementScreen> createState() => _LibraryManagementScreenState();
@@ -35,6 +40,7 @@ class LibraryManagementScreen extends ConsumerStatefulWidget {
 
 class _LibraryManagementScreenState extends ConsumerState<LibraryManagementScreen> {
   StreamSubscription<TabSyncEvent>? _tabSyncSub;
+  String? _handledRequestId;
 
   static const List<Map<String, dynamic>> _tabs = [
     {'title': 'Books', 'tabIndex': 1, 'adminOnly': false, 'perm': 'library_catalog.screen.main.tab.books.view'},
@@ -52,12 +58,17 @@ class _LibraryManagementScreenState extends ConsumerState<LibraryManagementScree
   }
 
   void _syncInitialTab() {
-    final targetTab = (widget.initialTab + 1).clamp(1, 4);
+    final reqId = widget.initialRequestId?.trim() ?? '';
+    final targetTab = reqId.isNotEmpty ? 4 : (widget.initialTab + 1).clamp(1, 4);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       final bookNotifier = ref.read(bookProvider.notifier);
       if (ref.read(bookProvider).activeTab != targetTab) {
         bookNotifier.setActiveTab(targetTab);
+      }
+      if (reqId.isNotEmpty && _handledRequestId != reqId) {
+        _handledRequestId = reqId;
+        ref.read(requestProvider.notifier).openRequestDetail(reqId);
       }
     });
   }
@@ -83,7 +94,8 @@ class _LibraryManagementScreenState extends ConsumerState<LibraryManagementScree
   @override
   void didUpdateWidget(covariant LibraryManagementScreen oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (widget.initialTab != oldWidget.initialTab) {
+    if (widget.initialTab != oldWidget.initialTab ||
+        widget.initialRequestId != oldWidget.initialRequestId) {
       _syncInitialTab();
     }
   }

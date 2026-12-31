@@ -4490,57 +4490,49 @@ async def approve_library_request(
     institute_id: str = Depends(require_institute_id),
     current_user: Dict[str, Any] = Depends(get_current_user),
 ):
-    """Approve or reject a library request awaiting administrative approval."""
+    """Approve or reject a library request awaiting administrative approval via stored procedure."""
+    from app.services.db_pool import call_sp
+    from app.services.rbac_service import has_permission
+
+    role = str((current_user or {}).get("role") or "").lower()
+    if not (
+        current_user.get("is_system_root")
+        or current_user.get("is_platform_owner")
+        or role in ("super_admin", "admin", "librarian", "principal", "director", "staff")
+        or has_permission(current_user, "library_catalog.screen.main.tab.requests.update", "library_catalog.screen.main.update")
+    ):
+        raise HTTPException(status_code=403, detail="Insufficient permissions to decide library requests")
+
     user_id = current_user.get("id")
-    appr_status = "APPROVED" if payload.approved else "REJECTED"
-    req_status = "IN_PROGRESS" if payload.approved else "REJECTED"
+    res = await call_sp(
+        "fn_library_decide_request",
+        "%s::UUID, %s::UUID, %s::BOOLEAN, %s::UUID, %s",
+        (institute_id, request_id, bool(payload.approved), user_id, payload.comments),
+    ) or {}
+    if not res.get("success"):
+        raise HTTPException(status_code=int(res.get("status_code") or 404), detail=res.get("error") or "Library request not found")
 
-    upd = await exec_sql(
-        """
-        UPDATE public.library_requests
-        SET approval_status = %s, approved_by = %s::uuid, approved_at = NOW(),
-            approval_comments = %s, status = %s, updated_at = NOW()
-        WHERE id = %s::uuid AND institute_id = %s::uuid
-        RETURNING id;
-        """,
-        (appr_status, user_id, payload.comments, req_status, request_id, institute_id),
-    )
-    if not upd:
-        raise HTTPException(status_code=404, detail="Library request not found")
-
-    # Insert status history
-    await exec_sql(
-        """
-        INSERT INTO public.library_request_status_history (
-            institute_id, request_id, from_status, to_status, changed_by, action, comment, created_at
-        ) VALUES (%s, %s, 'PENDING_APPROVAL', %s, %s, %s, %s, NOW());
-        """,
-        (institute_id, request_id, req_status, user_id, appr_status, payload.comments or f"Request {appr_status}"),
-        fetch=False
-    )
-    try:
-        from app.services.notification_hub import emit_notification
-        rrows = await exec_sql(
-            "SELECT COALESCE(requester_user_id, student_id)::TEXT AS uid, title FROM public.library_requests WHERE id = %s::UUID LIMIT 1;",
-            (request_id,),
-        ) or []
-        if rrows and rrows[0].get("uid") and str(rrows[0]["uid"]) != str(user_id or ""):
+    appr_status = str(res.get("approval_status") or ("APPROVED" if payload.approved else "REJECTED"))
+    uid = str(res.get("uid") or "")
+    if uid and uid != str(user_id or ""):
+        try:
+            from app.services.notification_hub import emit_notification
             await emit_notification(
-                title=f"Library Request {appr_status.title()}: {rrows[0].get('title') or 'Request'}",
+                title=f"Library Request {appr_status.title()}: {res.get('title') or 'Request'}",
                 message=payload.comments or f"Your library request has been {appr_status.lower()}.",
                 notif_type="library_request",
                 category="Library",
                 priority="normal",
                 institute_id=institute_id,
-                user_id=str(rrows[0]["uid"]),
+                user_id=uid,
                 reference_id=request_id,
                 reference_type="library_request",
                 action_url="/student/library",
                 portal_scope="student",
                 actor_id=str(user_id) if user_id else None,
             )
-    except Exception:
-        pass
+        except Exception:
+            pass
 
     return {"success": True, "message": f"Request {appr_status.lower()} successfully."}
 

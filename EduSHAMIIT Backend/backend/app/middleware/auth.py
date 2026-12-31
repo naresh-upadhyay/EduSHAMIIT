@@ -370,9 +370,44 @@ async def _hydrate_user_rbac(user: dict, request: Request) -> dict:
     user["permissions"] = eff.get("allowed_keys") or []
     user["denied_permissions"] = eff.get("denied_keys") or []
     user["scopes"] = eff.get("scopes_by_key") or {}
+    if not user.get("institute_id") and user.get("id"):
+        try:
+            p_res = await call_sp("fn_platform_resolve_identity", "%s::UUID", (str(user["id"]),))
+            if isinstance(p_res, dict) and p_res.get("is_platform_user") and str(p_res.get("status") or "").lower() == "active":
+                user["is_platform_user"] = True
+                user["is_platform_owner"] = bool(p_res.get("is_platform_owner"))
+                user["is_root_platform_owner"] = bool(p_res.get("is_root_platform_owner"))
+                user["partner_id"] = p_res.get("partner_id")
+                user["full_name"] = user.get("full_name") or p_res.get("full_name")
+                p_allowed = list(p_res.get("permissions") or [])
+                p_denied = list(p_res.get("denied_permissions") or [])
+                user["permissions"] = list(dict.fromkeys([*(user["permissions"] or []), *p_allowed]))
+                user["denied_permissions"] = list(dict.fromkeys([*(user["denied_permissions"] or []), *p_denied]))
+                if user["is_platform_owner"]:
+                    if user["is_root_platform_owner"]:
+                        user["is_system_root"] = True
+                    elif header_institute and _is_valid_uuid(header_institute) and user.get("partner_id"):
+                        from app.services.db_pool import exec_sql
+                        irows = await exec_sql(
+                            "SELECT partner_id::TEXT AS pid FROM public.institutes WHERE id = %s::UUID AND deleted_at IS NULL LIMIT 1;",
+                            (header_institute,),
+                        ) or []
+                        if not irows or str(irows[0].get("pid") or "").lower() != str(user["partner_id"]).lower():
+                            raise HTTPException(
+                                status_code=403,
+                                detail="Access denied: Institute belongs to a different partner organization.",
+                            )
+                        user["is_system_root"] = True
+        except HTTPException:
+            raise
+        except Exception:
+            pass
+    if user.get("denied_permissions"):
+        d_set = set(user["denied_permissions"])
+        user["permissions"] = [p for p in (user.get("permissions") or []) if p not in d_set]
     user = _apply_institute_header_to_user(request, user)
     # If platform admin switched X-Institute-Id, re-evaluate institute module toggles for that institute
-    if header_institute and user.get("effective_institute_id") and str(user.get("effective_institute_id")) != str(user.get("home_institute_id") or ""):
+    if header_institute and user.get("effective_institute_id") and str(user.get("effective_institute_id")) != str(user.get("home_institute_id") or "") and not user.get("is_platform_user"):
         eff_switched = await get_effective_permissions(
             user_id=user.get("id"),
             institute_id=user.get("effective_institute_id"),

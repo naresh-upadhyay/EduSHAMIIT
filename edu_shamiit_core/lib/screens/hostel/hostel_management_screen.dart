@@ -19,7 +19,16 @@ import 'widgets/reports/hostel_reports_tab.dart';
 
 class HostelManagementScreen extends ConsumerStatefulWidget {
   final int initialTab;
-  const HostelManagementScreen({super.key, this.initialTab = 0});
+  final int? initialSubTab;
+  final String? initialRequestId;
+  final String? initialRefundId;
+  const HostelManagementScreen({
+    super.key,
+    this.initialTab = 0,
+    this.initialSubTab,
+    this.initialRequestId,
+    this.initialRefundId,
+  });
 
   @override
   ConsumerState<HostelManagementScreen> createState() => _HostelManagementScreenState();
@@ -28,16 +37,35 @@ class HostelManagementScreen extends ConsumerStatefulWidget {
 class _HostelManagementScreenState extends ConsumerState<HostelManagementScreen> {
   int _mobileViewSection = 1; // 0: Structure Tree, 1: Rooms Inventory, 2: Room Details
   StreamSubscription<TabSyncEvent>? _tabSyncSub;
+  String? _handledRequestId;
+
+  Future<void> _applyDeepLinks() async {
+    final notifier = ref.read(hostelProvider.notifier);
+    final reqId = widget.initialRequestId?.trim() ?? '';
+    final refId = widget.initialRefundId?.trim() ?? '';
+    final target = reqId.isNotEmpty
+        ? 5
+        : (refId.isNotEmpty ? 4 : widget.initialTab.clamp(0, 7));
+    updateTabUrl('/admin/hostel', target);
+    notifier.selectTab(target);
+    if (target == 4 && (widget.initialSubTab != null || refId.isNotEmpty)) {
+      notifier.setFeesSubTab(widget.initialSubTab ?? 7);
+      await notifier.loadFeesData();
+    } else if (target == 5 && reqId.isNotEmpty && _handledRequestId != reqId) {
+      _handledRequestId = reqId;
+      notifier.setLeaveSubTab(0);
+      await notifier.loadLeaveOutingData();
+      if (mounted) {
+        await notifier.selectLeaveRequestById(reqId);
+      }
+    }
+  }
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) {
-        final target = widget.initialTab.clamp(0, 7);
-        updateTabUrl('/admin/hostel', target);
-        ref.read(hostelProvider.notifier).selectTab(target);
-      }
+      if (mounted) _applyDeepLinks();
     });
     _tabSyncSub = listenTabSyncForPath('/admin/hostel', (tab) {
       if (!mounted) return;
@@ -51,13 +79,12 @@ class _HostelManagementScreenState extends ConsumerState<HostelManagementScreen>
   @override
   void didUpdateWidget(HostelManagementScreen oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (widget.initialTab != oldWidget.initialTab) {
+    if (widget.initialTab != oldWidget.initialTab ||
+        widget.initialSubTab != oldWidget.initialSubTab ||
+        widget.initialRequestId != oldWidget.initialRequestId ||
+        widget.initialRefundId != oldWidget.initialRefundId) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) {
-          final target = widget.initialTab.clamp(0, 7);
-          updateTabUrl('/admin/hostel', target);
-          ref.read(hostelProvider.notifier).selectTab(target);
-        }
+        if (mounted) _applyDeepLinks();
       });
     }
   }

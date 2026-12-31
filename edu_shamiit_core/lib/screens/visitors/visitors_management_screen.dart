@@ -11,11 +11,13 @@ import 'widgets/tabs/blacklisted_visitors_tab.dart';
 class VisitorsManagementScreen extends ConsumerStatefulWidget {
   final bool isEmbedded;
   final int initialTab;
+  final String? initialAppointmentId;
 
   const VisitorsManagementScreen({
     super.key,
     this.isEmbedded = false,
     this.initialTab = 0,
+    this.initialAppointmentId,
   });
 
   @override
@@ -24,25 +26,41 @@ class VisitorsManagementScreen extends ConsumerStatefulWidget {
 
 class _VisitorsManagementScreenState extends ConsumerState<VisitorsManagementScreen> {
   StreamSubscription<TabSyncEvent>? _tabSyncSub;
+  String? _handledAppointmentId;
+
+  Future<void> _loadAndFocus() async {
+    final notifier = ref.read(visitorsProvider.notifier);
+    final apptId = widget.initialAppointmentId?.trim() ?? '';
+    final target = apptId.isNotEmpty ? 1 : widget.initialTab.clamp(0, 2);
+    if (!widget.isEmbedded) {
+      updateTabUrl('/admin/visitors', target);
+    }
+    if (target != 0) {
+      notifier.setActiveTab(target);
+    }
+    notifier.fetchKPIs();
+    notifier.fetchVisits();
+    await notifier.fetchAppointments();
+    notifier.fetchRestrictions();
+    notifier.fetchAnalytics();
+    notifier.fetchLocations();
+    if (!mounted || apptId.isEmpty || _handledAppointmentId == apptId) return;
+    _handledAppointmentId = apptId;
+    final match = ref
+        .read(visitorsProvider)
+        .appointments
+        .where((a) => a.id == apptId)
+        .firstOrNull;
+    if (match != null) {
+      await notifier.openAppointmentDetail(match);
+    }
+  }
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      final notifier = ref.read(visitorsProvider.notifier);
-      final target = widget.initialTab.clamp(0, 2);
-      if (!widget.isEmbedded) {
-        updateTabUrl('/admin/visitors', target);
-      }
-      if (target != 0) {
-        notifier.setActiveTab(target);
-      }
-      notifier.fetchKPIs();
-      notifier.fetchVisits();
-      notifier.fetchAppointments();
-      notifier.fetchRestrictions();
-      notifier.fetchAnalytics();
-      notifier.fetchLocations();
+      if (mounted) _loadAndFocus();
     });
     _tabSyncSub = listenTabSyncForPath('/admin/visitors', (tab) {
       if (!mounted) return;
@@ -56,15 +74,10 @@ class _VisitorsManagementScreenState extends ConsumerState<VisitorsManagementScr
   @override
   void didUpdateWidget(covariant VisitorsManagementScreen oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (widget.initialTab != oldWidget.initialTab) {
+    if (widget.initialTab != oldWidget.initialTab ||
+        widget.initialAppointmentId != oldWidget.initialAppointmentId) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) {
-          final target = widget.initialTab.clamp(0, 2);
-          if (!widget.isEmbedded) {
-            updateTabUrl('/admin/visitors', target);
-          }
-          ref.read(visitorsProvider.notifier).setActiveTab(target);
-        }
+        if (mounted) _loadAndFocus();
       });
     }
   }

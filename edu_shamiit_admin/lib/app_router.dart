@@ -1202,15 +1202,31 @@ final routerProvider = Provider<GoRouter>((ref) {
           GoRoute(
             path: '/admin/library',
             pageBuilder: (_, state) {
-              final tab = int.tryParse(state.uri.queryParameters['tab'] ?? '0') ?? 0;
-              return NoTransitionPage(child: LibraryManagementScreen(initialTab: tab));
+              final reqId = state.uri.queryParameters['request_id'];
+              final tab = int.tryParse(state.uri.queryParameters['tab'] ?? '') ??
+                  (reqId != null ? 3 : 0);
+              return NoTransitionPage(
+                key: ValueKey('adm_lib_${tab}_${reqId ?? 'all'}'),
+                child: LibraryManagementScreen(
+                  initialTab: tab,
+                  initialRequestId: reqId,
+                ),
+              );
             },
           ),
           GoRoute(
             path: '/library',
             pageBuilder: (_, state) {
-              final tab = int.tryParse(state.uri.queryParameters['tab'] ?? '0') ?? 0;
-              return NoTransitionPage(child: LibraryManagementScreen(initialTab: tab));
+              final reqId = state.uri.queryParameters['request_id'];
+              final tab = int.tryParse(state.uri.queryParameters['tab'] ?? '') ??
+                  (reqId != null ? 3 : 0);
+              return NoTransitionPage(
+                key: ValueKey('lib_${tab}_${reqId ?? 'all'}'),
+                child: LibraryManagementScreen(
+                  initialTab: tab,
+                  initialRequestId: reqId,
+                ),
+              );
             },
           ),
           // Exams & Question Bank
@@ -1501,15 +1517,47 @@ final routerProvider = Provider<GoRouter>((ref) {
           GoRoute(
             path: '/admin/hostel',
             pageBuilder: (_, state) {
-              final tab = int.tryParse(state.uri.queryParameters['tab'] ?? '0') ?? 0;
-              return NoTransitionPage(child: HostelManagementScreen(initialTab: tab));
+              final rawTab = state.uri.queryParameters['tab']?.toLowerCase().trim();
+              final reqId = state.uri.queryParameters['request_id'];
+              final refId = state.uri.queryParameters['refund_id'];
+              final tab = rawTab == 'outing'
+                  ? 5
+                  : (rawTab == 'refunds' || rawTab == 'fees'
+                      ? 4
+                      : (int.tryParse(rawTab ?? '') ?? (reqId != null ? 5 : (refId != null ? 4 : 0))));
+              final subTab = (rawTab == 'refunds' || refId != null) ? 7 : null;
+              return NoTransitionPage(
+                key: ValueKey('adm_hostel_${tab}_${subTab ?? 0}_${reqId ?? ''}_${refId ?? ''}'),
+                child: HostelManagementScreen(
+                  initialTab: tab,
+                  initialSubTab: subTab,
+                  initialRequestId: reqId,
+                  initialRefundId: refId,
+                ),
+              );
             },
           ),
           GoRoute(
             path: '/hostel',
             pageBuilder: (_, state) {
-              final tab = int.tryParse(state.uri.queryParameters['tab'] ?? '0') ?? 0;
-              return NoTransitionPage(child: HostelManagementScreen(initialTab: tab));
+              final rawTab = state.uri.queryParameters['tab']?.toLowerCase().trim();
+              final reqId = state.uri.queryParameters['request_id'];
+              final refId = state.uri.queryParameters['refund_id'];
+              final tab = rawTab == 'outing'
+                  ? 5
+                  : (rawTab == 'refunds' || rawTab == 'fees'
+                      ? 4
+                      : (int.tryParse(rawTab ?? '') ?? (reqId != null ? 5 : (refId != null ? 4 : 0))));
+              final subTab = (rawTab == 'refunds' || refId != null) ? 7 : null;
+              return NoTransitionPage(
+                key: ValueKey('hostel_${tab}_${subTab ?? 0}_${reqId ?? ''}_${refId ?? ''}'),
+                child: HostelManagementScreen(
+                  initialTab: tab,
+                  initialSubTab: subTab,
+                  initialRequestId: reqId,
+                  initialRefundId: refId,
+                ),
+              );
             },
           ),
           GoRoute(
@@ -1523,29 +1571,61 @@ final routerProvider = Provider<GoRouter>((ref) {
           GoRoute(
             path: '/admin/visitors',
             pageBuilder: (_, state) {
-              final tab = int.tryParse(state.uri.queryParameters['tab'] ?? '0') ?? 0;
-              return NoTransitionPage(child: VisitorsManagementScreen(initialTab: tab));
+              final apptId = state.uri.queryParameters['appointment_id'];
+              final tab = int.tryParse(state.uri.queryParameters['tab'] ?? '') ??
+                  (apptId != null ? 1 : 0);
+              return NoTransitionPage(
+                key: ValueKey('adm_visitors_${tab}_${apptId ?? 'all'}'),
+                child: VisitorsManagementScreen(
+                  initialTab: tab,
+                  initialAppointmentId: apptId,
+                ),
+              );
             },
           ),
           GoRoute(
             path: '/visitors',
             pageBuilder: (_, state) {
-              final tab = int.tryParse(state.uri.queryParameters['tab'] ?? '0') ?? 0;
-              return NoTransitionPage(child: VisitorsManagementScreen(initialTab: tab));
+              final apptId = state.uri.queryParameters['appointment_id'];
+              final tab = int.tryParse(state.uri.queryParameters['tab'] ?? '') ??
+                  (apptId != null ? 1 : 0);
+              return NoTransitionPage(
+                key: ValueKey('visitors_${tab}_${apptId ?? 'all'}'),
+                child: VisitorsManagementScreen(
+                  initialTab: tab,
+                  initialAppointmentId: apptId,
+                ),
+              );
             },
           ),
           GoRoute(
             path: '/admin/inventory',
             pageBuilder: (_, state) {
-              final tab = int.tryParse(state.uri.queryParameters['tab'] ?? '0') ?? 0;
-              return NoTransitionPage(child: InventoryManagementScreen(initialTab: tab));
+              final poId = state.uri.queryParameters['po_id'];
+              final tab = int.tryParse(state.uri.queryParameters['tab'] ?? '') ??
+                  (poId != null ? 2 : 0);
+              return NoTransitionPage(
+                key: ValueKey('adm_inv_${tab}_${poId ?? 'all'}'),
+                child: InventoryManagementScreen(
+                  initialTab: tab,
+                  initialPoId: poId,
+                ),
+              );
             },
           ),
           GoRoute(
             path: '/inventory',
             pageBuilder: (_, state) {
-              final tab = int.tryParse(state.uri.queryParameters['tab'] ?? '0') ?? 0;
-              return NoTransitionPage(child: InventoryManagementScreen(initialTab: tab));
+              final poId = state.uri.queryParameters['po_id'];
+              final tab = int.tryParse(state.uri.queryParameters['tab'] ?? '') ??
+                  (poId != null ? 2 : 0);
+              return NoTransitionPage(
+                key: ValueKey('inv_${tab}_${poId ?? 'all'}'),
+                child: InventoryManagementScreen(
+                  initialTab: tab,
+                  initialPoId: poId,
+                ),
+              );
             },
           ),
           GoRoute(
@@ -1589,11 +1669,23 @@ final routerProvider = Provider<GoRouter>((ref) {
           ),
           GoRoute(
             path: '/admin/work/list',
-            pageBuilder: (_, __) => const NoTransitionPage(child: WorkManagementScreen(initialTabIndex: 1)),
+            pageBuilder: (_, state) {
+              final itemId = state.uri.queryParameters['item_id'];
+              return NoTransitionPage(
+                key: ValueKey('adm_work_1_${itemId ?? 'all'}'),
+                child: WorkManagementScreen(initialTabIndex: 1, initialItemId: itemId),
+              );
+            },
           ),
           GoRoute(
             path: '/admin/work/backlog',
-            pageBuilder: (_, __) => const NoTransitionPage(child: WorkManagementScreen(initialTabIndex: 2)),
+            pageBuilder: (_, state) {
+              final itemId = state.uri.queryParameters['item_id'];
+              return NoTransitionPage(
+                key: ValueKey('adm_work_2_${itemId ?? 'all'}'),
+                child: WorkManagementScreen(initialTabIndex: 2, initialItemId: itemId),
+              );
+            },
           ),
           GoRoute(
             path: '/admin/work/sprints',
@@ -1864,7 +1956,11 @@ final routerProvider = Provider<GoRouter>((ref) {
             path: '/admin/announcements',
             pageBuilder: (_, state) {
               final tab = int.tryParse(state.uri.queryParameters['tab'] ?? '0') ?? 0;
-              return NoTransitionPage(child: UniversalNoticesScreen(initialTab: tab));
+              final nid = state.uri.queryParameters['notice_id'];
+              return NoTransitionPage(
+                key: ValueKey('adm_ann_${tab}_${nid ?? 'all'}'),
+                child: UniversalNoticesScreen(initialTab: tab, initialNoticeId: nid),
+              );
             },
           ),
           GoRoute(
@@ -2020,8 +2116,10 @@ final routerProvider = Provider<GoRouter>((ref) {
           GoRoute(
             path: '/admin/leaderboard-xp',
             pageBuilder: (_, state) {
-              final tabIdx = parseXpTabIndex(state.uri.queryParameters['tab']);
+              final rawTab = state.uri.queryParameters['tab'];
+              final tabIdx = parseXpTabIndex(rawTab);
               return NoTransitionPage(
+                key: ValueKey('adm_xp_${rawTab ?? '0'}'),
                 child: Consumer(
                   builder: (_, ref, __) {
                     final user = ref.watch(authProvider).userData;
