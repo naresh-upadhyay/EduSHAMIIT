@@ -10,6 +10,7 @@ import '../services/api_service.dart';
 import '../services/tenant_domain_service.dart';
 import 'institute_section_renderer.dart';
 import '../screens/live_chat/widgets/public_support_chat_widget.dart';
+import '../widgets/public_support_shell.dart';
 import 'institute_website_models.dart';
 import 'institute_website_provider.dart';
 
@@ -507,17 +508,18 @@ class _InstituteWebsiteShellState extends ConsumerState<InstituteWebsiteShell> {
               ),
             ],
           ),
-          Positioned(
-            right: 20,
-            bottom: 20 + MediaQuery.viewInsetsOf(context).bottom,
-            child: Material(
-              type: MaterialType.transparency,
-              child: PublicSupportChatWidget(
-                currentPath: widget.currentPath,
-                previewMode: widget.overrideBundle != null,
+          if (widget.overrideBundle != null || !PublicSupportShell.isPresentIn(context))
+            Positioned(
+              right: 20,
+              bottom: 20 + MediaQuery.viewInsetsOf(context).bottom,
+              child: Material(
+                type: MaterialType.transparency,
+                child: PublicSupportChatWidget(
+                  currentPath: widget.currentPath,
+                  previewMode: widget.overrideBundle != null,
+                ),
               ),
             ),
-          ),
         ],
       ),
     ),

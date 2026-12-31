@@ -65,6 +65,7 @@ class _PublicSupportChatWidgetState extends State<PublicSupportChatWidget> {
   bool _showIdentityPrompt = false;
   bool _showEnquiryForm = false;
   String? _preChatError;
+  String? _sessionError;
   bool _preChatSubmitted = false;
   String? _convertedEnquiryRef;
 
@@ -143,8 +144,13 @@ class _PublicSupportChatWidgetState extends State<PublicSupportChatWidget> {
       final cats = (res['categories'] as List? ?? []).whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList();
       final hasIdentity = (v['full_name']?.toString().trim().isNotEmpty ?? false) &&
           ((v['email']?.toString().trim().isNotEmpty ?? false) || (v['mobile_number']?.toString().trim().isNotEmpty ?? false));
+      final validToken = (token != null && token.isNotEmpty && v.isNotEmpty) ? token : null;
+      if (token != null && token.isNotEmpty && v.isEmpty) {
+        unawaited(LiveChatApiService.instance.clearStoredSessionToken());
+      }
       setState(() {
-        _sessionToken = token;
+        _sessionToken = validToken;
+        _sessionError = null;
         _bootstrap = res;
         _prevChats = prevs;
         _categories = cats;
@@ -187,21 +193,45 @@ class _PublicSupportChatWidgetState extends State<PublicSupportChatWidget> {
     if (widget.previewMode) return;
     if (_needsPreChat) return;
     try {
-      final res = await LiveChatApiService.instance.startOrResumeConversation(
-        sessionToken: _sessionToken,
-        conversationId: convId,
-        mode: mode ?? _mode,
-        categoryCode: _selectedCat,
-        sourcePage: widget.currentPath,
-        fullName: _nameCtrl.text.trim().isNotEmpty ? _nameCtrl.text.trim() : null,
-        email: _emailCtrl.text.trim().isNotEmpty ? _emailCtrl.text.trim() : null,
-        mobileNumber: _mobileCtrl.text.trim().isNotEmpty ? _mobileCtrl.text.trim() : null,
-        forceNew: forceNew,
-      );
+      if (mounted) setState(() => _sessionError = null);
+      Map<String, dynamic> res;
+      try {
+        res = await LiveChatApiService.instance.startOrResumeConversation(
+          sessionToken: _sessionToken,
+          conversationId: convId,
+          mode: mode ?? _mode,
+          categoryCode: _selectedCat,
+          sourcePage: widget.currentPath,
+          fullName: _nameCtrl.text.trim().isNotEmpty ? _nameCtrl.text.trim() : null,
+          email: _emailCtrl.text.trim().isNotEmpty ? _emailCtrl.text.trim() : null,
+          mobileNumber: _mobileCtrl.text.trim().isNotEmpty ? _mobileCtrl.text.trim() : null,
+          forceNew: forceNew,
+        );
+      } catch (firstErr) {
+        // Recover automatically if a stale or cross-tenant session token was cached
+        if (_sessionToken != null && _sessionToken!.isNotEmpty) {
+          await LiveChatApiService.instance.clearStoredSessionToken();
+          _sessionToken = null;
+          res = await LiveChatApiService.instance.startOrResumeConversation(
+            sessionToken: null,
+            conversationId: null,
+            mode: mode ?? _mode,
+            categoryCode: _selectedCat,
+            sourcePage: widget.currentPath,
+            fullName: _nameCtrl.text.trim().isNotEmpty ? _nameCtrl.text.trim() : null,
+            email: _emailCtrl.text.trim().isNotEmpty ? _emailCtrl.text.trim() : null,
+            mobileNumber: _mobileCtrl.text.trim().isNotEmpty ? _mobileCtrl.text.trim() : null,
+            forceNew: forceNew,
+          );
+        } else {
+          rethrow;
+        }
+      }
       if (!mounted) return;
       final conv = Map<String, dynamic>.from(res['conversation'] as Map);
       final msgs = (res['messages'] as List? ?? []).whereType<Map>().map((e) => LiveChatMessage.fromJson(Map<String, dynamic>.from(e))).toList();
       setState(() {
+        _sessionError = null;
         _sessionToken = res['session_token']?.toString() ?? _sessionToken;
         _conversationId = conv['id']?.toString();
         _conversationRef = conv['reference_number']?.toString() ?? '';
@@ -215,7 +245,9 @@ class _PublicSupportChatWidgetState extends State<PublicSupportChatWidget> {
       _scrollToBottom();
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.toString().replaceFirst('Exception: ', '')), backgroundColor: Colors.red));
+        setState(() {
+          _sessionError = e.toString().replaceFirst('Exception: ', '');
+        });
       }
     }
   }
@@ -604,7 +636,10 @@ class _PublicSupportChatWidgetState extends State<PublicSupportChatWidget> {
         if (_showTooltip)
           GestureDetector(
             onTap: () {
-              setState(() => _isExpanded = true);
+              setState(() {
+                _isExpanded = true;
+                _sessionError = null;
+              });
               if (_conversationId == null && !widget.previewMode && !_needsPreChat) _ensureConversation();
             },
             child: Container(
@@ -636,10 +671,13 @@ class _PublicSupportChatWidgetState extends State<PublicSupportChatWidget> {
           clipBehavior: Clip.none,
           children: [
             FloatingActionButton(
-              heroTag: 'public_live_chat_launcher',
+              heroTag: 'public_live_chat_${widget.previewMode ? 'preview' : 'launcher'}_${identityHashCode(this)}',
               backgroundColor: primary,
               onPressed: () {
-                setState(() => _isExpanded = true);
+                setState(() {
+                  _isExpanded = true;
+                  _sessionError = null;
+                });
                 if (_conversationId == null && !widget.previewMode && !_needsPreChat) _ensureConversation();
               },
               child: const Icon(Icons.chat_bubble_rounded, color: Colors.white, size: 26),
@@ -819,6 +857,32 @@ class _PublicSupportChatWidgetState extends State<PublicSupportChatWidget> {
       controller: _scrollCtrl,
       padding: const EdgeInsets.all(14),
       children: [
+        if (_sessionError != null)
+          Container(
+            margin: const EdgeInsets.only(bottom: 10),
+            padding: const EdgeInsets.all(10),
+            decoration: BoxDecoration(
+              color: Colors.redAccent.withValues(alpha: 0.1),
+              borderRadius: BorderRadius.circular(10),
+              border: Border.all(color: Colors.redAccent.withValues(alpha: 0.35)),
+            ),
+            child: Row(
+              children: [
+                const Icon(Icons.error_outline, size: 16, color: Colors.redAccent),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    _sessionError!,
+                    style: GoogleFonts.dmSans(fontSize: 11.5, color: Colors.redAccent),
+                  ),
+                ),
+                TextButton(
+                  onPressed: () => _ensureConversation(forceNew: true),
+                  child: const Text('Retry', style: TextStyle(fontSize: 11.5)),
+                ),
+              ],
+            ),
+          ),
         if (_conversationRef.isNotEmpty)
           Center(
             child: Padding(

@@ -25,6 +25,23 @@ class LiveChatApiService {
     await prefs.setString(_sessionKey, token);
   }
 
+  Future<void> clearStoredSessionToken() async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.remove(_sessionKey);
+  }
+
+  Map<String, dynamic> _decodeJsonMap(String body) {
+    final trimmed = body.trim();
+    if (trimmed.isEmpty) return <String, dynamic>{};
+    try {
+      final decoded = jsonDecode(trimmed);
+      if (decoded is Map) return Map<String, dynamic>.from(decoded);
+      return <String, dynamic>{};
+    } catch (_) {
+      return <String, dynamic>{};
+    }
+  }
+
   WebSocketChannel connectAdminInboxWs(String token) {
     final url = buildWsUrl('/api/ws/live-chat/admin/inbox', {'token': token});
     return WebSocketChannel.connect(Uri.parse(url));
@@ -62,7 +79,11 @@ class LiveChatApiService {
       },
     );
     final res = await http.get(uri, headers: tds.tenantHeaders).timeout(AppConfig.apiTimeout);
-    return jsonDecode(res.body) as Map<String, dynamic>;
+    final decoded = _decodeJsonMap(res.body);
+    if (res.statusCode >= 200 && res.statusCode < 300) {
+      return decoded;
+    }
+    throw Exception(decoded['detail']?.toString() ?? 'Failed to initialize support chat (${res.statusCode})');
   }
 
   Future<Map<String, dynamic>> startOrResumeConversation({
@@ -85,8 +106,9 @@ class LiveChatApiService {
             ...tds.tenantHeaders,
           },
           body: jsonEncode({
-            if (sessionToken != null) 'session_token': sessionToken,
+            if (sessionToken != null && sessionToken.isNotEmpty) 'session_token': sessionToken,
             if (conversationId != null) 'conversation_id': conversationId,
+            if (tds.activeHost.isNotEmpty) 'host': tds.activeHost,
             if (tds.isPartnerDomain && tds.partnerId != null && tds.partnerId!.isNotEmpty) 'partner_id': tds.partnerId,
             if (!tds.isPartnerDomain && tds.instituteId != null && tds.instituteId!.isNotEmpty) 'institute_id': tds.instituteId,
             'mode': mode,
@@ -99,21 +121,21 @@ class LiveChatApiService {
           }),
         )
         .timeout(AppConfig.apiTimeout);
-    final decoded = jsonDecode(res.body) as Map<String, dynamic>;
-    if (res.statusCode >= 200 && res.statusCode < 300) {
+    final decoded = _decodeJsonMap(res.body);
+    if (res.statusCode >= 200 && res.statusCode < 300 && decoded['conversation'] is Map) {
       if (decoded['session_token'] != null) {
         await saveSessionToken(decoded['session_token'].toString());
       }
       return decoded;
     }
-    throw Exception(decoded['detail']?.toString() ?? 'Failed to open conversation');
+    throw Exception(decoded['detail']?.toString() ?? decoded['error']?.toString() ?? 'Failed to open conversation (${res.statusCode})');
   }
 
   Future<Map<String, dynamic>> fetchPublicMessages(String conversationId, String sessionToken) async {
     final uri = Uri.parse('${AppConfig.apiBaseUrl}/live-chat/public/conversations/$conversationId/messages')
         .replace(queryParameters: {'session_token': sessionToken});
     final res = await http.get(uri).timeout(AppConfig.apiTimeout);
-    return jsonDecode(res.body) as Map<String, dynamic>;
+    return _decodeJsonMap(res.body);
   }
 
   Future<Map<String, dynamic>> sendPublicMessage({

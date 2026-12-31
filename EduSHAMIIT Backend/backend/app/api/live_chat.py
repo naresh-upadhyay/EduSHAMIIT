@@ -231,6 +231,8 @@ async def _notify_agents_in_app(institute_id: str, title: str, body: str, conv_i
 # ============================================================================
 class StartConversationPayload(BaseModel):
     institute_id: Optional[str] = None
+    partner_id: Optional[str] = None
+    host: Optional[str] = None
     session_token: Optional[str] = None
     conversation_id: Optional[str] = None
     mode: str = "HYBRID"
@@ -716,8 +718,8 @@ async def start_or_resume_public_conversation(payload: StartConversationPayload,
     await _check_rate_limit(f"lc_start:{ip}", limit=30, window_seconds=300)
 
     eff_inst = payload.institute_id if (payload.institute_id and payload.institute_id not in ("All Institutions", "all", "null")) else None
-    eff_part = None
-    if not eff_inst:
+    eff_part = payload.partner_id if (payload.partner_id and payload.partner_id not in ("All Institutions", "all", "null")) else None
+    if not eff_inst and not eff_part:
         try:
             from app.services.domain_service import (
                 extract_request_hostname,
@@ -725,7 +727,7 @@ async def start_or_resume_public_conversation(payload: StartConversationPayload,
                 is_reserved_platform_host,
                 resolve_tenant_by_host,
             )
-            req_host, _ = extract_request_hostname(request)
+            req_host, _ = extract_request_hostname(request, explicit_host=payload.host)
             if req_host and not is_local_or_ip_host(req_host) and not is_reserved_platform_host(req_host):
                 tenant = await resolve_tenant_by_host(req_host)
                 if tenant:
@@ -1764,11 +1766,12 @@ async def list_admin_visitors(
 ):
     _check_lc_permission(user, "live_chat.view")
     eff_institute = _resolve_institute_id(user)
+    eff_partner = _resolve_partner_scope_id(user) if not eff_institute else None
     eff_dir = "ASC" if (sort_order or sort_dir or "DESC").strip().upper() == "ASC" else "DESC"
     data = await call_sp(
         "fn_lc_admin_list_visitors",
-        "%s::UUID, %s, %s",
-        (eff_institute, sort_by or "last_seen_at", eff_dir),
+        "%s::UUID, %s, %s, %s::UUID",
+        (eff_institute, sort_by or "last_seen_at", eff_dir, eff_partner),
     ) or []
     return {"success": True, "data": data}
 

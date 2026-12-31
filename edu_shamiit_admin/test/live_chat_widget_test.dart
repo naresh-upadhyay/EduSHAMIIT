@@ -1028,4 +1028,72 @@ void main() {
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.pump();
   });
+
+  testWidgets(
+      'PublicSupportShell exposes ancestor scope and prevents duplicate launchers & hero collisions',
+      (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: PublicSupportShell(
+            currentPath: '/',
+            child: Builder(
+              builder: (ctx) {
+                final inside = PublicSupportShell.isPresentIn(ctx);
+                return Column(
+                  children: [
+                    Text('HasPublicSupportShell=$inside'),
+                    if (!inside)
+                      const PublicSupportChatWidget(currentPath: '/'),
+                  ],
+                );
+              },
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle(const Duration(milliseconds: 250));
+
+    expect(find.text('HasPublicSupportShell=true'), findsOneWidget);
+    expect(find.byType(PublicSupportChatWidget), findsOneWidget);
+    expect(find.byType(FloatingActionButton), findsOneWidget);
+
+    await tester.tap(find.byType(FloatingActionButton));
+    await tester.pumpAndSettle(const Duration(milliseconds: 250));
+    expect(find.text('Start Chat'), findsOneWidget);
+    expect(find.textContaining('Before we begin'), findsOneWidget);
+
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump();
+  });
+
+  testWidgets(
+      'LiveChatSupportScreen loads selected conversation window and shows Retry when detail load fails',
+      (tester) async {
+    SharedPreferences.setMockInitialValues({
+      'auth_token': 'test-admin-jwt',
+      'user_role': 'admin',
+      'institute_id': '11111111-1111-1111-1111-111111111111',
+    });
+    await HttpOverrides.runZoned(() async {
+      await tester.pumpWidget(
+        const ProviderScope(
+          child: MaterialApp(
+            home: LiveChatSupportScreen(initialTab: 0),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle(const Duration(milliseconds: 300));
+
+      expect(find.text('CHT-TEST-001 • AGENT_JOINED • King Doe'),
+          findsOneWidget);
+      expect(find.text('Hello Aarav!'), findsOneWidget);
+      expect(find.text('Select a conversation from the left panel'), findsNothing);
+      expect(find.text('Details unavailable'), findsNothing);
+    }, createHttpClient: (_) => _MockHttpClient());
+
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump();
+  });
 }

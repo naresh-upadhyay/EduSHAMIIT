@@ -260,6 +260,62 @@ def test_partner_vs_institute_kb_isolation_and_bulk_studio_actions(monkeypatch):
         assert rl_i.status_code == 200
         assert rl_i.json()["portal_scope"] == "institute"
         assert rl_i.json()["data"][0]["portal_scope"] == "institute"
+
+        # 3. Conversation detail & visitors listing pass tenant isolation params
+        async def fake_detail_and_visitors_sp(name, casts="", params=()):
+            sp_calls.append((name, params))
+            if name == "fn_lc_admin_get_detail":
+                return {
+                    "success": True,
+                    "conversation": {"id": params[0], "reference_number": "CHT-2026-004399", "status": "Open"},
+                    "visitor": {"id": "vis-1", "full_name": "king", "source_page": "/"},
+                    "messages": [{"id": "m-1", "sender_type": "VISITOR", "sender_name": "king", "body_text": "Hi"}],
+                    "previous_conversations": [],
+                    "related_enquiries": [],
+                }
+            if name == "fn_lc_admin_list_visitors":
+                return [{"id": "vis-1", "partner_id": params[3], "institute_id": params[0]}]
+            if name == "fn_lc_start_or_resume_conversation":
+                return {
+                    "success": True,
+                    "session_token": "tok-fresh-1",
+                    "visitor": {"id": "vis-1", "full_name": "king"},
+                    "conversation": {"id": "conv-99", "reference_number": "CHT-2026-009999", "status": "Open"},
+                    "messages": [],
+                }
+            return {"success": True}
+
+        monkeypatch.setattr(lc, "call_sp", fake_detail_and_visitors_sp)
+        rd = client.get("/api/live-chat/admin/conversations/11111111-1111-1111-1111-111111111111")
+        assert rd.status_code == 200
+        assert rd.json()["visitor"]["full_name"] == "king"
+
+        current_actor["user"] = {
+            "id": "u-partner-2",
+            "is_platform_user": True,
+            "partner_id": "22222222-2222-2222-2222-222222222222",
+            "is_root_platform_owner": False,
+            "role": "partner_owner",
+            "permissions": ["platform.live_chat.crud.read", "live_chat.view"],
+        }
+        rv = client.get("/api/live-chat/admin/visitors")
+        assert rv.status_code == 200
+        assert sp_calls[-1] == (
+            "fn_lc_admin_list_visitors",
+            (None, "last_seen_at", "DESC", "22222222-2222-2222-2222-222222222222"),
+        )
+
+        # 4. Public conversation start forwards partner_id cleanly
+        rp = client.post(
+            "/api/live-chat/public/conversations",
+            json={
+                "partner_id": "22222222-2222-2222-2222-222222222222",
+                "full_name": "king",
+                "mobile_number": "9876543210",
+            },
+        )
+        assert rp.status_code == 200
+        assert rp.json()["conversation"]["id"] == "conv-99"
     finally:
         app.dependency_overrides.pop(get_current_user, None)
 

@@ -224,6 +224,8 @@ class _LiveChatSupportScreenState extends ConsumerState<LiveChatSupportScreen> {
   final _searchCtrl = TextEditingController();
 
   // Detail state
+  String? _selectedConvId;
+  String? _detailError;
   Map<String, dynamic>? _detailConv;
   Map<String, dynamic>? _detailVisitor;
   List<LiveChatMessage> _messages = [];
@@ -522,13 +524,26 @@ class _LiveChatSupportScreenState extends ConsumerState<LiveChatSupportScreen> {
   }
 
   Future<void> _selectConversation(String id, {bool silent = false}) async {
-    if (!silent) setState(() => _loadingDetail = true);
+    _selectedConvId = id;
+    if (!silent) {
+      setState(() {
+        _loadingDetail = true;
+        _detailError = null;
+      });
+    }
     try {
       final res = await LiveChatApiService.instance.fetchDetail(id);
       if (!mounted) return;
+      final convMap = res['conversation'];
+      final visMap = res['visitor'];
+      if (convMap is! Map || visMap is! Map) {
+        throw Exception(
+            res['detail']?.toString() ?? res['error']?.toString() ?? 'Invalid conversation response');
+      }
       setState(() {
-        _detailConv = Map<String, dynamic>.from(res['conversation'] as Map);
-        _detailVisitor = Map<String, dynamic>.from(res['visitor'] as Map);
+        _detailError = null;
+        _detailConv = Map<String, dynamic>.from(convMap);
+        _detailVisitor = Map<String, dynamic>.from(visMap);
         _messages = (res['messages'] as List? ?? [])
             .whereType<Map>()
             .map((e) => LiveChatMessage.fromJson(Map<String, dynamic>.from(e)))
@@ -544,8 +559,13 @@ class _LiveChatSupportScreenState extends ConsumerState<LiveChatSupportScreen> {
         _loadingDetail = false;
       });
       _connectConvWs(id);
-    } catch (_) {
-      if (mounted) setState(() => _loadingDetail = false);
+    } catch (e) {
+      if (mounted) {
+        setState(() {
+          _loadingDetail = false;
+          _detailError = e.toString().replaceFirst('Exception: ', '');
+        });
+      }
     }
   }
 
@@ -1435,7 +1455,7 @@ class _LiveChatSupportScreenState extends ConsumerState<LiveChatSupportScreen> {
                         itemBuilder: (_, i) {
                           final c = _convs[i];
                           final selected =
-                              _detailConv?['id']?.toString() == c.id;
+                              (_selectedConvId ?? _detailConv?['id']?.toString()) == c.id;
                           return ListTile(
                             selected: selected,
                             selectedTileColor: Theme.of(context)
@@ -1563,12 +1583,45 @@ class _LiveChatSupportScreenState extends ConsumerState<LiveChatSupportScreen> {
   }
 
   Widget _buildCentralWorkspace({bool isMobileFullScreen = false}) {
-    if (_loadingDetail)
+    if (_loadingDetail) {
       return _panelBox(child: const Center(child: CircularProgressIndicator()));
-    if (_detailConv == null)
+    }
+    if (_detailConv == null) {
+      if (_detailError != null && _selectedConvId != null) {
+        return _panelBox(
+          child: Center(
+            child: Padding(
+              padding: const EdgeInsets.all(24),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Icon(Icons.error_outline,
+                      size: 36, color: Colors.redAccent),
+                  const SizedBox(height: 10),
+                  Text('Failed to load conversation',
+                      style: GoogleFonts.outfit(
+                          fontSize: 15, fontWeight: FontWeight.bold)),
+                  const SizedBox(height: 4),
+                  Text(_detailError!,
+                      textAlign: TextAlign.center,
+                      style:
+                          const TextStyle(fontSize: 12, color: Colors.grey)),
+                  const SizedBox(height: 12),
+                  ElevatedButton.icon(
+                    onPressed: () => _selectConversation(_selectedConvId!),
+                    icon: const Icon(Icons.refresh, size: 16),
+                    label: const Text('Retry'),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        );
+      }
       return _panelBox(
           child: const Center(
               child: Text('Select a conversation from the left panel')));
+    }
     final conv = _detailConv!;
     final handover = conv['handover_status']?.toString() ?? 'AI_ACTIVE';
     final status = conv['status']?.toString() ?? 'Open';
@@ -2039,8 +2092,11 @@ class _LiveChatSupportScreenState extends ConsumerState<LiveChatSupportScreen> {
   Widget _buildRightDetailsPanel() {
     if (_detailConv == null || _detailVisitor == null) {
       return _panelBox(
-          child: const Padding(
-              padding: EdgeInsets.all(24), child: Text('Details unavailable')));
+          child: Padding(
+              padding: const EdgeInsets.all(24),
+              child: Text(_detailError != null
+                  ? 'Unable to load details.'
+                  : 'Select a conversation to view details')));
     }
     final conv = _detailConv!;
     final vis = _detailVisitor!;
