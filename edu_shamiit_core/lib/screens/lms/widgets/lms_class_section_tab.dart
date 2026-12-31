@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:edu_shamiit_core/widgets/dropdowns/dropdowns.dart';
+import 'package:edu_shamiit_core/widgets/pagination/app_pagination_bar.dart';
 import 'lms_course_card.dart';
 import 'lms_palette.dart';
 
@@ -28,6 +29,9 @@ class LmsClassSectionTab extends StatelessWidget {
   final void Function(String courseId, {String? topicId}) onOpenCourse;
   final void Function(Map<String, dynamic> item) onBookmarkItem;
   final void Function(Map<String, dynamic> item) onDownloadItem;
+  final int pageSize;
+  final ValueChanged<int>? onPageChanged;
+  final ValueChanged<int>? onPageSizeChanged;
 
   const LmsClassSectionTab({
     super.key,
@@ -52,6 +56,9 @@ class LmsClassSectionTab extends StatelessWidget {
     required this.onOpenCourse,
     required this.onBookmarkItem,
     required this.onDownloadItem,
+    this.pageSize = 12,
+    this.onPageChanged,
+    this.onPageSizeChanged,
   });
 
   @override
@@ -61,6 +68,8 @@ class LmsClassSectionTab extends StatelessWidget {
     final subjects = (catalog['subjects'] as List? ?? []).map((e) => Map<String, dynamic>.from(e as Map)).toList();
     final items = (catalog['items'] as List? ?? []).map((e) => Map<String, dynamic>.from(e as Map)).toList();
     final counts = Map<String, dynamic>.from(catalog['tab_counts'] as Map? ?? {});
+    final page = (catalog['page'] as num?)?.toInt() ?? 1;
+    final totalCount = (catalog['total_count'] as num?)?.toInt() ?? items.length;
     final assignedCount = (catalog['assigned_count'] as num?)?.toInt() ?? 0;
 
     final classLabel = classBanner['class_name']?.toString() ?? contextData['class_name']?.toString() ?? 'Grade VIII';
@@ -286,6 +295,19 @@ class LmsClassSectionTab extends StatelessWidget {
             );
           },
         ),
+        if (totalCount > 0 && onPageChanged != null) ...[
+          const SizedBox(height: 16),
+          AppPaginationBar(
+            currentPage: page,
+            totalItems: totalCount,
+            pageSize: pageSize,
+            currentItemCount: items.length,
+            pageSizes: const [6, 12, 24, 48],
+            itemLabel: 'items',
+            onPageChanged: onPageChanged!,
+            onPageSizeChanged: onPageSizeChanged,
+          ),
+        ],
       ],
     );
 

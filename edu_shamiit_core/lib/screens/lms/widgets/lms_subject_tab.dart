@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:edu_shamiit_core/widgets/dropdowns/dropdowns.dart';
+import 'package:edu_shamiit_core/widgets/pagination/app_pagination_bar.dart';
 import 'lms_course_card.dart';
 import 'lms_palette.dart';
 
@@ -22,6 +23,9 @@ class LmsSubjectTab extends StatefulWidget {
   final void Function(String courseId, {String? topicId}) onOpenCourse;
   final void Function(Map<String, dynamic> item) onBookmarkItem;
   final VoidCallback onClearFilters;
+  final int pageSize;
+  final ValueChanged<int>? onPageChanged;
+  final ValueChanged<int>? onPageSizeChanged;
 
   const LmsSubjectTab({
     super.key,
@@ -40,6 +44,9 @@ class LmsSubjectTab extends StatefulWidget {
     required this.onOpenCourse,
     required this.onBookmarkItem,
     required this.onClearFilters,
+    this.pageSize = 12,
+    this.onPageChanged,
+    this.onPageSizeChanged,
   });
 
   @override
@@ -76,6 +83,8 @@ class _LmsSubjectTabState extends State<LmsSubjectTab> {
         .toList();
     final items = (widget.catalog['items'] as List? ?? []).map((e) => Map<String, dynamic>.from(e as Map)).toList();
     final counts = Map<String, dynamic>.from(widget.catalog['tab_counts'] as Map? ?? {});
+    final page = (widget.catalog['page'] as num?)?.toInt() ?? 1;
+    final totalCount = (widget.catalog['total_count'] as num?)?.toInt() ?? items.length;
     final banner = widget.catalog['subject_banner'] is Map
         ? Map<String, dynamic>.from(widget.catalog['subject_banner'] as Map)
         : null;
@@ -404,6 +413,19 @@ class _LmsSubjectTabState extends State<LmsSubjectTab> {
             );
           },
         ),
+        if (totalCount > 0 && widget.onPageChanged != null) ...[
+          const SizedBox(height: 16),
+          AppPaginationBar(
+            currentPage: page,
+            totalItems: totalCount,
+            pageSize: widget.pageSize,
+            currentItemCount: items.length,
+            pageSizes: const [6, 12, 24, 48],
+            itemLabel: 'items',
+            onPageChanged: widget.onPageChanged!,
+            onPageSizeChanged: widget.onPageSizeChanged,
+          ),
+        ],
         if (recommended.isNotEmpty) ...[
           const SizedBox(height: 22),
           Text('Recommended for You', style: TextStyle(color: p.text, fontWeight: FontWeight.w800, fontSize: 16)),

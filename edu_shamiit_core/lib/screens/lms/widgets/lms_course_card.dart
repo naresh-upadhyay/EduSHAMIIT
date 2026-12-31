@@ -217,17 +217,25 @@ class LmsCourseCard extends StatelessWidget {
     );
 
     if (isListMode) {
-      return Card(
-        elevation: 0,
+      return Container(
         margin: const EdgeInsets.only(bottom: 10),
-        color: p.surface,
-        shape: RoundedRectangleBorder(
+        decoration: BoxDecoration(
+          color: p.surface,
           borderRadius: BorderRadius.circular(14),
-          side: BorderSide(color: p.border),
+          border: Border.all(color: p.border),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withValues(alpha: p.isDark ? 0.16 : 0.03),
+              blurRadius: 10,
+              offset: const Offset(0, 3),
+            ),
+          ],
         ),
-        child: InkWell(
-          onTap: onOpen,
-          borderRadius: BorderRadius.circular(14),
+        child: Material(
+          color: Colors.transparent,
+          child: InkWell(
+            onTap: onOpen,
+            borderRadius: BorderRadius.circular(14),
           child: Padding(
             padding: const EdgeInsets.all(12),
             child: LayoutBuilder(
@@ -366,104 +374,117 @@ class LmsCourseCard extends StatelessWidget {
             ),
           ),
         ),
+      ),
       );
     }
 
-    return Card(
-      elevation: 0,
-      margin: EdgeInsets.zero,
-      color: p.surface,
-      shape: RoundedRectangleBorder(
+    return Container(
+      decoration: BoxDecoration(
+        color: p.surface,
         borderRadius: BorderRadius.circular(16),
-        side: BorderSide(color: p.border),
+        border: Border.all(color: p.border),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: p.isDark ? 0.18 : 0.04),
+            blurRadius: 12,
+            offset: const Offset(0, 4),
+          ),
+        ],
       ),
-      child: InkWell(
-        onTap: onOpen,
-        borderRadius: BorderRadius.circular(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            ClipRRect(
-              borderRadius: const BorderRadius.vertical(top: Radius.circular(15)),
-              child: AspectRatio(aspectRatio: 16 / 8.5, child: thumbWidget),
-            ),
-            Expanded(
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(12, 9, 12, 10),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Text(
-                          title,
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(color: p.text, fontWeight: FontWeight.w700, fontSize: 13.8, height: 1.25),
-                        ),
-                        const SizedBox(height: 6),
-                        metaBadges,
-                        if (teacherName != null && teacherName.isNotEmpty) ...[
-                          const SizedBox(height: 5),
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          onTap: onOpen,
+          borderRadius: BorderRadius.circular(16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              ClipRRect(
+                borderRadius: const BorderRadius.vertical(top: Radius.circular(15)),
+                child: AspectRatio(aspectRatio: 16 / 8.5, child: thumbWidget),
+              ),
+              Expanded(
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(13, 10, 13, 11),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
                           Text(
-                            'By $teacherName${dueDate != null && dueDate.isNotEmpty ? ' • Due ${dueDate.split('T').first}' : ''}',
-                            maxLines: 1,
+                            title,
+                            maxLines: 2,
                             overflow: TextOverflow.ellipsis,
-                            style: TextStyle(fontSize: 11, color: p.textMuted, fontWeight: FontWeight.w500),
+                            style: TextStyle(color: p.text, fontWeight: FontWeight.w700, fontSize: 13.8, height: 1.25),
                           ),
-                        ],
-                      ],
-                    ),
-                    Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Row(
-                          children: [
-                            Icon(Icons.menu_book_outlined, size: 13, color: p.textMuted),
-                            const SizedBox(width: 4),
-                            Expanded(
-                              child: Text(
-                                '$lessons Lesson${lessons == 1 ? '' : 's'}  •  ${LmsPalette.formatMinutes(mins)}',
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: TextStyle(fontSize: 11.5, color: p.textMuted, fontWeight: FontWeight.w500),
-                              ),
+                          const SizedBox(height: 6),
+                          metaBadges,
+                          if (teacherName != null && teacherName.isNotEmpty) ...[
+                            const SizedBox(height: 5),
+                            Text(
+                              'By $teacherName${dueDate != null && dueDate.isNotEmpty ? ' • Due ${dueDate.split('T').first}' : ''}',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(fontSize: 11, color: p.textMuted, fontWeight: FontWeight.w500),
                             ),
                           ],
-                        ),
-                        const SizedBox(height: 7),
-                        Row(
-                          children: [
-                            Expanded(
-                              child: ClipRRect(
-                                borderRadius: BorderRadius.circular(6),
-                                child: LinearProgressIndicator(
-                                  value: pct / 100.0,
-                                  minHeight: 6,
-                                  backgroundColor: p.border,
-                                  valueColor: AlwaysStoppedAnimation(isCompleted ? p.success : p.primary),
+                        ],
+                      ),
+                      Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Row(
+                            children: [
+                              Icon(Icons.menu_book_outlined, size: 13, color: p.textMuted),
+                              const SizedBox(width: 4),
+                              Expanded(
+                                child: Text(
+                                  '$lessons Lesson${lessons == 1 ? '' : 's'}  •  ${LmsPalette.formatMinutes(mins)}',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(fontSize: 11.5, color: p.textMuted, fontWeight: FontWeight.w500),
                                 ),
                               ),
-                            ),
-                            const SizedBox(width: 8),
-                            Text(
-                              '${pct.round()}%',
-                              style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: p.textMuted),
-                            ),
-                            const SizedBox(width: 8),
-                            actionButton,
-                          ],
-                        ),
-                      ],
-                    ),
-                  ],
+                            ],
+                          ),
+                          const SizedBox(height: 7),
+                          Row(
+                            children: [
+                              Expanded(
+                                child: ClipRRect(
+                                  borderRadius: BorderRadius.circular(999),
+                                  child: LinearProgressIndicator(
+                                    value: pct / 100.0,
+                                    minHeight: 6,
+                                    backgroundColor: p.border,
+                                    valueColor: AlwaysStoppedAnimation(isCompleted ? p.success : p.primary),
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(width: 8),
+                              Text(
+                                '${pct.round()}%',
+                                style: TextStyle(
+                                  fontSize: 11.5,
+                                  fontWeight: FontWeight.w700,
+                                  color: isCompleted ? p.success : p.textMuted,
+                                ),
+                              ),
+                              const SizedBox(width: 8),
+                              actionButton,
+                            ],
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
                 ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );

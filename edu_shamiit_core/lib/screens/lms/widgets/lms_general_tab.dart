@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:edu_shamiit_core/widgets/dropdowns/dropdowns.dart';
+import 'package:edu_shamiit_core/widgets/pagination/app_pagination_bar.dart';
 import 'lms_course_card.dart';
 import 'lms_palette.dart';
 
@@ -22,6 +23,8 @@ class LmsGeneralTab extends StatefulWidget {
   final ValueChanged<String> onSelectDifficultyFilter;
   final VoidCallback onClearFilters;
   final ValueChanged<int> onPageChanged;
+  final int pageSize;
+  final ValueChanged<int>? onPageSizeChanged;
   final ValueChanged<int> onUpdateDailyGoal;
   final VoidCallback onRefresh;
 
@@ -43,6 +46,8 @@ class LmsGeneralTab extends StatefulWidget {
     required this.onSelectDifficultyFilter,
     required this.onClearFilters,
     required this.onPageChanged,
+    this.pageSize = 12,
+    this.onPageSizeChanged,
     required this.onUpdateDailyGoal,
     required this.onRefresh,
   });
@@ -65,7 +70,6 @@ class _LmsGeneralTabState extends State<LmsGeneralTab> {
         .toList();
     final counts = Map<String, dynamic>.from(widget.catalog['tab_counts'] as Map? ?? {});
     final page = (widget.catalog['page'] as num?)?.toInt() ?? 1;
-    final hasMore = widget.catalog['has_more'] == true;
     final totalCount = (widget.catalog['total_count'] as num?)?.toInt() ?? items.length;
 
     return LayoutBuilder(
@@ -83,7 +87,17 @@ class _LmsGeneralTabState extends State<LmsGeneralTab> {
             else
               _buildGridOrList(constraints.maxWidth - (showSidePanel ? 336 : 0), items),
             const SizedBox(height: 16),
-            if (totalCount > 0) _buildPagination(p, page, hasMore, totalCount),
+            if (totalCount > 0)
+              AppPaginationBar(
+                currentPage: page,
+                totalItems: totalCount,
+                pageSize: widget.pageSize,
+                currentItemCount: items.length,
+                pageSizes: const [6, 12, 24, 48],
+                itemLabel: 'items',
+                onPageChanged: widget.onPageChanged,
+                onPageSizeChanged: widget.onPageSizeChanged,
+              ),
           ],
         );
 
@@ -239,8 +253,14 @@ class _LmsGeneralTabState extends State<LmsGeneralTab> {
       ('learning_materials', 'Materials (${counts['learning_materials'] ?? 0})'),
     ];
 
-    return SizedBox(
+    return Container(
       width: double.infinity,
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      decoration: BoxDecoration(
+        color: p.surface,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: p.border),
+      ),
       child: Wrap(
         spacing: 10,
         runSpacing: 10,
@@ -253,13 +273,13 @@ class _LmsGeneralTabState extends State<LmsGeneralTab> {
             children: tabs.map((t) {
               final active = widget.activeContentTab == t.$1;
               return Padding(
-                padding: const EdgeInsets.only(right: 8),
+                padding: const EdgeInsets.only(right: 6),
                 child: ChoiceChip(
                   selected: active,
                   label: Text(t.$2),
                   onSelected: (_) => widget.onContentTabChanged(t.$1),
                   selectedColor: p.primary,
-                  backgroundColor: p.surface,
+                  backgroundColor: p.surfaceAlt,
                   side: BorderSide(color: active ? p.primary : p.border),
                   labelStyle: TextStyle(
                     color: active ? Colors.white : p.text,
@@ -283,10 +303,10 @@ class _LmsGeneralTabState extends State<LmsGeneralTab> {
                 icon: const Icon(Icons.filter_alt_off_rounded, size: 16),
                 label: const Text('Clear Filters'),
               ),
-              const SizedBox(width: 4),
+              const SizedBox(width: 2),
             ],
             SizedBox(
-              width: 215,
+              width: 205,
               child: AppSearchableDropdown<String>(
                 value: widget.activeSort,
                 items: const ['recently_added', 'most_popular', 'highest_rated', 'highest_xp', 'most_completed', 'recommended'],
@@ -307,10 +327,11 @@ class _LmsGeneralTabState extends State<LmsGeneralTab> {
                 },
               ),
             ),
-            const SizedBox(width: 8),
+            const SizedBox(width: 4),
             Container(
+              padding: const EdgeInsets.all(2),
               decoration: BoxDecoration(
-                color: p.surface,
+                color: p.surfaceAlt,
                 borderRadius: BorderRadius.circular(10),
                 border: Border.all(color: p.border),
               ),
@@ -319,6 +340,12 @@ class _LmsGeneralTabState extends State<LmsGeneralTab> {
                 children: [
                   IconButton(
                     tooltip: 'Grid View',
+                    constraints: const BoxConstraints.tightFor(width: 34, height: 34),
+                    padding: EdgeInsets.zero,
+                    style: IconButton.styleFrom(
+                      backgroundColor: !widget.isListMode ? p.surface : Colors.transparent,
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                    ),
                     onPressed: () => widget.onViewModeChanged(false),
                     icon: Icon(
                       Icons.grid_view_rounded,
@@ -328,6 +355,12 @@ class _LmsGeneralTabState extends State<LmsGeneralTab> {
                   ),
                   IconButton(
                     tooltip: 'List View',
+                    constraints: const BoxConstraints.tightFor(width: 34, height: 34),
+                    padding: EdgeInsets.zero,
+                    style: IconButton.styleFrom(
+                      backgroundColor: widget.isListMode ? p.surface : Colors.transparent,
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                    ),
                     onPressed: () => widget.onViewModeChanged(true),
                     icon: Icon(
                       Icons.view_list_rounded,
@@ -594,30 +627,6 @@ class _LmsGeneralTabState extends State<LmsGeneralTab> {
           ),
         ),
       ],
-    );
-  }
-
-  Widget _buildPagination(LmsPalette p, int page, bool hasMore, int totalCount) {
-    return Center(
-      child: Wrap(
-        spacing: 10,
-        runSpacing: 8,
-        alignment: WrapAlignment.center,
-        crossAxisAlignment: WrapCrossAlignment.center,
-        children: [
-          OutlinedButton.icon(
-            onPressed: page > 1 ? () => widget.onPageChanged(page - 1) : null,
-            icon: const Icon(Icons.chevron_left_rounded),
-            label: const Text('Previous'),
-          ),
-          Text('Page $page • $totalCount items', style: TextStyle(color: p.textMuted, fontWeight: FontWeight.w600)),
-          OutlinedButton.icon(
-            onPressed: hasMore ? () => widget.onPageChanged(page + 1) : null,
-            icon: const Icon(Icons.chevron_right_rounded),
-            label: const Text('Next'),
-          ),
-        ],
-      ),
     );
   }
 
