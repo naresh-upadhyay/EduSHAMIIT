@@ -534,8 +534,10 @@ void main() {
       await tester.pump(const Duration(milliseconds: 200));
       expect(find.text('Academic Evaluation Specifications'), findsOneWidget);
 
-      // 4. Switch to STORY / BUG / EPIC / IMPROVEMENT / ISSUE / TASK -> hidden
-      for (final nonEvalType in ['STORY', 'BUG', 'EPIC', 'IMPROVEMENT', 'ISSUE', 'TASK']) {
+      // 4. Verify IMPROVEMENT & ISSUE are removed; switch to STORY / BUG / EPIC / TASK -> hidden
+      expect(find.text('IMPROVEMENT'), findsNothing);
+      expect(find.text('ISSUE'), findsNothing);
+      for (final nonEvalType in ['STORY', 'BUG', 'EPIC', 'TASK']) {
         await tester.tap(find.text(nonEvalType));
         await tester.pump();
         expect(find.text('Academic Evaluation Specifications'), findsNothing);

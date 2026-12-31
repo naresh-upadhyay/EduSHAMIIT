@@ -275,7 +275,8 @@ class _WorkListTabViewState extends ConsumerState<WorkListTabView> {
     final listState = ref.watch(workListProvider);
     final allSprintsState = ref.watch(allSprintsProvider);
     ref.watch(workBoardsProvider);
-    final authUserData = ref.watch(authProvider).userData;
+    final authUserData =
+        WorkFilterHelper.resolveCurrentUser(ref.watch(authProvider).userData);
     final currentUserId = authUserData?['id']?.toString();
     final currentUserName = authUserData?['full_name']?.toString();
 
@@ -426,13 +427,13 @@ class _WorkListTabViewState extends ConsumerState<WorkListTabView> {
     final overdueCount =
         !hasClientOnlyFilters && listState.kpis['overdue'] != null
             ? (listState.kpis['overdue'] as num).toInt()
-            : baseFilteredItems.where((i) => i.isOverdue).length;
+            : baseFilteredItems.where(WorkFilterHelper.isItemOverdue).length;
 
     // 3. Apply KPI card selection to determine table items
     final filteredItems = baseFilteredItems.where((item) {
       final s = item.status.trim().toUpperCase();
       if (_selectedKpi == 'OVERDUE') {
-        if (!item.isOverdue) return false;
+        if (!WorkFilterHelper.isItemOverdue(item)) return false;
       } else if (_selectedKpi == 'NEW' && !isStatusNew(s)) {
         return false;
       } else if (_selectedKpi == 'ACTIVE' && !isStatusActive(s)) {

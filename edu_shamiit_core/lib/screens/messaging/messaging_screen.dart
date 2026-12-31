@@ -1452,6 +1452,7 @@ class _ChatCenterPaneState extends ConsumerState<_ChatCenterPane> {
   final Map<String, GlobalKey> _messageKeys = {};
   String? _highlightedMessageId;
   Timer? _highlightTimer;
+  int _scrollToReplySeq = 0;
   RealtimeChannel? _realtimeChannel;
   bool _realtimeSubscribed = false;
   StreamSubscription<Map<String, dynamic>>? _realtimeMsgSub;
@@ -1459,60 +1460,135 @@ class _ChatCenterPaneState extends ConsumerState<_ChatCenterPane> {
   String? _replyToId;
   String? _replyToText;
 
-  void _scrollToRepliedMessage(String targetId) {
-    final targetKey = _messageKeys[targetId];
-    final targetCtx = targetKey?.currentContext;
-    if (targetCtx != null) {
-      Scrollable.ensureVisible(
-        targetCtx,
+  void _activateReplyHighlight(String targetId) {
+    _highlightTimer?.cancel();
+    if (mounted) {
+      setState(() => _highlightedMessageId = targetId);
+    }
+    _highlightTimer = Timer(const Duration(milliseconds: 2400), () {
+      if (mounted && _highlightedMessageId == targetId) {
+        setState(() => _highlightedMessageId = null);
+      }
+    });
+  }
+
+  Future<void> _scrollToRepliedMessage(String targetId) async {
+    final reqSeq = ++_scrollToReplySeq;
+    _activateReplyHighlight(targetId);
+
+    final directCtx = _messageKeys[targetId]?.currentContext;
+    if (directCtx != null) {
+      await Scrollable.ensureVisible(
+        directCtx,
         duration: const Duration(milliseconds: 350),
-        curve: Curves.easeInOut,
+        curve: Curves.easeOutCubic,
         alignment: 0.35,
       );
-      _highlightTimer?.cancel();
-      if (mounted) {
-        setState(() => _highlightedMessageId = targetId);
-      }
-      _highlightTimer = Timer(const Duration(seconds: 2), () {
-        if (mounted && _highlightedMessageId == targetId) {
-          setState(() => _highlightedMessageId = null);
-        }
-      });
       return;
     }
 
-    final history = ref.read(messagingProvider).chatHistory;
-    final idx = history.indexWhere((m) => m.id == targetId);
-    if (idx != -1 && _scrollController.hasClients && history.length > 1) {
-      final ratio = idx / (history.length - 1);
-      final targetOffset =
-          (_scrollController.position.maxScrollExtent * ratio)
-              .clamp(0.0, _scrollController.position.maxScrollExtent);
-      _scrollController.animateTo(
-        targetOffset,
-        duration: const Duration(milliseconds: 350),
-        curve: Curves.easeInOut,
-      );
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        final ctxAfter = _messageKeys[targetId]?.currentContext;
-        if (ctxAfter != null) {
-          Scrollable.ensureVisible(
-            ctxAfter,
-            duration: const Duration(milliseconds: 220),
-            curve: Curves.easeOut,
-            alignment: 0.35,
-          );
-        }
-      });
-      _highlightTimer?.cancel();
-      if (mounted) {
-        setState(() => _highlightedMessageId = targetId);
+    var history = ref.read(messagingProvider).chatHistory;
+    var idx = history.indexWhere((m) => m.id == targetId);
+    for (int pageTry = 0; pageTry < 4 && idx == -1; pageTry++) {
+      final st = ref.read(messagingProvider);
+      if (!st.hasMoreHistory) break;
+      await ref
+          .read(messagingProvider.notifier)
+          .loadOlderMessages(widget.conversation.id);
+      if (!mounted || reqSeq != _scrollToReplySeq) return;
+      history = ref.read(messagingProvider).chatHistory;
+      idx = history.indexWhere((m) => m.id == targetId);
+    }
+
+    if (idx == -1 || !_scrollController.hasClients || history.isEmpty) {
+      return;
+    }
+
+    for (int attempt = 0; attempt < 14; attempt++) {
+      if (!mounted ||
+          reqSeq != _scrollToReplySeq ||
+          !_scrollController.hasClients) {
+        return;
       }
-      _highlightTimer = Timer(const Duration(seconds: 2), () {
-        if (mounted && _highlightedMessageId == targetId) {
-          setState(() => _highlightedMessageId = null);
+
+      final mountedCtx = _messageKeys[targetId]?.currentContext;
+      if (mountedCtx != null) {
+        await Scrollable.ensureVisible(
+          mountedCtx,
+          duration: const Duration(milliseconds: 280),
+          curve: Curves.easeOutCubic,
+          alignment: 0.35,
+        );
+        return;
+      }
+
+      final pos = _scrollController.position;
+      final maxExtent = pos.maxScrollExtent;
+      if (maxExtent <= 0) break;
+
+      final currentOffset = pos.pixels;
+      final viewport = pos.viewportDimension > 0 ? pos.viewportDimension : 480.0;
+
+      int? minMounted;
+      int? maxMounted;
+      for (int i = 0; i < history.length; i++) {
+        if (_messageKeys[history[i].id]?.currentContext != null) {
+          minMounted ??= i;
+          maxMounted = i;
         }
-      });
+      }
+
+      double nextOffset;
+      if (attempt == 0 || minMounted == null || maxMounted == null) {
+        final denom = (history.length - 1).clamp(1, 1000000);
+        nextOffset = (maxExtent * (idx / denom)).clamp(0.0, maxExtent);
+      } else if (idx < minMounted) {
+        final gap = (minMounted - idx).clamp(1, history.length);
+        final step = (gap > 6 ? viewport * 1.15 : viewport * 0.72)
+            .clamp(220.0, maxExtent);
+        nextOffset = (currentOffset - step).clamp(0.0, maxExtent);
+      } else if (idx > maxMounted) {
+        final gap = (idx - maxMounted).clamp(1, history.length);
+        final step = (gap > 6 ? viewport * 1.15 : viewport * 0.72)
+            .clamp(220.0, maxExtent);
+        nextOffset = (currentOffset + step).clamp(0.0, maxExtent);
+      } else {
+        nextOffset = (currentOffset + viewport * 0.45).clamp(0.0, maxExtent);
+      }
+
+      if ((nextOffset - currentOffset).abs() < 2.0) {
+        if (minMounted != null && idx < minMounted && currentOffset > 0) {
+          nextOffset = (currentOffset - viewport * 0.5).clamp(0.0, maxExtent);
+        } else if (maxMounted != null &&
+            idx > maxMounted &&
+            currentOffset < maxExtent) {
+          nextOffset = (currentOffset + viewport * 0.5).clamp(0.0, maxExtent);
+        } else {
+          break;
+        }
+      }
+
+      if ((nextOffset - currentOffset).abs() > viewport * 1.5) {
+        _scrollController.jumpTo(nextOffset);
+      } else {
+        await _scrollController.animateTo(
+          nextOffset,
+          duration: const Duration(milliseconds: 140),
+          curve: Curves.easeOut,
+        );
+      }
+      await WidgetsBinding.instance.endOfFrame;
+    }
+
+    if (!mounted || reqSeq != _scrollToReplySeq) return;
+    final finalCtx = _messageKeys[targetId]?.currentContext;
+    if (finalCtx != null) {
+      await Scrollable.ensureVisible(
+        finalCtx,
+        duration: const Duration(milliseconds: 240),
+        curve: Curves.easeOutCubic,
+        alignment: 0.35,
+      );
     }
   }
 
@@ -1526,6 +1602,9 @@ class _ChatCenterPaneState extends ConsumerState<_ChatCenterPane> {
   void didUpdateWidget(_ChatCenterPane oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.conversation.id != widget.conversation.id) {
+      _scrollToReplySeq++;
+      _messageKeys.clear();
+      _highlightedMessageId = null;
       _cleanupTimers();
       _initChat();
     }
@@ -4449,13 +4528,17 @@ class _ContactDetailsPaneState extends ConsumerState<_ContactDetailsPane> {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text(
-                isGroup ? 'Group Details' : 'Contact Details',
-                style: TextStyle(
-                  fontFamily: AppFonts.heading,
-                  fontSize: 15.5,
-                  fontWeight: FontWeight.w800,
-                  color: textPrimary,
+              Expanded(
+                child: Text(
+                  isGroup ? 'Group Details' : 'Contact Details',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontFamily: AppFonts.heading,
+                    fontSize: 15.5,
+                    fontWeight: FontWeight.w800,
+                    color: textPrimary,
+                  ),
                 ),
               ),
               if (onClose != null)

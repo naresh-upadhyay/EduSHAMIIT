@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 import 'package:edu_shamiit_core/config/app_config.dart';
+import 'package:edu_shamiit_core/services/api_service.dart';
 import 'package:edu_shamiit_core/widgets/dropdowns/dropdowns.dart';
 import 'package:edu_shamiit_core/widgets/resizable_table.dart';
 import 'package:edu_shamiit_core/widgets/pagination/app_pagination_bar.dart';
@@ -68,8 +69,10 @@ class _WorkBacklogTabViewState extends ConsumerState<WorkBacklogTabView> {
       final backlogState = ref.read(workBacklogProvider);
       final epics = _getEpics(backlogState);
       final activeEpic = _getActiveEpic(epics, backlogState);
-      effectiveParentId =
-          activeEpic.id.isNotEmpty ? activeEpic.id : activeEpic.itemNumber;
+      if (activeEpic != null) {
+        effectiveParentId =
+            activeEpic.id.isNotEmpty ? activeEpic.id : activeEpic.itemNumber;
+      }
     }
 
     if (widget.onCreateItem != null) {
@@ -405,92 +408,6 @@ class _WorkBacklogTabViewState extends ConsumerState<WorkBacklogTabView> {
     });
   }
 
-  final List<BacklogEpicModel> _fallbackEpics = const [
-    BacklogEpicModel(
-        id: '0d59ba0f-7969-4a1f-b2d8-8a7ac2a6023d',
-        itemNumber: 'EP-001',
-        title: 'Campus Digitalization',
-        count: 15,
-        description:
-            'End-to-end digital transformation of campus operations, services and user experience.'),
-    BacklogEpicModel(
-        id: '073040f1-0db4-47fc-bdd4-6ef2ab738341',
-        itemNumber: 'EP-002',
-        title: 'Academic Excellence',
-        count: 9,
-        description:
-            'Enhancement of curriculum tracking, syllabus planning and learning benchmarks.'),
-    BacklogEpicModel(
-        id: 'b4b3d4ea-1ce0-4dc9-ae09-3f9746879a10',
-        itemNumber: 'EP-003',
-        title: 'Smart Campus Control',
-        count: 24,
-        description:
-            'Automated IoT campus security, smart lighting and laboratory access.'),
-    BacklogEpicModel(
-        id: 'd4a464e9-0bc2-457b-8684-2650c8a021d0',
-        itemNumber: 'EP-004',
-        title: 'Student Experience',
-        count: 9,
-        description:
-            'Modern student self-service portal, mobile apps and campus community hubs.'),
-    BacklogEpicModel(
-        id: '05f55e6a-23b3-40d4-abc2-c08c62aee89a',
-        itemNumber: 'EP-005',
-        title: 'Infrastructure & Facilities',
-        count: 9,
-        description:
-            'Preventive maintenance, classroom upgrades and hostel amenities.'),
-    BacklogEpicModel(
-        id: 'fbf3ce2d-16ca-45cf-ad43-d314daaf1065',
-        itemNumber: 'EP-006',
-        title: 'Administrative Automation',
-        count: 9,
-        description:
-            'Digital paperwork, approvals workflow and document archivals.'),
-    BacklogEpicModel(
-        id: 'aab79e03-cf6c-4eb9-885e-2083eda941fc',
-        itemNumber: 'EP-007',
-        title: 'Sustainability & Energy',
-        count: 9,
-        description:
-            'Solar tracking, water management and green campus goals.'),
-    BacklogEpicModel(
-        id: 'eadb3c87-7be8-4e90-8fc3-2a6bf1619f1b',
-        itemNumber: 'EP-008',
-        title: 'Library & Learning Resources',
-        count: 9,
-        description:
-            'RFID cataloguing and open access digital textbook integration.'),
-    BacklogEpicModel(
-        id: '9bef3a51-f715-4847-999e-f305d0b7533e',
-        itemNumber: 'EP-009',
-        title: 'Examination Management',
-        count: 9,
-        description:
-            'Secure question bank generation, seat scheduling and evaluation.'),
-    BacklogEpicModel(
-        id: '189a6eef-ab14-47d1-a5a8-028221be2c15',
-        itemNumber: 'EP-010',
-        title: 'Safety & Compliance',
-        count: 9,
-        description:
-            'Fire drills, emergency drills, state board compliance reports.'),
-    BacklogEpicModel(
-        id: '1f679757-5e23-469c-8e72-99f02b16f2f5',
-        itemNumber: 'EP-011',
-        title: 'Hostels & Residential Life',
-        count: 9,
-        description:
-            'Room allotments, mess feedback and night attendance management.'),
-    BacklogEpicModel(
-        id: 'cf24d256-52ba-4b57-8fec-67d19e138152',
-        itemNumber: 'EP-012',
-        title: 'Events & Engagement',
-        count: 6,
-        description:
-            'Annual tech fest, sports symposium and alumni celebrations.'),
-  ];
 
   List<WorkAssigneeModel> _assigneesList = [];
 
@@ -544,24 +461,130 @@ class _WorkBacklogTabViewState extends ConsumerState<WorkBacklogTabView> {
   }
 
   List<BacklogEpicModel> _getEpics(WorkBacklogState state) {
-    if (state.epics.isNotEmpty) {
-      return state.epics;
-    }
-    return _fallbackEpics;
+    return state.epics;
   }
 
-  BacklogEpicModel _getActiveEpic(
+  BacklogEpicModel? _getActiveEpic(
       List<BacklogEpicModel> epics, WorkBacklogState state) {
+    if (epics.isEmpty) return state.selectedEpic;
     if (state.selectedEpic != null &&
-        state.selectedEpic!.itemNumber == _selectedEpicNumber) {
+        epics.any((e) =>
+            e.itemNumber == _selectedEpicNumber &&
+            e.itemNumber == state.selectedEpic!.itemNumber)) {
       return state.selectedEpic!;
     }
     return epics.firstWhere(
       (e) => e.itemNumber == _selectedEpicNumber,
-      orElse: () =>
-          state.selectedEpic ??
-          (epics.isNotEmpty ? epics.first : _fallbackEpics.first),
+      orElse: () => epics.first,
     );
+  }
+
+  Color _typeBadgeColor(BuildContext context, String workType) {
+    switch (workType.trim().toUpperCase()) {
+      case 'EPIC':
+        return Theme.of(context).colorScheme.primary;
+      case 'STORY':
+        return const Color(0xFF8B5CF6);
+      case 'BUG':
+        return const Color(0xFFEF4444);
+      case 'HOMEWORK':
+      case 'ASSIGNMENT':
+        return const Color(0xFF10B981);
+      case 'TASK':
+      default:
+        return const Color(0xFF3B82F6);
+    }
+  }
+
+  bool _matchesNonTypeFilters(
+    WorkItemModel item, {
+    required WorkAllSprintsState allSprintsState,
+    required String? currentUserId,
+    required String? currentUserName,
+    bool includeChildren = false,
+  }) {
+    if (_priorityFilter != 'All' &&
+        item.priority.toUpperCase() != _priorityFilter.toUpperCase()) {
+      final hasChild = includeChildren &&
+          item.children.any((c) =>
+              c.priority.toUpperCase() == _priorityFilter.toUpperCase());
+      if (!hasChild) return false;
+    }
+    if (_categoryFilter != 'All' &&
+        item.category.toLowerCase() != _categoryFilter.toLowerCase()) {
+      final hasChild = includeChildren &&
+          item.children.any((c) =>
+              c.category.toLowerCase() == _categoryFilter.toLowerCase());
+      if (!hasChild) return false;
+    }
+    if (_selectedSprint == 'Unassigned Sprints') {
+      if (item.sprintId != null && item.sprintId!.isNotEmpty) return false;
+    } else if (_selectedSprint != 'All Sprints') {
+      final matchSprint = allSprintsState.sprints
+          .where((s) =>
+              s.displayLabel == _selectedSprint || s.name == _selectedSprint)
+          .firstOrNull;
+      if (matchSprint != null) {
+        final matchDirect = item.sprintId == matchSprint.id;
+        final matchChild = includeChildren &&
+            item.children.any((c) => c.sprintId == matchSprint.id);
+        if (!matchDirect && !matchChild) return false;
+      }
+    }
+    if (_keywordFilter.isNotEmpty) {
+      final kw = _keywordFilter.toLowerCase();
+      final matchDirect = item.title.toLowerCase().contains(kw) ||
+          item.itemNumber.toLowerCase().contains(kw);
+      final matchChild = includeChildren &&
+          item.children.any((c) =>
+              c.title.toLowerCase().contains(kw) ||
+              c.itemNumber.toLowerCase().contains(kw));
+      if (!matchDirect && !matchChild) return false;
+    }
+    if (_assigneeFilter == 'Unassigned') {
+      if (item.assignees.isNotEmpty) return false;
+    } else if (_assigneeFilter == 'Assigned to Me') {
+      if (!WorkFilterHelper.matchesCurrentUser(
+        item,
+        currentUserId: currentUserId,
+        currentUserName: currentUserName,
+        includeChildren: includeChildren,
+      )) {
+        return false;
+      }
+    } else if (_assigneeFilter != 'All') {
+      final matchDirect = item.assignees.any(
+          (a) => a.fullName.toLowerCase() == _assigneeFilter.toLowerCase());
+      final matchChild = includeChildren &&
+          item.children.any((c) => c.assignees.any((a) =>
+              a.fullName.toLowerCase() == _assigneeFilter.toLowerCase()));
+      if (!matchDirect && !matchChild) return false;
+    }
+    final matchAdv = WorkFilterHelper.matchesAdvancedFilters(
+      item: item,
+      roleFilter: _roleFilter,
+      departmentFilter: _departmentFilter,
+      classFilter: _classFilter,
+      sectionFilter: _sectionFilter,
+      teamFilter: _teamFilter,
+      boardFilter: _selectedBoard,
+    );
+    final matchChildAdv = includeChildren &&
+        item.children.any((c) => WorkFilterHelper.matchesAdvancedFilters(
+              item: c,
+              roleFilter: _roleFilter,
+              departmentFilter: _departmentFilter,
+              classFilter: _classFilter,
+              sectionFilter: _sectionFilter,
+              teamFilter: _teamFilter,
+              boardFilter: _selectedBoard,
+            ));
+    if (!matchAdv && !matchChildAdv) return false;
+    if (!WorkFilterHelper.matchesTagFilter(item, _tagFilter,
+        includeChildren: includeChildren)) {
+      return false;
+    }
+    return true;
   }
 
   @override
@@ -570,7 +593,8 @@ class _WorkBacklogTabViewState extends ConsumerState<WorkBacklogTabView> {
     final backlogState = ref.watch(workBacklogProvider);
     final allSprintsState = ref.watch(allSprintsProvider);
     ref.watch(workBoardsProvider);
-    final authUserData = ref.watch(authProvider).userData;
+    final authUserData =
+        WorkFilterHelper.resolveCurrentUser(ref.watch(authProvider).userData);
     final currentUserId = authUserData?['id']?.toString();
     final currentUserName = authUserData?['full_name']?.toString();
     final epics = _getEpics(backlogState);
@@ -603,118 +627,93 @@ class _WorkBacklogTabViewState extends ConsumerState<WorkBacklogTabView> {
       return true;
     }).toList();
 
-    final effectiveEpics = filteredEpics.isNotEmpty ? filteredEpics : epics;
+    final effectiveEpics = (_categoryFilter != 'All' ||
+            _priorityFilter != 'All' ||
+            _keywordFilter.isNotEmpty)
+        ? filteredEpics
+        : epics;
     final activeEpic = _getActiveEpic(effectiveEpics, backlogState);
-    if (!effectiveEpics.any((e) => e.itemNumber == _selectedEpicNumber) &&
-        effectiveEpics.isNotEmpty) {
+    if (effectiveEpics.isEmpty) {
+      _selectedEpicNumber = '';
+    } else if (!effectiveEpics.any((e) => e.itemNumber == _selectedEpicNumber) &&
+        activeEpic != null) {
       _selectedEpicNumber = activeEpic.itemNumber;
     }
 
-    // If active item not selected and drawer wasn't closed by user, pick first story
-    if (!_isDrawerClosedByUser &&
-        _activeDrawerItem == null &&
-        backlogState.stories.isNotEmpty) {
-      _activeDrawerItem = backlogState.stories.first;
-    }
-
-    final filteredStories = backlogState.stories.where((story) {
-      // 1. Work Type filter
-      if (_typeFilter != 'All' &&
-          _typeFilter != 'EPIC' &&
-          story.workType.toUpperCase() != _typeFilter.toUpperCase()) {
-        final hasMatchingChild = story.children
-            .any((c) => c.workType.toUpperCase() == _typeFilter.toUpperCase());
-        if (!hasMatchingChild) return false;
+    // Collect deduplicated base items for KPI accuracy across all work types
+    final baseFlatMap = <String, WorkItemModel>{};
+    for (final s in backlogState.stories) {
+      if (_matchesNonTypeFilters(
+        s,
+        allSprintsState: allSprintsState,
+        currentUserId: currentUserId,
+        currentUserName: currentUserName,
+        includeChildren: false,
+      )) {
+        final key = s.id.isNotEmpty ? s.id : s.itemNumber;
+        baseFlatMap[key] = s;
       }
-      // 2. Priority filter
-      if (_priorityFilter != 'All' &&
-          story.priority.toUpperCase() != _priorityFilter.toUpperCase()) {
-        final hasMatchingChild = story.children.any(
-            (c) => c.priority.toUpperCase() == _priorityFilter.toUpperCase());
-        if (!hasMatchingChild) return false;
-      }
-      // 3. Category / Area filter
-      if (_categoryFilter != 'All' &&
-          story.category.toLowerCase() != _categoryFilter.toLowerCase()) {
-        final hasMatchingChild = story.children.any(
-            (c) => c.category.toLowerCase() == _categoryFilter.toLowerCase());
-        if (!hasMatchingChild) return false;
-      }
-      // 4. Sprint Scope filter (merges 'Unassigned Sprints' + specific sprint filter)
-      if (_selectedSprint == 'Unassigned Sprints') {
-        if (story.sprintId != null && story.sprintId!.isNotEmpty) return false;
-      } else if (_selectedSprint != 'All Sprints') {
-        final matchSprint = allSprintsState.sprints
-            .where((s) =>
-                s.displayLabel == _selectedSprint || s.name == _selectedSprint)
-            .firstOrNull;
-        if (matchSprint != null) {
-          final matchStory = story.sprintId == matchSprint.id;
-          final matchChild =
-              story.children.any((c) => c.sprintId == matchSprint.id);
-          if (!matchStory && !matchChild) return false;
-        }
-      }
-      // 5. Keyword search
-      if (_keywordFilter.isNotEmpty) {
-        final kw = _keywordFilter.toLowerCase();
-        final matchStory = story.title.toLowerCase().contains(kw) ||
-            story.itemNumber.toLowerCase().contains(kw);
-        final matchChild = story.children.any((c) =>
-            c.title.toLowerCase().contains(kw) ||
-            c.itemNumber.toLowerCase().contains(kw));
-        if (!matchStory && !matchChild) return false;
-      }
-      // 6. Assignee filter
-      if (_assigneeFilter == 'Unassigned') {
-        if (story.assignees.isNotEmpty) return false;
-      } else if (_assigneeFilter == 'Assigned to Me') {
-        if (!WorkFilterHelper.matchesCurrentUser(
-          story,
+      for (final c in s.children) {
+        if (_matchesNonTypeFilters(
+          c,
+          allSprintsState: allSprintsState,
           currentUserId: currentUserId,
           currentUserName: currentUserName,
-          includeChildren: true,
+          includeChildren: false,
         )) {
-          return false;
+          final key = c.id.isNotEmpty ? c.id : c.itemNumber;
+          baseFlatMap[key] = c;
         }
-      } else if (_assigneeFilter != 'All') {
-        final matchStory = story.assignees.any(
-            (a) => a.fullName.toLowerCase() == _assigneeFilter.toLowerCase());
-        final matchChild = story.children.any((c) => c.assignees.any(
-            (a) => a.fullName.toLowerCase() == _assigneeFilter.toLowerCase()));
-        if (!matchStory && !matchChild) return false;
       }
+    }
+    final baseFlatItems = baseFlatMap.values.toList();
 
-      // 7. Advanced Filters (Role, Department, Class, Section, Team, Board)
-      final matchStoryAdv = WorkFilterHelper.matchesAdvancedFilters(
-        item: story,
-        roleFilter: _roleFilter,
-        departmentFilter: _departmentFilter,
-        classFilter: _classFilter,
-        sectionFilter: _sectionFilter,
-        teamFilter: _teamFilter,
-        boardFilter: _selectedBoard,
-      );
-      final matchChildAdv =
-          story.children.any((c) => WorkFilterHelper.matchesAdvancedFilters(
-                item: c,
-                roleFilter: _roleFilter,
-                departmentFilter: _departmentFilter,
-                classFilter: _classFilter,
-                sectionFilter: _sectionFilter,
-                teamFilter: _teamFilter,
-                boardFilter: _selectedBoard,
-              ));
-      if (!matchStoryAdv && !matchChildAdv) return false;
+    late final List<WorkItemModel> filteredStories;
+    if (_typeFilter == 'EPIC') {
+      filteredStories = filteredEpics.map((e) => e.toWorkItem()).toList();
+    } else if (_typeFilter == 'All') {
+      filteredStories = backlogState.stories
+          .where((story) => _matchesNonTypeFilters(
+                story,
+                allSprintsState: allSprintsState,
+                currentUserId: currentUserId,
+                currentUserName: currentUserName,
+                includeChildren: true,
+              ))
+          .toList();
+    } else {
+      final targetType = _typeFilter.toUpperCase();
+      filteredStories = baseFlatItems
+          .where((item) => item.workType.toUpperCase() == targetType)
+          .map((item) => item.copyWith(children: const []))
+          .toList();
+    }
 
-      // 8. Tag Filter
-      if (!WorkFilterHelper.matchesTagFilter(story, _tagFilter,
-          includeChildren: true)) {
-        return false;
+    // Keep right drawer synchronized with active filters instead of displaying stale excluded items
+    final visibleKeys = <String>{};
+    for (final s in filteredStories) {
+      if (s.id.isNotEmpty) visibleKeys.add(s.id);
+      if (s.itemNumber.isNotEmpty) visibleKeys.add(s.itemNumber);
+      for (final c in s.children) {
+        if (c.id.isNotEmpty) visibleKeys.add(c.id);
+        if (c.itemNumber.isNotEmpty) visibleKeys.add(c.itemNumber);
       }
+    }
+    if (_activeDrawerItem != null &&
+        !visibleKeys.contains(_activeDrawerItem!.id) &&
+        !visibleKeys.contains(_activeDrawerItem!.itemNumber)) {
+      _activeDrawerItem =
+          (!_isDrawerClosedByUser && filteredStories.isNotEmpty)
+              ? filteredStories.first
+              : null;
+    }
 
-      return true;
-    }).toList();
+    // If active item not selected and drawer wasn't closed by user, pick first matching item
+    if (!_isDrawerClosedByUser &&
+        _activeDrawerItem == null &&
+        filteredStories.isNotEmpty) {
+      _activeDrawerItem = filteredStories.first;
+    }
 
     // Dynamic count of unfiltered stories + child tasks for active epic
     int activeEpicTotalItems = 0;
@@ -743,9 +742,9 @@ class _WorkBacklogTabViewState extends ConsumerState<WorkBacklogTabView> {
             const SizedBox(height: 16),
           ],
 
-          // 3. Six Top Dynamic KPI Cards
+          // 3. Five Top Dynamic KPI Cards (Total, Epics, Stories, Tasks, Bugs)
           _buildKpiCardsRow(
-              isDark, backlogState, effectiveEpics, filteredStories),
+              isDark, backlogState, effectiveEpics, baseFlatItems),
           const SizedBox(height: 16),
 
           // 4. Main Content: Left Epics Sidebar (Collapsible) + Center Tree + Right Drawer
@@ -1502,53 +1501,44 @@ class _WorkBacklogTabViewState extends ConsumerState<WorkBacklogTabView> {
     bool isDark,
     WorkBacklogState backlogState,
     List<BacklogEpicModel> epics,
-    List<WorkItemModel> filteredStories,
+    List<WorkItemModel> baseFlatItems,
   ) {
     final kpis = backlogState.kpis;
-    final hasClientOnlyFilters = _activeFiltersCount > 0;
+    final hasNonTypeFilters =
+        _extraFiltersCount > 0 || _keywordFilter.trim().isNotEmpty;
 
-    final computedTasks = filteredStories.fold<int>(
-        0,
-        (sum, s) =>
-            sum +
-            s.children.where((c) => c.workType.toUpperCase() == 'TASK').length);
-    final computedBugs = filteredStories.fold<int>(
-        0,
-        (sum, s) =>
-            sum +
-            s.children.where((c) => c.workType.toUpperCase() == 'BUG').length);
-    final computedStories = filteredStories.length;
-    final computedTotal =
-        filteredStories.fold<int>(0, (sum, s) => sum + 1 + s.children.length);
+    final computedStories = baseFlatItems
+        .where((i) => i.workType.toUpperCase() == 'STORY')
+        .length;
+    final computedTasks = baseFlatItems
+        .where((i) => i.workType.toUpperCase() == 'TASK')
+        .length;
+    final computedBugs = baseFlatItems
+        .where((i) => i.workType.toUpperCase() == 'BUG')
+        .length;
+    final computedTotal = baseFlatItems.length + epics.length;
 
-    final totalBacklog = hasClientOnlyFilters
-        ? '$computedTotal'
-        : (kpis['total_backlog']?.toString() ?? '${backlogState.totalCount}');
+    final useServerKpis = !hasNonTypeFilters &&
+        kpis['stories'] != null &&
+        kpis['tasks'] != null &&
+        kpis['bugs'] != null;
 
-    final epicsCount = hasClientOnlyFilters
-        ? '${epics.length}'
-        : ((kpis['epics'] != null && (kpis['epics'] as num) > 0)
-            ? kpis['epics'].toString()
-            : '${epics.length}');
+    final totalBacklog = useServerKpis
+        ? (kpis['total_backlog']?.toString() ?? '$computedTotal')
+        : '$computedTotal';
 
-    final storiesCount = hasClientOnlyFilters
-        ? '$computedStories'
-        : (kpis['stories']?.toString() ?? '${backlogState.stories.length}');
+    final epicsCount = useServerKpis && kpis['epics'] != null
+        ? kpis['epics'].toString()
+        : '${epics.length}';
 
-    final tasksCount = hasClientOnlyFilters
-        ? '$computedTasks'
-        : ((kpis['tasks'] != null && (kpis['tasks'] as num) > 0)
-            ? kpis['tasks'].toString()
-            : '$computedTasks');
+    final storiesCount =
+        useServerKpis ? kpis['stories'].toString() : '$computedStories';
 
-    final bugsCount = hasClientOnlyFilters
-        ? '$computedBugs'
-        : ((kpis['bugs'] != null && (kpis['bugs'] as num) > 0)
-            ? kpis['bugs'].toString()
-            : '$computedBugs');
+    final tasksCount =
+        useServerKpis ? kpis['tasks'].toString() : '$computedTasks';
 
-    final issuesCount =
-        hasClientOnlyFilters ? '0' : (kpis['issues']?.toString() ?? '0');
+    final bugsCount =
+        useServerKpis ? kpis['bugs'].toString() : '$computedBugs';
 
     final cards = [
       _buildKpiCard(
@@ -1616,23 +1606,11 @@ class _WorkBacklogTabViewState extends ConsumerState<WorkBacklogTabView> {
         }),
         isDark: isDark,
       ),
-      _buildKpiCard(
-        'Issues',
-        issuesCount,
-        icon: Icons.warning_amber_rounded,
-        color: const Color(0xFFF59E0B),
-        isSelected: _typeFilter == 'ISSUE',
-        onTap: () => setState(() {
-          _typeFilter = _typeFilter == 'ISSUE' ? 'All' : 'ISSUE';
-          _currentPage = 1;
-        }),
-        isDark: isDark,
-      ),
     ];
 
     return LayoutBuilder(
       builder: (context, constraints) {
-        if (constraints.maxWidth >= 1050) {
+        if (constraints.maxWidth >= 980) {
           return Row(
             children: cards.asMap().entries.map((entry) {
               final idx = entry.key;
@@ -1663,8 +1641,6 @@ class _WorkBacklogTabViewState extends ConsumerState<WorkBacklogTabView> {
                   Expanded(child: cards[3]),
                   const SizedBox(width: 10),
                   Expanded(child: cards[4]),
-                  const SizedBox(width: 10),
-                  Expanded(child: cards[5]),
                 ],
               ),
             ],
@@ -1684,11 +1660,7 @@ class _WorkBacklogTabViewState extends ConsumerState<WorkBacklogTabView> {
                 Expanded(child: cards[3])
               ]),
               const SizedBox(height: 8),
-              Row(children: [
-                Expanded(child: cards[4]),
-                const SizedBox(width: 8),
-                Expanded(child: cards[5])
-              ]),
+              cards[4],
             ],
           );
         }
@@ -1857,6 +1829,20 @@ class _WorkBacklogTabViewState extends ConsumerState<WorkBacklogTabView> {
           Divider(
               color: isDark ? const Color(0xFF1F293D) : const Color(0xFFE2E8F0),
               height: 1),
+          if (epics.isEmpty)
+            Padding(
+              padding: const EdgeInsets.all(16),
+              child: Text(
+                'No Epics found. Click + New to create an Epic.',
+                style: TextStyle(
+                  fontSize: 12,
+                  color: isDark
+                      ? const Color(0xFF94A3B8)
+                      : const Color(0xFF64748B),
+                ),
+              ),
+            )
+          else
           ListView.separated(
             shrinkWrap: true,
             physics: const NeverScrollableScrollPhysics(),
@@ -1872,10 +1858,7 @@ class _WorkBacklogTabViewState extends ConsumerState<WorkBacklogTabView> {
               final num = epic.itemNumber;
               final title = epic.title;
               final isSelected = num == _selectedEpicNumber;
-              final count =
-                  (isSelected && activeEpicCount != null && activeEpicCount > 0)
-                      ? activeEpicCount
-                      : (epic.count > 0 ? epic.count : (activeEpicCount ?? 0));
+              final count = epic.count;
 
               return InkWell(
                 onTap: () {
@@ -1885,9 +1868,13 @@ class _WorkBacklogTabViewState extends ConsumerState<WorkBacklogTabView> {
                     _selectedItemIds.clear();
                   });
                   ref.read(workBacklogProvider.notifier).selectEpic(epic);
-                  ref
-                      .read(workBacklogProvider.notifier)
-                      .loadBacklog(epicId: epic.id.isNotEmpty ? epic.id : num);
+                  ref.read(workBacklogProvider.notifier).loadBacklog(
+                        boardId: _selectedBoard == 'All Boards'
+                            ? 'all'
+                            : WorkFilterHelper.resolveBoardId(_selectedBoard),
+                        epicId: epic.id.isNotEmpty ? epic.id : num,
+                        forceRefresh: true,
+                      );
                 },
                 child: Container(
                   color: isSelected
@@ -2208,30 +2195,35 @@ class _WorkBacklogTabViewState extends ConsumerState<WorkBacklogTabView> {
 
   Widget _buildCenterTreePanel(
     BuildContext context,
-    BacklogEpicModel activeEpic,
+    BacklogEpicModel? activeEpic,
     WorkBacklogState backlogState,
     List<WorkItemModel> filteredStories,
     bool isDark,
   ) {
+    final isEpicMode = _typeFilter.toUpperCase() == 'EPIC';
     // Dynamic calculation of matching visible items
     int totalVisibleItems = 0;
-    for (final s in filteredStories) {
-      final matchingChildren = _filterChildren(s);
-      final storyMatchesType = _typeFilter == 'All' ||
-          _typeFilter == 'EPIC' ||
-          s.workType.toUpperCase() == _typeFilter.toUpperCase();
-      if (storyMatchesType) {
-        totalVisibleItems += 1;
+    if (isEpicMode) {
+      totalVisibleItems = filteredStories.length;
+    } else if (_typeFilter == 'All') {
+      for (final s in filteredStories) {
+        final matchingChildren = _filterChildren(s);
+        totalVisibleItems += 1 + matchingChildren.length;
       }
-      totalVisibleItems += matchingChildren.length;
+    } else {
+      totalVisibleItems = filteredStories.length;
     }
     final calculatedActiveEpicTotal = backlogState.stories
         .fold<int>(0, (sum, s) => sum + 1 + s.children.length);
-    final effectiveTotal = _activeFiltersCount > 0
-        ? totalVisibleItems
-        : (calculatedActiveEpicTotal > 0
-            ? calculatedActiveEpicTotal
-            : (activeEpic.count > 0 ? activeEpic.count : totalVisibleItems));
+    final effectiveTotal = isEpicMode
+        ? filteredStories.length
+        : (_activeFiltersCount > 0
+            ? totalVisibleItems
+            : (calculatedActiveEpicTotal > 0
+                ? calculatedActiveEpicTotal
+                : (activeEpic != null && activeEpic.count > 0
+                    ? activeEpic.count
+                    : totalVisibleItems)));
 
     final totalStories = filteredStories.length;
     final totalPages = (totalStories / _pageSize).ceil().clamp(1, 9999);
@@ -2267,54 +2259,63 @@ class _WorkBacklogTabViewState extends ConsumerState<WorkBacklogTabView> {
                       runSpacing: 6,
                       crossAxisAlignment: WrapCrossAlignment.center,
                       children: [
-                        OutlinedButton.icon(
-                          onPressed: () => _openEditEpicDialog(activeEpic),
-                          icon: const Icon(Icons.edit_outlined, size: 13),
-                          label: const Text('Edit Epic',
-                              style: TextStyle(
-                                  fontSize: 11.5, fontWeight: FontWeight.w600)),
-                          style: OutlinedButton.styleFrom(
-                            foregroundColor: const Color(0xFF8B5CF6),
-                            side: BorderSide(
-                                color: const Color(0xFF8B5CF6)
-                                    .withValues(alpha: 0.5)),
-                            padding: const EdgeInsets.symmetric(
-                                horizontal: 10, vertical: 6),
-                            shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(6)),
-                          ),
-                        ),
-                        Tooltip(
-                          message: 'Open Epic in Detail Drawer',
-                          child: InkWell(
-                            onTap: () {
-                              setState(() {
-                                _activeDrawerItem = activeEpic.toWorkItem();
-                                _isDrawerClosedByUser = false;
-                              });
-                            },
-                            borderRadius: BorderRadius.circular(6),
-                            child: Container(
-                              padding: const EdgeInsets.all(5),
-                              decoration: BoxDecoration(
-                                border: Border.all(
-                                    color: isDark
-                                        ? const Color(0xFF1F293D)
-                                        : const Color(0xFFE2E8F0)),
-                                borderRadius: BorderRadius.circular(6),
-                              ),
-                              child: Icon(Icons.open_in_new_rounded,
-                                  size: 14,
-                                  color: isDark
-                                      ? Colors.white70
-                                      : const Color(0xFF64748B)),
+                        if (activeEpic != null && !isEpicMode) ...[
+                          OutlinedButton.icon(
+                            onPressed: () => _openEditEpicDialog(activeEpic),
+                            icon: const Icon(Icons.edit_outlined, size: 13),
+                            label: const Text('Edit Epic',
+                                style: TextStyle(
+                                    fontSize: 11.5,
+                                    fontWeight: FontWeight.w600)),
+                            style: OutlinedButton.styleFrom(
+                              foregroundColor: const Color(0xFF8B5CF6),
+                              side: BorderSide(
+                                  color: const Color(0xFF8B5CF6)
+                                      .withValues(alpha: 0.5)),
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 10, vertical: 6),
+                              shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(6)),
                             ),
                           ),
-                        ),
+                          Tooltip(
+                            message: 'Open Epic in Detail Drawer',
+                            child: InkWell(
+                              onTap: () {
+                                setState(() {
+                                  _activeDrawerItem = activeEpic.toWorkItem();
+                                  _isDrawerClosedByUser = false;
+                                });
+                              },
+                              borderRadius: BorderRadius.circular(6),
+                              child: Container(
+                                padding: const EdgeInsets.all(5),
+                                decoration: BoxDecoration(
+                                  border: Border.all(
+                                      color: isDark
+                                          ? const Color(0xFF1F293D)
+                                          : const Color(0xFFE2E8F0)),
+                                  borderRadius: BorderRadius.circular(6),
+                                ),
+                                child: Icon(Icons.open_in_new_rounded,
+                                    size: 14,
+                                    color: isDark
+                                        ? Colors.white70
+                                        : const Color(0xFF64748B)),
+                              ),
+                            ),
+                          ),
+                        ],
                         const Icon(Icons.keyboard_arrow_up_rounded,
                             size: 20, color: Color(0xFF64748B)),
                       ],
                     );
+
+                    final bannerHeading = isEpicMode
+                        ? 'All Matching Epics'
+                        : (activeEpic != null
+                            ? '${activeEpic.itemNumber}  ${activeEpic.title}'
+                            : 'All Backlog Items');
 
                     final titleInfo = Wrap(
                       spacing: 8,
@@ -2330,7 +2331,7 @@ class _WorkBacklogTabViewState extends ConsumerState<WorkBacklogTabView> {
                             Flexible(
                               fit: FlexFit.loose,
                               child: Text(
-                                '${activeEpic.itemNumber}  ${activeEpic.title}',
+                                bannerHeading,
                                 overflow: TextOverflow.ellipsis,
                                 style: TextStyle(
                                   fontSize: 15,
@@ -2374,7 +2375,9 @@ class _WorkBacklogTabViewState extends ConsumerState<WorkBacklogTabView> {
                     );
                   },
                 ),
-                if (activeEpic.description.isNotEmpty) ...[
+                if (!isEpicMode &&
+                    activeEpic != null &&
+                    activeEpic.description.isNotEmpty) ...[
                   const SizedBox(height: 4),
                   Text(
                     activeEpic.description,
@@ -2490,7 +2493,9 @@ class _WorkBacklogTabViewState extends ConsumerState<WorkBacklogTabView> {
           _buildPaginationFooter(
             totalStories: totalStories,
             effectiveTotal: effectiveTotal,
-            epicNumber: activeEpic.itemNumber,
+            epicNumber: isEpicMode
+                ? 'Epics'
+                : (activeEpic?.itemNumber ?? 'Backlog'),
             isDark: isDark,
           ),
         ],
@@ -2755,18 +2760,16 @@ class _WorkBacklogTabViewState extends ConsumerState<WorkBacklogTabView> {
                     Icons.military_tech_rounded,
                     Theme.of(context).colorScheme.primary,
                     isDark),
-                _buildWorkTypePopupItem('HOMEWORK', 'Homework',
-                    Icons.menu_book_rounded, const Color(0xFF10B981), isDark),
-                _buildWorkTypePopupItem('ASSIGNMENT', 'Assignment',
-                    Icons.assignment_rounded, const Color(0xFF14B8A6), isDark),
-                _buildWorkTypePopupItem('IMPROVEMENT', 'Improvement',
-                    Icons.trending_up_rounded, const Color(0xFFF59E0B), isDark),
-                _buildWorkTypePopupItem(
-                    'ISSUE',
-                    'Issue',
-                    Icons.warning_amber_rounded,
-                    const Color(0xFFF97316),
-                    isDark),
+                if (!ApiService.isPlatformMode) ...[
+                  _buildWorkTypePopupItem('HOMEWORK', 'Homework',
+                      Icons.menu_book_rounded, const Color(0xFF10B981), isDark),
+                  _buildWorkTypePopupItem(
+                      'ASSIGNMENT',
+                      'Assignment',
+                      Icons.assignment_rounded,
+                      const Color(0xFF14B8A6),
+                      isDark),
+                ],
               ],
             ),
           ),
@@ -3271,10 +3274,13 @@ class _WorkBacklogTabViewState extends ConsumerState<WorkBacklogTabView> {
             !isAllSelected;
 
     // Flatten visible tree (story -> expanded children -> add_task footer)
+    final isTreeMode = _typeFilter == 'All';
     final flatEntries = <Map<String, dynamic>>[];
     for (final story in stories) {
-      final isExpanded = !_collapsedStoryIds.contains(story.itemNumber);
-      final children = _filterChildren(story);
+      final isExpanded =
+          isTreeMode && !_collapsedStoryIds.contains(story.itemNumber);
+      final children =
+          isTreeMode ? _filterChildren(story) : const <WorkItemModel>[];
       flatEntries.add({
         'kind': 'story',
         'story': story,
@@ -3290,10 +3296,12 @@ class _WorkBacklogTabViewState extends ConsumerState<WorkBacklogTabView> {
           });
         }
       }
-      flatEntries.add({
-        'kind': 'add_task',
-        'story': story,
-      });
+      if (isTreeMode && story.workType.toUpperCase() == 'STORY') {
+        flatEntries.add({
+          'kind': 'add_task',
+          'story': story,
+        });
+      }
     }
 
     return ResizableFlexTable(
@@ -3595,12 +3603,14 @@ class _WorkBacklogTabViewState extends ConsumerState<WorkBacklogTabView> {
                                 : (isDark
                                     ? const Color(0xFF13182C)
                                     : Colors.white))),
-                    border: isStoryTargetHovered
-                        ? Border.all(
-                            color: Theme.of(context).colorScheme.primary,
-                            width: 1.5)
-                        : null,
                   ),
+                  foregroundDecoration: isStoryTargetHovered
+                      ? BoxDecoration(
+                          border: Border.all(
+                              color: Theme.of(context).colorScheme.primary,
+                              width: 1.5),
+                        )
+                      : null,
                   padding: const EdgeInsets.symmetric(vertical: 10),
                   child: rowWidget,
                 ),
@@ -3641,12 +3651,14 @@ class _WorkBacklogTabViewState extends ConsumerState<WorkBacklogTabView> {
                                   ? const Color(0xFF0B0F19)
                                       .withValues(alpha: 0.6)
                                   : const Color(0xFFF8FAFC)))),
-                  border: isHoveredTarget
-                      ? Border.all(
-                          color: Theme.of(context).colorScheme.primary,
-                          width: 1.5)
-                      : null,
                 ),
+                foregroundDecoration: isHoveredTarget
+                    ? BoxDecoration(
+                        border: Border.all(
+                            color: Theme.of(context).colorScheme.primary,
+                            width: 1.5),
+                      )
+                    : null,
                 padding: const EdgeInsets.symmetric(vertical: 8),
                 child: rowWidget,
               ),
@@ -3771,36 +3783,45 @@ class _WorkBacklogTabViewState extends ConsumerState<WorkBacklogTabView> {
         final story = entry['story'] as WorkItemModel;
         if (kind == 'story') {
           final isExpanded = entry['isExpanded'] as bool;
+          final children = entry['children'] as List<WorkItemModel>;
+          final itemTypeUpper = story.workType.toUpperCase();
+          final typeColor = _typeBadgeColor(context, itemTypeUpper);
+          final canExpand =
+              isTreeMode && (itemTypeUpper == 'STORY' || children.isNotEmpty);
+          final defaultEst = itemTypeUpper == 'STORY' ? 40 : 8;
           return [
             Row(
               children: [
-                InkWell(
-                  onTap: () {
-                    setState(() {
-                      if (isExpanded) {
-                        _collapsedStoryIds.add(story.itemNumber);
-                      } else {
-                        _collapsedStoryIds.remove(story.itemNumber);
-                      }
-                    });
-                  },
-                  child: Icon(
-                    isExpanded
-                        ? Icons.keyboard_arrow_down_rounded
-                        : Icons.keyboard_arrow_right_rounded,
-                    size: 18,
-                    color: const Color(0xFF64748B),
-                  ),
-                ),
+                if (canExpand)
+                  InkWell(
+                    onTap: () {
+                      setState(() {
+                        if (isExpanded) {
+                          _collapsedStoryIds.add(story.itemNumber);
+                        } else {
+                          _collapsedStoryIds.remove(story.itemNumber);
+                        }
+                      });
+                    },
+                    child: Icon(
+                      isExpanded
+                          ? Icons.keyboard_arrow_down_rounded
+                          : Icons.keyboard_arrow_right_rounded,
+                      size: 18,
+                      color: const Color(0xFF64748B),
+                    ),
+                  )
+                else
+                  const SizedBox(width: 18),
                 const SizedBox(width: 4),
                 Flexible(
                   child: Text(
                     story.itemNumber,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 12.5,
                       fontWeight: FontWeight.w700,
-                      color: Color(0xFF8B5CF6),
+                      color: typeColor,
                     ),
                   ),
                 ),
@@ -3821,16 +3842,16 @@ class _WorkBacklogTabViewState extends ConsumerState<WorkBacklogTabView> {
                 padding:
                     const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                 decoration: BoxDecoration(
-                  color: const Color(0xFF8B5CF6).withValues(alpha: 0.12),
+                  color: typeColor.withValues(alpha: 0.12),
                   borderRadius: BorderRadius.circular(4),
                 ),
-                child: const Text(
-                  'STORY',
+                child: Text(
+                  itemTypeUpper,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
                       fontSize: 10,
                       fontWeight: FontWeight.w700,
-                      color: Color(0xFF8B5CF6)),
+                      color: typeColor),
                 ),
               ),
             ),
@@ -3846,7 +3867,7 @@ class _WorkBacklogTabViewState extends ConsumerState<WorkBacklogTabView> {
               ),
             ),
             Text(
-              '${story.estimatedHours > 0 ? story.estimatedHours.toInt() : 40}h',
+              '${story.estimatedHours > 0 ? story.estimatedHours.toInt() : defaultEst}h',
               overflow: TextOverflow.ellipsis,
               style: TextStyle(
                 fontSize: 11.5,
@@ -3890,6 +3911,8 @@ class _WorkBacklogTabViewState extends ConsumerState<WorkBacklogTabView> {
         }
 
         final child = entry['child'] as WorkItemModel;
+        final childTypeUpper = child.workType.toUpperCase();
+        final childTypeColor = _typeBadgeColor(context, childTypeUpper);
         return [
           Row(
             children: [
@@ -3917,7 +3940,7 @@ class _WorkBacklogTabViewState extends ConsumerState<WorkBacklogTabView> {
                   style: TextStyle(
                     fontSize: 12,
                     fontWeight: FontWeight.w600,
-                    color: Theme.of(context).colorScheme.primary,
+                    color: childTypeColor,
                   ),
                 ),
               ),
@@ -3937,16 +3960,16 @@ class _WorkBacklogTabViewState extends ConsumerState<WorkBacklogTabView> {
             child: Container(
               padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
               decoration: BoxDecoration(
-                color: const Color(0xFF3B82F6).withValues(alpha: 0.1),
+                color: childTypeColor.withValues(alpha: 0.1),
                 borderRadius: BorderRadius.circular(4),
               ),
               child: Text(
-                child.workType.toUpperCase(),
+                childTypeUpper,
                 overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
+                style: TextStyle(
                     fontSize: 10,
                     fontWeight: FontWeight.w700,
-                    color: Color(0xFF3B82F6)),
+                    color: childTypeColor),
               ),
             ),
           ),

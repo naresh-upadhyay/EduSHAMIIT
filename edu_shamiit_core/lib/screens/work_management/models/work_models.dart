@@ -27,6 +27,7 @@ class WorkItemModel {
   final String? completedDateStr;
   final bool isOverdue;
   final List<WorkAssigneeModel> assignees;
+  final String? reporterId;
   final String? reporterName;
   final String? reporterAvatar;
   final int checklistTotal;
@@ -90,6 +91,7 @@ class WorkItemModel {
     this.completedDateStr,
     this.isOverdue = false,
     this.assignees = const [],
+    this.reporterId,
     this.reporterName,
     this.reporterAvatar,
     this.checklistTotal = 0,
@@ -225,6 +227,7 @@ class WorkItemModel {
       completedDateStr: json['completed_date_str']?.toString(),
       isOverdue: json['is_overdue'] == true,
       assignees: assigneesList,
+      reporterId: json['reporter_id']?.toString(),
       reporterName: json['reporter_name']?.toString(),
       reporterAvatar: json['reporter_avatar']?.toString(),
       checklistTotal: (json['checklist_total'] as num?)?.toInt() ?? (json['checklists_count'] as num?)?.toInt() ?? clList.length,
@@ -333,6 +336,7 @@ class WorkItemModel {
       completedDateStr: completedDateStr,
       isOverdue: isOverdue,
       assignees: assignees ?? this.assignees,
+      reporterId: reporterId,
       reporterName: reporterName,
       reporterAvatar: reporterAvatar,
       checklistTotal: checklists != null ? checklists.length : checklistTotal,

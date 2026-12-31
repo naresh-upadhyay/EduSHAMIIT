@@ -83,6 +83,7 @@ class WorkBoardTabViewState extends ConsumerState<WorkBoardTabView> {
   String _priorityFilter = 'All';
   String _categoryFilter = 'All';
   String _tagFilter = 'All';
+  String _summaryScopeFilter = 'All'; // All | ASSIGNED_TO_ME | CREATED_BY_ME | OVERDUE | DUE_THIS_WEEK
 
   final TextEditingController _searchController = TextEditingController();
   List<WorkAssigneeModel> _assigneesList = [];
@@ -245,6 +246,7 @@ class WorkBoardTabViewState extends ConsumerState<WorkBoardTabView> {
     if (_priorityFilter != 'All') count++;
     if (_categoryFilter != 'All') count++;
     if (_tagFilter != 'All') count++;
+    if (_summaryScopeFilter != 'All') count++;
     return count;
   }
 
@@ -265,6 +267,7 @@ class WorkBoardTabViewState extends ConsumerState<WorkBoardTabView> {
       _priorityFilter = 'All';
       _categoryFilter = 'All';
       _tagFilter = 'All';
+      _summaryScopeFilter = 'All';
     });
   }
 
@@ -318,18 +321,40 @@ class WorkBoardTabViewState extends ConsumerState<WorkBoardTabView> {
                     BoardRightSidebar(
                       overviewData: overviewData,
                       canCreate: !isRestricted,
+                      activeSummaryFilter: _summaryScopeFilter != 'All'
+                          ? _summaryScopeFilter
+                          : (_assigneeFilter == 'Assigned to Me'
+                              ? 'ASSIGNED_TO_ME'
+                              : null),
                       onQuickAction: widget.onQuickAction,
                       onCreateItem: _handleCreateItem,
                       onSelectFilter: (filter) {
                         setState(() {
                           if (filter.contains('Assigned')) {
-                            _assigneeFilter = 'Assigned to Me';
+                            if (_assigneeFilter == 'Assigned to Me') {
+                              _assigneeFilter = 'All';
+                              if (_summaryScopeFilter == 'ASSIGNED_TO_ME') {
+                                _summaryScopeFilter = 'All';
+                              }
+                            } else {
+                              _assigneeFilter = 'Assigned to Me';
+                              _summaryScopeFilter = 'All';
+                            }
                           } else if (filter.contains('Created')) {
-                            _keywordFilter = 'System';
+                            _summaryScopeFilter =
+                                _summaryScopeFilter == 'CREATED_BY_ME'
+                                    ? 'All'
+                                    : 'CREATED_BY_ME';
                           } else if (filter.contains('Overdue')) {
-                            _priorityFilter = 'HIGH';
+                            _summaryScopeFilter =
+                                _summaryScopeFilter == 'OVERDUE'
+                                    ? 'All'
+                                    : 'OVERDUE';
                           } else if (filter.contains('Week')) {
-                            _typeFilter = 'TASK';
+                            _summaryScopeFilter =
+                                _summaryScopeFilter == 'DUE_THIS_WEEK'
+                                    ? 'All'
+                                    : 'DUE_THIS_WEEK';
                           }
                         });
                       },
@@ -344,18 +369,40 @@ class WorkBoardTabViewState extends ConsumerState<WorkBoardTabView> {
                     BoardRightSidebar(
                       overviewData: overviewData,
                       canCreate: !isRestricted,
+                      activeSummaryFilter: _summaryScopeFilter != 'All'
+                          ? _summaryScopeFilter
+                          : (_assigneeFilter == 'Assigned to Me'
+                              ? 'ASSIGNED_TO_ME'
+                              : null),
                       onQuickAction: widget.onQuickAction,
                       onCreateItem: _handleCreateItem,
                       onSelectFilter: (filter) {
                         setState(() {
                           if (filter.contains('Assigned')) {
-                            _assigneeFilter = 'Assigned to Me';
+                            if (_assigneeFilter == 'Assigned to Me') {
+                              _assigneeFilter = 'All';
+                              if (_summaryScopeFilter == 'ASSIGNED_TO_ME') {
+                                _summaryScopeFilter = 'All';
+                              }
+                            } else {
+                              _assigneeFilter = 'Assigned to Me';
+                              _summaryScopeFilter = 'All';
+                            }
                           } else if (filter.contains('Created')) {
-                            _keywordFilter = 'System';
+                            _summaryScopeFilter =
+                                _summaryScopeFilter == 'CREATED_BY_ME'
+                                    ? 'All'
+                                    : 'CREATED_BY_ME';
                           } else if (filter.contains('Overdue')) {
-                            _priorityFilter = 'HIGH';
+                            _summaryScopeFilter =
+                                _summaryScopeFilter == 'OVERDUE'
+                                    ? 'All'
+                                    : 'OVERDUE';
                           } else if (filter.contains('Week')) {
-                            _typeFilter = 'TASK';
+                            _summaryScopeFilter =
+                                _summaryScopeFilter == 'DUE_THIS_WEEK'
+                                    ? 'All'
+                                    : 'DUE_THIS_WEEK';
                           }
                         });
                       },
@@ -958,6 +1005,17 @@ class WorkBoardTabViewState extends ConsumerState<WorkBoardTabView> {
         if (_tagFilter != 'All')
           _buildActiveFilterChip('Tag: $_tagFilter',
               () => setState(() => _tagFilter = 'All'), isDark),
+        if (_summaryScopeFilter != 'All')
+          _buildActiveFilterChip(
+              _summaryScopeFilter == 'OVERDUE'
+                  ? 'Overdue'
+                  : (_summaryScopeFilter == 'CREATED_BY_ME'
+                      ? 'Created by Me'
+                      : (_summaryScopeFilter == 'DUE_THIS_WEEK'
+                          ? 'Due This Week'
+                          : 'Assigned to Me')),
+              () => setState(() => _summaryScopeFilter = 'All'),
+              isDark),
         if (!_isFilterBarOpen && _activeFiltersCount > 0)
           TextButton(
             onPressed: _clearAllFilters,
@@ -1207,7 +1265,8 @@ class WorkBoardTabViewState extends ConsumerState<WorkBoardTabView> {
     WorkBoardNotifier notifier,
     bool isDark,
   ) {
-    final authUserData = ref.watch(authProvider).userData;
+    final authUserData =
+        WorkFilterHelper.resolveCurrentUser(ref.watch(authProvider).userData);
     final currentUserId = authUserData?['id']?.toString();
     final currentUserName = authUserData?['full_name']?.toString();
 
@@ -1347,6 +1406,21 @@ class WorkBoardTabViewState extends ConsumerState<WorkBoardTabView> {
                 // 8. Tag filter
                 if (!WorkFilterHelper.matchesTagFilter(item, _tagFilter)) {
                   return false;
+                }
+
+                // 9. Summary Scope Filter (Overdue, Created by Me, Due This Week)
+                if (_summaryScopeFilter == 'OVERDUE') {
+                  if (!WorkFilterHelper.isItemOverdue(item)) return false;
+                } else if (_summaryScopeFilter == 'CREATED_BY_ME') {
+                  if (!WorkFilterHelper.isCreatedByCurrentUser(
+                    item,
+                    currentUserId: currentUserId,
+                    currentUserName: currentUserName,
+                  )) {
+                    return false;
+                  }
+                } else if (_summaryScopeFilter == 'DUE_THIS_WEEK') {
+                  if (!WorkFilterHelper.isItemDueThisWeek(item)) return false;
                 }
 
                 return true;

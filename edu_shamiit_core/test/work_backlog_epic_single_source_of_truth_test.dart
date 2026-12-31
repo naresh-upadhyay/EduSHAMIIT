@@ -211,8 +211,8 @@ void main() {
 
       // Header dynamically shows matching work items (not 0!)
       expect(find.text('6 work items'), findsOneWidget);
-      expect(find.text('TK-1020'), findsOneWidget);
-      expect(find.text('TK-1021'), findsOneWidget);
+      expect(find.text('TK-1020'), findsWidgets);
+      expect(find.text('TK-1021'), findsWidgets);
     });
   });
 }

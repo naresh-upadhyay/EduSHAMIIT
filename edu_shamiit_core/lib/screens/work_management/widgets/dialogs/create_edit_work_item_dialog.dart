@@ -135,8 +135,6 @@ class _CreateEditWorkItemDialogState
     'EPIC',
     'HOMEWORK',
     'ASSIGNMENT',
-    'IMPROVEMENT',
-    'ISSUE',
   ];
 
   final List<String> _priorities = [

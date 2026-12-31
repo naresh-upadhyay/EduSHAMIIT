@@ -149,7 +149,11 @@ class WorkFilterHelper {
     final list = (raw != null && raw.isNotEmpty)
         ? (raw
             .map((e) => (e['code'] ?? e['name'] ?? '').trim().toUpperCase())
-            .where((e) => e.isNotEmpty && e != 'ALL')
+            .where((e) =>
+                e.isNotEmpty &&
+                e != 'ALL' &&
+                e != 'IMPROVEMENT' &&
+                e != 'ISSUE')
             .toSet()
             .toList()
           ..sort())
@@ -158,8 +162,6 @@ class WorkFilterHelper {
             'BUG',
             'EPIC',
             'HOMEWORK',
-            'IMPROVEMENT',
-            'ISSUE',
             'MILESTONE',
             'REQUEST',
             'STORY',
@@ -447,6 +449,72 @@ class WorkFilterHelper {
     );
     final secNames = cls.sections.map((s) => s.name).where((n) => n.isNotEmpty).toList();
     return ['All', ...secNames];
+  }
+
+  /// Resolves the effective signed-in user record across both Tenant and Platform modes.
+  static Map<String, dynamic>? resolveCurrentUser(Map<String, dynamic>? authUserData) {
+    if (ApiService.isPlatformMode && ApiService.platformUser != null) {
+      return ApiService.platformUser;
+    }
+    return authUserData;
+  }
+
+  /// True when [item] is past its due date (calendar day) and not completed/resolved/closed.
+  static bool isItemOverdue(WorkItemModel item) {
+    final s = item.status.trim().toUpperCase();
+    if (s == 'COMPLETED' || s == 'RESOLVED' || s == 'DONE' || s == 'CLOSED') {
+      return false;
+    }
+    if (item.dueDate != null && item.dueDate!.trim().isNotEmpty) {
+      final parsed = DateTime.tryParse(item.dueDate!.trim());
+      if (parsed != null) {
+        final now = DateTime.now();
+        final today = DateTime(now.year, now.month, now.day);
+        final due = DateTime(parsed.year, parsed.month, parsed.day);
+        return due.isBefore(today);
+      }
+    }
+    return item.isOverdue;
+  }
+
+  /// True when [item] is due within the next 7 calendar days and not completed/resolved/closed.
+  static bool isItemDueThisWeek(WorkItemModel item) {
+    final s = item.status.trim().toUpperCase();
+    if (s == 'COMPLETED' || s == 'RESOLVED' || s == 'DONE' || s == 'CLOSED') {
+      return false;
+    }
+    if (item.dueDate == null || item.dueDate!.trim().isEmpty) return false;
+    final parsed = DateTime.tryParse(item.dueDate!.trim());
+    if (parsed == null) return false;
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    final due = DateTime(parsed.year, parsed.month, parsed.day);
+    return !due.isBefore(today) && !due.isAfter(today.add(const Duration(days: 7)));
+  }
+
+  /// Evaluates whether [item] was created/reported by the signed-in user.
+  static bool isCreatedByCurrentUser(
+    WorkItemModel item, {
+    String? currentUserId,
+    String? currentUserName,
+    bool includeChildren = false,
+  }) {
+    final uid = (currentUserId ?? '').trim().toLowerCase();
+    final uname = (currentUserName ?? '').trim().toLowerCase();
+    bool check(WorkItemModel w) {
+      if (uid.isNotEmpty && (w.reporterId ?? '').trim().toLowerCase() == uid) {
+        return true;
+      }
+      if (uname.isNotEmpty &&
+          (w.reporterName ?? '').trim().toLowerCase() == uname) {
+        return true;
+      }
+      return false;
+    }
+
+    if (check(item)) return true;
+    if (includeChildren && item.children.any(check)) return true;
+    return false;
   }
 
   /// Evaluates whether a work item is assigned to the currently authenticated user.

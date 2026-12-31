@@ -88,8 +88,6 @@ WORK_TYPE_XP_DEFAULTS: Dict[str, Dict[str, Any]] = {
     "EPIC": {"rule_code": "WM_EPIC_XP", "xp_amount": 100, "category_code": "GOALS_OKRS", "label": "Epic Completed"},
     "HOMEWORK": {"rule_code": "WM_HOMEWORK_XP", "xp_amount": 25, "category_code": "ASSIGNMENTS", "label": "Homework Completed"},
     "ASSIGNMENT": {"rule_code": "WM_ASSIGNMENT_XP", "xp_amount": 30, "category_code": "ASSIGNMENTS", "label": "Assignment Completed"},
-    "IMPROVEMENT": {"rule_code": "WM_IMPROVEMENT_XP", "xp_amount": 25, "category_code": "DIGITAL_INNOVATION", "label": "Improvement Shipped"},
-    "ISSUE": {"rule_code": "WM_ISSUE_XP", "xp_amount": 20, "category_code": "SERVICE_QUALITY", "label": "Issue Resolved"},
 }
 
 

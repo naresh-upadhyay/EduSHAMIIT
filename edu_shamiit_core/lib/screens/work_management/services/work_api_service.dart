@@ -113,8 +113,6 @@ class WorkApiService {
     'EPIC': 100,
     'HOMEWORK': 25,
     'ASSIGNMENT': 30,
-    'IMPROVEMENT': 25,
-    'ISSUE': 20,
   };
 
   Future<Map<String, int>> getWorkXpDefaults() async {
@@ -294,7 +292,7 @@ class WorkApiService {
     String type = 'All',
     String? assigneeId,
     int page = 1,
-    int pageSize = 10,
+    int pageSize = 200,
     bool forceRefresh = false,
   }) async {
     try {
@@ -437,7 +435,7 @@ class WorkApiService {
     String? team = 'All Teams',
     String? search,
     int page = 1,
-    int pageSize = 10,
+    int pageSize = 200,
     bool forceRefresh = false,
   }) async {
     try {

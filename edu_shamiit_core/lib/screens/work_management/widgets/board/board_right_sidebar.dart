@@ -12,6 +12,7 @@ class BoardRightSidebar extends StatelessWidget {
     String? parentId,
   })? onCreateItem;
   final Function(String filter)? onSelectFilter;
+  final String? activeSummaryFilter;
   final bool canCreate;
 
   const BoardRightSidebar({
@@ -20,6 +21,7 @@ class BoardRightSidebar extends StatelessWidget {
     required this.onQuickAction,
     this.onCreateItem,
     this.onSelectFilter,
+    this.activeSummaryFilter,
     this.canCreate = true,
   });
 
@@ -143,32 +145,40 @@ class BoardRightSidebar extends StatelessWidget {
           ),
           const SizedBox(height: 12),
           _buildSummaryRow(
+            context,
             Icons.person_outline,
             'Assigned to Me',
             '${myWork['assigned_to_me'] ?? 0}',
             isDark,
+            isSelected: activeSummaryFilter == 'ASSIGNED_TO_ME',
           ),
           const SizedBox(height: 10),
           _buildSummaryRow(
+            context,
             Icons.edit_note_outlined,
             'Created by Me',
             '${myWork['created_by_me'] ?? 0}',
             isDark,
+            isSelected: activeSummaryFilter == 'CREATED_BY_ME',
           ),
           const SizedBox(height: 10),
           _buildSummaryRow(
+            context,
             Icons.schedule_outlined,
             'Overdue',
             '${myWork['overdue'] ?? 0}',
             isDark,
             isAlert: ((myWork['overdue'] as num?)?.toInt() ?? 0) > 0,
+            isSelected: activeSummaryFilter == 'OVERDUE',
           ),
           const SizedBox(height: 10),
           _buildSummaryRow(
+            context,
             Icons.date_range_outlined,
             'Due This Week',
             '${myWork['due_this_week'] ?? 0}',
             isDark,
+            isSelected: activeSummaryFilter == 'DUE_THIS_WEEK',
           ),
           const SizedBox(height: 22),
           Divider(color: isDark ? const Color(0xFF1F293D) : const Color(0xFFE2E8F0), height: 1),
@@ -276,23 +286,48 @@ class BoardRightSidebar extends StatelessWidget {
     );
   }
 
-  Widget _buildSummaryRow(IconData icon, String label, String value, bool isDark, {bool isAlert = false}) {
+  Widget _buildSummaryRow(
+    BuildContext context,
+    IconData icon,
+    String label,
+    String value,
+    bool isDark, {
+    bool isAlert = false,
+    bool isSelected = false,
+  }) {
+    final primary = Theme.of(context).colorScheme.primary;
+    final accent = isAlert ? const Color(0xFFEF4444) : primary;
     return InkWell(
       onTap: onSelectFilter != null ? () => onSelectFilter!(label) : null,
-      borderRadius: BorderRadius.circular(6),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 3, horizontal: 4),
+      borderRadius: BorderRadius.circular(8),
+      child: Container(
+        padding: const EdgeInsets.symmetric(vertical: 5, horizontal: 8),
+        decoration: BoxDecoration(
+          color: isSelected
+              ? accent.withValues(alpha: isDark ? 0.18 : 0.08)
+              : Colors.transparent,
+          borderRadius: BorderRadius.circular(8),
+          border: isSelected
+              ? Border.all(color: accent.withValues(alpha: 0.45))
+              : null,
+        ),
         child: Row(
           children: [
-            Icon(icon, size: 16, color: isAlert ? const Color(0xFFEF4444) : const Color(0xFF64748B)),
+            Icon(
+              icon,
+              size: 16,
+              color: (isAlert || isSelected) ? accent : const Color(0xFF64748B),
+            ),
             const SizedBox(width: 8),
             Expanded(
               child: Text(
                 label,
                 style: TextStyle(
                   fontSize: 12.5,
-                  fontWeight: FontWeight.w500,
-                  color: isDark ? const Color(0xFFCBD5E1) : const Color(0xFF475569),
+                  fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
+                  color: isSelected
+                      ? accent
+                      : (isDark ? const Color(0xFFCBD5E1) : const Color(0xFF475569)),
                 ),
               ),
             ),
@@ -301,7 +336,9 @@ class BoardRightSidebar extends StatelessWidget {
               style: TextStyle(
                 fontSize: 13,
                 fontWeight: FontWeight.w700,
-                color: isAlert ? const Color(0xFFEF4444) : (isDark ? Colors.white : const Color(0xFF0F172A)),
+                color: (isAlert || isSelected)
+                    ? accent
+                    : (isDark ? Colors.white : const Color(0xFF0F172A)),
               ),
             ),
           ],

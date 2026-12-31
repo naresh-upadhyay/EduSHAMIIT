@@ -1307,29 +1307,20 @@ async def compat_work_items(
 @router.get("/v1-work/backlog")
 async def compat_work_backlog(
     board_id: Optional[str] = Query(None),
+    epic_id: Optional[str] = Query(None),
     search: Optional[str] = Query(None),
     type: Optional[str] = Query(None),
     page: int = Query(1, ge=1),
-    page_size: int = Query(50, ge=1, le=500),
+    page_size: int = Query(500, ge=1, le=500),
     actor: dict = Depends(require_platform_permission("platform.work.screen.main.tab.backlog.view", "platform.work.screen.main.view", "platform.work.read")),
 ):
     pid, is_root = actor_partner_scope(actor)
-    eff_type = None if str(type or "").lower() == "all" else type
-    res = await call_sp(
-        "fn_platform_compat_work_items",
-        "%s::UUID, %s::UUID, %s, %s, %s, %s, %s::INT, %s::INT, %s::UUID, %s::BOOLEAN",
-        (_safe_uuid(board_id), None, search, None, eff_type, None, page_size, (page - 1) * page_size, pid, is_root),
-    ) or {}
-    items = res.get("items") or []
-    epics = [it for it in items if str(it.get("work_type") or "").upper() == "EPIC"]
-    return {
-        "success": True,
-        "epics": epics,
-        "items": items,
-        "stories": items,
-        "total_items": res.get("total", len(items)),
-        "kpis": {"total_epics": len(epics), "total_items": res.get("total", len(items))},
-    }
+    eff_type = None if str(type or "").lower() in ("", "all") else type
+    return await call_sp(
+        "fn_platform_compat_work_backlog",
+        "%s::UUID, %s::UUID, %s, %s, %s::INT, %s::INT, %s::UUID, %s::BOOLEAN",
+        (_safe_uuid(board_id), _safe_uuid(epic_id), search, eff_type, page, page_size, pid, is_root),
+    ) or {"success": True, "epics": [], "items": [], "stories": [], "kpis": {}}
 
 
 @router.get("/v1-work/items/{item_id}")
