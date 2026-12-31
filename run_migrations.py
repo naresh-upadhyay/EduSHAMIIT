@@ -14,6 +14,7 @@ Scans, applies, and tracks SQL migration files in numerical order.
 import os
 import sys
 import glob
+import hashlib
 import re
 import time
 from urllib.parse import urlparse, urlunparse, quote
@@ -351,8 +352,10 @@ def ensure_tracking_table(conn):
         cur.execute("""
             CREATE TABLE IF NOT EXISTS public.schema_migrations (
                 version VARCHAR(255) PRIMARY KEY,
-                applied_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
+                applied_at TIMESTAMP WITH TIME ZONE DEFAULT NOW(),
+                checksum TEXT
             );
+            ALTER TABLE public.schema_migrations ADD COLUMN IF NOT EXISTS checksum TEXT;
             REVOKE ALL ON TABLE public.schema_migrations FROM PUBLIC, anon, authenticated;
             GRANT ALL ON TABLE public.schema_migrations TO postgres;
             GRANT ALL ON TABLE public.schema_migrations TO service_role;
@@ -362,10 +365,10 @@ def ensure_tracking_table(conn):
 
 
 def get_applied_migrations(conn):
-    """Return set of already-applied migration filenames."""
+    """Return dict mapping applied migration filenames -> stored checksum (or None)."""
     with conn.cursor() as cur:
-        cur.execute("SELECT version FROM public.schema_migrations")
-        return {row[0] for row in cur.fetchall()}
+        cur.execute("SELECT version, checksum FROM public.schema_migrations")
+        return {row[0]: row[1] for row in cur.fetchall()}
 
 
 CONSOLIDATED_BASELINE_FILES = [
@@ -407,19 +410,31 @@ def reconcile_legacy_baseline(conn, applied: set) -> set:
         if not schema_present:
             return applied
         for fname in CONSOLIDATED_BASELINE_FILES:
-            if os.path.isfile(os.path.join(MIGRATIONS_DIR, fname)):
+            fpath = os.path.join(MIGRATIONS_DIR, fname)
+            if os.path.isfile(fpath):
+                with open(fpath, "rb") as bf:
+                    fhash = hashlib.sha256(bf.read()).hexdigest()
                 cur.execute(
-                    "INSERT INTO public.schema_migrations (version) VALUES (%s) ON CONFLICT (version) DO NOTHING",
-                    (fname,),
+                    """
+                    INSERT INTO public.schema_migrations (version, checksum)
+                    VALUES (%s, %s)
+                    ON CONFLICT (version) DO UPDATE
+                    SET checksum = COALESCE(public.schema_migrations.checksum, EXCLUDED.checksum)
+                    """,
+                    (fname, fhash),
                 )
-        cur.execute("SELECT version FROM public.schema_migrations")
-        updated = {row[0] for row in cur.fetchall()}
+        cur.execute("SELECT version, checksum FROM public.schema_migrations")
+        updated = {row[0]: row[1] for row in cur.fetchall()}
     print("[OK] Reconciled legacy migration history with consolidated baseline files.")
     return updated
 
 
+def _requires_autocommit(sql: str) -> bool:
+    return bool(re.search(r"\b(CONCURRENTLY|VACUUM)\b", sql, re.IGNORECASE))
+
+
 def apply_migration(conn, filepath: str, record: bool = True) -> tuple:
-    """Apply a single migration file. Returns (bool: success, str: error_message)."""
+    """Apply a single migration file inside a transaction unless DDL requires autocommit."""
     filename = os.path.basename(filepath)
     with open(filepath, "r", encoding="utf-8", errors="ignore") as f:
         sql = f.read()
@@ -427,29 +442,42 @@ def apply_migration(conn, filepath: str, record: bool = True) -> tuple:
     if not sql.strip():
         return True, "empty file"
 
+    digest = hashlib.sha256(sql.encode("utf-8")).hexdigest()
+    use_auto = _requires_autocommit(sql)
     try:
+        conn.autocommit = use_auto
         with conn.cursor() as cur:
             cur.execute(sql)
-        if record:
-            with conn.cursor() as cur:
+            if record:
                 cur.execute(
-                    "INSERT INTO public.schema_migrations (version) VALUES (%s) ON CONFLICT (version) DO NOTHING",
-                    (filename,),
+                    """
+                    INSERT INTO public.schema_migrations (version, checksum)
+                    VALUES (%s, %s)
+                    ON CONFLICT (version) DO UPDATE
+                    SET checksum = EXCLUDED.checksum, applied_at = NOW()
+                    """,
+                    (filename, digest),
                 )
+        if not use_auto:
+            conn.commit()
         return True, ""
     except Exception as e:
         err_msg = str(e).strip().split("\n")[0]
-        try:
-            with conn.cursor() as cur:
-                cur.execute("ROLLBACK;")
-        except Exception:
-            pass
+        if not use_auto:
+            try:
+                conn.rollback()
+            except Exception:
+                pass
         return False, err_msg
+    finally:
+        conn.autocommit = True
 
 
 def main():
     args = sys.argv[1:]
     reapply = False
+    check_only = "--check" in args
+    dry_run = "--dry-run" in args
     custom_dsn = None
 
     for arg in args:
@@ -458,23 +486,6 @@ def main():
         elif arg.startswith("postgresql://") or arg.startswith("postgres://"):
             custom_dsn = arg
 
-    if custom_dsn:
-        dsn = custom_dsn
-    else:
-        print("[INFO] Auto-resolving PostgreSQL database connection...")
-        dsn = resolve_database_url()
-
-    conn = get_connection(dsn)
-
-    if reapply:
-        clean_public_schema(conn)
-
-    ensure_tracking_table(conn)
-    applied = get_applied_migrations(conn)
-    if not reapply:
-        applied = reconcile_legacy_baseline(conn, applied)
-
-    import re
     def _natural_sort_key(path: str):
         base = os.path.basename(path)
         m = re.match(r'^(\d+)([a-zA-Z]*)_(.*)$', base)
@@ -484,7 +495,7 @@ def main():
 
     migration_files = sorted(glob.glob(os.path.join(MIGRATIONS_DIR, "*.sql")), key=_natural_sort_key)
 
-    legacy_dup_prefixes = {"045", "061"}
+    legacy_dup_prefixes = {"045", "061", "103"}
     seen_prefixes = {}
     for fp in migration_files:
         bn = os.path.basename(fp)
@@ -499,51 +510,89 @@ def main():
         print(f"[ERROR] No migration files found in {MIGRATIONS_DIR}")
         sys.exit(1)
 
-    pending_count = sum(1 for fp in migration_files if os.path.basename(fp) not in applied)
-    print(f"\n[INFO] Found {len(migration_files)} migration files")
-    print(f"[INFO] Already applied (recorded): {len(applied)}")
-    print(f"[INFO] Pending: {0 if not reapply else len(migration_files)}\n" if not reapply and pending_count == 0 else f"[INFO] Pending: {pending_count}\n")
+    if check_only:
+        print(f"[DB] Validation OK: {len(migration_files)} migration file(s) checked with zero unexpected prefix conflicts.")
+        return
 
-    results = {"skipped": 0, "applied": 0, "failed": 0, "errors": []}
+    if custom_dsn:
+        dsn = custom_dsn
+    else:
+        print("[INFO] Auto-resolving PostgreSQL database connection...")
+        dsn = resolve_database_url()
 
-    for filepath in migration_files:
-        filename = os.path.basename(filepath)
+    conn = get_connection(dsn)
+    with conn.cursor() as lock_cur:
+        lock_cur.execute("SELECT pg_advisory_lock(hashtext('edushamiit_migrations'));")
 
-        if filename in applied and not reapply:
-            results["skipped"] += 1
-        else:
-            print(f"⏳ Applying: {filename}... ", end="", flush=True)
+    try:
+        if reapply:
+            clean_public_schema(conn)
+
+        ensure_tracking_table(conn)
+        applied = get_applied_migrations(conn)
+        if not reapply:
+            applied = reconcile_legacy_baseline(conn, applied)
+
+        pending = []
+        for filepath in migration_files:
+            filename = os.path.basename(filepath)
+            if filename in applied and not reapply:
+                with open(filepath, "rb") as mf:
+                    cur_hash = hashlib.sha256(mf.read()).hexdigest()
+                if applied[filename] and applied[filename] != cur_hash:
+                    print(f"[WARN] Checksum drift detected for already-applied migration: {filename}")
+                continue
+            pending.append(filepath)
+
+        if dry_run:
+            print(f"[INFO] Dry run: {len(pending)} pending migration(s) out of {len(migration_files)}")
+            for fp in pending:
+                print(f"  - {os.path.basename(fp)}")
+            return
+
+        print(f"\n[INFO] Found {len(migration_files)} migration files")
+        print(f"[INFO] Already applied (recorded): {len(applied)}")
+        print(f"[INFO] Pending: {len(pending)}\n")
+
+        results = {"skipped": len(migration_files) - len(pending), "applied": 0, "failed": 0, "errors": []}
+
+        for filepath in pending:
+            filename = os.path.basename(filepath)
+            print(f"Applying: {filename}... ", end="", flush=True)
             success, err = apply_migration(conn, filepath)
             if success:
-                print("✅ Done")
+                print("Done")
                 results["applied"] += 1
             else:
-                print(f"❌ Failed ({err})")
+                print(f"Failed ({err})")
                 results["failed"] += 1
                 results["errors"].append((filename, err))
 
-    # Summary
-    print(f"\n{'='*55}")
-    print("📊 MIGRATION SUMMARY")
-    print(f"   Total migrations: {len(migration_files)}")
-    print(f"   ⏩ Skipped (already applied): {results['skipped']}")
-    print(f"   ✅ Successfully applied: {results['applied']}")
-    print(f"   ❌ Failed: {results['failed']}")
-    if results["errors"]:
-        print("\nErrors encountered:")
-        for fn, err in results["errors"][:10]:
-            print(f"   • {fn}: {err}")
-        if len(results["errors"]) > 10:
-            print(f"   ... and {len(results['errors']) - 10} more")
-    print(f"{'='*55}")
+        print(f"\n{'='*55}")
+        print("MIGRATION SUMMARY")
+        print(f"   Total migrations: {len(migration_files)}")
+        print(f"   Skipped (already applied): {results['skipped']}")
+        print(f"   Successfully applied: {results['applied']}")
+        print(f"   Failed: {results['failed']}")
+        if results["errors"]:
+            print("\nErrors encountered:")
+            for fn, err in results["errors"][:10]:
+                print(f"   - {fn}: {err}")
+        print(f"{'='*55}")
 
-    conn.close()
-
-    if results["failed"] > 0:
-        print("\n[WARN] Some migrations encountered errors. Review details above.")
-        sys.exit(1)
-    else:
-        print("\n[OK] All migrations completed successfully!")
+        if results["failed"] > 0:
+            print("\n[WARN] Some migrations encountered errors. Review details above.")
+            sys.exit(1)
+        else:
+            print("\n[OK] All migrations completed successfully!")
+    finally:
+        try:
+            conn.autocommit = True
+            with conn.cursor() as lock_cur:
+                lock_cur.execute("SELECT pg_advisory_unlock(hashtext('edushamiit_migrations'));")
+        except Exception:
+            pass
+        conn.close()
 
 
 if __name__ == "__main__":

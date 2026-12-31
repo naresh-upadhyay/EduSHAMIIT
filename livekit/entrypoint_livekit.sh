@@ -2,7 +2,11 @@
 
 # Default keys
 API_KEY="${LIVEKIT_API_KEY:-devkey}"
-API_SECRET="${LIVEKIT_API_SECRET:-secretkey_edushamiit_livekit_2026_secure}"
+API_SECRET="${LIVEKIT_API_SECRET:-}"
+if [ -z "$API_SECRET" ]; then
+  echo "ERROR: LIVEKIT_API_SECRET must be set" >&2
+  exit 1
+fi
 
 # Defaults for Redis
 REDIS_HOST="${REDIS_HOST:-redis}"

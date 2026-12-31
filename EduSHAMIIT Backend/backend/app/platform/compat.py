@@ -2171,10 +2171,37 @@ async def _upload_compat_message_media(file: UploadFile, actor_id: str, prefix: 
 
     supabase_url = settings.SUPABASE_URL
     public_url_base = os.environ.get("PUBLIC_URL", supabase_url)
-    content_type = file.content_type or "application/octet-stream"
-    filename = file.filename or "file.bin"
-    raw_ext = filename.rsplit(".", 1)[-1] if "." in filename else "bin"
-    ext = re.sub(r"[^a-zA-Z0-9]", "", raw_ext)[:10] or "bin"
+    filename = os.path.basename(file.filename or "file.bin")
+    raw_ext = filename.rsplit(".", 1)[-1].lower() if "." in filename else ""
+    ext = re.sub(r"[^a-z0-9]", "", raw_ext)[:10] or "bin"
+    _allowed_exts = {
+        "png": "image/png",
+        "jpg": "image/jpeg",
+        "jpeg": "image/jpeg",
+        "webp": "image/webp",
+        "gif": "image/gif",
+        "pdf": "application/pdf",
+        "doc": "application/msword",
+        "docx": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+        "xls": "application/vnd.ms-excel",
+        "xlsx": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        "csv": "text/csv",
+        "txt": "text/plain",
+        "mp3": "audio/mpeg",
+        "wav": "audio/wav",
+        "m4a": "audio/mp4",
+        "mp4": "video/mp4",
+        "webm": "video/webm",
+    }
+    if ext not in _allowed_exts:
+        raise HTTPException(status_code=400, detail=f"Unsupported or unsafe file type '.{ext}'")
+    if ext == "png" and not file_bytes[:8] == b"\x89PNG\r\n\x1a\n":
+        raise HTTPException(status_code=400, detail="File header does not match PNG signature")
+    if ext in ("jpg", "jpeg") and not file_bytes[:2] == b"\xff\xd8":
+        raise HTTPException(status_code=400, detail="File header does not match JPEG signature")
+    if ext == "pdf" and not file_bytes[:5] == b"%PDF-":
+        raise HTTPException(status_code=400, detail="File header does not match PDF signature")
+    content_type = _allowed_exts[ext]
     unique_id = uuid.uuid4().hex
     storage_path = f"avatars/{prefix}_{actor_id}_{unique_id}.{ext}"
     storage_url = f"{supabase_url}/storage/v1/object/{storage_path}"
@@ -2202,17 +2229,46 @@ async def _upload_compat_message_media(file: UploadFile, actor_id: str, prefix: 
 async def compat_msg_list(actor: dict = Depends(require_platform_permission("platform.messages.screen.main.view", "platform.messages.read"))):
     pid, is_root = actor_partner_scope(actor)
     convs = await call_sp("fn_platform_compat_msg_conversations", "%s::UUID, %s::UUID, %s::BOOLEAN", (actor["id"], pid, is_root)) or []
-    return {"success": True, "data": {"conversations": convs}, "conversations": convs}
+    pinned_ids = [str(c.get("id")) for c in convs if c.get("is_pinned") and c.get("id")]
+    muted_ids = [str(c.get("id")) for c in convs if c.get("is_muted") and c.get("id")]
+    return {
+        "success": True,
+        "data": {
+            "conversations": convs,
+            "pinned_conversations": pinned_ids,
+            "muted_conversations": muted_ids,
+        },
+        "conversations": convs,
+    }
 
 
 @router.get("/messages/chat")
-async def compat_msg_chat(chat_id: str = Query(...), actor: dict = Depends(get_platform_user)):
+async def compat_msg_chat(
+    chat_id: str = Query(...),
+    before: Optional[str] = Query(None),
+    limit: int = Query(50, ge=1, le=200),
+    actor: dict = Depends(get_platform_user),
+):
     clean_cid = _safe_uuid(chat_id)
     if not clean_cid:
-        return {"success": True, "data": {"messages": []}}
+        return {"success": True, "has_more": False, "next_before": None, "data": {"messages": [], "has_more": False, "next_before": None}, "messages": []}
     pid, is_root = actor_partner_scope(actor)
-    msgs = await call_sp("fn_platform_compat_msg_chat", "%s::UUID, %s::UUID, %s::UUID, %s::BOOLEAN", (clean_cid, actor["id"], pid, is_root)) or []
-    return {"success": True, "data": {"messages": msgs}, "messages": msgs}
+    before_arg = before.strip() if before and before.strip() else None
+    page = await call_sp(
+        "fn_platform_compat_msg_chat_page",
+        "%s::UUID, %s::UUID, %s::TIMESTAMPTZ, %s::INT, %s::UUID, %s::BOOLEAN",
+        (clean_cid, actor["id"], before_arg, limit, pid, is_root),
+    ) or {}
+    msgs = page.get("items") or []
+    has_more = bool(page.get("has_more", False))
+    next_before = page.get("next_before")
+    return {
+        "success": True,
+        "has_more": has_more,
+        "next_before": next_before,
+        "data": {"messages": msgs, "has_more": has_more, "next_before": next_before},
+        "messages": msgs,
+    }
 
 
 @router.post("/messages/upload")
@@ -2248,6 +2304,24 @@ async def compat_msg_send(payload: dict, actor: dict = Depends(require_platform_
         status_code = 403 if code in ("FORBIDDEN", "BLOCKED") else (404 if code == "NOT_FOUND" else 400)
         raise HTTPException(status_code=status_code, detail=res.get("error") or "Failed to send message")
     return res
+
+
+@router.post("/messages/pin-conversation")
+async def compat_msg_pin_conv(payload: dict, actor: dict = Depends(require_platform_permission("platform.messages.screen.main.update", "platform.messages.crud.update", "platform.messages.read"))):
+    cid = _safe_uuid(payload.get("chat_id") or payload.get("conversation_id") or payload.get("thread_id"))
+    if not cid:
+        raise HTTPException(status_code=400, detail="chat_id is required")
+    pid, is_root = actor_partner_scope(actor)
+    return await call_sp("fn_platform_compat_msg_pin_conv", "%s::UUID, %s::UUID, %s::BOOLEAN, %s::UUID, %s::BOOLEAN", (cid, actor["id"], bool(payload.get("is_pinned", True)), pid, is_root)) or {"success": True}
+
+
+@router.post("/messages/mute-conversation")
+async def compat_msg_mute_conv(payload: dict, actor: dict = Depends(require_platform_permission("platform.messages.screen.main.update", "platform.messages.crud.update", "platform.messages.read"))):
+    cid = _safe_uuid(payload.get("chat_id") or payload.get("conversation_id") or payload.get("thread_id"))
+    if not cid:
+        raise HTTPException(status_code=400, detail="chat_id is required")
+    pid, is_root = actor_partner_scope(actor)
+    return await call_sp("fn_platform_compat_msg_mute_conv", "%s::UUID, %s::UUID, %s::BOOLEAN, %s::UUID, %s::BOOLEAN", (cid, actor["id"], bool(payload.get("is_muted", True)), pid, is_root)) or {"success": True}
 
 
 @router.post("/messages/react")

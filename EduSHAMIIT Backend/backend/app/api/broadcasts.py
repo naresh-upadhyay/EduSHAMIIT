@@ -181,7 +181,7 @@ class UpdateSettingsRequest(BaseModel):
 # =============================================================================
 
 def _livekit_creds():
-    url = os.environ.get("LIVEKIT_URL", "http://livekit:7882").rstrip("/")
+    url = os.environ.get("LIVEKIT_URL", "http://livekit:7880").rstrip("/")
     api_key = os.environ.get("LIVEKIT_API_KEY", "devkey")
     api_secret = (os.environ.get("LIVEKIT_API_SECRET") or "").strip()
     if not api_secret:

@@ -1614,26 +1614,31 @@ class _DeviceRegistrySubviewState extends State<DeviceRegistrySubview> {
                             mainAxisSize: MainAxisSize.min,
                             children: [
                               IconButton(
-                                icon: const Icon(Icons.tune_rounded, size: 18),
+                                icon: const Icon(Icons.tune_rounded, size: 17),
                                 tooltip: 'Control & Telemetry',
                                 color: Theme.of(context).colorScheme.primary,
                                 padding: EdgeInsets.zero,
                                 constraints: const BoxConstraints(
-                                    minWidth: 32, minHeight: 32),
+                                    minWidth: 26, minHeight: 26),
+                                style: IconButton.styleFrom(
+                                    minimumSize: const Size(26, 26),
+                                    fixedSize: const Size(26, 26),
+                                    tapTargetSize:
+                                        MaterialTapTargetSize.shrinkWrap),
                                 onPressed: () =>
                                     setState(() => _activeDrawerDevice = d),
                               ),
-                              const SizedBox(width: 4),
+                              const SizedBox(width: 2),
                               PopupMenuButton<String>(
                                 icon: const Icon(Icons.more_vert_rounded,
-                                    size: 18),
+                                    size: 17),
                                 tooltip: 'Options',
                                 padding: EdgeInsets.zero,
                                 constraints: const BoxConstraints(
                                     minWidth: 168, maxWidth: 280),
                                 style: IconButton.styleFrom(
-                                    minimumSize: const Size(32, 32),
-                                    fixedSize: const Size(32, 32),
+                                    minimumSize: const Size(26, 26),
+                                    fixedSize: const Size(26, 26),
                                     tapTargetSize:
                                         MaterialTapTargetSize.shrinkWrap),
                                 onSelected: (val) {

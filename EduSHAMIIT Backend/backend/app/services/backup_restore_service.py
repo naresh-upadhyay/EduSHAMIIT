@@ -164,12 +164,17 @@ def _derive_fernet_key(passphrase: str, salt: bytes) -> bytes:
 
 
 def _default_vault_passphrase() -> str:
-    return (
+    key = (
         os.environ.get("VAULT_ENCRYPTION_KEY")
         or os.environ.get("JWT_SECRET")
         or os.environ.get("SUPABASE_JWT_SECRET")
-        or "edushamiit-dr-backup-key"
+        or os.environ.get("APP_SECRET_KEY")
     )
+    if key:
+        return key
+    if os.environ.get("TESTING") == "1":
+        return "pytest-ephemeral-backup-key"
+    raise RuntimeError("VAULT_ENCRYPTION_KEY or JWT_SECRET must be set for backup encryption")
 
 
 def _json_safe_value(val: Any) -> Any:

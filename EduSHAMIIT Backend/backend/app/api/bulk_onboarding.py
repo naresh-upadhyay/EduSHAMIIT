@@ -610,7 +610,7 @@ async def _process_staff_salary_bulk(
             rnum = safe_int(raw.get("_row_number"), idx) or idx
             email = get_field(raw, "staff_email", "email").lower()
             emp_id = get_field(raw, "employee_id", "emp_id").lower()
-            bank = get_field(raw, "bank_name") or "HDFC Bank"
+            bank = get_field(raw, "bank_name") or None
             acc = get_field(raw, "account_number") or None
             ifsc = get_field(raw, "ifsc_code") or None
             pan = get_field(raw, "pan_number") or None

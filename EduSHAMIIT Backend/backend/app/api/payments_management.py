@@ -357,7 +357,7 @@ class StaffSalaryStructurePayload(BaseModel):
     tds: float
     professional_tax: float = 200.0
     insurance_deduction: float = 0.0
-    bank_name: Optional[str] = "HDFC Bank"
+    bank_name: Optional[str] = None
     account_number: Optional[str] = None
     ifsc_code: Optional[str] = None
     pan_number: Optional[str] = None

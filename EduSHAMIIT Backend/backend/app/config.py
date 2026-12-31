@@ -26,10 +26,10 @@ class Settings(BaseSettings):
     SUPABASE_JWT_SECRET: str = Field(default="eduSHAMIIT-jwt-secret-2026", validation_alias=AliasChoices("SUPABASE_JWT_SECRET", "JWT_SECRET"))
 
     # Redis
-    REDIS_URL: str = "redis://localhost:6379"
-    REDIS_HOST: str = "localhost"
-    REDIS_PORT: int = 6379
-    REDIS_PASSWORD: str = "redis_password_2026"
+    REDIS_URL: str = os.getenv("REDIS_URL", "redis://localhost:6379")
+    REDIS_HOST: str = os.getenv("REDIS_HOST", "localhost")
+    REDIS_PORT: int = int(os.getenv("REDIS_PORT", "6379"))
+    REDIS_PASSWORD: str = os.getenv("REDIS_PASSWORD", "")
 
     # RabbitMQ
     RABBITMQ_URL: str = "amqp://guest:guest@localhost:5672"

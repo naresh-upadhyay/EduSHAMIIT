@@ -458,20 +458,19 @@ class _StaffSalaryDrawerState extends ConsumerState<StaffSalaryDrawer>
                     children: [
                       _buildDetailRow(
                           'Bank Name',
-                          structure['bank_name']?.toString() ?? 'HDFC Bank',
+                          structure['bank_name']?.toString() ?? '—',
                           isDark),
                       _buildDetailRow(
                           'Account No.',
-                          structure['account_number']?.toString() ??
-                              '501002341234',
+                          structure['account_number']?.toString() ?? '—',
                           isDark),
                       _buildDetailRow(
                           'IFSC Code',
-                          structure['ifsc_code']?.toString() ?? 'HDFC0001824',
+                          structure['ifsc_code']?.toString() ?? '—',
                           isDark),
                       _buildDetailRow(
                           'PAN Number',
-                          structure['pan_number']?.toString() ?? 'ABCDE1234F',
+                          structure['pan_number']?.toString() ?? '—',
                           isDark),
                       _buildDetailRow(
                           'Disbursal Channel',
