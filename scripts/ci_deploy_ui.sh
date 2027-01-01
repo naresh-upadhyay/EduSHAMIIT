@@ -21,16 +21,32 @@ if [ -n "${GITHUB_OUTPUT:-}" ]; then
   } >> "$GITHUB_OUTPUT"
 fi
 
-# Cooldown briefly after backend job completes, then test TCP :22 reachability.
-sleep 15
+if [ "$TARGET_HOST" = "187.127.158.6" ]; then
+  echo "187.127.158.6 ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIA9JXaqglmqtpCrsKSePZ53+kqP9shNoramlFVsUd8JL" >> ~/.ssh/known_hosts
+fi
+
+# Cooldown after backend job (or previous runner) clears any VPS SSH rate-limit window,
+# then verify reachability using both TCP pre-flight and authenticated SSH probe.
+if [ "${IS_FALLBACK:-0}" = "1" ]; then
+  sleep 30
+  MAX_PROBES=7
+else
+  sleep 15
+  MAX_PROBES=5
+fi
+
 TCP_OK=0
-for probe in 1 2 3 4 5; do
+for probe in $(seq 1 "$MAX_PROBES"); do
   if timeout 15 bash -c "</dev/tcp/$TARGET_HOST/22" 2>/dev/null; then
     TCP_OK=1
     break
   fi
-  echo "TCP port 22 pre-flight timed out ($probe/5) from this runner..."
-  sleep 8
+  if [ -s ~/.ssh/known_hosts ] && ssh -4 -o BatchMode=yes -o ConnectTimeout=15 -o StrictHostKeyChecking=yes "root@$TARGET_HOST" true >/dev/null 2>&1; then
+    TCP_OK=1
+    break
+  fi
+  echo "TCP port 22 pre-flight timed out ($probe/$MAX_PROBES) from this runner..."
+  sleep $((probe * 8 + 4))
 done
 
 if [ "$TCP_OK" != "1" ]; then
@@ -48,9 +64,7 @@ if [ "$TCP_OK" != "1" ]; then
   exit 0
 fi
 
-if [ "$TARGET_HOST" = "187.127.158.6" ]; then
-  echo "187.127.158.6 ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIA9JXaqglmqtpCrsKSePZ53+kqP9shNoramlFVsUd8JL" >> ~/.ssh/known_hosts
-else
+if [ ! -s ~/.ssh/known_hosts ]; then
   for attempt in 1 2 3; do
     ssh-keyscan -4 -T 5 -t ed25519 -H "$TARGET_HOST" >> ~/.ssh/known_hosts 2>/dev/null || true
     if [ -s ~/.ssh/known_hosts ]; then break; fi
