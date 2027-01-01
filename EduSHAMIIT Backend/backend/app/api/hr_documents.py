@@ -836,6 +836,27 @@ async def dispatch_policy_acknowledgements_for_policy(
     deadline = policy_dict.get("acknowledgement_deadline") or (date.today() + timedelta(days=30))
     is_mandatory = bool(policy_dict.get("acknowledgement_mandatory", True))
 
+    if aud_type in ("Entire Institute", "Department") and not policy_dict.get("target_user_ids"):
+        try:
+            sp_res = await exec_sql(
+                "SELECT public.fn_hr_dispatch_policy_acknowledgements(%s::uuid, %s::uuid, %s, %s, %s, %s, %s, %s::date, %s::boolean, %s::uuid) AS cnt;",
+                (
+                    institute_id,
+                    policy_id,
+                    str(cur_version),
+                    title,
+                    aud_type,
+                    aud_target,
+                    policy_dict.get("department") or "",
+                    deadline,
+                    is_mandatory,
+                    (user or {}).get("id"),
+                ),
+            )
+            return int((sp_res or [{}])[0].get("cnt") or 0)
+        except Exception as sp_ex:
+            logger.warning(f"fn_hr_dispatch_policy_acknowledgements fallback: {sp_ex}")
+
     target_users = []
     if aud_type == "Selected Users":
         target_user_ids = policy_dict.get("target_user_ids") or []
@@ -923,38 +944,52 @@ async def dispatch_policy_acknowledgements_for_policy(
             WHERE institute_id = %s AND role != 'student' LIMIT 1000;
         """, (institute_id,))
 
-    dispatched_count = 0
-    for u in (target_users or []):
-        if not u.get("id"):
-            continue
-        try:
-            res = await exec_sql("""
+    valid_targets = [u for u in (target_users or []) if u.get("id")]
+    if not valid_targets:
+        return 0
+    try:
+        u_ids = [str(u["id"]) for u in valid_targets]
+        u_names = [str(u.get("full_name") or u.get("email") or "Employee") for u in valid_targets]
+        u_emails = [str(u.get("email") or "") for u in valid_targets]
+        u_roles = [str(u.get("role") or "Staff") for u in valid_targets]
+        u_depts = [str(u.get("department") or "General") for u in valid_targets]
+        notif_title = f"Policy Acknowledgement Required: {title}"
+        notif_body = f"Please review and acknowledge version {cur_version} of '{title}'."
+        batch_res = await exec_sql(
+            """
+            WITH ins AS (
                 INSERT INTO public.hr_policy_acknowledgements (
                     institute_id, policy_id, version_number, user_id, user_name, user_email, user_role,
                     department, assigned_at, deadline, status, is_mandatory
-                ) VALUES (
-                    %s, %s, %s, %s, %s, %s, %s, %s, NOW(), %s, 'PENDING', %s
-                ) ON CONFLICT (policy_id, version_number, user_id) DO NOTHING
-                RETURNING id;
-            """, (
-                institute_id, policy_id, cur_version, u["id"],
-                u.get("full_name") or u.get("email") or "Employee",
-                u.get("email") or "", u.get("role") or "Staff",
-                u.get("department") or "General",
-                deadline, is_mandatory
-            ))
-            if res:
-                dispatched_count += 1
-                await create_hr_notification(
-                    institute_id, u["id"],
-                    f"Policy Acknowledgement Required: {title}",
-                    f"Please review and acknowledge version {cur_version} of '{title}'.",
-                    reference_id=policy_id
                 )
-        except Exception as ex:
-            logger.warning(f"Could not insert acknowledgement for user {u.get('id')}: {ex}")
-
-    return dispatched_count
+                SELECT
+                    %s::uuid, %s::uuid, %s, t.u_id, t.u_name, t.u_email, t.u_role,
+                    t.u_dept, NOW(), %s::date, 'PENDING', %s::boolean
+                FROM unnest(%s::uuid[], %s::text[], %s::text[], %s::text[], %s::text[])
+                    AS t(u_id, u_name, u_email, u_role, u_dept)
+                ON CONFLICT (policy_id, version_number, user_id) DO NOTHING
+                RETURNING user_id
+            ),
+            notifs AS (
+                INSERT INTO public.notifications (
+                    id, institute_id, user_id, title, body, type, reference_id, reference_type, is_read, priority, created_at
+                )
+                SELECT
+                    gen_random_uuid(), %s::uuid, ins.user_id, %s, %s, 'hr_policy', %s::uuid, 'policy', FALSE, 'normal', NOW()
+                FROM ins
+            )
+            SELECT COUNT(*)::INT AS cnt FROM ins;
+            """,
+            (
+                institute_id, policy_id, cur_version, deadline, is_mandatory,
+                u_ids, u_names, u_emails, u_roles, u_depts,
+                institute_id, notif_title, notif_body, policy_id,
+            ),
+        )
+        return int((batch_res or [{}])[0].get("cnt") or 0)
+    except Exception as ex:
+        logger.warning(f"Could not batch insert acknowledgements: {ex}")
+        return 0
 
 
 @router.post("/policies")
@@ -3110,29 +3145,65 @@ async def remind_all_policy_acknowledgements(
         pass
 
     email_svc = get_email_service()
-    reminded_count = 0
-    emails_sent = 0
-
-    for ack in pending_acks:
-        new_count = int(ack.get("reminder_count") or 0) + 1
-        await exec_sql("""
-            UPDATE public.hr_policy_acknowledgements 
+    ack_ids = [str(ack["id"]) for ack in pending_acks if ack.get("id")]
+    if ack_ids:
+        await exec_sql(
+            """
+            UPDATE public.hr_policy_acknowledgements
             SET reminder_count = reminder_count + 1, last_reminder_at = NOW(), updated_at = NOW()
-            WHERE id = %s;
-        """, (ack["id"],), fetch=False)
-
-        await create_hr_notification(
-            institute_id, ack["user_id"],
-            f"Reminder #{new_count}: Action Required for {ack['policy_title']}",
-            f"Please acknowledge policy version {ack['version_number']}. Deadline: {ack['deadline'] or 'Immediate'}.",
-            reference_id=policy_id
+            WHERE id = ANY(%s::uuid[]);
+            """,
+            (ack_ids,),
+            fetch=False,
         )
 
+    missing_email_uids = list({
+        str(ack["user_id"])
+        for ack in pending_acks
+        if ack.get("user_id") and (not (ack.get("user_email") or "").strip() or "@" not in (ack.get("user_email") or ""))
+    })
+    profile_emails: Dict[str, str] = {}
+    if missing_email_uids:
+        p_rows = await exec_sql(
+            "SELECT id, email FROM public.profiles WHERE id = ANY(%s::uuid[]) AND email IS NOT NULL;",
+            (missing_email_uids,),
+        )
+        for pr in (p_rows or []):
+            if pr.get("email"):
+                profile_emails[str(pr["id"])] = str(pr["email"]).strip()
+
+    notif_user_ids = [str(ack["user_id"]) for ack in pending_acks if ack.get("user_id")]
+    notif_titles = [
+        f"Reminder #{int(ack.get('reminder_count') or 0) + 1}: Action Required for {ack['policy_title']}"
+        for ack in pending_acks if ack.get("user_id")
+    ]
+    notif_bodies = [
+        f"Please acknowledge policy version {ack['version_number']}. Deadline: {ack['deadline'] or 'Immediate'}."
+        for ack in pending_acks if ack.get("user_id")
+    ]
+    if notif_user_ids:
+        try:
+            await exec_sql(
+                """
+                INSERT INTO public.notifications (
+                    id, institute_id, user_id, title, body, type, reference_id, reference_type, is_read, priority, created_at
+                )
+                SELECT gen_random_uuid(), %s::uuid, t.u_id, t.title, t.body, 'hr_policy', %s::uuid, 'policy', FALSE, 'normal', NOW()
+                FROM unnest(%s::uuid[], %s::text[], %s::text[]) AS t(u_id, title, body);
+                """,
+                (institute_id, policy_id, notif_user_ids, notif_titles, notif_bodies),
+                fetch=False,
+            )
+        except Exception as ex:
+            logger.warning(f"[HR Documents] Batch reminder notifications failed: {ex}")
+
+    reminded_count = len(pending_acks)
+    emails_sent = 0
+    for ack in pending_acks:
+        new_count = int(ack.get("reminder_count") or 0) + 1
         recipient_email = (ack.get("user_email") or "").strip()
         if not recipient_email or "@" not in recipient_email:
-            p_row = await exec_sql("SELECT email FROM public.profiles WHERE id = %s;", (ack["user_id"],))
-            if p_row and p_row[0].get("email"):
-                recipient_email = p_row[0]["email"].strip()
+            recipient_email = profile_emails.get(str(ack.get("user_id") or ""), "")
 
         if recipient_email and "@" in recipient_email:
             try:
@@ -3151,8 +3222,6 @@ async def remind_all_policy_acknowledgements(
                     emails_sent += 1
             except Exception as e:
                 logger.error(f"[HR Documents] Failed bulk reminder email to {recipient_email}: {e}")
-
-        reminded_count += 1
 
     await log_hr_activity(
         institute_id, "ACKNOWLEDGEMENT", policy_id, "Reminded",

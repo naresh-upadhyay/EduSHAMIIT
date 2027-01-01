@@ -958,19 +958,32 @@ async def create_purchase_order(
         elif not payload_dict.get("supplier_name"):
             payload_dict["supplier_name"] = "General Vendor"
                 
-        # Auto-resolve item_name and sku for items if missing
+        # Batch auto-resolve item_name, sku, unit, purchase_price for items missing item_name
+        missing_uuids = list({
+            str(it["item_id"])
+            for it in payload_dict.get("items", [])
+            if not it.get("item_name") and it.get("item_id") and _is_uuid(it["item_id"])
+        })
+        item_lookup = {}
+        if missing_uuids:
+            i_rows = await exec_sql(
+                "SELECT id::text AS id, item_name, sku, unit, purchase_price FROM public.inventory_items WHERE id = ANY(%s::uuid[]) AND institute_id = %s::uuid;",
+                (missing_uuids, institute_id),
+            ) or []
+            item_lookup = {str(ir["id"]): ir for ir in i_rows}
+
         for it in payload_dict.get("items", []):
             if not it.get("item_name") and it.get("item_id"):
                 if _is_uuid(it["item_id"]):
-                    item_rows = await exec_sql("SELECT item_name, sku, unit, purchase_price FROM public.inventory_items WHERE id = %s::UUID LIMIT 1;", (it["item_id"],))
-                    if item_rows:
-                        it["item_name"] = item_rows[0]["item_name"]
+                    meta = item_lookup.get(str(it["item_id"]))
+                    if meta:
+                        it["item_name"] = meta["item_name"]
                         if not it.get("sku"):
-                            it["sku"] = item_rows[0].get("sku", "")
+                            it["sku"] = meta.get("sku", "")
                         if not it.get("unit"):
-                            it["unit"] = item_rows[0].get("unit", "Pcs")
-                        if not it.get("unit_price") and item_rows[0].get("purchase_price"):
-                            it["unit_price"] = float(item_rows[0]["purchase_price"])
+                            it["unit"] = meta.get("unit", "Pcs")
+                        if not it.get("unit_price") and meta.get("purchase_price"):
+                            it["unit_price"] = float(meta["purchase_price"])
                 else:
                     it["item_name"] = str(it["item_id"])
             elif not it.get("item_name"):

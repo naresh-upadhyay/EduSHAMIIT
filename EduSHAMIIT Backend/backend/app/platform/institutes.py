@@ -1123,6 +1123,8 @@ async def bulk_transition_institute_status(
         results.append({"institute_id": sid, **(res or {})})
     try:
         from app.services.domain_service import invalidate_domain_cache, sync_nginx_portal_map
+        disable_ids = []
+        enable_ids = []
         for r in results:
             if not r.get("success"):
                 continue
@@ -1130,10 +1132,20 @@ async def bulk_transition_institute_status(
             st = str(r.get("new_status") or body.action).strip().lower()
             if bool(r.get("archived")) or st in ("archived", "terminated"):
                 continue
-            is_disable = st in ("suspended", "inactive", "expired")
+            if st in ("suspended", "inactive", "expired"):
+                disable_ids.append(sid)
+            else:
+                enable_ids.append(sid)
+        if disable_ids:
             await exec_sql(
-                "UPDATE public.institute_domains SET is_active = %s, updated_at = NOW() WHERE institute_id = %s::uuid AND (%s OR is_primary = TRUE);",
-                (not is_disable, sid, is_disable),
+                "UPDATE public.institute_domains SET is_active = FALSE, updated_at = NOW() WHERE institute_id = ANY(%s::uuid[]);",
+                (disable_ids,),
+                fetch=False,
+            )
+        if enable_ids:
+            await exec_sql(
+                "UPDATE public.institute_domains SET is_active = TRUE, updated_at = NOW() WHERE institute_id = ANY(%s::uuid[]) AND is_primary = TRUE;",
+                (enable_ids,),
                 fetch=False,
             )
         invalidate_domain_cache()

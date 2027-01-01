@@ -166,7 +166,7 @@ class _RecruitmentScreenState extends State<RecruitmentScreen> {
             return <String, dynamic>{};
           }),
           _apiService
-              .get('/recruitment/jobs?limit=500&sort_by=$_jobSortBy&sort_dir=$_jobSortDir', useCache: false)
+              .get('/recruitment/jobs?limit=50&sort_by=$_jobSortBy&sort_dir=$_jobSortDir', useCache: false)
               .catchError((e) {
             debugPrint('Error loading jobs: $e');
             return <String, dynamic>{};

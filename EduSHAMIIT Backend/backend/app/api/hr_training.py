@@ -266,6 +266,12 @@ class CertificateGenerateRequest(BaseModel):
     validity_months: int = 12
 
 
+class BulkCertificateGenerateRequest(BaseModel):
+    program_id: str
+    employee_ids: List[str]
+    validity_months: int = 12
+
+
 class StatusUpdateRequest(BaseModel):
     status: str = Field(..., description="DRAFT, SCHEDULED, UPCOMING, IN_PROGRESS, COMPLETED, ARCHIVED, CANCELLED")
 
@@ -1778,6 +1784,43 @@ async def generate_training_certificate(
         pass
 
     return res[0]["data"]
+
+
+@router.post("/certificates/bulk-generate", status_code=201)
+async def bulk_generate_training_certificates(
+    payload: BulkCertificateGenerateRequest,
+    institute_id: str = Depends(require_institute_id),
+    user: dict = Depends(require_non_student_admin),
+):
+    """Bulk-issue completion certificates for multiple employees in one SP call."""
+    check_training_permission(user, "certificates.manage")
+    import uuid as _uuid
+    valid_emp_ids: List[str] = []
+    seen = set()
+    for eid in (payload.employee_ids or []):
+        s = str(eid or "").strip()
+        if s and s not in seen:
+            try:
+                _uuid.UUID(s)
+                valid_emp_ids.append(s)
+                seen.add(s)
+            except ValueError:
+                pass
+    if not valid_emp_ids:
+        raise HTTPException(status_code=400, detail="At least one valid employee_id is required.")
+
+    user_name = user.get("full_name") or user.get("email") or "Admin"
+    user_id = user.get("id")
+    res = await exec_sql(
+        "SELECT public.fn_hr_training_bulk_issue_certificates(%s::uuid, %s::uuid[], %s::uuid, %s::int, %s::uuid, %s) AS data;",
+        (payload.program_id, valid_emp_ids, institute_id, payload.validity_months, user_id, user_name),
+    )
+    data = res[0].get("data") if res else None
+    if isinstance(data, str):
+        data = json.loads(data)
+    if not data or not data.get("success"):
+        raise HTTPException(status_code=400, detail="Failed to bulk-issue certificates.")
+    return data
 
 
 @router.post("/certificates/{id}/revoke")

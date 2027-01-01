@@ -748,6 +748,13 @@ class DocumentPreviewPanel extends StatelessWidget {
                   textPrimary: textPrimary,
                   textMuted: textMuted,
                 ),
+                _buildDetailRow(
+                  icon: Icons.dns_outlined,
+                  label: 'Storage Server',
+                  value: doc.storageDriverLabel,
+                  textPrimary: textPrimary,
+                  textMuted: textMuted,
+                ),
                 ],
               ),
             ),

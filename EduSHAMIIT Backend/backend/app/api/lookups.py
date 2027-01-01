@@ -165,6 +165,41 @@ async def get_all_lookups_map(
         raise HTTPException(status_code=500, detail=str(e))
 
 
+@router.get("/batch")
+async def get_lookups_batch(
+    codes: str = Query(..., description="Comma-separated lookup key codes"),
+    include_inactive: bool = Query(False, description="Include inactive values"),
+    institute_id=Depends(require_institute_id),
+):
+    """Single-trip batch lookup resolver replacing 10-20 parallel /lookups/code calls."""
+    code_list = [c.strip().upper() for c in (codes or "").split(",") if c.strip()]
+    if not code_list:
+        return {"success": True, "data": {}}
+    try:
+        rows = await exec_sql(
+            "SELECT public.fn_lookups_batch(%s::UUID, %s::TEXT[], %s::BOOLEAN) AS result;",
+            (institute_id, code_list, include_inactive),
+        )
+        res = (rows[0].get("result") if rows else {}) or {}
+        if "WORK_BOARD" in code_list and isinstance(res.get("WORK_BOARD"), dict) and isinstance(res["WORK_BOARD"].get("values"), list):
+            wb_rows = await exec_sql(
+                "SELECT id, UPPER(TRIM(code)) AS code, LOWER(TRIM(name)) AS name, board_type FROM public.work_boards WHERE institute_id = %s::UUID AND is_active = TRUE;",
+                (institute_id,),
+            ) or []
+            by_code = {r["code"]: r for r in wb_rows}
+            by_name = {r["name"]: r for r in wb_rows}
+            for item in res["WORK_BOARD"]["values"]:
+                if isinstance(item, dict):
+                    wb = by_code.get(str(item.get("code") or "").strip().upper()) or by_name.get(str(item.get("label") or "").strip().lower())
+                    if wb:
+                        item["board_id"] = str(wb["id"])
+                        item["board_type"] = wb.get("board_type") or "KANBAN"
+        return {"success": True, "data": _serialize_datetime(res)}
+    except Exception as e:
+        logger.error(f"[Lookups] Batch resolve failed: {e}", exc_info=True)
+        raise HTTPException(status_code=500, detail=str(e))
+
+
 @router.get("/code/{key_code}")
 async def get_lookup_by_code(
     key_code: str,

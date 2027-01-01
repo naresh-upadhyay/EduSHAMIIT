@@ -937,6 +937,8 @@ class _ModuleToggleScreenState extends ConsumerState<ModuleToggleScreen> {
 
     int updatedCount = 0;
     try {
+      final pendingUpdates = <Map<String, dynamic>>[];
+      final updatedInstitutes = <MapEntry<Map<String, dynamic>, Map<String, dynamic>>>[];
       for (var institute in _institutes) {
         final instituteId = institute['id'];
         final toggles =
@@ -946,12 +948,22 @@ class _ModuleToggleScreenState extends ConsumerState<ModuleToggleScreen> {
 
         if (isCurrentlyAssigned != shouldBeAssigned) {
           toggles[moduleId] = shouldBeAssigned;
-          await ApiService().put('/platform/modules/institutes/$instituteId/toggles', {
+          pendingUpdates.add({
+            'institute_id': instituteId,
             'module_toggles': toggles,
           });
-          institute['module_toggles'] = toggles;
-          updatedCount++;
+          updatedInstitutes.add(MapEntry(institute, toggles));
         }
+      }
+
+      if (pendingUpdates.isNotEmpty) {
+        await ApiService().post('/platform/modules/institutes/bulk-toggles', {
+          'updates': pendingUpdates,
+        });
+        for (final entry in updatedInstitutes) {
+          entry.key['module_toggles'] = entry.value;
+        }
+        updatedCount = pendingUpdates.length;
       }
 
       _showSnackBar(

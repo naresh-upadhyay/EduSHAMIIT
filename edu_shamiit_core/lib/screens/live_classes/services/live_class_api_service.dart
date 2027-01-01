@@ -7,6 +7,33 @@ import '../models/live_class_models.dart';
 class LiveClassApiService {
   final ApiService _apiService = ApiService();
 
+  /// Single-call workspace bootstrap replacing sequential init fetches.
+  Future<Map<String, dynamic>?> fetchWorkspaceBootstrap({
+    String dateFilter = 'today',
+    String? sessionName,
+    int recPageSize = 8,
+    int myPageSize = 5,
+  }) async {
+    try {
+      final params = <String>[
+        'date_filter=${Uri.encodeComponent(dateFilter)}',
+        'rec_page_size=$recPageSize',
+        'my_page_size=$myPageSize',
+      ];
+      if (sessionName != null && sessionName.isNotEmpty && sessionName != 'All') {
+        params.add('session_name=${Uri.encodeComponent(sessionName)}');
+      }
+      final res = await _apiService.get('/live-classes/workspace?${params.join('&')}', useCache: false);
+      final data = res['data'];
+      if (data is Map<String, dynamic>) {
+        return data;
+      }
+    } catch (e) {
+      debugPrint('[LiveClassApiService] Workspace bootstrap fallback: $e');
+    }
+    return null;
+  }
+
   Future<JoinConductDashboardData> fetchJoinConductDashboard() async {
     try {
       final res = await _apiService.get('/live-classes/dashboard/join-conduct', useCache: false);

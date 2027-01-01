@@ -77,6 +77,9 @@ class DocumentModel {
   final int versionsCount;
   final int sharesCount;
   final String currentUserPermission;
+  final String storageDriver;
+  final String? storageProfileId;
+  final String? remoteKey;
 
   const DocumentModel({
     required this.id,
@@ -121,6 +124,9 @@ class DocumentModel {
     this.versionsCount = 0,
     this.sharesCount = 0,
     this.currentUserPermission = 'Editor',
+    this.storageDriver = 'local',
+    this.storageProfileId,
+    this.remoteKey,
   }) : _fileType = fileType ?? '';
 
   factory DocumentModel.fromJson(Map<String, dynamic> json) {
@@ -222,7 +228,25 @@ class DocumentModel {
       versionsCount: (json['versions_count'] as num?)?.toInt() ?? 0,
       sharesCount: (json['shares_count'] as num?)?.toInt() ?? 0,
       currentUserPermission: json['current_user_permission']?.toString() ?? 'Viewer',
+      storageDriver: (json['storage_driver']?.toString() ?? 'local').toLowerCase(),
+      storageProfileId: json['storage_profile_id']?.toString(),
+      remoteKey: json['remote_key']?.toString(),
     );
+  }
+
+  String get storageDriverLabel {
+    switch (storageDriver) {
+      case 'sftp':
+        return 'SFTP';
+      case 'ftp':
+        return 'FTP';
+      case 's3_minio':
+        return 'S3 / MinIO';
+      case 'supabase':
+        return 'Supabase';
+      default:
+        return 'Local';
+    }
   }
 
   /// String value of the category enum for serialization.

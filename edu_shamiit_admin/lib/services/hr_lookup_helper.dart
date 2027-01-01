@@ -48,28 +48,65 @@ class HRLookupHelper extends ChangeNotifier {
     clearCache(event?.keyCode);
   }
 
-  /// Preload common HR lookup keys in parallel
+  /// Preload common HR lookup keys in a single /lookups/batch trip (+ /departments).
   Future<void> preloadHRLookups() async {
+    const batchCodes = [
+      'DESIGNATION',
+      'EMPLOYMENT_TYPE',
+      'WORK_MODE',
+      'RECRUITMENT_SOURCE',
+      'INTERVIEW_ROUND',
+      'INTERVIEW_MODE',
+      'ASSESSMENT_TYPE',
+      'RECRUITMENT_STAGE',
+      'TRAINING_CATEGORY',
+      'TRAINING_TYPE',
+      'TRAINING_MODE',
+      'TRAINING_ASSESSMENT_TYPE',
+      'POLICY_APPLICABILITY',
+      'POLICY_REVIEW_FREQUENCY',
+      'HR_DOCUMENT_TYPE',
+      'DOCUMENT_ACCESS_LEVEL',
+      'HR_TEMPLATE_TYPE',
+      'ONBOARDING_TASK_CATEGORY',
+    ];
+    final missing = batchCodes
+        .where((k) => !_cache.containsKey(k) || _cache[k]!.isEmpty)
+        .toList();
+
+    Future<void> loadBatch() async {
+      if (missing.isEmpty) return;
+      try {
+        final res = await _api.get(
+          '/lookups/batch',
+          query: {'codes': missing.join(','), 'include_inactive': false},
+          useCache: false,
+        );
+        final rawData = res['data'];
+        if (res['success'] == true && rawData is Map) {
+          for (final code in missing) {
+            final entry = rawData[code];
+            final rawValues =
+                entry is Map ? (entry['values'] ?? entry['data']) : null;
+            final list = rawValues is List
+                ? rawValues
+                    .map((e) =>
+                        HRLookupItem.fromJson(Map<String, dynamic>.from(e as Map)))
+                    .where((item) => item.isActive)
+                    .toList()
+                : <HRLookupItem>[];
+            _cache[code] =
+                list.isNotEmpty ? list : (_cache[code] ?? _getDefaultItems(code));
+          }
+          return;
+        }
+      } catch (_) {}
+      await Future.wait(missing.map((k) => getLookupItems(k)));
+    }
+
     await Future.wait([
+      loadBatch(),
       getLookupItems('DEPARTMENT'),
-      getLookupItems('DESIGNATION'),
-      getLookupItems('EMPLOYMENT_TYPE'),
-      getLookupItems('WORK_MODE'),
-      getLookupItems('RECRUITMENT_SOURCE'),
-      getLookupItems('INTERVIEW_ROUND'),
-      getLookupItems('INTERVIEW_MODE'),
-      getLookupItems('ASSESSMENT_TYPE'),
-      getLookupItems('RECRUITMENT_STAGE'),
-      getLookupItems('TRAINING_CATEGORY'),
-      getLookupItems('TRAINING_TYPE'),
-      getLookupItems('TRAINING_MODE'),
-      getLookupItems('TRAINING_ASSESSMENT_TYPE'),
-      getLookupItems('POLICY_APPLICABILITY'),
-      getLookupItems('POLICY_REVIEW_FREQUENCY'),
-      getLookupItems('HR_DOCUMENT_TYPE'),
-      getLookupItems('DOCUMENT_ACCESS_LEVEL'),
-      getLookupItems('HR_TEMPLATE_TYPE'),
-      getLookupItems('ONBOARDING_TASK_CATEGORY'),
     ]);
   }
 

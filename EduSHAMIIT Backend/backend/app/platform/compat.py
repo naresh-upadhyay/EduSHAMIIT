@@ -930,6 +930,43 @@ async def compat_announcements_bulk_action(
 # ============================================================================
 # 6. LOOKUP MANAGEMENT COMPAT (LookupManagementScreen + /v1/lookups)
 # ============================================================================
+@router.get("/lookups/batch")
+@router.get("/v1-lookups/batch")
+async def compat_v1_lookup_batch(
+    codes: str = Query(..., description="Comma-separated lookup key codes"),
+    include_inactive: bool = Query(False),
+    actor: dict = Depends(get_platform_user),
+):
+    pid, is_root = actor_partner_scope(actor)
+    code_list = [c.strip().upper() for c in (codes or "").split(",") if c.strip()]
+    if not code_list:
+        return {"success": True, "data": {}}
+    plat_map = await call_sp(
+        "fn_platform_lookups_batch",
+        "%s::TEXT[], %s::BOOLEAN, %s::UUID, %s::BOOLEAN",
+        (code_list, include_inactive, pid, is_root),
+    ) or {}
+    missing_codes = [c for c in code_list if not (plat_map.get(c, {}) or {}).get("values")]
+    if missing_codes:
+        from app.services.db_pool import exec_one
+        row = await exec_one(
+            """
+            SELECT k.institute_id::TEXT AS inst_id
+            FROM public.lookup_keys k
+            WHERE UPPER(k.key_code) = ANY(%s::TEXT[])
+              AND k.deleted_at IS NULL
+            LIMIT 1;
+            """,
+            (missing_codes,),
+        )
+        if row and row.get("inst_id"):
+            inst_map = await call_sp("fn_lookups_batch", "%s::UUID, %s::TEXT[], %s::BOOLEAN", (row["inst_id"], missing_codes, include_inactive)) or {}
+            for mc in missing_codes:
+                if inst_map.get(mc) and (inst_map[mc].get("values") or []):
+                    plat_map[mc] = inst_map[mc]
+    return {"success": True, "data": plat_map}
+
+
 @router.get("/lookups/code/{key_code}")
 @router.get("/v1-lookups/code/{key_code}")
 async def compat_v1_lookup_code(

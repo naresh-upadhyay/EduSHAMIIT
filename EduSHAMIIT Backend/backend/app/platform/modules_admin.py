@@ -36,6 +36,57 @@ async def list_module_institutes(
     return {"success": True, "data": {"institutes": institutes}}
 
 
+@router.post("/institutes/bulk-toggles")
+async def bulk_update_institute_module_toggles(
+    payload: Dict[str, Any],
+    request: Request,
+    actor: dict = Depends(require_platform_permission("platform.modules.manage")),
+):
+    """Bulk-update module_toggles across multiple institutes in a single SP transaction."""
+    updates = payload.get("updates") or []
+    if not isinstance(updates, list) or not updates:
+        raise HTTPException(status_code=400, detail="updates list is required")
+    sanitized = []
+    for item in updates:
+        if not isinstance(item, dict):
+            continue
+        inst_id = str(item.get("institute_id") or "").strip()
+        if not inst_id:
+            continue
+        enforce_platform_institute_scope(actor, inst_id)
+        await enforce_partner_owns_institute(actor, inst_id)
+        sanitized.append({
+            "institute_id": inst_id,
+            "module_toggles": item.get("module_toggles") or {},
+        })
+    if not sanitized:
+        raise HTTPException(status_code=400, detail="No valid institute updates provided")
+
+    res = await call_sp(
+        "fn_platform_bulk_update_institute_modules",
+        "%s::JSONB, %s::UUID",
+        (json.dumps(sanitized), actor["id"]),
+    ) or {}
+    if not res.get("success"):
+        raise HTTPException(status_code=400, detail=res.get("error") or "Failed to bulk update institute modules")
+
+    for item in sanitized:
+        try:
+            await invalidate_rbac_cache(institute_id=item["institute_id"])
+        except Exception:
+            pass
+
+    await record_platform_audit(
+        actor,
+        "PLATFORM_INSTITUTES_MODULES_BULK_UPDATED",
+        "institutes",
+        ",".join(str(x) for x in (res.get("institute_ids") or [])),
+        request=request,
+        metadata={"updated_count": res.get("updated_count", 0)},
+    )
+    return {"success": True, **res}
+
+
 @router.put("/institutes/{institute_id}/toggles")
 async def update_institute_module_toggles(
     institute_id: str,

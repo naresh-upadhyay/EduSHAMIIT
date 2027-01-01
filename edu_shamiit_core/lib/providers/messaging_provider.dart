@@ -797,6 +797,7 @@ class MessagingNotifier extends StateNotifier<MessagingState> {
         'group_level': groupLevel,
         'class_name': className,
         'is_private': isPrivate,
+        if (memberIds.isNotEmpty) 'member_ids': memberIds,
       });
       final data = response.containsKey('data') ? response['data'] : response;
       final group = data is Map ? (data['group'] as Map<String, dynamic>?) : null;
@@ -815,14 +816,6 @@ class MessagingNotifier extends StateNotifier<MessagingState> {
         }
 
         if (memberIds.isNotEmpty) {
-          for (final mid in memberIds) {
-            try {
-              await _apiService.post('/groups/$groupId/members', {
-                'member_id': mid,
-              });
-            } catch (_) {}
-          }
-
           try {
             await _apiService.post('/messages/send', {
               'group_id': groupId,

@@ -648,23 +648,31 @@ async def list_trips(
     user=Depends(require_transport_admin),
 ):
     target_institute = await _resolve_effective_institute_id(user, query_institute_id=institute_id)
-    trips = await call_sp(
-        "fn_transport_list_trips",
-        "%s::UUID, %s::UUID, %s::TEXT, %s::BOOLEAN, %s::TEXT, %s::TEXT",
-        (target_institute, _safe_uuid(route_id), status, bool(today and not trip_date), sort_by or "created_at", _norm_sort_dir(sort_dir, sort_order, "DESC")),
-    ) or []
-
+    parsed_trip_date = None
     if trip_date:
-        trips = [
-            t for t in trips
-            if (t.get("schedule_instance_date") and str(t["schedule_instance_date"])[:10] == trip_date)
-            or (t.get("start_date") and str(t["start_date"])[:10] == trip_date)
-            or (t.get("scheduled_start") and str(t["scheduled_start"])[:10] == trip_date)
-        ]
-
-    total = len(trips)
-    start = (page - 1) * page_size
-    paginated = trips[start: start + page_size]
+        try:
+            parsed_trip_date = str(date.fromisoformat(str(trip_date)[:10]))
+        except Exception:
+            parsed_trip_date = None
+    res = await call_sp(
+        "fn_transport_list_trips_filtered",
+        "%s::UUID, %s::UUID, %s::TEXT, %s::BOOLEAN, %s::DATE, %s::TEXT, %s::TEXT, %s::INT, %s::INT",
+        (
+            target_institute,
+            _safe_uuid(route_id),
+            status,
+            bool(today and not parsed_trip_date),
+            parsed_trip_date,
+            sort_by or "created_at",
+            _norm_sort_dir(sort_dir, sort_order, "DESC"),
+            page,
+            page_size,
+        ),
+    ) or {}
+    if isinstance(res, str):
+        res = json.loads(res)
+    paginated = res.get("items") or []
+    total = int(res.get("total") or 0)
     return {
         "success": True,
         "data": {
@@ -2057,11 +2065,19 @@ async def reorder_route_stops(route_id: str, payload: dict, user=Depends(require
     stop_ids = payload.get("stop_ids") or []
     
     if stop_ids:
-        for idx, s_id in enumerate(stop_ids, 1):
-            await sb.table("transport_route_stops").update({
-                "stop_order": idx,
-                "updated_at": datetime.now(timezone.utc).isoformat()
-            }).eq("id", s_id).eq("route_id", route_id).aexecute()
+        clean_ids = [s for s in (_safe_uuid(x) for x in stop_ids) if s]
+        ords = list(range(1, len(clean_ids) + 1))
+        if clean_ids:
+            await exec_raw_sql(
+                """
+                UPDATE public.transport_route_stops AS s
+                SET stop_order = t.ord, updated_at = NOW()
+                FROM unnest(%s::uuid[], %s::int[]) AS t(id, ord)
+                WHERE s.id = t.id AND s.route_id = %s::uuid;
+                """,
+                (clean_ids, ords, route_id),
+                fetch=False,
+            )
 
     telemetry = await recalculate_route_telemetry(
         route_id,
@@ -2259,10 +2275,9 @@ async def update_route(route_id: str, payload: dict, user=Depends(require_transp
 
         removed_ids = list(existing_ids - kept_ids)
         if removed_ids:
-            for rem_id in removed_ids:
-                await sb.table("transport_route_stops").update(
-                    apply_audit_fields({"status": "Deleted"}, user, is_create=False, table_name="transport_route_stops")
-                ).eq("id", rem_id).eq("route_id", route_id).aexecute()
+            await sb.table("transport_route_stops").update(
+                apply_audit_fields({"status": "Deleted"}, user, is_create=False, table_name="transport_route_stops")
+            ).in_("id", removed_ids).eq("route_id", route_id).aexecute()
 
     telemetry = await recalculate_route_telemetry(
         route_id,

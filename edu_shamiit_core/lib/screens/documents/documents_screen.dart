@@ -17,6 +17,7 @@ import 'widgets/folder_tree_panel.dart';
 import 'widgets/document_grid_card.dart';
 import 'widgets/document_preview_panel.dart';
 import 'widgets/document_dialogs.dart';
+import '../../widgets/storage_servers_dialog.dart';
 
 import 'package:edu_shamiit_core/widgets/resizable_data_table.dart';
 class DocumentsScreen extends ConsumerStatefulWidget {
@@ -121,6 +122,7 @@ class _DocumentsScreenState extends ConsumerState<DocumentsScreen> {
       );
       return;
     }
+    ref.read(documentsProvider.notifier).ensureUsersLoaded();
     ref.read(documentsProvider.notifier).loadDocumentDetails(doc.id);
     showDialog(
       context: context,
@@ -893,6 +895,29 @@ class _DocumentsScreenState extends ConsumerState<DocumentsScreen> {
                     runSpacing: 8,
                     crossAxisAlignment: WrapCrossAlignment.center,
                     children: [
+                      ActionChip(
+                        avatar: Icon(
+                          state.activeStorageDriver == 'sftp' || state.activeStorageDriver == 'ftp'
+                              ? Icons.settings_ethernet_rounded
+                              : (state.activeStorageDriver == 's3_minio'
+                                  ? Icons.cloud_queue_rounded
+                                  : Icons.storage_rounded),
+                          size: 15,
+                          color: Theme.of(context).colorScheme.primary,
+                        ),
+                        label: Text(
+                          'Storage: ${state.activeStorageDriver.toUpperCase()}',
+                          style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700),
+                        ),
+                        tooltip: 'Active Server: ${state.activeStorageProfileName} — Click to switch or configure Vault FTP/SFTP/S3',
+                        onPressed: () => showDialog(
+                          context: context,
+                          builder: (_) => StorageServersDialog(
+                            onChanged: () => ref.read(documentsProvider.notifier).init(),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 4),
                       IconButton(
                         icon: Icon(Icons.sync_rounded,
                             color: textMuted, size: 20),
@@ -1082,13 +1107,7 @@ class _DocumentsScreenState extends ConsumerState<DocumentsScreen> {
             // ─── 4. MAIN 3-COLUMN WORKSPACE ───
             Widget buildDocumentArea(bool isWide, {required bool shrinkWrap}) {
               if (state.isLoading && state.documents.isEmpty) {
-                return Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 48),
-                  child: Center(
-                    child: CircularProgressIndicator(
-                        color: Theme.of(context).colorScheme.primary),
-                  ),
-                );
+                return _buildLoadingSkeleton(context, isDark, isWide, shrinkWrap: shrinkWrap);
               }
               if (state.documents.isEmpty) {
                 return Padding(
@@ -2477,6 +2496,46 @@ class _DocumentsScreenState extends ConsumerState<DocumentsScreen> {
     );
   }
 
+  Widget _buildLoadingSkeleton(
+    BuildContext context,
+    bool isDark,
+    bool isWide, {
+    required bool shrinkWrap,
+  }) {
+    final skelBg = isDark ? Colors.white.withValues(alpha: 0.06) : const Color(0xFFE2E8F0);
+    final cardBg = isDark ? const Color(0xFF1E293B) : Colors.white;
+    final cols = isWide ? 3 : 2;
+    return GridView.builder(
+      shrinkWrap: shrinkWrap,
+      physics: shrinkWrap ? const NeverScrollableScrollPhysics() : null,
+      gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+        crossAxisCount: cols,
+        mainAxisSpacing: 12,
+        crossAxisSpacing: 12,
+        childAspectRatio: 1.45,
+      ),
+      itemCount: 6,
+      itemBuilder: (_, __) => Container(
+        padding: const EdgeInsets.all(14),
+        decoration: BoxDecoration(
+          color: cardBg,
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(color: skelBg),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Container(width: 40, height: 14, decoration: BoxDecoration(color: skelBg, borderRadius: BorderRadius.circular(4))),
+            const SizedBox(height: 12),
+            Container(width: double.infinity, height: 14, decoration: BoxDecoration(color: skelBg, borderRadius: BorderRadius.circular(4))),
+            const SizedBox(height: 8),
+            Container(width: 110, height: 11, decoration: BoxDecoration(color: skelBg, borderRadius: BorderRadius.circular(4))),
+          ],
+        ),
+      ),
+    );
+  }
+
   // ─── Bottom Pagination Bar (Centralized Premium AppPaginationBar) ───
   Widget _buildPaginationBar(
     BuildContext context,
@@ -2486,6 +2545,9 @@ class _DocumentsScreenState extends ConsumerState<DocumentsScreen> {
     Color textPrimary,
     Color textMuted,
   ) {
+    if (state.isLoading && state.documents.isEmpty) {
+      return const SizedBox.shrink();
+    }
     return AppPaginationBar(
       currentPage: state.currentPage,
       totalItems: state.totalRecords,

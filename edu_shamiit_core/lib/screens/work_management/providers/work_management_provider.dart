@@ -348,7 +348,7 @@ class WorkListState {
     this.items = const [],
     this.totalCount = 0,
     this.page = 1,
-    this.pageSize = 500,
+    this.pageSize = 100,
     this.totalPages = 1,
     this.kpis = const {},
     this.workType = 'All',

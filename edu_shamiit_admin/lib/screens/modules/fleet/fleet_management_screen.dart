@@ -3969,6 +3969,8 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
   }
 
   void _showAssignDriverDialog(dynamic v) {
+    final driversFuture =
+        ApiService().get('/transport/drivers?page_size=100', useCache: false);
     showDialog(
       context: context,
       builder: (ctx) {
@@ -3982,8 +3984,7 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
               'Assign Driver to ${v['vehicle_no'] ?? v['registration_no'] ?? 'Vehicle'}',
               style: GoogleFonts.inter(fontWeight: FontWeight.bold)),
           content: FutureBuilder<Map<String, dynamic>>(
-            future: ApiService()
-                .get('/transport/drivers?page_size=100', useCache: false),
+            future: driversFuture,
             builder: (context, snapshot) {
               if (snapshot.connectionState == ConnectionState.waiting) {
                 return const SizedBox(
@@ -4099,6 +4100,8 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
   }
 
   void _showAssignRouteDialog(dynamic v) {
+    final routesFuture =
+        ApiService().get('/transport/routes?page_size=100', useCache: false);
     showDialog(
       context: context,
       builder: (ctx) {
@@ -4111,8 +4114,7 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
               'Assign Route to ${v['vehicle_no'] ?? v['registration_no'] ?? 'Vehicle'}',
               style: GoogleFonts.inter(fontWeight: FontWeight.bold)),
           content: FutureBuilder<Map<String, dynamic>>(
-            future: ApiService()
-                .get('/transport/routes?page_size=100', useCache: false),
+            future: routesFuture,
             builder: (context, snapshot) {
               if (snapshot.connectionState == ConnectionState.waiting) {
                 return const SizedBox(

@@ -1289,10 +1289,19 @@ async def reorder_exam_sections(
 ):
     """Reorder sequence of sections in paper."""
     _assert_staff_exam_actor(user, "modify exam paper sections")
-    sb = get_supabase()
-    section_ids = request.get("section_ids", [])
-    for idx, sid in enumerate(section_ids):
-        await sb.table("exam_sections").update({"sequence_number": idx + 1}).eq("id", sid).eq("exam_id", exam_id).aexecute()
+    section_ids = [str(s) for s in (request.get("section_ids") or []) if s]
+    if section_ids:
+        ords = list(range(1, len(section_ids) + 1))
+        await exec_sql(
+            """
+            UPDATE public.exam_sections AS es
+            SET sequence_number = t.ord
+            FROM unnest(%s::uuid[], %s::int[]) AS t(id, ord)
+            WHERE es.id = t.id AND es.exam_id = %s::uuid;
+            """,
+            (section_ids, ords, exam_id),
+            fetch=False,
+        )
     return {"success": True, "institute_id": institute_id, "message": "Sections reordered successfully"}
 
 
@@ -1379,14 +1388,23 @@ async def reorder_exam_questions(
 ):
     """Reorder and re-assign questions across sections."""
     _assert_staff_exam_actor(user, "reorder examination questions")
-    sb = get_supabase()
-    items = request.get("items", [])
-    for it in items:
-        qid = it.get("id")
-        updates = {"order_number": it.get("order_number", 1)}
-        if "section_id" in it:
-            updates["section_id"] = it.get("section_id")
-        await sb.table("exam_questions").update(updates).eq("id", qid).eq("exam_id", exam_id).aexecute()
+    items = [it for it in (request.get("items") or []) if it.get("id")]
+    if items:
+        qids = [str(it["id"]) for it in items]
+        orders = [int(it.get("order_number", 1)) for it in items]
+        has_sec = [bool("section_id" in it) for it in items]
+        sec_ids = [str(it["section_id"]) if it.get("section_id") else None for it in items]
+        await exec_sql(
+            """
+            UPDATE public.exam_questions AS eq
+            SET order_number = t.ord,
+                section_id = CASE WHEN t.has_sec THEN t.sec_id ELSE eq.section_id END
+            FROM unnest(%s::uuid[], %s::int[], %s::boolean[], %s::uuid[]) AS t(id, ord, has_sec, sec_id)
+            WHERE eq.id = t.id AND eq.exam_id = %s::uuid;
+            """,
+            (qids, orders, has_sec, sec_ids, exam_id),
+            fetch=False,
+        )
         
     return {"success": True, "institute_id": institute_id, "message": "Questions reordered successfully"}
 

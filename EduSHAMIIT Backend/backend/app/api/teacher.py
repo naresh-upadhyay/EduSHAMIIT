@@ -2431,7 +2431,7 @@ async def bulk_upload_questions(
     cleaned_csv = csv_content.strip().lstrip("\ufeff")
     f = io.StringIO(cleaned_csv)
     reader = csv.DictReader(f)
-    inserted = []
+    pending_questions = []
     
     def map_question_type(val: str) -> str:
         v = val.lower().strip()
@@ -2526,9 +2526,12 @@ async def bulk_upload_questions(
             "marks": marks,
             "chapter": chap
         }
-        res = await sb.table("question_bank").insert(new_q).aexecute()
-        if res.data:
-            inserted.append(res.data[0])
+        pending_questions.append(new_q)
+
+    inserted = []
+    if pending_questions:
+        res = await sb.table("question_bank").insert(pending_questions).aexecute()
+        inserted = res.data or []
             
     return {"success": True, "count": len(inserted), "questions": inserted}
 

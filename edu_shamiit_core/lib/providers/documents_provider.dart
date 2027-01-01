@@ -48,6 +48,8 @@ class DocumentsState {
   final List<Map<String, String>> availableRoles;
   final List<String> availableDepartments;
   final List<Map<String, String>> availableCategories;
+  final String activeStorageProfileName;
+  final String activeStorageDriver;
 
   const DocumentsState({
     this.documents = const [],
@@ -86,6 +88,8 @@ class DocumentsState {
     this.availableRoles = const [],
     this.availableDepartments = const [],
     this.availableCategories = const [],
+    this.activeStorageProfileName = 'Primary Local Volume',
+    this.activeStorageDriver = 'local',
   });
 
   DocumentsState copyWith({
@@ -129,6 +133,8 @@ class DocumentsState {
     List<Map<String, String>>? availableRoles,
     List<String>? availableDepartments,
     List<Map<String, String>>? availableCategories,
+    String? activeStorageProfileName,
+    String? activeStorageDriver,
   }) {
     return DocumentsState(
       documents: documents ?? this.documents,
@@ -167,6 +173,8 @@ class DocumentsState {
       availableRoles: availableRoles ?? this.availableRoles,
       availableDepartments: availableDepartments ?? this.availableDepartments,
       availableCategories: availableCategories ?? this.availableCategories,
+      activeStorageProfileName: activeStorageProfileName ?? this.activeStorageProfileName,
+      activeStorageDriver: activeStorageDriver ?? this.activeStorageDriver,
     );
   }
 
@@ -181,22 +189,136 @@ class DocumentsNotifier extends StateNotifier<DocumentsState> {
   final ApiService _api;
   String? lastActionError;
 
+  bool _usersLoaded = false;
+
   DocumentsNotifier(this._api)
       : super(DocumentsState(
           isCorporate: ApiService.isPlatformMode,
           allowClassShare: !ApiService.isPlatformMode,
         ));
 
-  /// Initial full synchronization.
+  /// Initial full synchronization using single-trip /documents/workspace bootstrap.
   Future<void> init() async {
+    state = state.copyWith(isLoading: true, clearError: true);
+    try {
+      final res = await _api.get(
+        '/documents/workspace',
+        query: {
+          'tab': state.activeTab,
+          'page': 1,
+          'page_size': state.pageSize,
+          'sort_by': state.sortBy,
+          'sort_order': state.sortOrder,
+        },
+        useCache: false,
+      );
+      final data = res['data'] as Map<String, dynamic>? ?? {};
+      final meta = data['meta_options'] as Map<String, dynamic>? ?? {};
+      final isCorp = meta['is_corporate'] == true || ApiService.isPlatformMode;
+      final allowClass = (meta['allow_class_share'] ?? !isCorp) == true && !isCorp;
+
+      final rolesRaw = meta['roles'] as List<dynamic>? ?? [];
+      final roles = _parseRolesList(rolesRaw);
+      final depts = (meta['departments'] as List<dynamic>? ?? [])
+          .map((d) => d.toString())
+          .where((d) => d.trim().isNotEmpty)
+          .toList();
+      final cats = _parseCategoriesList(meta['categories'] as List<dynamic>? ?? []);
+
+      final stats = DocumentStatsModel.fromJson(data['stats'] as Map<String, dynamic>? ?? {});
+      final roots = (data['folders'] as List<dynamic>? ?? [])
+          .map((f) => FolderModel.fromJson(f as Map<String, dynamic>))
+          .toList();
+      final flat = (data['all_folders_flat'] as List<dynamic>? ?? [])
+          .map((f) => FolderModel.fromJson(f as Map<String, dynamic>))
+          .toList();
+
+      final rawItems = (data['items'] ?? data['documents']) as List<dynamic>? ?? [];
+      final docs = rawItems.map((d) => DocumentModel.fromJson(d as Map<String, dynamic>)).toList();
+      final total = (data['total'] as num?)?.toInt() ?? docs.length;
+      final totalPages = (data['total_pages'] as num?)?.toInt() ?? 1;
+      final rawCounts = data['category_counts'] as Map<String, dynamic>? ?? {};
+      final counts = rawCounts.map((k, v) => MapEntry(k, (v as num).toInt()));
+      final activeProf = data['active_storage_profile'] as Map<String, dynamic>? ?? {};
+
+      final DocumentModel? firstDoc = docs.isNotEmpty ? docs.first : null;
+      state = state.copyWith(
+        isLoading: false,
+        isFoldersLoading: false,
+        isStatsLoading: false,
+        currentPage: 1,
+        isCorporate: isCorp,
+        allowClassShare: allowClass,
+        availableRoles: roles.isNotEmpty ? roles : state.availableRoles,
+        availableDepartments: depts.isNotEmpty ? depts : state.availableDepartments,
+        availableCategories: cats.isNotEmpty ? cats : state.availableCategories,
+        stats: stats,
+        folders: roots,
+        allFoldersFlat: flat,
+        documents: docs,
+        totalRecords: total,
+        totalPages: totalPages,
+        categoryCounts: counts,
+        selectedDocument: firstDoc,
+        clearSelectedDocument: firstDoc == null,
+        activeStorageProfileName: (activeProf['profile_name'] ?? 'Primary Local Volume').toString(),
+        activeStorageDriver: (activeProf['driver'] ?? 'local').toString(),
+      );
+      if (firstDoc != null) {
+        loadDocumentDetails(firstDoc.id);
+      }
+      // Hydrate author dropdown & requests badge after first frame without blocking workspace load
+      Future.microtask(() {
+        ensureUsersLoaded();
+        loadRequests();
+      });
+      return;
+    } catch (_) {
+      // Fallback to legacy multi-call sync if workspace endpoint is unavailable
+    }
+
     await Future.wait([
       loadMetaOptions(),
       loadStats(),
       loadFolders(),
       loadDocuments(page: 1),
-      loadUsers(),
-      loadRequests(),
     ]);
+  }
+
+  /// Lazy-load users only when filter or share dialog actually needs them.
+  Future<void> ensureUsersLoaded() async {
+    if (_usersLoaded && state.instituteUsers.isNotEmpty) return;
+    _usersLoaded = true;
+    await loadUsers();
+  }
+
+  List<Map<String, String>> _parseRolesList(List<dynamic> rolesRaw) {
+    return rolesRaw.map((r) {
+      if (r is Map) {
+        return {
+          'id': (r['id'] ?? '').toString(),
+          'code': (r['code'] ?? r['name'] ?? '').toString(),
+          'name': (r['name'] ?? r['label'] ?? '').toString(),
+          'label': (r['label'] ?? r['name'] ?? '').toString(),
+        };
+      }
+      final s = r.toString();
+      return {'id': s, 'code': s, 'name': s, 'label': s};
+    }).toList();
+  }
+
+  List<Map<String, String>> _parseCategoriesList(List<dynamic> catsRaw) {
+    return catsRaw.map((c) {
+      if (c is Map) {
+        return {
+          'value': (c['value'] ?? '').toString(),
+          'label': (c['label'] ?? c['value'] ?? '').toString(),
+          'short_label': (c['short_label'] ?? c['label'] ?? c['value'] ?? '').toString(),
+        };
+      }
+      final s = c.toString();
+      return {'value': s, 'label': s, 'short_label': s};
+    }).where((c) => c['value']!.isNotEmpty).toList();
   }
 
   /// Load DB-driven corporate/tenant metadata options (roles, departments, categories, allow_class_share).

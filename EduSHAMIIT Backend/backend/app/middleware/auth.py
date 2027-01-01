@@ -421,17 +421,44 @@ async def _hydrate_user_rbac(user: dict, request: Request) -> dict:
     if not user.get("institute_id") and (user.get("id") or user.get("email")):
         try:
             platform_uid = str(user.get("id") or "")
-            p_res = await call_sp("fn_platform_resolve_identity", "%s::UUID", (platform_uid,)) if _is_valid_uuid(platform_uid) else None
-            if (not isinstance(p_res, dict) or not p_res.get("is_platform_user")) and user.get("email"):
-                from app.services.db_pool import exec_sql
-                pu_rows = await exec_sql(
-                    "SELECT id::TEXT AS id FROM public.platform_users WHERE LOWER(email) = LOWER(%s) LIMIT 1;",
-                    (str(user.get("email")).strip(),),
-                ) or []
-                if pu_rows and pu_rows[0].get("id"):
-                    platform_uid = str(pu_rows[0]["id"])
-                    p_res = await call_sp("fn_platform_resolve_identity", "%s::UUID", (platform_uid,))
+            p_res = None
+            cached_pid_key = f"edu_plat_ident:{platform_uid or str(user.get('email') or '').lower()}"
+            use_ident_cache = os.environ.get("TESTING") != "1"
+            if use_ident_cache:
+                try:
+                    from app.cache.redis_client import get_redis
+                    import json as _json
+                    rc = get_redis()
+                    if rc is not None:
+                        raw_cached = await rc.get(cached_pid_key)
+                        if raw_cached:
+                            p_res = _json.loads(raw_cached)
+                except Exception:
+                    p_res = None
+
+            if p_res is None:
+                p_res = await call_sp("fn_platform_resolve_identity", "%s::UUID", (platform_uid,)) if _is_valid_uuid(platform_uid) else None
+                if (not isinstance(p_res, dict) or not p_res.get("is_platform_user")) and user.get("email"):
+                    from app.services.db_pool import exec_sql
+                    pu_rows = await exec_sql(
+                        "SELECT id::TEXT AS id FROM public.platform_users WHERE LOWER(email) = LOWER(%s) LIMIT 1;",
+                        (str(user.get("email")).strip(),),
+                    ) or []
+                    if pu_rows and pu_rows[0].get("id"):
+                        platform_uid = str(pu_rows[0]["id"])
+                        p_res = await call_sp("fn_platform_resolve_identity", "%s::UUID", (platform_uid,))
+                if use_ident_cache and isinstance(p_res, dict) and p_res.get("is_platform_user"):
+                    try:
+                        from app.cache.redis_client import get_redis
+                        import json as _json
+                        rc = get_redis()
+                        if rc is not None:
+                            await rc.setex(cached_pid_key, 15, _json.dumps(p_res, default=str))
+                    except Exception:
+                        pass
+
             if isinstance(p_res, dict) and p_res.get("is_platform_user") and str(p_res.get("status") or "").lower() == "active":
+                platform_uid = str(p_res.get("id") or platform_uid)
                 user["is_platform_user"] = True
                 user["is_platform_owner"] = bool(p_res.get("is_platform_owner"))
                 user["is_root_platform_owner"] = bool(p_res.get("is_root_platform_owner"))
@@ -447,19 +474,26 @@ async def _hydrate_user_rbac(user: dict, request: Request) -> dict:
                     elif header_institute and _is_valid_uuid(header_institute):
                         from app.services.db_pool import exec_sql
                         irows = await exec_sql(
-                            "SELECT partner_id::TEXT AS pid FROM public.institutes WHERE id = %s::UUID AND deleted_at IS NULL LIMIT 1;",
-                            (header_institute,),
+                            """
+                            SELECT partner_id::TEXT AS pid,
+                                   ARRAY(
+                                       SELECT partner_id::TEXT
+                                       FROM public.federated_partner_users
+                                       WHERE platform_user_id = %s::UUID
+                                   ) AS fed_pids
+                            FROM public.institutes
+                            WHERE id = %s::UUID AND deleted_at IS NULL
+                            LIMIT 1;
+                            """,
+                            (platform_uid, header_institute),
                         ) or []
                         allowed_pids: set[str] = set()
                         if user.get("partner_id"):
                             allowed_pids.add(str(user["partner_id"]).strip().lower())
-                        fpu_rows = await exec_sql(
-                            "SELECT partner_id::TEXT AS pid FROM public.federated_partner_users WHERE platform_user_id = %s::UUID;",
-                            (platform_uid,),
-                        ) or []
-                        for r in fpu_rows:
-                            if r.get("pid"):
-                                allowed_pids.add(str(r["pid"]).strip().lower())
+                        if irows and isinstance(irows[0].get("fed_pids"), list):
+                            for r in irows[0]["fed_pids"]:
+                                if r:
+                                    allowed_pids.add(str(r).strip().lower())
                         inst_pid = str(irows[0].get("pid") or "").strip().lower() if irows else ""
                         if not inst_pid or inst_pid not in allowed_pids:
                             raise HTTPException(

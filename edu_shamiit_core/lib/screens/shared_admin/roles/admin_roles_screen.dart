@@ -4233,12 +4233,22 @@ class _AdminRolesScreenState extends ConsumerState<AdminRolesScreen> {
     final roleName = (role['display_name'] ?? role['name']).toString();
     String userQuery = "";
     int userPage = 1;
+    String? cachedUsersQueryKey;
+    Future<Map<String, dynamic>>? cachedUsersFuture;
 
     showDialog(
       context: context,
       builder: (context) {
         return StatefulBuilder(
           builder: (context, setModalState) {
+            final qKey = '$userQuery|$userPage';
+            if (cachedUsersFuture == null || cachedUsersQueryKey != qKey) {
+              cachedUsersQueryKey = qKey;
+              cachedUsersFuture = ApiService().get(
+                '/admin/institutes/roles/$roleId/users?q=$userQuery&page=$userPage&limit=10',
+                useCache: false,
+              );
+            }
             return Dialog(
               backgroundColor: _dialogBg,
               shape: RoundedRectangleBorder(
@@ -4347,10 +4357,7 @@ class _AdminRolesScreenState extends ConsumerState<AdminRolesScreen> {
                     // Async Users List
                     Expanded(
                       child: FutureBuilder<Map<String, dynamic>>(
-                        future: ApiService().get(
-                          '/admin/institutes/roles/$roleId/users?q=$userQuery&page=$userPage&limit=10',
-                          useCache: false,
-                        ),
+                        future: cachedUsersFuture,
                         builder: (context, snapshot) {
                           if (snapshot.connectionState ==
                               ConnectionState.waiting) {
@@ -4506,6 +4513,9 @@ class _AdminRolesScreenState extends ConsumerState<AdminRolesScreen> {
   void _showAuditLogsModal(Map<String, dynamic> role) {
     final roleId = role['id'].toString();
     final roleName = (role['display_name'] ?? role['name']).toString();
+    final auditLogsFuture = ApiService().get(
+        '/admin/institutes/roles/$roleId/audit-logs',
+        useCache: false);
 
     showDialog(
       context: context,
@@ -4570,9 +4580,7 @@ class _AdminRolesScreenState extends ConsumerState<AdminRolesScreen> {
                 Divider(height: 24, color: _borderColor),
                 Expanded(
                   child: FutureBuilder<Map<String, dynamic>>(
-                    future: ApiService().get(
-                        '/admin/institutes/roles/$roleId/audit-logs',
-                        useCache: false),
+                    future: auditLogsFuture,
                     builder: (context, snapshot) {
                       if (snapshot.connectionState == ConnectionState.waiting) {
                         return Center(

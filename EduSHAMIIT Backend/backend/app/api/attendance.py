@@ -891,17 +891,27 @@ async def get_leave_holidays(
                 ("Guru Nanak Jayanti", "2026-11-24", "2026-11-24", "#EF4444"),
                 ("Christmas Day", "2026-12-25", "2026-12-25", "#EF4444"),
             ]
-            for title, s_date, e_date, color in default_holidays:
-                h_id = str(uuid.uuid4())
-                await exec_sql("""
-                    INSERT INTO public.schedules (
-                        id, institute_id, calendar_id, title, description, schedule_type, category,
-                        color, start_time, end_time, is_all_day, visibility, created_at, updated_at
-                    ) VALUES (
-                        %s, %s, %s, %s, 'Official Public Holiday', 'holiday', 'Holidays',
-                        %s, %s::TIMESTAMPTZ, %s::TIMESTAMPTZ, TRUE, 'institution_wide', NOW(), NOW()
-                    ) ON CONFLICT DO NOTHING;
-                """, (h_id, institute_id, cal_id, title, color, f"{s_date} 00:00:00+05:30", f"{e_date} 23:59:59+05:30"), fetch=False)
+            ids = [str(uuid.uuid4()) for _ in default_holidays]
+            titles = [h[0] for h in default_holidays]
+            s_times = [f"{h[1]} 00:00:00+05:30" for h in default_holidays]
+            e_times = [f"{h[2]} 23:59:59+05:30" for h in default_holidays]
+            colors = [h[3] for h in default_holidays]
+            await exec_sql(
+                """
+                INSERT INTO public.schedules (
+                    id, institute_id, calendar_id, title, description, schedule_type, category,
+                    color, start_time, end_time, is_all_day, visibility, created_at, updated_at
+                )
+                SELECT
+                    t.id, %s, %s, t.title, 'Official Public Holiday', 'holiday', 'Holidays',
+                    t.color, t.s_time::TIMESTAMPTZ, t.e_time::TIMESTAMPTZ, TRUE, 'institution_wide', NOW(), NOW()
+                FROM unnest(%s::uuid[], %s::text[], %s::text[], %s::text[], %s::text[])
+                    AS t(id, title, color, s_time, e_time)
+                ON CONFLICT DO NOTHING;
+                """,
+                (institute_id, cal_id, ids, titles, colors, s_times, e_times),
+                fetch=False,
+            )
 
             rows = await exec_sql(sql, params)
 

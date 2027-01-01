@@ -226,15 +226,13 @@ class _TrainingDetailDrawerState extends State<TrainingDetailDrawer>
     final messenger = ScaffoldMessenger.of(context);
     int issued = 0;
     try {
-      for (final empId in employeeIds) {
-        final res = await _api.post('/training/certificates/generate', {
-          'program_id': widget.programId,
-          'employee_id': empId,
-          'validity_months': 12,
-        });
-        if (res['success'] == true) {
-          issued++;
-        }
+      final res = await _api.post('/training/certificates/bulk-generate', {
+        'program_id': widget.programId,
+        'employee_ids': employeeIds,
+        'validity_months': 12,
+      });
+      if (res['success'] == true) {
+        issued = (res['issued_count'] as num?)?.toInt() ?? employeeIds.length;
       }
       _selectedEligibleEmpIds.clear();
       _fetchDetails();

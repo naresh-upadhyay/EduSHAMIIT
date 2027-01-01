@@ -1655,83 +1655,22 @@ async def get_matched_payments_analytics(
                 "count": c,
             })
 
-    elif tf == "week":
-        # Last 7 calendar days ending today
-        for i in range(6, -1, -1):
-            day_start = (now_ist - timedelta(days=i)).replace(hour=0, minute=0, second=0, microsecond=0)
-            day_end = day_start + timedelta(days=1)
-            w_rows = await exec_sql(
-                """
-                SELECT COALESCE(SUM(amount_paise), 0) as total_paise, COUNT(*) as count
-                FROM public.payment_transactions
-                WHERE institute_id = %s AND (payment_status IN ('VERIFIED_SUCCESS', 'AWAITING_VERIFICATION') OR student_id IS NOT NULL)
-                  AND received_at >= %s AND received_at < %s
-                """,
-                (institute_id, day_start, day_end),
-            )
-            v_paise = int(w_rows[0]["total_paise"]) if w_rows else 0
-            c = int(w_rows[0]["count"]) if w_rows else 0
-            label = day_start.strftime("%a (%d)")
-            points.append({
-                "label": label,
-                "amount": round(v_paise / 100.0, 2),
-                "count": c,
-            })
-
-    elif tf == "month":
-        # 4 weeks of current month covering up to first day of next month
-        next_month = datetime(now_ist.year + 1 if now_ist.month == 12 else now_ist.year, 1 if now_ist.month == 12 else now_ist.month + 1, 1, tzinfo=ist_tz)
-        for w in range(1, 5):
-            start_d = (w - 1) * 7 + 1
-            w_start = start_month.replace(day=start_d)
-            if w == 4:
-                w_end = next_month
-            else:
-                end_d = w * 7
-                w_end = start_month.replace(day=end_d) + timedelta(days=1)
-
-            m_rows = await exec_sql(
-                """
-                SELECT COALESCE(SUM(amount_paise), 0) as total_paise, COUNT(*) as count
-                FROM public.payment_transactions
-                WHERE institute_id = %s AND (payment_status IN ('VERIFIED_SUCCESS', 'AWAITING_VERIFICATION') OR student_id IS NOT NULL)
-                  AND received_at >= %s AND received_at < %s
-                """,
-                (institute_id, w_start, w_end),
-            )
-            v_paise = int(m_rows[0]["total_paise"]) if m_rows else 0
-            c = int(m_rows[0]["count"]) if m_rows else 0
-            points.append({
-                "label": f"Week {w}",
-                "amount": round(v_paise / 100.0, 2),
-                "count": c,
-            })
-
-    elif tf == "year":
-        # 12 Months of the current year
-        for m in range(1, 13):
-            m_start = datetime(now_ist.year, m, 1, tzinfo=ist_tz)
-            if m == 12:
-                m_end = datetime(now_ist.year + 1, 1, 1, tzinfo=ist_tz)
-            else:
-                m_end = datetime(now_ist.year, m + 1, 1, tzinfo=ist_tz)
-            y_rows = await exec_sql(
-                """
-                SELECT COALESCE(SUM(amount_paise), 0) as total_paise, COUNT(*) as count
-                FROM public.payment_transactions
-                WHERE institute_id = %s AND (payment_status IN ('VERIFIED_SUCCESS', 'AWAITING_VERIFICATION') OR student_id IS NOT NULL)
-                  AND received_at >= %s AND received_at < %s
-                """,
-                (institute_id, m_start, m_end),
-            )
-            v_paise = int(y_rows[0]["total_paise"]) if y_rows else 0
-            c = int(y_rows[0]["count"]) if y_rows else 0
-            month_name = m_start.strftime("%b")
-            points.append({
-                "label": month_name,
-                "amount": round(v_paise / 100.0, 2),
-                "count": c,
-            })
+    elif tf in ("week", "month", "year"):
+        sp_rows = await exec_sql(
+            "SELECT public.fn_payment_bridge_matched_series(%s::uuid, %s, %s::timestamptz) AS pts;",
+            (str(institute_id), tf, now_ist),
+        )
+        pts_raw = sp_rows[0]["pts"] if sp_rows else []
+        if isinstance(pts_raw, str):
+            pts_raw = json.loads(pts_raw)
+        points = [
+            {
+                "label": p.get("label", ""),
+                "amount": float(p.get("amount") or 0),
+                "count": int(p.get("count") or 0),
+            }
+            for p in (pts_raw or [])
+        ]
 
     else:
         # Custom Date Range
@@ -2370,24 +2309,34 @@ async def list_monitored_apps(request: Request):
             ("Paytm", "net.one97.paytm", "paytm"),
             ("BHIM UPI", "in.org.npci.upiapp", "bhim"),
         ]
-        for app_name, pkg, icon in default_apps:
-            try:
-                await exec_sql(
-                    """
-                    INSERT INTO public.payment_bridge_monitored_apps (
-                        institute_id, app_name, package_name, is_enabled, icon_name
-                    ) VALUES (%s, %s, %s, TRUE, %s)
-                    ON CONFLICT (institute_id, package_name) DO NOTHING
-                    """,
-                    (institute_id, app_name, pkg, icon),
-                    fetch=False,
+        app_names = ["PhonePe", "Google Pay", "Paytm", "BHIM UPI"]
+        pkgs = [
+            "com.phonepe.app",
+            "com.google.android.apps.nbu.paisa.user",
+            "net.one97.paytm",
+            "in.org.npci.upiapp",
+        ]
+        icons = ["phonepe", "google_pay", "paytm", "bhim"]
+        try:
+            rows = await exec_sql(
+                """
+                INSERT INTO public.payment_bridge_monitored_apps (
+                    institute_id, app_name, package_name, is_enabled, icon_name
                 )
-            except Exception:
-                pass
-        rows = await exec_sql(
-            "SELECT * FROM public.payment_bridge_monitored_apps WHERE institute_id = %s ORDER BY created_at ASC",
-            (institute_id,),
-        )
+                SELECT %s, t.app_name, t.pkg, TRUE, t.icon
+                FROM unnest(%s::text[], %s::text[], %s::text[]) AS t(app_name, pkg, icon)
+                ON CONFLICT (institute_id, package_name) DO NOTHING
+                RETURNING *
+                """,
+                (institute_id, app_names, pkgs, icons),
+            )
+        except Exception:
+            rows = []
+        if not rows:
+            rows = await exec_sql(
+                "SELECT * FROM public.payment_bridge_monitored_apps WHERE institute_id = %s ORDER BY created_at ASC",
+                (institute_id,),
+            )
     return serialize_rows(rows)
 
 

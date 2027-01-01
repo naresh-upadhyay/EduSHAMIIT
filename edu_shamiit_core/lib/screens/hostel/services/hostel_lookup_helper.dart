@@ -114,23 +114,55 @@ class HostelLookupHelper {
     }
   }
 
-  /// Preload common hostel lookup keys in parallel
+  /// Preload common hostel lookup keys in a single /lookups/batch trip.
   Future<void> preloadAllHostelLookups() async {
-    await Future.wait([
-      getActiveLookup('ACADEMIC_YEAR'),
-      getActiveLookup('ROOM_TYPE'),
-      getActiveLookup('ROOM_STATUS'),
-      getActiveLookup('ROOM_FACILITY'),
-      getActiveLookup('HOSTEL_GENDER_POLICY'),
-      getActiveLookup('HOSTEL_BED_TYPE'),
-      getActiveLookup('FACILITY_CONDITION'),
-      getActiveLookup('HOSTEL_STAFF_ROLE'),
-      getActiveLookup('HOSTEL_LEAVE_TYPE'),
-      getActiveLookup('HOSTEL_COMPLAINT_CATEGORY'),
-      getActiveLookup('HOSTEL_COMPLAINT_PRIORITY'),
-      getActiveLookup('HOSTEL_FEE_BILLING_PLAN'),
-      getActiveLookup('HOSTEL_INITIAL_FEE_PAYMENT_STATUS'),
-    ]);
+    const batchCodes = [
+      'ACADEMIC_YEAR',
+      'ROOM_TYPE',
+      'ROOM_STATUS',
+      'ROOM_FACILITY',
+      'HOSTEL_GENDER_POLICY',
+      'HOSTEL_BED_TYPE',
+      'FACILITY_CONDITION',
+      'HOSTEL_STAFF_ROLE',
+      'HOSTEL_LEAVE_TYPE',
+      'HOSTEL_COMPLAINT_CATEGORY',
+      'HOSTEL_COMPLAINT_PRIORITY',
+      'HOSTEL_FEE_BILLING_PLAN',
+      'HOSTEL_INITIAL_FEE_PAYMENT_STATUS',
+    ];
+    final missing = batchCodes
+        .where((k) => !_cache.containsKey(k) || _cache[k]!.isEmpty)
+        .toList();
+    if (missing.isEmpty) return;
+
+    try {
+      final res = await _api.get(
+        '/lookups/batch',
+        query: {'codes': missing.join(','), 'include_inactive': false},
+        useCache: false,
+      );
+      final rawData = res['data'];
+      if (res['success'] == true && rawData is Map) {
+        for (final code in missing) {
+          final entry = rawData[code];
+          final rawValues =
+              entry is Map ? (entry['values'] ?? entry['data']) : null;
+          final list = rawValues is List
+              ? rawValues
+                  .map((e) => HostelLookupItem.fromJson(
+                      Map<String, dynamic>.from(e as Map)))
+                  .where((item) => item.isActive)
+                  .toList()
+              : <HostelLookupItem>[];
+          _cache[code] =
+              list.isNotEmpty ? list : (_cache[code] ?? _getDefaultLookups(code));
+        }
+        return;
+      }
+    } catch (_) {}
+
+    await Future.wait(missing.map((k) => getActiveLookup(k)));
   }
 
   List<HostelLookupItem> _getDefaultLookups(String keyCode) {

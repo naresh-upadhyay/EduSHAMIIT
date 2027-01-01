@@ -10,7 +10,7 @@ import time
 import asyncio
 import uuid as _uuid_mod
 
-from app.api import auth, student, teacher, shared, chat, voice, image, iot, rag, payments, finance, students_admin, teachers_admin, documents, calls, live_classes, whiteboards, broadcasts, superadmin, audit_logs, tickets, announcements, system_config, insights, contact, alerts, transport, gis, calendar, notices, lookups, classes, attendance, library, recruitment, onboarding, hr_documents, hr_training, hr_overview, hostel, visitors, payments_management, inventory, exams, exam_review, campus, space_booking, maintenance, safety_compliance, device_management, work_management, payment_bridge, departments, sms_gateway, leaderboard_xp, leaderboard_xp_modules, results_assessment, results_assessment_ops, reports_templates, bulk_onboarding, message_queue, lms, live_chat, public_domains, internal_hub_webhooks, institute_public_website, institute_admissions_public, institute_website_cms
+from app.api import auth, student, teacher, shared, chat, voice, image, iot, rag, payments, finance, students_admin, teachers_admin, documents, storage_profiles, calls, live_classes, whiteboards, broadcasts, superadmin, audit_logs, tickets, announcements, system_config, insights, contact, alerts, transport, gis, calendar, notices, lookups, classes, attendance, library, recruitment, onboarding, hr_documents, hr_training, hr_overview, hostel, visitors, payments_management, inventory, exams, exam_review, campus, space_booking, maintenance, safety_compliance, device_management, work_management, payment_bridge, departments, sms_gateway, leaderboard_xp, leaderboard_xp_modules, results_assessment, results_assessment_ops, reports_templates, bulk_onboarding, message_queue, lms, live_chat, public_domains, internal_hub_webhooks, institute_public_website, institute_admissions_public, institute_website_cms
 from app.platform.router import router as platform_router
 
 
@@ -1091,6 +1091,9 @@ app.include_router(rag.router, prefix="/api/rag", tags=["RAG"])
 app.include_router(payments.router, prefix="/api/payments", tags=["Payments"])
 app.include_router(documents.router, prefix="/api/documents", tags=["Documents"])
 app.include_router(documents.router, prefix="/api/v1/documents", tags=["Documents v1"])
+app.include_router(storage_profiles.router, prefix="/api/storage-profiles", tags=["Storage Profiles"])
+app.include_router(storage_profiles.router, prefix="/api/v1/storage-profiles", tags=["Storage Profiles v1"])
+app.include_router(storage_profiles.router, prefix="/api/platform/storage-profiles", tags=["Platform Storage Profiles"])
 app.include_router(students_admin.router, prefix="/api/admin/students", tags=["Student Admin"])
 app.include_router(teachers_admin.router, prefix="/api/admin/teachers", tags=["Teacher Admin"])
 app.include_router(bulk_onboarding.onboarding_suite_router, prefix="/api/admin/institutes", tags=["Institute Onboarding Suite"])

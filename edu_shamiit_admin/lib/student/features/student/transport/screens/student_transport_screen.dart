@@ -198,13 +198,17 @@ class _StudentTransportState extends ConsumerState<StudentTransport> {
     if (_isLoading || _isRefreshing) return;
     _isRefreshing = true;
     try {
-      final overview = await _api.getTransportOverview(
-        tripType: _tripDirection,
-        studentId: _selectedStudentId,
-      );
-      final alerts = await _api
-          .getTransportAlerts(category: _alertCategory, studentId: _selectedStudentId)
-          .catchError((_) => _alertsData);
+      final results = await Future.wait<dynamic>([
+        _api.getTransportOverview(
+          tripType: _tripDirection,
+          studentId: _selectedStudentId,
+        ),
+        _api
+            .getTransportAlerts(category: _alertCategory, studentId: _selectedStudentId)
+            .catchError((_) => _alertsData),
+      ]);
+      final overview = results[0];
+      final alerts = results[1];
       if (!mounted) return;
       setState(() {
         _overview = overview;

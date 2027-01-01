@@ -272,76 +272,86 @@ class ShareCreateRequest(BaseModel):
 # KPI & REPOSITORY ANALYTICS
 # ============================================================================
 
+def _build_folder_tree(rows: List[dict]) -> Tuple[List[dict], List[dict]]:
+    """Build hierarchical folder tree + rolled-up counts from flat SP rows."""
+    folder_map: Dict[str, dict] = {}
+    for r in rows or []:
+        r_clean = _serialize_datetime(r)
+        r_clean["document_count"] = int(r_clean.get("document_count") or 0)
+        r_clean["shares_count"] = int(r_clean.get("shares_count") or 0)
+        r_clean["children"] = []
+        folder_map[str(r_clean["id"])] = r_clean
+
+    root_folders: List[dict] = []
+    for f in folder_map.values():
+        p_id = f.get("parent_id")
+        if p_id and str(p_id) in folder_map:
+            folder_map[str(p_id)]["children"].append(f)
+        else:
+            root_folders.append(f)
+
+    def _rollup(folder: dict) -> int:
+        cnt = int(folder.get("document_count") or 0)
+        for ch in folder.get("children") or []:
+            cnt += _rollup(ch)
+        folder["total_tree_count"] = cnt
+        return cnt
+
+    for rf in root_folders:
+        _rollup(rf)
+
+    return root_folders, list(folder_map.values())
+
+
+async def _get_cached_meta_options(institute_id: str) -> dict:
+    from app.cache.redis_client import get_cached, set_cached
+    cached = await get_cached(institute_id, "doc_meta_options", "v1")
+    if isinstance(cached, dict) and cached:
+        return cached
+    out: dict = {}
+    try:
+        rows = await exec_sql("SELECT public.fn_doc_get_meta_options(%s) AS data;", (institute_id,))
+        raw_data = (rows[0] or {}).get("data") if rows else {}
+        if isinstance(raw_data, str):
+            raw_data = json.loads(raw_data)
+        if isinstance(raw_data, dict):
+            out = raw_data
+    except Exception:
+        out = {}
+    if out:
+        await set_cached(institute_id, "doc_meta_options", out, "v1", ttl=300)
+    return out
+
+
 @router.get("/stats")
 async def get_document_stats(
     user=Depends(get_current_user),
     institute_id=Depends(require_institute_id),
 ):
-    """
-    Return real database-calculated metrics strictly scoped to documents accessible
-    by the logged-in user (owned, uploaded, AI-generated/saved, shared with user,
-    or inside owned/shared folders).
-    """
+    """Return single-pass SP repository metrics with institute-scoped Redis caching."""
+    from app.services.storage_router import get_document_cache_version
+    from app.cache.redis_client import get_cached, set_cached
+
     user_id = user["id"]
+    ver = await get_document_cache_version(institute_id)
+    cached = await get_cached(institute_id, f"doc_stats_{ver}", str(user_id))
+    if isinstance(cached, dict) and cached:
+        return {"success": True, "institute_id": institute_id, "data": cached}
 
-    # Unified scoped stats across only this user's accessible non-deleted documents
-    stats_sql = """
-        SELECT
-            COUNT(*) AS total_count,
-            COALESCE(SUM(d.file_size), 0) AS total_bytes,
-            COUNT(*) FILTER (WHERE acc.is_shared_with_me = TRUE) AS shared_count,
-            COUNT(*) FILTER (WHERE d.created_at >= NOW() - INTERVAL '7 days') AS recent_7d,
-            COUNT(*) FILTER (WHERE d.created_at >= CURRENT_DATE) AS recent_today,
-            COUNT(*) FILTER (WHERE d.approval_status = 'Pending') AS pending_count,
-            COUNT(*) FILTER (
-                WHERE d.expiry_date IS NOT NULL
-                  AND d.expiry_date BETWEEN CURRENT_DATE AND (CURRENT_DATE + INTERVAL '30 days')
-            ) AS expiring_count
-        FROM public.fn_user_accessible_documents(%s, %s::uuid, FALSE) acc
-        JOIN public.user_documents d ON d.id = acc.document_id;
-    """
-    res = await exec_sql(stats_sql, (institute_id, user_id))
-    row = res[0] if res else {}
-
-    total_docs = int(row.get("total_count") or 0)
-    total_bytes = int(row.get("total_bytes") or 0)
-    shared_count = int(row.get("shared_count") or 0)
-    recent_7d = int(row.get("recent_7d") or 0)
-    recent_today = int(row.get("recent_today") or 0)
-    pending_count = int(row.get("pending_count") or 0)
-    expiring_count = int(row.get("expiring_count") or 0)
-
-    # Storage labels
-    quota_bytes = 5 * 1024 * 1024 * 1024 # 5 GB
-    pct_used = min(100, round((total_bytes / quota_bytes) * 100)) if (quota_bytes > 0 and total_bytes > 0) else 0
-    if total_bytes > 0 and pct_used == 0:
-        pct_used = 1
-
-    if total_bytes == 0:
-        storage_label = "0 KB"
-    elif total_bytes < 1024 * 1024:
-        storage_label = f"{round(total_bytes / 1024, 1)} KB"
-    elif total_bytes < 1024 * 1024 * 1024:
-        storage_label = f"{round(total_bytes / (1024 * 1024), 1)} MB"
-    else:
-        storage_label = f"{round(total_bytes / (1024 * 1024 * 1024), 2)} GB"
+    stats_data = await call_sp("fn_documents_stats_fast", "%s, %s::UUID", (institute_id, user_id))
+    if isinstance(stats_data, dict):
+        await set_cached(institute_id, f"doc_stats_{ver}", stats_data, str(user_id), ttl=45)
+        return {"success": True, "institute_id": institute_id, "data": stats_data}
 
     return {
         "success": True,
         "institute_id": institute_id,
         "data": {
-            "total_documents": total_docs,
-            "shared_documents": shared_count,
-            "storage_used_bytes": total_bytes,
-            "storage_used_label": storage_label,
-            "storage_quota_bytes": quota_bytes,
-            "storage_quota_label": "5 GB",
-            "storage_percentage": pct_used,
-            "recent_uploads": recent_7d,
-            "recent_today": recent_today,
-            "pending_approvals": pending_count,
-            "expiring_soon": expiring_count,
-        }
+            "total_documents": 0, "shared_documents": 0, "storage_used_bytes": 0,
+            "storage_used_label": "0 KB", "storage_quota_bytes": 5 * 1024 * 1024 * 1024,
+            "storage_quota_label": "5 GB", "storage_percentage": 0, "recent_uploads": 0,
+            "recent_today": 0, "pending_approvals": 0, "expiring_soon": 0,
+        },
     }
 
 
@@ -372,62 +382,105 @@ async def list_folders(
     user=Depends(get_current_user),
     institute_id=Depends(require_institute_id),
 ):
-    """
-    Return folders owned by or actively shared with the logged-in user,
-    with hierarchical tree structure, effective user permissions, and scoped doc counts.
-    """
+    """Return accessible folders tree using single SP call + short-TTL Redis cache."""
+    from app.services.storage_router import get_document_cache_version
+    from app.cache.redis_client import get_cached, set_cached
+
     user_id = user["id"]
-    sql = """
-        SELECT
-            af.id, af.parent_id, af.name, af.description, af.category, af.color, af.icon,
-            af.owner_id, af.owner_name, af.is_system, af.created_at, af.updated_at,
-            af.current_user_permission, af.is_owner, af.is_shared_with_me, af.is_shared,
-            af.allow_download, af.allow_print, af.shares_count, af.document_count
-        FROM public.fn_user_accessible_folders(%s, %s::uuid) af
-        ORDER BY af.is_system DESC, af.name ASC;
-    """
-    rows = await exec_sql(sql, (institute_id, user_id))
+    tab_norm = (tab or "all").strip().lower()
+    ver = await get_document_cache_version(institute_id)
+    cached = await get_cached(institute_id, f"doc_folders_{ver}", f"{user_id}:{tab_norm}")
+    if isinstance(cached, dict) and cached:
+        return {"success": True, "institute_id": institute_id, "data": cached}
 
-    if tab == "my_documents":
-        rows = [r for r in rows if r.get("is_owner")]
-    elif tab == "shared_with_me":
-        rows = [r for r in rows if r.get("is_shared_with_me")]
+    rows = await call_sp("fn_documents_folders_fast", "%s, %s::UUID, %s", (institute_id, user_id, tab_norm))
+    if not isinstance(rows, list):
+        rows = []
+    root_folders, flat_folders = _build_folder_tree(rows)
+    payload = {"folders": root_folders, "all_folders_flat": flat_folders}
+    await set_cached(institute_id, f"doc_folders_{ver}", payload, f"{user_id}:{tab_norm}", ttl=45)
+    return {"success": True, "institute_id": institute_id, "data": payload}
 
-    folder_map = {}
-    for r in rows:
-        r_clean = _serialize_datetime(r)
-        r_clean["document_count"] = int(r_clean.get("document_count") or 0)
-        r_clean["shares_count"] = int(r_clean.get("shares_count") or 0)
-        r_clean["children"] = []
-        folder_map[r_clean["id"]] = r_clean
 
-    root_folders = []
-    for f in folder_map.values():
-        p_id = f.get("parent_id")
-        if p_id and p_id in folder_map:
-            folder_map[p_id]["children"].append(f)
-        else:
-            root_folders.append(f)
+@router.get("/workspace")
+async def get_documents_workspace(
+    tab: str = Query("all"),
+    folder_id: Optional[str] = Query(None),
+    category: Optional[str] = Query(None),
+    file_type: Optional[str] = Query(None),
+    department: Optional[str] = Query(None),
+    owner_id: Optional[str] = Query(None),
+    approval_status: Optional[str] = Query(None),
+    search: Optional[str] = Query(None),
+    sort_by: str = Query("created_at"),
+    sort_order: str = Query("desc"),
+    page: int = Query(1, ge=1),
+    page_size: int = Query(12, ge=1, le=100),
+    user=Depends(get_current_user),
+    institute_id=Depends(require_institute_id),
+):
+    """Unified 1-call workspace bootstrap (meta_options + stats + folders + first page documents + category_counts)."""
+    from app.services.storage_router import get_active_storage_profile, get_document_cache_version
+    from app.cache.redis_client import get_cached, set_cached
 
-    # Compute rolled-up document count for parent folders
-    def _rollup_counts(folder):
-        count = folder["document_count"]
-        for child in folder["children"]:
-            count += _rollup_counts(child)
-        folder["total_tree_count"] = count
-        return count
+    user_id = user["id"]
+    clean_fid = _clean_uuid_or_none(folder_id, "folder_id") if (isinstance(folder_id, str) and folder_id.strip()) else None
+    if clean_fid:
+        await _require_folder_access(institute_id, clean_fid, user_id, min_rank=1)
 
-    for rf in root_folders:
-        _rollup_counts(rf)
+    clean_owner = None
+    if isinstance(owner_id, str) and owner_id.strip() and owner_id.strip().lower() != "all":
+        clean_owner = _clean_uuid_or_none(owner_id, "owner_id")
 
-    return {
-        "success": True,
-        "institute_id": institute_id,
-        "data": {
-            "folders": root_folders,
-            "all_folders_flat": list(folder_map.values()),
-        }
+    ver = await get_document_cache_version(institute_id)
+    sig_raw = f"{user_id}|{tab}|{clean_fid}|{category}|{file_type}|{department}|{clean_owner}|{approval_status}|{search}|{sort_by}|{sort_order}|{page}|{page_size}"
+    sig_hash = hashlib.sha256(sig_raw.encode("utf-8")).hexdigest()[:24]
+    cached = await get_cached(institute_id, f"doc_ws_{ver}", sig_hash)
+    if isinstance(cached, dict) and cached:
+        return {"success": True, "institute_id": institute_id, "data": cached}
+
+    boot = await call_sp(
+        "fn_documents_workspace_bootstrap",
+        "%s, %s::UUID, %s, %s::UUID, %s, %s, %s, %s::UUID, %s, %s, %s, %s, %s::INT, %s::INT",
+        (
+            institute_id, user_id, tab, clean_fid, category, file_type,
+            department, clean_owner, approval_status, search, sort_by, sort_order, page, page_size,
+        ),
+    ) or {}
+    meta_options = await _get_cached_meta_options(institute_id)
+    active_prof = await get_active_storage_profile(institute_id)
+
+    raw_flat = boot.get("flat_folders") if isinstance(boot.get("flat_folders"), list) else []
+    root_folders, flat_folders = _build_folder_tree(raw_flat)
+    list_block = boot.get("list") if isinstance(boot.get("list"), dict) else {}
+    items = list_block.get("items") if isinstance(list_block.get("items"), list) else []
+    for item in items:
+        if not item.get("file_type"):
+            item["file_type"] = _detect_file_type(item.get("file_name") or "", item.get("mime_type"))
+    cat_counts = {c: 0 for c in ALLOWED_CATEGORIES}
+    for k, v in (list_block.get("category_counts") or {}).items():
+        cat_counts[str(k).lower()] = int(v or 0)
+
+    payload = {
+        "meta_options": meta_options,
+        "stats": boot.get("stats") or {},
+        "folders": root_folders,
+        "all_folders_flat": flat_folders,
+        "items": items,
+        "documents": items,
+        "total": int(list_block.get("total") or 0),
+        "page": int(list_block.get("page") or page),
+        "page_size": int(list_block.get("page_size") or page_size),
+        "total_pages": int(list_block.get("total_pages") or 1),
+        "category_counts": cat_counts,
+        "active_storage_profile": {
+            "id": str(active_prof.get("id") or ""),
+            "profile_name": active_prof.get("profile_name") or "Primary Local Volume",
+            "driver": active_prof.get("driver") or "local",
+        },
     }
+    await set_cached(institute_id, f"doc_ws_{ver}", payload, sig_hash, ttl=45)
+    return {"success": True, "institute_id": institute_id, "data": payload}
 
 
 @router.post("/folders")
@@ -492,6 +545,8 @@ async def create_folder(
         action="folder_create",
         action_details={"folder_name": name, "parent_id": parent_id},
     )
+    from app.services.storage_router import invalidate_document_cache
+    await invalidate_document_cache(institute_id)
 
     created = _serialize_datetime(res[0]) if res else {}
     created["current_user_permission"] = "Manager"
@@ -559,6 +614,8 @@ async def update_folder(
         action="folder_update",
         action_details={"new_name": new_name, "new_parent": new_parent},
     )
+    from app.services.storage_router import invalidate_document_cache
+    await invalidate_document_cache(institute_id)
 
     return {"success": True, "message": "Folder updated successfully", "data": {"folder": _serialize_datetime(up_res[0])}}
 
@@ -592,6 +649,8 @@ async def delete_folder(
         action="folder_delete",
         action_details={"folder_name": folder["name"]},
     )
+    from app.services.storage_router import invalidate_document_cache
+    await invalidate_document_cache(institute_id)
 
     return {"success": True, "message": f"Folder '{folder['name']}' deleted. Contents moved to parent directory."}
 
@@ -647,6 +706,8 @@ async def share_folder(
             "level": body.permission_level,
         },
     )
+    from app.services.storage_router import invalidate_document_cache
+    await invalidate_document_cache(institute_id)
 
     return {"success": True, "message": "Folder shared successfully", "data": {"share": _serialize_datetime(res[0])}}
 
@@ -1689,209 +1750,60 @@ async def list_documents(
     user=Depends(get_current_user),
     institute_id=Depends(require_institute_id),
 ):
-    """
-    List documents supporting:
-    - 6 standard navigation tabs: All Documents, My Documents, Shared with Me, Recent, Starred, Trash
-    - Server-side search & filtering by folder, category, file_type, department, owner_id
-    - Multi-column sorting & pagination
-    - Seamless backward compatibility for older API callers
-    """
+    """List documents via single-pass PostgreSQL SP (`fn_documents_list_page`) + Redis caching."""
+    from app.services.storage_router import get_document_cache_version
+    from app.cache.redis_client import get_cached, set_cached
+
     user_id = user["id"]
     if limit is not None:
-        page_size = limit
+        page_size = max(1, min(int(limit), 100))
     if offset is not None:
-        page = (offset // page_size) + 1
+        page = (max(0, int(offset)) // page_size) + 1
 
-    offset_val = (page - 1) * page_size
-
-    # Validate sort field
-    sort_column_map = {
-        "name": "d.title",
-        "title": "d.title",
-        "created_at": "d.created_at",
-        "file_size": "d.file_size",
-        "updated_at": "d.updated_at",
-        "file_type": "d.file_type",
-        "category": "d.category",
-        "status": "d.approval_status",
-        "approval_status": "d.approval_status",
-        "owner": "p.full_name",
-        "owner_name": "p.full_name",
-    }
-    order_col = sort_column_map.get(sort_by.lower(), "d.created_at")
-    order_dir = "ASC" if sort_order.lower() == "asc" else "DESC"
-
-    if tab == "recent" and sort_by == "created_at":
-        order_col = "COALESCE(rec.last_accessed_at, d.updated_at, d.created_at)"
-        order_dir = "DESC"
-
-    include_deleted = (tab == "trash")
-    where_clauses = ["d.institute_id = %s"]
-    params = [institute_id]
-
-    # Handle Tab scoping (already intersected with fn_user_accessible_documents acc!)
-    if tab == "trash":
-        where_clauses.append("d.is_deleted = TRUE AND (d.owner_id = %s::uuid OR d.created_by = %s::uuid OR d.deleted_by_id = %s::uuid)")
-        params.extend([user_id, user_id, user_id])
-    else:
-        where_clauses.append("COALESCE(d.is_deleted, FALSE) = FALSE")
-
-        if tab == "my_documents":
-            where_clauses.append("(d.owner_id = %s::uuid OR d.created_by = %s::uuid)")
-            params.extend([user_id, user_id])
-        elif tab == "shared_with_me":
-            where_clauses.append("acc.is_shared_with_me = TRUE")
-        elif tab == "starred":
-            where_clauses.append("""
-                ((d.is_starred = TRUE AND (d.owner_id = %s::uuid OR d.created_by = %s::uuid)) OR d.id IN (
-                    SELECT f.document_id FROM document_favorites f WHERE f.user_id = %s::uuid AND f.institute_id = %s
-                ))
-            """)
-            params.extend([user_id, user_id, user_id, institute_id])
-        elif tab == "recent":
-            where_clauses.append("""
-                d.id IN (
-                    SELECT r.document_id FROM document_recent_activity r WHERE r.user_id = %s::uuid AND r.institute_id = %s
-                )
-            """)
-            params.extend([user_id, institute_id])
-
-    # Folder filter
+    clean_fid = None
     if isinstance(folder_id, str) and folder_id.strip():
         clean_fid = _clean_uuid_or_none(folder_id, "folder_id")
         if clean_fid:
             await _require_folder_access(institute_id, clean_fid, user_id, min_rank=1)
-            where_clauses.append("d.folder_id = %s::uuid")
-            params.append(clean_fid)
 
-    # Owner filter
+    clean_owner = None
     if isinstance(owner_id, str) and owner_id.strip() and owner_id.strip().lower() != "all":
-        where_clauses.append("d.owner_id = %s::uuid")
-        params.append(owner_id.strip())
+        clean_owner = _clean_uuid_or_none(owner_id, "owner_id")
 
-    # Category filter
-    if isinstance(category, str) and category.lower() != "all" and category.strip():
-        where_clauses.append("LOWER(d.category) = LOWER(%s)")
-        params.append(category.strip())
+    ver = await get_document_cache_version(institute_id)
+    sig_raw = f"{user_id}|{tab}|{clean_fid}|{category}|{file_type}|{department}|{clean_owner}|{approval_status}|{search}|{sort_by}|{sort_order}|{page}|{page_size}"
+    sig_hash = hashlib.sha256(sig_raw.encode("utf-8")).hexdigest()[:24]
+    cached = await get_cached(institute_id, f"doc_list_{ver}", sig_hash)
+    if isinstance(cached, dict) and cached:
+        return {"success": True, "institute_id": institute_id, "data": cached}
 
-    # File type filter
-    if isinstance(file_type, str) and file_type.lower() != "all" and file_type.strip():
-        where_clauses.append("UPPER(d.file_type) = UPPER(%s)")
-        params.append(file_type.strip())
-
-    # Department filter
-    if isinstance(department, str) and department.lower() != "all" and department.strip():
-        where_clauses.append("LOWER(d.department) = LOWER(%s)")
-        params.append(department.strip())
-
-    # Approval status filter
-    if isinstance(approval_status, str) and approval_status.lower() != "all" and approval_status.strip():
-        where_clauses.append("LOWER(d.approval_status) = LOWER(%s)")
-        params.append(approval_status.strip())
-
-    # Search filter
-    if isinstance(search, str) and search.strip():
-        search_kw = f"%{search.strip().lower()}%"
-        where_clauses.append("""
-            (LOWER(d.title) LIKE %s 
-             OR LOWER(COALESCE(d.file_name, '')) LIKE %s 
-             OR LOWER(COALESCE(d.description, '')) LIKE %s 
-             OR %s = ANY(d.tags))
-        """)
-        params.extend([search_kw, search_kw, search_kw, search.strip().lower()])
-
-    where_sql = " AND ".join(where_clauses)
-
-    # Count total matching rows
-    count_sql = f"""
-        SELECT COUNT(*) AS total
-        FROM public.fn_user_accessible_documents(%s, %s::uuid, %s) acc
-        JOIN user_documents d ON d.id = acc.document_id
-        WHERE {where_sql};
-    """
-    count_res = await exec_sql(count_sql, tuple([institute_id, user_id, include_deleted] + params))
-    total_records = count_res[0]["total"] if count_res else 0
-
-    # Fetch paginated items with joins strictly scoped to accessible docs
-    query_sql = f"""
-        SELECT 
-            d.id, d.institute_id, d.owner_id, d.folder_id, d.title, d.description, d.category,
-            d.file_url, d.file_name, d.file_size, d.mime_type, d.storage_path, d.content,
-            d.department, d.tags, d.file_type, d.access_type, d.approval_status, d.approval_notes,
-            d.version_number, d.is_starred, d.is_archived, d.is_deleted, d.deleted_at,
-            d.expiry_date, d.download_count, d.preview_count, d.created_at, d.updated_at,
-            f.name AS folder_name,
-            p.full_name AS owner_name, p.role AS owner_role, p.avatar_url AS owner_avatar,
-            COALESCE(fav.id IS NOT NULL, FALSE) AS user_has_starred,
-            (SELECT COUNT(*) FROM document_versions v WHERE v.document_id = d.id) AS versions_count,
-            (SELECT COUNT(*) FROM document_shares s WHERE s.document_id = d.id) AS shares_count,
-            acc.permission_level AS current_user_permission,
-            acc.allow_download AS allow_download,
-            acc.allow_print AS allow_print,
-            acc.is_owner AS is_owner,
-            acc.is_shared_with_me AS is_shared_with_me,
-            rec.last_accessed_at
-        FROM public.fn_user_accessible_documents(%s, %s::uuid, %s) acc
-        JOIN user_documents d ON d.id = acc.document_id
-        LEFT JOIN document_folders f ON f.id = d.folder_id
-        LEFT JOIN profiles p ON p.id = d.owner_id
-        LEFT JOIN document_favorites fav ON fav.document_id = d.id AND fav.user_id = %s::uuid
-        LEFT JOIN (
-            SELECT document_id, MAX(accessed_at) AS last_accessed_at
-            FROM document_recent_activity
-            WHERE user_id = %s::uuid AND institute_id = %s
-            GROUP BY document_id
-        ) rec ON rec.document_id = d.id
-        WHERE {where_sql}
-        ORDER BY {order_col} {order_dir}, d.id {order_dir}
-        LIMIT %s OFFSET %s;
-    """
-    fetch_params = [institute_id, user_id, include_deleted, user_id, user_id, institute_id] + params + [page_size, offset_val]
-    doc_rows = await exec_sql(query_sql, tuple(fetch_params))
-
-    # Format items
-    items = []
-    for r in doc_rows:
-        item = _serialize_datetime(r)
-        if item.get("user_has_starred"):
-            item["is_starred"] = True
-        elif not item.get("is_owner"):
-            # Do not leak owner's global is_starred flag onto non-owner's view unless per-user starred
-            item["is_starred"] = False
+    list_block = await call_sp(
+        "fn_documents_list_page",
+        "%s, %s::UUID, %s, %s::UUID, %s, %s, %s, %s::UUID, %s, %s, %s, %s, %s::INT, %s::INT",
+        (
+            institute_id, user_id, tab, clean_fid, category, file_type,
+            department, clean_owner, approval_status, search, sort_by, sort_order, page, page_size,
+        ),
+    ) or {}
+    items = list_block.get("items") if isinstance(list_block.get("items"), list) else []
+    for item in items:
         if not item.get("file_type"):
             item["file_type"] = _detect_file_type(item.get("file_name") or "", item.get("mime_type"))
-        item["owner"] = {"full_name": item.get("owner_name") or "User"}
-        items.append(item)
+    cat_counts = {c: 0 for c in ALLOWED_CATEGORIES}
+    for k, v in (list_block.get("category_counts") or {}).items():
+        cat_counts[str(k).lower()] = int(v or 0)
 
-    # Category counts tally (strictly scoped to accessible non-deleted docs for this user!)
-    counts_sql = """
-        SELECT d.category, COUNT(*) AS cat_count
-        FROM public.fn_user_accessible_documents(%s, %s::uuid, FALSE) acc
-        JOIN user_documents d ON d.id = acc.document_id
-        WHERE d.institute_id = %s AND COALESCE(d.is_deleted, FALSE) = FALSE
-        GROUP BY d.category;
-    """
-    cat_counts_res = await exec_sql(counts_sql, (institute_id, user_id, institute_id))
-    category_counts = {c: 0 for c in ALLOWED_CATEGORIES}
-    for row in cat_counts_res:
-        c = (row.get("category") or "").lower()
-        category_counts[c] = int(row.get("cat_count") or 0)
-
-    total_pages = (total_records + page_size - 1) // page_size if total_records > 0 else 1
-
-    return {
-        "success": True,
-        "institute_id": institute_id,
-        "data": {
-            "documents": items,      # For backward compatibility
-            "items": items,          # Modern standard
-            "total": total_records,
-            "page": page,
-            "page_size": page_size,
-            "total_pages": total_pages,
-            "category_counts": category_counts,
-        }
+    payload = {
+        "documents": items,
+        "items": items,
+        "total": int(list_block.get("total") or 0),
+        "page": int(list_block.get("page") or page),
+        "page_size": int(list_block.get("page_size") or page_size),
+        "total_pages": int(list_block.get("total_pages") or 1),
+        "category_counts": cat_counts,
     }
+    await set_cached(institute_id, f"doc_list_{ver}", payload, sig_hash, ttl=30)
+    return {"success": True, "institute_id": institute_id, "data": payload}
 
 
 # ============================================================================
@@ -1953,80 +1865,75 @@ async def upload_document(
         raise HTTPException(status_code=400, detail="File header does not match PNG signature")
     if extension in ("jpg", "jpeg") and not file_bytes[:2] == b"\xff\xd8":
         raise HTTPException(status_code=400, detail="File header does not match JPEG signature")
+    from app.services.storage_router import invalidate_document_cache, upload_bytes_to_profile
+
     file_type = _detect_file_type(safe_name, file.content_type)
     doc_id = str(uuid.uuid4())
+    mime = file.content_type or mimetypes.guess_type(safe_name)[0] or "application/octet-stream"
 
-    # Compute SHA-256 Checksum
-    checksum = hashlib.sha256(file_bytes).hexdigest()
-
-    # Save to local storage for instant streaming & preview
-    storage_path = f"assets/documents/{institute_id}/{doc_id}.{extension}"
-    full_local_path = os.path.join(os.getcwd(), storage_path)
-    os.makedirs(os.path.dirname(full_local_path), exist_ok=True)
-    with open(full_local_path, "wb") as f:
-        f.write(file_bytes)
-
-    # Attempt upload to Supabase Storage if configured
-    supabase_storage_path = f"documents/{institute_id}/{user_id}/{doc_id}.{extension}"
-    supabase_url = settings.SUPABASE_URL.rstrip("/")
-    storage_url = f"{supabase_url}/storage/v1/object/{supabase_storage_path}"
-    headers = {
-        "apikey": settings.SUPABASE_SERVICE_ROLE_KEY,
-        "Authorization": f"Bearer {settings.SUPABASE_SERVICE_ROLE_KEY}",
-        "Content-Type": file.content_type or "application/octet-stream",
-        "x-upsert": "true",
-    }
-    file_url = None
-    try:
-        global _SUPABASE_STORAGE_DISABLED_UNTIL
-        if _sys_time.time() < _SUPABASE_STORAGE_DISABLED_UNTIL:
-            raise RuntimeError("Supabase storage offline backoff")
-        async with httpx.AsyncClient(timeout=3.0) as client:
-            upload_response = await client.post(storage_url, headers=headers, content=file_bytes)
-            if upload_response.status_code in (200, 201):
-                public_url_base = get_public_supabase_url(supabase_url)
-                file_url = f"{public_url_base}/storage/v1/object/public/{supabase_storage_path}"
-    except Exception as e:
-        _SUPABASE_STORAGE_DISABLED_UNTIL = _sys_time.time() + 300.0
-        logger.warning(f"Supabase storage upload skipped or failed: {e}")
-
-    if not file_url:
-        file_url = f"/api/documents/{doc_id}/download"
+    stored = await upload_bytes_to_profile(
+        profile=None,
+        institute_id=institute_id,
+        doc_id=doc_id,
+        ext=extension,
+        version_num=1,
+        data=file_bytes,
+        mime_type=mime,
+    )
+    checksum = stored["checksum_sha256"]
+    storage_path = stored["storage_path"]
+    file_url = stored["file_url"] or f"/api/documents/{doc_id}/download"
+    storage_driver = stored["driver"]
+    storage_profile_id = stored["profile_id"]
+    storage_bucket = stored["bucket"]
+    remote_key = stored["remote_key"]
 
     doc_title = title.strip() or safe_name
-    mime = file.content_type or mimetypes.guess_type(safe_name)[0] or "application/octet-stream"
 
     # Parse tags from comma-separated string
     parsed_tags = [t.strip() for t in tags.split(",") if t.strip()] if tags else []
 
     approval_status = "Pending" if approval_required else "Approved"
 
-    # Insert into user_documents (recording both owner_id and created_by)
+    # Insert into user_documents (recording both owner_id, created_by, and storage provenance)
     insert_sql = """
         INSERT INTO user_documents (
             id, institute_id, owner_id, created_by, folder_id, title, description, category,
             file_url, file_name, file_size, mime_type, storage_path, department,
-            tags, file_type, approval_status, version_number, expiry_date, created_at, updated_at
+            tags, file_type, approval_status, version_number, expiry_date,
+            storage_driver, storage_profile_id, storage_bucket, remote_key, checksum_sha256,
+            created_at, updated_at
         ) VALUES (
             %s, %s, %s::uuid, %s::uuid, %s, %s, %s, %s,
             %s, %s, %s, %s, %s, %s,
-            %s, %s, %s, 1, %s, NOW(), NOW()
+            %s, %s, %s, 1, %s,
+            %s, %s::uuid, %s, %s, %s,
+            NOW(), NOW()
         ) RETURNING *;
     """
     res = await exec_sql(insert_sql, (
         doc_id, institute_id, user_id, user_id, clean_folder_id, doc_title, description, category,
         file_url, safe_name, file_size, mime, storage_path, department,
-        parsed_tags, file_type, approval_status, expiry_date or None
+        parsed_tags, file_type, approval_status, expiry_date or None,
+        storage_driver, storage_profile_id, storage_bucket, remote_key, checksum,
     ))
 
     # Create Version 1 record in document_versions
     v_id = str(uuid.uuid4())
     v_sql = """
         INSERT INTO document_versions (
-            id, document_id, version_number, file_url, file_name, file_size, mime_type, storage_path, checksum, change_summary, uploaded_by_id
-        ) VALUES (%s, %s::uuid, 1, %s, %s, %s, %s, %s, %s, 'Initial version upload', %s::uuid);
+            id, document_id, version_number, file_url, file_name, file_size, mime_type, storage_path, checksum,
+            change_summary, uploaded_by_id, storage_driver, storage_profile_id, storage_bucket, remote_key
+        ) VALUES (%s, %s::uuid, 1, %s, %s, %s, %s, %s, %s, 'Initial version upload', %s::uuid, %s, %s::uuid, %s, %s);
     """
-    await exec_sql(v_sql, (v_id, doc_id, file_url, safe_name, file_size, mime, storage_path, checksum, user_id), fetch=False)
+    await exec_sql(
+        v_sql,
+        (
+            v_id, doc_id, file_url, safe_name, file_size, mime, storage_path, checksum,
+            user_id, storage_driver, storage_profile_id, storage_bucket, remote_key,
+        ),
+        fetch=False,
+    )
 
     # If approval required, create document_approvals entry
     if approval_required:
@@ -2042,8 +1949,9 @@ async def upload_document(
         folder_id=clean_folder_id,
         user_id=user_id,
         action="upload",
-        action_details={"filename": safe_name, "size": file_size, "version": 1},
+        action_details={"filename": safe_name, "size": file_size, "version": 1, "driver": storage_driver},
     )
+    await invalidate_document_cache(institute_id)
 
     created_doc = _serialize_datetime(res[0]) if res else {}
     await consume_storage_quota(institute_id, file_size / (1024.0 * 1024.0))
@@ -2106,6 +2014,8 @@ async def save_ai_document(
         action="ai_save",
         action_details={"session_id": session_id, "title": title},
     )
+    from app.services.storage_router import invalidate_document_cache
+    await invalidate_document_cache(institute_id)
 
     return {"success": True, "data": {"document": _serialize_datetime(res[0])}}
 
@@ -2130,6 +2040,8 @@ async def empty_trash(
         (institute_id, user_id, user_id, user_id),
         fetch=False,
     )
+    from app.services.storage_router import invalidate_document_cache
+    await invalidate_document_cache(institute_id)
     return {"success": True, "message": "Trash emptied successfully"}
 
 
@@ -2741,18 +2653,10 @@ async def bulk_star_documents(
     if not allowed_ids:
         raise HTTPException(status_code=403, detail="No accessible documents selected")
 
-    if star:
-        for doc_id in allowed_ids:
-            await exec_sql("""
-                INSERT INTO document_favorites (institute_id, user_id, document_id)
-                VALUES (%s, %s::uuid, %s::uuid)
-                ON CONFLICT DO NOTHING;
-            """, (institute_id, user_id, doc_id), fetch=False)
-    else:
-        await exec_sql("""
-            DELETE FROM document_favorites
-            WHERE user_id = %s::uuid AND document_id = ANY(%s::uuid[]);
-        """, (user_id, allowed_ids), fetch=False)
+    await exec_sql(
+        "SELECT public.fn_bulk_star_documents(%s, %s::uuid, %s::uuid[], %s::boolean);",
+        (str(institute_id), str(user_id), allowed_ids, bool(star)),
+    )
 
     return {"success": True, "message": f"Updated starred state for {len(allowed_ids)} documents"}
 
@@ -2772,7 +2676,8 @@ async def bulk_download_zip(
 
     user_id = user["id"]
     sql = """
-        SELECT d.id, d.title, d.file_name, d.storage_path, d.file_url, d.content
+        SELECT d.id, d.title, d.file_name, d.storage_path, d.file_url, d.content,
+               d.storage_driver, d.storage_profile_id, d.storage_bucket, d.remote_key, d.checksum_sha256
         FROM public.fn_user_accessible_documents(%s, %s::uuid, FALSE) acc
         JOIN user_documents d ON d.id = acc.document_id
         WHERE d.id = ANY(%s::uuid[])
@@ -2792,15 +2697,16 @@ async def bulk_download_zip(
             file_url = d.get("file_url")
             added = False
 
-            if storage_path:
-                local_path = os.path.join(os.getcwd(), storage_path)
-                if os.path.exists(local_path):
-                    try:
-                        with open(local_path, "rb") as f:
-                            zip_file.writestr(fname, f.read())
-                        added = True
-                    except Exception:
-                        pass
+            from app.services.storage_router import read_document_bytes
+
+            d_full = {**d, "institute_id": institute_id}
+            raw_bytes = await read_document_bytes(d_full)
+            if raw_bytes is not None:
+                try:
+                    zip_file.writestr(fname, raw_bytes)
+                    added = True
+                except Exception:
+                    pass
 
             if not added and file_url and file_url.startswith("data:"):
                 try:
@@ -3003,6 +2909,8 @@ async def update_document_metadata(
         action="edit",
         action_details={"title": new_title, "folder_id": new_folder},
     )
+    from app.services.storage_router import invalidate_document_cache
+    await invalidate_document_cache(institute_id)
 
     return {"success": True, "message": "Document updated successfully", "data": {"document": _serialize_datetime(res[0])}}
 
@@ -3035,41 +2943,18 @@ async def delete_document(
             action="trash",
             action_details={"title": doc["title"]},
         )
+        from app.services.storage_router import invalidate_document_cache
+        await invalidate_document_cache(institute_id)
         return {"success": True, "message": f"Document '{doc['title']}' moved to Trash"}
 
     if not acc.get("is_owner") and str(doc.get("deleted_by_id") or "") != str(user_id):
         raise HTTPException(status_code=403, detail="Only the document owner can permanently delete this file.")
 
-    # Permanent delete: remove file from storage and database
-    storage_path = doc.get("storage_path")
-    if storage_path:
-        local_path = os.path.join(os.getcwd(), storage_path)
-        if os.path.exists(local_path):
-            try:
-                os.remove(local_path)
-            except Exception as e:
-                logger.warning(f"Failed to remove local file: {e}")
+    from app.services.storage_router import delete_document_bytes, invalidate_document_cache
 
-        # Supabase storage deletion attempt
-        try:
-            supabase_url = settings.SUPABASE_URL.rstrip("/")
-            prefix = storage_path[len("documents/"):] if storage_path.startswith("documents/") else storage_path
-            delete_url = f"{supabase_url}/storage/v1/object/documents"
-            headers = {
-                "apikey": settings.SUPABASE_SERVICE_ROLE_KEY,
-                "Authorization": f"Bearer {settings.SUPABASE_SERVICE_ROLE_KEY}",
-                "Content-Type": "application/json",
-            }
-            global _SUPABASE_STORAGE_DISABLED_UNTIL
-            if _sys_time.time() < _SUPABASE_STORAGE_DISABLED_UNTIL:
-                raise RuntimeError("Supabase storage offline backoff")
-            async with httpx.AsyncClient(timeout=3.0) as client:
-                await client.request("DELETE", delete_url, headers=headers, json={"prefixes": [prefix]})
-        except Exception as e:
-            _SUPABASE_STORAGE_DISABLED_UNTIL = _sys_time.time() + 300.0
-            logger.warning(f"Supabase storage delete attempt: {e}")
-
+    await delete_document_bytes(doc)
     await exec_sql("DELETE FROM user_documents WHERE id = %s::uuid AND institute_id = %s;", (doc_id, institute_id), fetch=False)
+    await invalidate_document_cache(institute_id)
 
     await log_document_activity(
         institute_id=institute_id,
@@ -3120,6 +3005,8 @@ async def restore_document(
         action="restore",
         action_details={"title": doc["title"]},
     )
+    from app.services.storage_router import invalidate_document_cache
+    await invalidate_document_cache(institute_id)
 
     return {"success": True, "message": f"Document '{doc['title']}' restored successfully"}
 
@@ -3151,6 +3038,8 @@ async def toggle_favorite(
         is_fav = True
         msg = "Added to starred"
 
+    from app.services.storage_router import invalidate_document_cache
+    await invalidate_document_cache(institute_id)
     return {"success": True, "is_starred": is_fav, "message": msg}
 
 
@@ -3200,28 +3089,9 @@ async def download_document(
             action_details={"title": doc["title"]},
         )
 
-    local_path = await ensure_local_document_file(doc)
-    if local_path and os.path.exists(local_path):
-        filename = doc.get("file_name") or f"{doc['title']}.pdf"
-        return FileResponse(
-            local_path,
-            media_type=doc.get("mime_type") or "application/octet-stream",
-            filename=filename,
-        )
+    from app.services.storage_router import stream_document_response
 
-    # Check if public file_url is valid external redirect (never redirect back to /download)
-    if doc.get("file_url") and doc["file_url"].startswith("http") and not doc["file_url"].rstrip("/").endswith("/download"):
-        return RedirectResponse(url=get_public_supabase_url(doc["file_url"]))
-
-    if doc.get("content") is not None:
-        content = doc.get("content") or ""
-        filename = f"{doc.get('title', 'document')}.txt".replace('"', "'")
-        return StreamingResponse(
-            iter([content.encode("utf-8")]),
-            media_type="text/plain; charset=utf-8",
-            headers={"Content-Disposition": f'attachment; filename="{filename}"'},
-        )
-    raise HTTPException(status_code=404, detail="Document file is currently unavailable on storage.")
+    return await stream_document_response(doc=doc, request=request, disposition="attachment")
 
 
 @router.get("/{doc_id}/preview")
@@ -3256,25 +3126,9 @@ async def preview_document(
             action_details={"title": doc["title"]},
         )
 
-    local_path = await ensure_local_document_file(doc)
-    if local_path and os.path.exists(local_path):
-        return FileResponse(
-            local_path,
-            media_type=doc.get("mime_type") or "application/octet-stream",
-            headers={"Content-Disposition": "inline"},
-        )
+    from app.services.storage_router import stream_document_response
 
-    if doc.get("file_url") and doc["file_url"].startswith("http") and not doc["file_url"].rstrip("/").endswith("/download"):
-        return RedirectResponse(url=get_public_supabase_url(doc["file_url"]))
-
-    if doc.get("content") is not None:
-        content = doc.get("content") or ""
-        return StreamingResponse(
-            iter([content.encode("utf-8")]),
-            media_type="text/plain; charset=utf-8",
-            headers={"Content-Disposition": "inline"},
-        )
-    raise HTTPException(status_code=404, detail="Document preview file is currently unavailable on storage.")
+    return await stream_document_response(doc=doc, request=request, disposition="inline")
 
 
 # ============================================================================
@@ -3325,6 +3179,8 @@ async def share_document(
         action="share",
         action_details={"share_type": norm_share_type, "target": body.target_name or body.target_id, "level": body.permission_level},
     )
+    from app.services.storage_router import invalidate_document_cache
+    await invalidate_document_cache(institute_id)
 
     return {"success": True, "message": "Document shared successfully", "data": {"share": _serialize_datetime(res[0])}}
 
@@ -3384,6 +3240,8 @@ async def revoke_share(
         action="revoke_share",
         action_details={"target": share.get("target_name")},
     )
+    from app.services.storage_router import invalidate_document_cache
+    await invalidate_document_cache(institute_id)
 
     return {"success": True, "message": "Share access revoked successfully"}
 
@@ -3429,37 +3287,55 @@ async def create_new_version(
     file_type = _detect_file_type(safe_name, mime)
     checksum = hashlib.sha256(file_bytes).hexdigest()
 
-    version_id = str(uuid.uuid4())
-    storage_path = f"assets/documents/{institute_id}/{doc_id}_v{new_version_num}.{ext}"
-    assets_root = os.path.realpath(os.path.join(os.getcwd(), "assets", "documents"))
-    full_local_path = os.path.realpath(os.path.join(os.getcwd(), storage_path))
-    if not full_local_path.startswith(assets_root + os.sep):
-        raise HTTPException(status_code=400, detail="Invalid storage path")
-    os.makedirs(os.path.dirname(full_local_path), exist_ok=True)
-    with open(full_local_path, "wb") as f:
-        f.write(file_bytes)
+    from app.services.storage_router import invalidate_document_cache, upload_bytes_to_profile
 
-    file_url = f"/api/documents/{doc_id}/download"
+    version_id = str(uuid.uuid4())
+    stored = await upload_bytes_to_profile(
+        profile=None,
+        institute_id=institute_id,
+        doc_id=doc_id,
+        ext=ext,
+        version_num=new_version_num,
+        data=file_bytes,
+        mime_type=mime,
+    )
+    checksum = stored["checksum_sha256"]
+    storage_path = stored["storage_path"]
+    file_url = stored["file_url"] or f"/api/documents/{doc_id}/download"
+    storage_driver = stored["driver"]
+    storage_profile_id = stored["profile_id"]
+    storage_bucket = stored["bucket"]
+    remote_key = stored["remote_key"]
 
     # Insert into document_versions
     v_sql = """
         INSERT INTO document_versions (
-            id, document_id, version_number, file_url, file_name, file_size, mime_type, storage_path, checksum, change_summary, uploaded_by_id
-        ) VALUES (%s, %s::uuid, %s, %s, %s, %s, %s, %s, %s, %s, %s::uuid)
+            id, document_id, version_number, file_url, file_name, file_size, mime_type, storage_path, checksum,
+            change_summary, uploaded_by_id, storage_driver, storage_profile_id, storage_bucket, remote_key
+        ) VALUES (%s, %s::uuid, %s, %s, %s, %s, %s, %s, %s, %s, %s::uuid, %s, %s::uuid, %s, %s)
         RETURNING *;
     """
     v_res = await exec_sql(v_sql, (
-        version_id, doc_id, new_version_num, file_url, safe_name, file_size, mime, storage_path, checksum, change_summary, user_id
+        version_id, doc_id, new_version_num, file_url, safe_name, file_size, mime, storage_path, checksum,
+        change_summary, user_id, storage_driver, storage_profile_id, storage_bucket, remote_key,
     ))
 
-    # Update current document pointers
+    # Update current document pointers + storage provenance
     await exec_sql("""
         UPDATE user_documents
         SET version_number = %s, current_version_id = %s::uuid, file_size = %s, file_name = %s,
-            file_type = %s, mime_type = %s, storage_path = %s, updated_by = %s::uuid, updated_at = NOW()
+            file_type = %s, mime_type = %s, storage_path = %s, file_url = %s,
+            storage_driver = %s, storage_profile_id = %s::uuid, storage_bucket = %s,
+            remote_key = %s, checksum_sha256 = %s,
+            updated_by = %s::uuid, updated_at = NOW()
         WHERE id = %s::uuid AND institute_id = %s;
-    """, (new_version_num, version_id, file_size, safe_name, file_type, mime, storage_path, user_id, doc_id, institute_id), fetch=False)
+    """, (
+        new_version_num, version_id, file_size, safe_name, file_type, mime, storage_path, file_url,
+        storage_driver, storage_profile_id, storage_bucket, remote_key, checksum,
+        user_id, doc_id, institute_id,
+    ), fetch=False)
     await collab_hub.invalidate_room(doc_id)
+    await invalidate_document_cache(institute_id)
 
     await log_document_activity(
         institute_id=institute_id,

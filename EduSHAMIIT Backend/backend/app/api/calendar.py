@@ -1436,6 +1436,56 @@ async def get_schedules(
                     return (v - 1) if 1 <= v <= 7 else (v if 0 <= v <= 6 else -1)
                 return day_name_to_weekday.get(s, -1)
 
+            rec_ids = [str(r["id"]) for r in rec_rows if r.get("id")]
+            del_dates_map: Dict[str, List[str]] = {}
+            route_trips_map: Dict[tuple, Dict[str, Any]] = {}
+            if rec_ids:
+                all_del_rows = await exec_sql(
+                    """
+                    SELECT DISTINCT
+                        CASE WHEN recurring_parent_id IS NOT NULL THEN recurring_parent_id::text ELSE id::text END AS series_id,
+                        COALESCE(original_instance_date, DATE(start_time AT TIME ZONE COALESCE(NULLIF(timezone, ''), 'Asia/Kolkata'))) AS del_d
+                    FROM public.schedules
+                    WHERE deleted_at IS NOT NULL
+                      AND (recurring_parent_id = ANY(%s::uuid[]) OR id = ANY(%s::uuid[]))
+                    """,
+                    (rec_ids, rec_ids),
+                )
+                for dr in (all_del_rows or []):
+                    if dr.get("del_d"):
+                        del_dates_map.setdefault(str(dr["series_id"]), []).append(str(dr["del_d"]))
+
+                route_rec_ids = [str(r["id"]) for r in rec_rows if r.get("route_id")]
+                if route_rec_ids:
+                    try:
+                        min_d = (req_start.date() - timedelta(days=2)).isoformat() if hasattr(req_start, "date") else str(req_start)[:10]
+                        max_d = (req_end.date() + timedelta(days=2)).isoformat() if hasattr(req_end, "date") else str(req_end)[:10]
+                        rt_rows = await exec_sql(
+                            """
+                            SELECT vt.id, vt.status,
+                                   COALESCE(s.recurring_parent_id, vt.schedule_id)::text AS series_id,
+                                   vt.schedule_instance_date::text AS inst_d,
+                                   vt.start_date::text AS start_d
+                            FROM public.vehicle_trips vt
+                            JOIN public.schedules s ON s.id = vt.schedule_id
+                            WHERE (vt.schedule_id = ANY(%s::uuid[]) OR s.recurring_parent_id = ANY(%s::uuid[]))
+                              AND (
+                                  vt.schedule_instance_date BETWEEN %s::date AND %s::date
+                                  OR vt.start_date BETWEEN %s AND %s
+                              )
+                            ORDER BY CASE WHEN vt.status IN ('in_progress', 'paused') THEN 1 WHEN vt.status = 'completed' THEN 2 ELSE 3 END, vt.updated_at DESC
+                            """,
+                            (route_rec_ids, route_rec_ids, min_d, max_d, min_d, max_d),
+                        )
+                        for tr in (rt_rows or []):
+                            sid = str(tr["series_id"])
+                            if tr.get("inst_d"):
+                                route_trips_map.setdefault((sid, str(tr["inst_d"])[:10]), tr)
+                            if tr.get("start_d"):
+                                route_trips_map.setdefault((sid, str(tr["start_d"])[:10]), tr)
+                    except Exception:
+                        pass
+
             for rec in rec_rows:
                 orig_start = rec["start_time"]
                 orig_end = rec["end_time"]
@@ -1460,13 +1510,7 @@ async def get_schedules(
                     exceptions = []
 
                 tz_str = rec.get("timezone") or "Asia/Kolkata"
-                del_rows = await exec_sql(
-                    "SELECT DISTINCT COALESCE(original_instance_date, DATE(start_time AT TIME ZONE %s)) as del_d FROM public.schedules WHERE (recurring_parent_id = %s OR id = %s) AND deleted_at IS NOT NULL",
-                    (tz_str, rec["id"], rec["id"])
-                )
-                for dr in del_rows:
-                    if dr.get("del_d"):
-                        exceptions.append(str(dr["del_d"]))
+                exceptions.extend(del_dates_map.get(str(rec["id"]), []))
 
                 end_type = rec.get("end_type") or "never"
                 end_count = rec.get("end_count") or 1000
@@ -1621,16 +1665,10 @@ async def get_schedules(
 
                             # If schedule has a transport route, look up this occurrence's specific trip_id
                             if rec.get("route_id"):
-                                try:
-                                    t_rows = await exec_sql(
-                                        "SELECT id, status FROM public.vehicle_trips WHERE (schedule_id = %s OR (schedule_id IN (SELECT id FROM public.schedules WHERE recurring_parent_id = %s))) AND (schedule_instance_date = %s::date OR start_date = %s) ORDER BY CASE WHEN status IN ('in_progress', 'paused') THEN 1 WHEN status = 'completed' THEN 2 ELSE 3 END, updated_at DESC LIMIT 1",
-                                        (str(rec["id"]), str(rec["id"]), inst_local_str, inst_local_str)
-                                    )
-                                    if t_rows:
-                                        inst_dict["trip_id"] = str(t_rows[0]["id"])
-                                        inst_dict["trip_status"] = t_rows[0]["status"]
-                                except Exception:
-                                    pass
+                                t_row = route_trips_map.get((str(rec["id"]), str(inst_local_str)[:10]))
+                                if t_row:
+                                    inst_dict["trip_id"] = str(t_row["id"])
+                                    inst_dict["trip_status"] = t_row["status"]
 
                             rows.append(inst_dict)
 
@@ -2294,65 +2332,37 @@ async def check_availability(
     start_dt = f"{target_date}T00:00:00Z"
     end_dt = f"{target_date}T23:59:59Z"
 
-    busy_slots = []
-
-    # Check users
+    u_list: List[str] = []
     if user_ids:
-        u_list = [u.strip() for u in user_ids.split(",") if u.strip()]
-        for uid in u_list:
-            schedules = await exec_sql(
-                """
-                SELECT s.id, s.title, s.start_time, s.end_time, prof.full_name
-                FROM public.schedule_participants sp
-                JOIN public.schedules s ON s.id = sp.schedule_id
-                JOIN public.profiles prof ON prof.id = sp.user_id
-                WHERE sp.user_id = %s
-                  AND s.institute_id = %s
-                  AND s.deleted_at IS NULL
-                  AND s.status NOT IN ('cancelled', 'declined')
-                  AND s.start_time <= %s AND s.end_time >= %s
-                """,
-                (uid, institute_id, end_dt, start_dt)
-            )
-            for sch in schedules:
-                busy_slots.append({
-                    "entity_type": "user",
-                    "entity_id": uid,
-                    "entity_name": sch["full_name"],
-                    "title": sch["title"],
-                    "start_time": sch["start_time"],
-                    "end_time": sch["end_time"],
-                    "status": "Busy"
-                })
+        for u in user_ids.split(","):
+            s = u.strip()
+            if s:
+                try:
+                    u_list.append(str(uuid.UUID(s)))
+                except ValueError:
+                    pass
 
-    # Check resources
+    r_list: List[str] = []
     if resource_ids:
-        r_list = [r.strip() for r in resource_ids.split(",") if r.strip()]
-        for rid in r_list:
-            bookings = await exec_sql(
-                """
-                SELECT rb.*, s.title, cr.name AS resource_name
-                FROM public.resource_bookings rb
-                JOIN public.schedules s ON s.id = rb.schedule_id
-                JOIN public.calendar_resources cr ON cr.id = rb.resource_id
-                WHERE rb.resource_id = %s
-                  AND s.institute_id = %s
-                  AND s.deleted_at IS NULL
-                  AND s.status NOT IN ('cancelled', 'declined')
-                  AND s.start_time <= %s AND s.end_time >= %s
-                """,
-                (rid, institute_id, end_dt, start_dt)
-            )
-            for b in bookings:
-                busy_slots.append({
-                    "entity_type": "resource",
-                    "entity_id": rid,
-                    "entity_name": b["resource_name"],
-                    "title": b["title"],
-                    "start_time": b["start_time"],
-                    "end_time": b["end_time"],
-                    "status": "Booked"
-                })
+        for r in resource_ids.split(","):
+            s = r.strip()
+            if s:
+                try:
+                    r_list.append(str(uuid.UUID(s)))
+                except ValueError:
+                    pass
+
+    busy_slots: List[Dict[str, Any]] = []
+    if u_list or r_list:
+        res_rows = await exec_sql(
+            "SELECT public.fn_calendar_availability_batch(%s, %s::timestamptz, %s::timestamptz, %s::uuid[], %s::uuid[]) AS slots;",
+            (str(institute_id), start_dt, end_dt, u_list, r_list),
+        )
+        if res_rows and res_rows[0].get("slots"):
+            slots_val = res_rows[0]["slots"]
+            if isinstance(slots_val, str):
+                slots_val = json.loads(slots_val)
+            busy_slots = list(slots_val or [])
 
     return {"success": True, "target_date": target_date, "busy_slots": _serialize_datetime(busy_slots)}
 

@@ -684,8 +684,131 @@ async def authorize_meeting_join(
 
 
 # ============================================================================
-# 2. DASHBOARD ENDPOINTS (POWERED BY STORED PROCEDURES)
+# 2. WORKSPACE & DASHBOARD ENDPOINTS (POWERED BY STORED PROCEDURES)
 # ============================================================================
+
+@router.get("/live-classes/workspace")
+async def get_live_classes_workspace(
+    date_filter: str = Query("today"),
+    session_name: Optional[str] = Query(None),
+    rec_page_size: int = Query(8, ge=1, le=50),
+    my_page_size: int = Query(5, ge=1, le=100),
+    user=Depends(get_current_user),
+    institute_id=Depends(require_institute_id),
+):
+    """Single-call bootstrap returning all Live Classes initial workspace data concurrently."""
+    await _ensure_ssot_procs()
+    await sync_institute_calendar_classes(institute_id, user.get("id"))
+    _admin_roles = {"super_admin", "admin", "principal", "director", "owner", "academic_admin"}
+    user_id_param = None if user.get("role", "").lower() in _admin_roles else user["id"]
+
+    async def _safe_scalar(sql: str, params: tuple, default: Any):
+        try:
+            r = await exec_sql(sql, params)
+            return r[0].get("data") if r and r[0].get("data") is not None else default
+        except Exception as ex:
+            logger.warning(f"[LiveWorkspace] Subquery error: {ex}")
+            return default
+
+    (
+        dropdowns,
+        acad_lookup_raw,
+        join_conduct,
+        recordings_dash,
+        recordings_list,
+        my_classes_dash,
+        my_classes_list,
+        recent_codes_raw,
+        upcoming_guest_raw,
+    ) = await asyncio.gather(
+        _safe_scalar("SELECT public.sp_get_live_class_meta_dropdowns(%s::UUID) AS data;", (institute_id,), {"classes": [], "sections": [], "subjects": [], "teachers": [], "sessions": []}),
+        _safe_scalar("SELECT public.fn_lookups_batch(%s::UUID, %s::TEXT[], FALSE) AS data;", (institute_id, ["ACADEMIC_YEAR"]), {}),
+        _safe_scalar("SELECT public.sp_get_live_classes_join_conduct_kpis(%s::UUID, %s::UUID, %s::TEXT) AS data;", (institute_id, user_id_param, date_filter), {}),
+        _safe_scalar("SELECT public.sp_get_live_class_recordings_dashboard(%s::UUID) AS data;", (institute_id,), {}),
+        _safe_scalar("SELECT public.sp_get_live_class_recordings_list(%s::UUID, NULL, NULL, NULL, NULL, NULL, 1, %s::INT, 'created_at', 'DESC') AS data;", (institute_id, rec_page_size), {"items": [], "total_count": 0, "page": 1, "total_pages": 1}),
+        _safe_scalar("SELECT public.sp_get_live_class_my_classes_dashboard(%s::UUID, %s::UUID, %s::TEXT) AS data;", (institute_id, user_id_param, date_filter), {}),
+        _safe_scalar("SELECT public.sp_get_live_class_my_classes_list(%s::UUID, %s::UUID, %s::TEXT, %s::TEXT, NULL, NULL, NULL, NULL, 1, %s::INT, NULL, 'scheduled_at', 'ASC') AS data;", (institute_id, user_id_param, date_filter, session_name, my_page_size), {"items": [], "classes": [], "total_count": 0, "page": 1, "total_pages": 1}),
+        _safe_scalar("SELECT public.sp_get_recent_saved_meeting_codes(%s::UUID) AS data;", (user["id"],), {"items": []}),
+        _safe_scalar("SELECT public.sp_get_upcoming_guest_sessions(%s::UUID) AS data;", (institute_id,), {"sessions": []}),
+    )
+
+    if isinstance(join_conduct, dict):
+        active_sess = join_conduct.get("active_session")
+        if isinstance(active_sess, dict):
+            is_really_live = bool(active_sess.get("is_live")) or str(active_sess.get("status", "")).lower() == "live"
+            if not is_really_live:
+                join_conduct["active_session"] = None
+
+    academic_sessions: List[str] = []
+    if isinstance(acad_lookup_raw, str):
+        try:
+            acad_lookup_raw = json.loads(acad_lookup_raw)
+        except Exception:
+            acad_lookup_raw = {}
+    ay_entry = (acad_lookup_raw or {}).get("ACADEMIC_YEAR")
+    ay_vals = (ay_entry.get("values") if isinstance(ay_entry, dict) else ay_entry) or []
+    for v in ay_vals:
+        if isinstance(v, dict):
+            lbl = str(v.get("label") or v.get("value_name") or v.get("code") or "").strip()
+        else:
+            lbl = str(v or "").strip()
+        if lbl and lbl not in academic_sessions:
+            academic_sessions.append(lbl)
+    if not academic_sessions:
+        academic_sessions = ["2024-25", "2025-26", "2026-27", "2027-28"]
+
+    my_items = (my_classes_list or {}).get("items") or (my_classes_list or {}).get("classes") or []
+    first_class = my_items[0] if my_items and isinstance(my_items[0], dict) else None
+    first_class_id = str(first_class.get("id") or "") if first_class else ""
+    first_status = str(first_class.get("status") or "").lower().strip() if first_class else ""
+    conduct_sid = first_class_id if (first_class_id and first_status in ("live", "ongoing")) else None
+
+    async def _noop():
+        return None
+
+    initial_details, conduct_data = await asyncio.gather(
+        _safe_scalar("SELECT public.sp_get_live_class_session_details(%s::UUID, %s::UUID) AS data;", (institute_id, first_class_id), None) if first_class_id else _noop(),
+        _safe_scalar("SELECT public.sp_get_live_class_conduct_session(%s::UUID, %s::UUID, %s::UUID) AS data;", (institute_id, user["id"], conduct_sid), None),
+    )
+
+    if isinstance(conduct_data, dict) and not conduct_sid:
+        active_sess = conduct_data.get("active_session")
+        if isinstance(active_sess, dict):
+            st = str(active_sess.get("status", "")).lower().strip()
+            is_really_live = bool(active_sess.get("is_live")) or st in ("live", "ongoing")
+            if not is_really_live:
+                conduct_data["active_session"] = None
+                conduct_data["participants"] = []
+                conduct_data["questions"] = []
+                conduct_data["active_poll"] = None
+                conduct_data["poll_history"] = []
+                conduct_data["whiteboard"] = None
+                conduct_data["breakout_rooms"] = []
+                conduct_data["waiting_room"] = []
+                stats = conduct_data.get("stats") or {}
+                stats["live_now"] = 0
+                stats["total_live_participants"] = 0
+                stats["recording_in_progress"] = 0
+                stats["class_quality_label"] = "Standby"
+                conduct_data["stats"] = stats
+
+    return {
+        "success": True,
+        "data": {
+            "dropdowns": dropdowns,
+            "academic_sessions": academic_sessions,
+            "join_conduct": join_conduct,
+            "recordings_dashboard": recordings_dash,
+            "recordings_list": recordings_list,
+            "my_classes_dashboard": my_classes_dash,
+            "my_classes_list": my_classes_list,
+            "recent_codes": (recent_codes_raw or {}).get("items") or [],
+            "upcoming_guest_sessions": (upcoming_guest_raw or {}).get("sessions") or [],
+            "initial_details": initial_details,
+            "conduct_data": conduct_data,
+        },
+    }
+
 
 @router.get("/live-classes/dashboard/join-conduct")
 async def get_join_conduct_dashboard(

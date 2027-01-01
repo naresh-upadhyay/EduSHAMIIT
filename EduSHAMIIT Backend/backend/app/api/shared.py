@@ -909,30 +909,63 @@ async def create_group(request: dict, user=Depends(get_current_user), institute_
         
     group_id = group_res.data[0]["id"]
     
-    # Automatically add creator to group_members as admin
-    await sb.table("group_members").insert({
+    # Automatically add creator + any initial members in batch (1 resolve query + 1 bulk insert)
+    initial_member_ids = [str(m).strip() for m in (request.get("member_ids") or []) if m and str(m).strip()]
+    resolved_members: list[str] = []
+    if initial_member_ids:
+        uuid_mids = [m for m in initial_member_ids if _is_uuid(m)]
+        text_mids = [m for m in initial_member_ids if not _is_uuid(m) and "@" not in m]
+        email_mids = [m.lower() for m in initial_member_ids if "@" in m]
+        by_key: dict[str, str] = {}
+        try:
+            from app.services.db_pool import exec_sql
+            p_rows = await exec_sql(
+                """
+                SELECT id::text AS id, user_id, LOWER(COALESCE(email, '')) AS email_low
+                FROM public.profiles
+                WHERE (COALESCE(array_length(%s::uuid[], 1), 0) > 0 AND id = ANY(%s::uuid[]))
+                   OR (COALESCE(array_length(%s::text[], 1), 0) > 0 AND user_id = ANY(%s::text[]))
+                   OR (COALESCE(array_length(%s::text[], 1), 0) > 0 AND LOWER(COALESCE(email, '')) = ANY(%s::text[]));
+                """,
+                (uuid_mids, uuid_mids, text_mids, text_mids, email_mids, email_mids),
+            ) or []
+            for pr in p_rows:
+                pid = str(pr["id"])
+                by_key[pid] = pid
+                if pr.get("user_id"):
+                    by_key[str(pr["user_id"])] = pid
+                if pr.get("email_low"):
+                    by_key[str(pr["email_low"])] = pid
+        except Exception:
+            for mid in initial_member_ids:
+                pid = await _resolve_profile_id(mid, sb)
+                if pid:
+                    by_key[mid] = pid
+
+        seen_members = {resolved_creator}
+        for mid in initial_member_ids:
+            pid = by_key.get(mid.lower() if "@" in mid else mid) or (mid if _is_uuid(mid) else None)
+            if pid and pid not in seen_members:
+                seen_members.add(pid)
+                resolved_members.append(pid)
+
+    member_rows = [{
         "group_id": group_id,
         "member_id": resolved_creator,
         "user_id": resolved_creator,
         "institute_id": institute_id,
-        "role": "admin"
-    }).aexecute()
-    
-    # If initial member_ids provided, add them as members
-    initial_member_ids = request.get("member_ids") or []
-    for mid in initial_member_ids:
-        mid_resolved = await _resolve_profile_id(mid, sb)
-        if mid_resolved and mid_resolved != resolved_creator:
-            try:
-                await sb.table("group_members").insert({
-                    "group_id": group_id,
-                    "member_id": mid_resolved,
-                    "user_id": mid_resolved,
-                    "institute_id": institute_id,
-                    "role": "member"
-                }).aexecute()
-            except Exception:
-                pass
+        "role": "admin",
+    }] + [
+        {
+            "group_id": group_id,
+            "member_id": mid,
+            "user_id": mid,
+            "institute_id": institute_id,
+            "role": "member",
+        }
+        for mid in resolved_members
+    ]
+    await sb.table("group_members").insert(member_rows).aexecute()
                 
     return {"success": True, "institute_id": institute_id, "data": {"group": group_res.data[0]}}
 

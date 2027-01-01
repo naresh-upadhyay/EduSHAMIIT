@@ -116,19 +116,56 @@ class AcademicLookupHelper {
     return _cache[cacheKey] ?? _getDefaultLookups(upperKey);
   }
 
-  /// Preload all academic lookup keys in parallel
+  /// Preload all academic lookup keys in a single /lookups/batch trip (+ /departments).
   Future<void> preloadAllAcademicLookups() async {
+    const batchCodes = [
+      'ACADEMIC_YEAR',
+      'ROOM_TYPE',
+      'ROOM_STATUS',
+      'CAMPUS_BUILDING',
+      'BUILDING_FLOOR',
+      'ROOM_FACILITY',
+      'CLASS_STAGE',
+      'SUBJECT_TYPE',
+      'ACADEMIC_STATUS',
+      'ALLOCATION_TYPE',
+    ];
+    final prefix = ApiService.isPlatformMode ? 'PLT' : 'SCH';
+    final missing = batchCodes.where((k) {
+      final ck = '${prefix}_$k';
+      return !_cache.containsKey(ck) || _cache[ck]!.isEmpty;
+    }).toList();
+
+    Future<void> loadBatch() async {
+      if (missing.isEmpty) return;
+      try {
+        final res = await _api.get(
+          '/lookups/batch',
+          query: {'codes': missing.join(','), 'include_inactive': false},
+          useCache: false,
+        );
+        final rawData = res['data'];
+        if (res['success'] == true && rawData is Map) {
+          for (final code in missing) {
+            final entry = rawData[code];
+            final rawValues = entry is Map ? (entry['values'] ?? entry['data']) : null;
+            final list = rawValues is List
+                ? rawValues
+                    .map((e) => AcademicLookupItem.fromJson(Map<String, dynamic>.from(e as Map)))
+                    .where((item) => item.isActive)
+                    .toList()
+                : <AcademicLookupItem>[];
+            _cache['${prefix}_$code'] =
+                list.isNotEmpty ? list : (_cache['${prefix}_$code'] ?? _getDefaultLookups(code));
+          }
+          return;
+        }
+      } catch (_) {}
+      await Future.wait(missing.map((k) => getActiveLookup(k)));
+    }
+
     await Future.wait([
-      getActiveLookup('ACADEMIC_YEAR'),
-      getActiveLookup('ROOM_TYPE'),
-      getActiveLookup('ROOM_STATUS'),
-      getActiveLookup('CAMPUS_BUILDING'),
-      getActiveLookup('BUILDING_FLOOR'),
-      getActiveLookup('ROOM_FACILITY'),
-      getActiveLookup('CLASS_STAGE'),
-      getActiveLookup('SUBJECT_TYPE'),
-      getActiveLookup('ACADEMIC_STATUS'),
-      getActiveLookup('ALLOCATION_TYPE'),
+      loadBatch(),
       getActiveLookup('DEPARTMENT'),
     ]);
   }

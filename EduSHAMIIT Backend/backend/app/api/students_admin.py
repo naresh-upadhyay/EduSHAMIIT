@@ -782,8 +782,9 @@ async def admin_mark_attendance(
     records = request.get("attendance_records", [])
     if not records:
         raise HTTPException(status_code=400, detail="attendance_records is required")
-    tasks = [
-        sb.table("attendance").upsert({
+    records_by_student = {}
+    for r in records:
+        records_by_student[str(r["student_id"])] = {
             "institute_id": institute_id,
             "student_id": r["student_id"],
             "subject_id": request.get("subject_id"),
@@ -792,10 +793,11 @@ async def admin_mark_attendance(
             "class": request.get("class_name", ""),
             "date": date,
             "status": r["status"],
-        }, on_conflict="institute_id,student_id,subject_id,date").aexecute()
-        for r in records
-    ]
-    await asyncio.gather(*tasks)
+        }
+    await sb.table("attendance").upsert(
+        list(records_by_student.values()),
+        on_conflict="institute_id,student_id,subject_id,date",
+    ).aexecute()
     return {"success": True, "institute_id": institute_id, "message": f"Marked {len(records)} students"}
 
 

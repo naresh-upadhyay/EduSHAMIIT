@@ -44,9 +44,14 @@ class _PlatformNotificationsScreenState
   Future<void> _load() async {
     setState(() => _loading = true);
     try {
-      final inboxRes = await ApiService().get('/platform/notifications/inbox', query: {'page': 1, 'page_size': 100}, useCache: false);
-      final res = await ApiService().get('/platform/notifications', useCache: false);
-      final sRes = await ApiService().get('/platform/institutes', query: {'page_size': 100}, useCache: false);
+      final results = await Future.wait([
+        ApiService().get('/platform/notifications/inbox', query: {'page': 1, 'page_size': 100}, useCache: false),
+        ApiService().get('/platform/notifications', useCache: false),
+        ApiService().get('/platform/institutes', query: {'page_size': 100}, useCache: false),
+      ]);
+      final inboxRes = results[0];
+      final res = results[1];
+      final sRes = results[2];
       setState(() {
         final rawInbox = inboxRes['data']?['notifications'] ?? inboxRes['notifications'] ?? inboxRes['items'] ?? [];
         _inbox = (rawInbox is List ? rawInbox : const []).whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList();

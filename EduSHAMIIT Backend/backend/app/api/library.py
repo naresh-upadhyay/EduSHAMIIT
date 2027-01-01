@@ -1819,26 +1819,44 @@ async def create_book(
     new_book = book_rows[0]
     book_id = new_book["id"]
 
-    # Insert digital files if provided
+    # Insert digital files if provided (single batch INSERT)
     if payload.digital_files and len(payload.digital_files) > 0:
-        for idx, f in enumerate(payload.digital_files, start=1):
-            file_sql = """
-                INSERT INTO public.library_digital_files (
-                    book_id, institute_id, file_type, source_type, title, storage_key, file_name, mime_type,
-                    file_size_bytes, duration_seconds, page_count, stream_url, is_primary, is_live_stream, sort_order, created_by
-                ) VALUES (
-                    %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s
-                );
+        d_file_types = [f.file_type for f in payload.digital_files]
+        d_source_types = [f.source_type or "FILE_UPLOAD" for f in payload.digital_files]
+        d_titles = [f.title or f.file_name for f in payload.digital_files]
+        d_keys = [f.storage_key for f in payload.digital_files]
+        d_names = [f.file_name for f in payload.digital_files]
+        d_mimes = [f.mime_type for f in payload.digital_files]
+        d_sizes = [int(f.file_size_bytes or 0) for f in payload.digital_files]
+        d_durs = [int(f.duration_seconds or 0) for f in payload.digital_files]
+        d_pages = [int(f.page_count or 0) for f in payload.digital_files]
+        d_streams = [f.stream_url for f in payload.digital_files]
+        d_primaries = [bool(f.is_primary if f.is_primary is not None else (idx == 1)) for idx, f in enumerate(payload.digital_files, start=1)]
+        d_lives = [bool(f.is_live_stream or False) for f in payload.digital_files]
+        d_sorts = [int(f.sort_order if f.sort_order is not None else idx) for idx, f in enumerate(payload.digital_files, start=1)]
+        await exec_sql(
             """
-            await exec_sql(file_sql, (
-                book_id, institute_id, f.file_type, f.source_type or "FILE_UPLOAD", f.title or f.file_name,
-                f.storage_key, f.file_name, f.mime_type,
-                f.file_size_bytes or 0, f.duration_seconds or 0, f.page_count or 0,
-                f.stream_url, f.is_primary if f.is_primary is not None else (idx == 1),
-                f.is_live_stream or False, f.sort_order if f.sort_order is not None else idx, user_id
-            ), fetch=False)
+            INSERT INTO public.library_digital_files (
+                book_id, institute_id, file_type, source_type, title, storage_key, file_name, mime_type,
+                file_size_bytes, duration_seconds, page_count, stream_url, is_primary, is_live_stream, sort_order, created_by
+            )
+            SELECT
+                %s, %s, t.file_type, t.source_type, t.title, t.storage_key, t.file_name, t.mime_type,
+                t.file_size_bytes, t.duration_seconds, t.page_count, t.stream_url, t.is_primary, t.is_live_stream, t.sort_order, %s
+            FROM unnest(
+                %s::text[], %s::text[], %s::text[], %s::text[], %s::text[], %s::text[],
+                %s::bigint[], %s::int[], %s::int[], %s::text[], %s::boolean[], %s::boolean[], %s::int[]
+            ) AS t(file_type, source_type, title, storage_key, file_name, mime_type, file_size_bytes, duration_seconds, page_count, stream_url, is_primary, is_live_stream, sort_order);
+            """,
+            (
+                book_id, institute_id, user_id,
+                d_file_types, d_source_types, d_titles, d_keys, d_names, d_mimes,
+                d_sizes, d_durs, d_pages, d_streams, d_primaries, d_lives, d_sorts,
+            ),
+            fetch=False,
+        )
 
-    # Generate initial copies if requested (for physical or hybrid books)
+    # Generate initial copies if requested (for physical or hybrid books, single batch INSERT)
     copies_count = max(0, min(50, payload.initial_copies_count or 0))
     if not is_digital_book and copies_count == 0:
         copies_count = 1
@@ -1847,28 +1865,33 @@ async def create_book(
         prefix = payload.accession_prefix or payload.title
         acc_numbers = await _generate_unique_accession_numbers(institute_id, prefix, copies_count)
         barcodes = await _generate_unique_barcodes(institute_id, copies_count, prefix="BC")
-        for i, (acc_no, barcode) in enumerate(zip(acc_numbers, barcodes), start=1):
-            qr_code = f"QR-{acc_no}"
-            location_str = f"{payload.rack_location or 'Rack 1'} - {payload.shelf_location or 'Shelf 1'}"
-            copy_sql = """
-                INSERT INTO public.library_book_copies (
-                    book_id, institute_id, accession_number, barcode, qr_code, copy_number,
-                    condition, status, location, rack, shelf, purchase_price, supplier,
-                    acquisition_date, created_by, updated_by
-                ) VALUES (
-                    %s, %s, %s, %s, %s, %s,
-                    %s, 'AVAILABLE', %s, %s, %s, %s, %s,
-                    %s, %s, %s
-                );
+        qr_codes = [f"QR-{acc_no}" for acc_no in acc_numbers]
+        copy_nums = list(range(1, len(acc_numbers) + 1))
+        location_str = f"{payload.rack_location or 'Rack 1'} - {payload.shelf_location or 'Shelf 1'}"
+        await exec_sql(
             """
-            await exec_sql(copy_sql, (
-                book_id, institute_id, acc_no, barcode, qr_code, i,
+            INSERT INTO public.library_book_copies (
+                book_id, institute_id, accession_number, barcode, qr_code, copy_number,
+                condition, status, location, rack, shelf, purchase_price, supplier,
+                acquisition_date, created_by, updated_by
+            )
+            SELECT
+                %s, %s, t.acc_no, t.barcode, t.qr_code, t.copy_num,
+                %s, 'AVAILABLE', %s, %s, %s, %s, %s,
+                %s, %s, %s
+            FROM unnest(%s::text[], %s::text[], %s::text[], %s::int[]) AS t(acc_no, barcode, qr_code, copy_num);
+            """,
+            (
+                book_id, institute_id,
                 clean_cond, location_str,
                 payload.rack_location, payload.shelf_location,
                 payload.purchase_price or 0.00, payload.supplier,
                 payload.purchase_date or date.today().isoformat(),
-                user_id, user_id
-            ), fetch=False)
+                user_id, user_id,
+                list(acc_numbers), list(barcodes), qr_codes, copy_nums,
+            ),
+            fetch=False,
+        )
 
     # Fetch updated book record with counts synced by trigger
     updated_rows = await exec_sql("SELECT * FROM public.library_books WHERE id = %s", (book_id,))
@@ -4099,17 +4122,18 @@ async def bulk_circulation_action(
         raise HTTPException(status_code=400, detail="No transaction IDs provided.")
 
     if action == "SEND_REMINDER":
-        # Log notification / activity for each transaction
-        for b_id in payload.borrow_ids:
-            await exec_sql(
-                """
-                INSERT INTO public.library_circulation_activities (
-                    institute_id, activity_type, title, description, borrow_id, performed_by, created_at
-                ) VALUES (%s, 'REMINDER', 'Due Date Reminder Sent', 'Automated reminder dispatched to borrower', %s, %s, NOW());
-                """,
-                (institute_id, b_id, user_id),
-                fetch=False
+        # Batch log notification / activity for all selected transactions
+        await exec_sql(
+            """
+            INSERT INTO public.library_circulation_activities (
+                institute_id, activity_type, title, description, borrow_id, performed_by, created_at
             )
+            SELECT %s, 'REMINDER', 'Due Date Reminder Sent', 'Automated reminder dispatched to borrower', b_id, %s, NOW()
+            FROM unnest(%s::uuid[]) AS b_id;
+            """,
+            (institute_id, user_id, payload.borrow_ids),
+            fetch=False,
+        )
         return {"success": True, "message": f"Reminders sent successfully for {count} transaction(s).", "count": count}
 
     if action == "MARK_OVERDUE":

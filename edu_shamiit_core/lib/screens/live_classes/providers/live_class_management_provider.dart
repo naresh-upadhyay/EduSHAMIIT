@@ -467,18 +467,104 @@ class LiveClassNotifier extends StateNotifier<LiveClassState> {
     Future<void> loadInitialData() async {
     state = state.copyWith(isLoading: true, errorMessage: null);
     try {
-      final dropdowns = await _api.fetchMetaDropdowns();
-      final academicSessions = await _api.fetchAcademicSessions();
+      final ws = await _api.fetchWorkspaceBootstrap(
+        dateFilter: 'today',
+        recPageSize: 8,
+        myPageSize: 5,
+      );
+      if (ws != null) {
+        final dropdowns = ws['dropdowns'] is Map<String, dynamic>
+            ? MetaDropdownsData.fromJson(ws['dropdowns'])
+            : MetaDropdownsData(classes: [], sections: [], subjects: [], teachers: [], sessions: []);
+        final academicSessions = (ws['academic_sessions'] as List?)?.map((e) => e.toString()).toList() ??
+            const ['2024-25', '2025-26', '2026-27', '2027-28'];
+        final currentFY = LiveClassApiService.resolveCurrentFinancialYear(academicSessions);
+        final joinConduct = ws['join_conduct'] is Map<String, dynamic>
+            ? JoinConductDashboardData.fromJson(ws['join_conduct'])
+            : null;
+        final recordingsDash = ws['recordings_dashboard'] is Map<String, dynamic>
+            ? RecordingsDashboardData.fromJson(ws['recordings_dashboard'])
+            : null;
+        final recsRaw = (ws['recordings_list'] is Map<String, dynamic>)
+            ? ws['recordings_list'] as Map<String, dynamic>
+            : const <String, dynamic>{};
+        final recs = (recsRaw['items'] as List?)?.map((i) => RecordingItem.fromJson(i)).toList() ?? <RecordingItem>[];
+        final myClassesDash = ws['my_classes_dashboard'] is Map<String, dynamic>
+            ? MyClassesDashboardData.fromJson(ws['my_classes_dashboard'])
+            : null;
+        final myRaw = (ws['my_classes_list'] is Map<String, dynamic>)
+            ? ws['my_classes_list'] as Map<String, dynamic>
+            : const <String, dynamic>{};
+        final myClasses = ((myRaw['items'] ?? myRaw['classes']) as List?)
+                ?.map((e) => MyClassItem.fromJson(e))
+                .toList() ??
+            <MyClassItem>[];
+        final firstMyClass = myClasses.isNotEmpty ? myClasses.first : null;
+        final recentCodes = (ws['recent_codes'] as List?)
+                ?.map((x) => RecentMeetingCodeItem.fromJson(x))
+                .toList() ??
+            <RecentMeetingCodeItem>[];
+        final upcomingGuestSessions = (ws['upcoming_guest_sessions'] as List?)
+                ?.map((x) => GuestSessionItem.fromJson(x))
+                .toList() ??
+            <GuestSessionItem>[];
+        final initialDetails = ws['initial_details'] is Map<String, dynamic>
+            ? MyClassDetails.fromJson(ws['initial_details'])
+            : null;
+        final conductData = ws['conduct_data'] is Map<String, dynamic>
+            ? ConductClassSessionData.fromJson(ws['conduct_data'])
+            : null;
+
+        state = state.copyWith(
+          isLoading: false,
+          dropdownsData: dropdowns,
+          academicSessions: academicSessions,
+          myClassesSessionFilter: currentFY,
+          joinConductData: joinConduct,
+          recordingsData: recordingsDash,
+          recordingsList: recs,
+          recordingsTotalCount: recsRaw['total_count'] ?? recs.length,
+          recordingsTotalPages: recsRaw['total_pages'] ?? 1,
+          selectedRecordingForPreview: recs.isNotEmpty ? recs.first : null,
+          myClassesDashboard: myClassesDash,
+          myClassesList: myClasses,
+          selectedMyClass: firstMyClass,
+          selectedMyClassDetails: initialDetails,
+          clearSelectedMyClass: firstMyClass == null,
+          myClassesTotalCount: myRaw['total_count'] ?? myClasses.length,
+          recentCodes: recentCodes,
+          upcomingGuestSessions: upcomingGuestSessions,
+          conductSessionData: conductData,
+          currentConductSessionId: conductData?.activeSession?.id ?? firstMyClass?.id,
+        );
+        return;
+      }
+
+      // Parallel fallback if /workspace is unavailable
+      final topMeta = await Future.wait<dynamic>([
+        _api.fetchMetaDropdowns(),
+        _api.fetchAcademicSessions(),
+      ]);
+      final dropdowns = topMeta[0] as MetaDropdownsData;
+      final academicSessions = topMeta[1] as List<String>;
       final currentFY = LiveClassApiService.resolveCurrentFinancialYear(academicSessions);
 
-      final joinConduct = await _api.fetchJoinConductDashboard();
-      final recordingsDash = await _api.fetchRecordingsDashboard();
-
-      final recsListRes = await _api.fetchRecordingsList(page: 1, pageSize: 8);
-      final myClassesDash = await _api.fetchMyClassesDashboard('today');
-      final myClassesRes = await _api.fetchMyClassesList(dateFilter: 'today', sessionName: currentFY, page: 1, pageSize: 5);
-      final recentCodes = await _api.fetchRecentMeetingCodes();
-      final upcomingGuestSessions = await _api.fetchUpcomingGuestSessions();
+      final parallelRes = await Future.wait<dynamic>([
+        _api.fetchJoinConductDashboard(),
+        _api.fetchRecordingsDashboard(),
+        _api.fetchRecordingsList(page: 1, pageSize: 8),
+        _api.fetchMyClassesDashboard('today'),
+        _api.fetchMyClassesList(dateFilter: 'today', sessionName: currentFY, page: 1, pageSize: 5),
+        _api.fetchRecentMeetingCodes(),
+        _api.fetchUpcomingGuestSessions(),
+      ]);
+      final joinConduct = parallelRes[0] as JoinConductDashboardData;
+      final recordingsDash = parallelRes[1] as RecordingsDashboardData;
+      final recsListRes = parallelRes[2] as Map<String, dynamic>;
+      final myClassesDash = parallelRes[3] as MyClassesDashboardData;
+      final myClassesRes = parallelRes[4] as Map<String, dynamic>;
+      final recentCodes = parallelRes[5] as List<RecentMeetingCodeItem>;
+      final upcomingGuestSessions = parallelRes[6] as List<GuestSessionItem>;
 
       final recs = (recsListRes['items'] as List<RecordingItem>?) ?? [];
       final myClasses = (myClassesRes['items'] as List<MyClassItem>?) ?? [];

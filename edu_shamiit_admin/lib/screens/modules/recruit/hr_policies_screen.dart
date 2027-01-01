@@ -167,7 +167,7 @@ class _HRPoliciesScreenState extends ConsumerState<HRPoliciesScreen> {
       _fetchMetrics(),
       _fetchCategories(),
       _fetchTableData(),
-      _loadTypeLookups(true),
+      _loadTypeLookups(false),
     ]);
     final polId = widget.initialPolicyId?.trim() ?? '';
     if (mounted && polId.isNotEmpty) {

@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:intl/intl.dart';
 import 'package:edu_shamiit_core/edu_shamiit_core.dart';
+import '../../../widgets/storage_servers_dialog.dart';
 
 class VaultSecretsScreen extends ConsumerStatefulWidget {
   const VaultSecretsScreen({super.key});
@@ -580,6 +581,44 @@ class _VaultSecretsScreenState extends ConsumerState<VaultSecretsScreen> {
                                       selectedType = tpl.$3;
                                     }
                                     descController.text = tpl.$4;
+                                  });
+                                },
+                              ),
+                          ],
+                        ),
+                        const SizedBox(height: 14),
+                        Text('DOCUMENT STORAGE SERVERS (SFTP / FTP / S3-MINIO)',
+                            style: GoogleFonts.dmSans(
+                                fontSize: 10,
+                                fontWeight: FontWeight.bold,
+                                color: isDark
+                                    ? Colors.white38
+                                    : const Color(0xFF94A3B8),
+                                letterSpacing: 1.0)),
+                        const SizedBox(height: 8),
+                        Wrap(
+                          spacing: 6,
+                          runSpacing: 6,
+                          children: [
+                            for (final tpl in const [
+                              ('DOC_STORAGE_SFTP', 'storage/sftp', 'Config', 'SFTP server JSON credentials for document uploads & previews', '{"host":"sftp.example.com","port":22,"username":"","password":"","base_path":"shamiit_docs","read_through_cache":true}'),
+                              ('DOC_STORAGE_FTPS', 'storage/ftp', 'Config', 'FTPS (TLS FTP) server JSON credentials', '{"host":"ftp.example.com","port":21,"username":"","password":"","base_path":"shamiit_docs","use_tls":true,"passive_mode":true,"read_through_cache":true}'),
+                              ('DOC_STORAGE_S3', 'storage/s3', 'Config', 'S3 / MinIO / R2 bucket credentials JSON', '{"endpoint_url":"https://s3.amazonaws.com","bucket":"shamiit-docs","access_key":"","secret_key":"","region":"us-east-1","read_through_cache":true}'),
+                            ])
+                              ActionChip(
+                                visualDensity: VisualDensity.compact,
+                                label: Text(tpl.$1, style: GoogleFonts.jetBrainsMono(fontSize: 10.5)),
+                                onPressed: () {
+                                  setModalState(() {
+                                    nameController.text = tpl.$1;
+                                    pathController.text = tpl.$2;
+                                    if (typeItems.contains(tpl.$3)) {
+                                      selectedType = tpl.$3;
+                                    }
+                                    descController.text = tpl.$4;
+                                    if (valController.text.trim().isEmpty) {
+                                      valController.text = tpl.$5;
+                                    }
                                   });
                                 },
                               ),
@@ -1523,7 +1562,16 @@ class _VaultSecretsScreenState extends ConsumerState<VaultSecretsScreen> {
                 ),
               ),
               const SizedBox(width: 8),
-              if (_canCreateVault(UnifiedRbacAccessor.watch(ref)))
+              if (_canCreateVault(UnifiedRbacAccessor.watch(ref))) ...[
+                OutlinedButton.icon(
+                  onPressed: () => showDialog(
+                    context: context,
+                    builder: (_) => StorageServersDialog(onChanged: _fetchSecrets),
+                  ),
+                  icon: const Icon(Icons.dns_rounded, size: 14),
+                  label: const Text('Storage', style: TextStyle(fontSize: 12)),
+                ),
+                const SizedBox(width: 6),
                 ElevatedButton.icon(
                   onPressed: () => _showCreateOrEditDialog(),
                   icon: const Icon(Icons.add, size: 14, color: Colors.white),
@@ -1540,6 +1588,7 @@ class _VaultSecretsScreenState extends ConsumerState<VaultSecretsScreen> {
                     elevation: 0,
                   ),
                 ),
+              ],
             ],
           ),
           const SizedBox(height: 8),
@@ -1580,7 +1629,23 @@ class _VaultSecretsScreenState extends ConsumerState<VaultSecretsScreen> {
           ),
         ),
         const SizedBox(width: 16),
-        if (_canCreateVault(UnifiedRbacAccessor.watch(ref)))
+        if (_canCreateVault(UnifiedRbacAccessor.watch(ref))) ...[
+          OutlinedButton.icon(
+            onPressed: () => showDialog(
+              context: context,
+              builder: (_) => StorageServersDialog(onChanged: _fetchSecrets),
+            ),
+            icon: const Icon(Icons.dns_rounded, size: 16),
+            label: Text('Storage Servers',
+                style: GoogleFonts.dmSans(fontWeight: FontWeight.bold)),
+            style: OutlinedButton.styleFrom(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(8),
+              ),
+            ),
+          ),
+          const SizedBox(width: 10),
           ElevatedButton.icon(
             onPressed: () => _showCreateOrEditDialog(),
             icon: const Icon(Icons.add, size: 16, color: Colors.white),
@@ -1596,6 +1661,7 @@ class _VaultSecretsScreenState extends ConsumerState<VaultSecretsScreen> {
               elevation: 0,
             ),
           ),
+        ],
       ],
     );
   }

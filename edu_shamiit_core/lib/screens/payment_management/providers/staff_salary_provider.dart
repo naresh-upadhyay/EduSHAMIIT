@@ -278,7 +278,6 @@ class StaffSalaryNotifier extends StateNotifier<StaffSalaryState> {
       ]);
 
       state = state.copyWith(isLoading: false);
-      _prefetchOtherTabsInBackground();
     } catch (_) {
       state = state.copyWith(isLoading: false);
     } finally {

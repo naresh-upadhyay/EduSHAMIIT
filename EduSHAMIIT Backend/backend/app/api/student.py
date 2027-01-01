@@ -1891,46 +1891,13 @@ async def get_student_transport_routes(
         )
     except Exception:
         overview = await _fallback_transport_overview(institute_id, resolved_student_id, None)
-        avail_routes = await exec_sql(
-            """
-            SELECT r.id, r.route_code, r.route_name, COALESCE(r.route_type, 'Pickup & Drop') AS route_type,
-                   COALESCE(r.distance_km, 0) AS distance_km,
-                   COALESCE(NULLIF(v.bus_number, ''), NULLIF(v.registration_no, ''), v.vehicle_no, 'Unassigned') AS bus_number,
-                   COALESCE(dp.full_name, d.driver_code, v.driver_name, 'Unassigned') AS driver_name
-            FROM public.transport_routes r
-            LEFT JOIN public.vehicles v ON v.id = r.vehicle_id
-            LEFT JOIN public.drivers d ON d.id = r.driver_id
-            LEFT JOIN public.profiles dp ON dp.id = d.profile_id
-            WHERE r.institute_id = %s::UUID AND LOWER(COALESCE(r.status, 'active')) IN ('active', 'draft')
-            ORDER BY r.route_name ASC
-            """,
+        avail_routes = await call_sp(
+            "fn_student_transport_available_routes",
+            "%s::UUID",
             (institute_id,),
-        )
-        for ar in avail_routes:
-            ar["id"] = str(ar["id"])
-            ar["distance_km"] = float(ar.get("distance_km") or 0)
-            stops = await exec_sql(
-                """
-                SELECT id, stop_name, stop_order, COALESCE(stop_type, 'Pickup & Drop') AS stop_type,
-                       estimated_arrival, latitude, longitude
-                FROM public.transport_route_stops
-                WHERE route_id = %s::UUID AND (status IS NULL OR status != 'Deleted')
-                ORDER BY stop_order ASC
-                """,
-                (ar["id"],),
-            )
-            ar["stops"] = [
-                {
-                    "id": str(s["id"]),
-                    "stop_name": s["stop_name"],
-                    "stop_order": s["stop_order"],
-                    "stop_type": s["stop_type"],
-                    "scheduled_time": s["estimated_arrival"].strftime("%I:%M %p") if hasattr(s.get("estimated_arrival"), "strftime") else None,
-                    "latitude": float(s["latitude"]) if s.get("latitude") is not None else None,
-                    "longitude": float(s["longitude"]) if s.get("longitude") is not None else None,
-                }
-                for s in stops
-            ]
+        ) or []
+        if isinstance(avail_routes, str):
+            avail_routes = json.loads(avail_routes)
         res = {"success": True, "overview": overview, "available_routes": avail_routes, "change_requests": []}
     if not res or not res.get("success"):
         raise HTTPException(status_code=404, detail=(res or {}).get("error", "Routes unavailable"))
