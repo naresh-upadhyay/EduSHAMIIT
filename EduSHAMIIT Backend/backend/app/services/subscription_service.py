@@ -53,7 +53,7 @@ async def ensure_feature_enabled(institute_id: str, feature_key: str) -> Dict[st
     return ent
 
 
-async def ensure_quota_available(institute_id: str, quota_key: str, increment: int = 1) -> None:
+async def ensure_quota_available(institute_id: str, quota_key: str, increment: float = 1) -> None:
     ent = await get_institute_entitlement(institute_id, quota_key)
     if not ent.get("allowed", False):
         raise HTTPException(status_code=403, detail=f"Institute subscription is {ent.get('status', 'inactive')}")
@@ -65,17 +65,58 @@ async def ensure_quota_available(institute_id: str, quota_key: str, increment: i
         return
     usage = ent.get("usage") or {}
     current_map = {
-        "limit.max_students": int(usage.get("students") or 0),
-        "limit.max_teachers": int(usage.get("teachers") or 0),
-        "limit.max_users": int(usage.get("users") or 0),
+        "limit.max_students": float(usage.get("students") or 0),
+        "limit.max_teachers": float(usage.get("teachers") or 0),
+        "limit.max_users": float(usage.get("users") or 0),
         "limit.max_storage_mb": float(usage.get("storage_mb") or 0),
+        "limit.ai_token_limit": float(usage.get("ai_tokens_month") or 0),
     }
-    current = current_map.get(quota_key, 0)
-    if current + increment > float(limit_val):
+    current = current_map.get(quota_key, 0.0)
+    if current + float(increment) > float(limit_val):
         raise HTTPException(
             status_code=403,
-            detail=f"Plan quota exceeded for {quota_key}: current {current}, limit {limit_val}. Upgrade subscription to add more.",
+            detail=f"Plan quota exceeded for {quota_key}: current {round(current, 2)}, limit {limit_val}. Upgrade subscription to add more.",
         )
+
+
+async def ensure_ai_quota_available(institute_id: str, estimated_tokens: int = 100) -> Dict[str, Any]:
+    ent = await get_institute_entitlement(institute_id, "limit.ai_token_limit")
+    if not ent.get("allowed", False):
+        raise HTTPException(
+            status_code=403,
+            detail=f"Institute subscription is {ent.get('status', 'inactive')}. AI access blocked.",
+        )
+    if ent.get("ai_enabled") is False:
+        raise HTTPException(
+            status_code=403,
+            detail="AI Assistant is disabled on your current subscription plan. Upgrade to a plan with AI enabled.",
+        )
+    ai_feat = (ent.get("features") or {}).get("module.ai_assistant") or {}
+    if isinstance(ai_feat, dict) and ai_feat.get("enabled") is False:
+        raise HTTPException(
+            status_code=403,
+            detail="AI Assistant is disabled for your institution.",
+        )
+    usage = ent.get("usage") or {}
+    used = int(usage.get("ai_tokens_month") or 0)
+    limit = int(usage.get("ai_token_limit") or ent.get("ai_token_limit") or 1000000)
+    if limit > 0 and used + max(0, estimated_tokens) > limit:
+        raise HTTPException(
+            status_code=403,
+            detail=f"Monthly AI token quota reached ({used:,} / {limit:,} tokens). Upgrade your plan or increase token limit.",
+        )
+    return ent
+
+
+async def consume_storage_quota(institute_id: str, delta_mb: float) -> None:
+    try:
+        await call_sp(
+            "fn_platform_consume_storage_quota",
+            "%s::UUID, %s::NUMERIC",
+            (institute_id, max(0.0, float(delta_mb))),
+        )
+    except Exception:
+        pass
 
 
 def require_subscription_feature(feature_key: str) -> Callable:

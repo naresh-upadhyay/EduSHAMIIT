@@ -1178,148 +1178,27 @@ async def register(request: RegisterRequest, http_request: Request, current_user
 
 @router.get("/plans",
     summary="Get subscription plans",
-    description="List all available subscription plans for onboarding"
+    description="List all available subscription plans for onboarding (scoped by Partner domain when applicable)"
 )
-async def list_public_plans():
+async def list_public_plans(
+    request: Request,
+    partner_id: Optional[str] = Query(None),
+    host: Optional[str] = Query(None),
+):
     try:
-        sb = get_supabase()
-        res = await sb.table("subscription_plans").select("*").order("price_per_month").aexecute()
-        plans = res.data or []
-        return {"success": True, "data": {"plans": plans}}
+        from app.api.public_domains import list_public_onboarding_plans
+        return await list_public_onboarding_plans(request=request, partner_id=partner_id, host=host)
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"Failed to fetch plans: {str(e)}")
 
 
 @router.post("/onboard-institute",
     summary="Onboard a new institute",
-    description="Register a new institute, its initial admin, and setup subscription/payment"
+    description="Register a new institute, its initial admin, and setup subscription/payment via SPs"
 )
-async def onboard_institute(request: OnboardInstituteRequest, current_user: dict = Depends(get_current_user)):
-    try:
-        if not is_cross_institution_caller(current_user):
-            raise HTTPException(status_code=403, detail="Only authorized platform administrators can onboard institutes")
-        sb = get_supabase()
-        
-        # 1. Check if email already registered
-        existing = await sb.table("profiles").select("id").eq("email", request.email).maybe_single().aexecute()
-        if existing.data:
-            raise HTTPException(status_code=400, detail="Email already exists")
-            
-        # 2. Validate password complexity
-        if len(request.password) < 8:
-            raise HTTPException(status_code=400, detail="Password must be at least 8 characters")
-            
-        # 3. Create a new institute in institutes table with subscription_status = 'new'
-        institute_data = {
-            "name": request.institute_name,
-            "address": request.institute_address,
-            "phone": request.institute_phone,
-            "board": request.board,
-            "subscription_status": "new",
-            "subscription_tier": request.plan_code,
-            "owner_name": request.full_name,
-            "owner_email": request.email,
-            "subscription_start_date": datetime.now(timezone.utc).isoformat(),
-            "subscription_end_date": (datetime.now(timezone.utc) + timedelta(days=365)).isoformat() if request.billing_cycle == "yearly" else (datetime.now(timezone.utc) + timedelta(days=30)).isoformat()
-        }
-        
-        institute_res = await sb.table("institutes").insert(institute_data).aexecute()
-        if not institute_res.data:
-            raise Exception("Failed to create institute record")
-            
-        new_institute = institute_res.data[0]
-        institute_id = new_institute["id"]
-
-        # Seed complete default public website pages, sections & CMS content for the new institute
-        try:
-            from app.services.db_pool import call_sp as _call_sp
-            await _call_sp("fn_website_seed_defaults", "%s::UUID", (str(institute_id),))
-        except Exception:
-            pass
-        
-        # 4. Create the admin user in Supabase auth
-        auth_response = await sb.auth().admin_create_user({
-            "email": request.email,
-            "password": request.password,
-            "app_metadata": {
-                "role": "admin"
-            }
-        })
-        user_id = auth_response.user.id
-        
-        # 5. Insert profile
-        generated_user_id = f"ADM-{uuid.uuid4().hex[:6].upper()}"
-        await sb.table("profiles").insert({
-            "id": user_id,
-            "institute_id": institute_id,
-            "user_id": generated_user_id,
-            "full_name": request.full_name,
-            "email": request.email,
-            "role": "admin",
-        }).aexecute()
-        
-        # 6. Insert mail subscription
-        await sb.table("institute_mail_subscriptions").insert({
-            "institute_id": institute_id,
-            "enabled": True,
-            "pricing_model": "per_email",
-            "rate_per_unit": 0.10,
-            "monthly_limit": 5000,
-            "emails_sent": 0
-        }).aexecute()
-        
-        # 7. Insert payment record in pending state unless verified gateway settlement is recorded separately
-        await sb.table("payments").insert({
-            "institute_id": institute_id,
-            "amount": request.payment_amount,
-            "payment_method": request.payment_method,
-            "status": "pending",
-            "description": f"Subscription onboarding invoice for plan: {request.plan_code} ({request.billing_cycle})",
-            "initiated_by": user_id,
-            "transaction_id": f"TXN-{uuid.uuid4().hex[:8].upper()}"
-        }).aexecute()
-
-        try:
-            from app.services.master_hub_client import schedule_master_sync
-            schedule_master_sync(
-                organizations=[{
-                    "id": str(institute_id),
-                    "name": getattr(request, "institute_name", None) or new_institute.get("name") or "Institute",
-                    "code": new_institute.get("code") or "",
-                    "org_type": "INSTITUTE",
-                    "app_code": "edushamiit_admin",
-                    "owner_email": request.email,
-                    "owner_name": request.full_name,
-                    "status": "trial",
-                }],
-                identities=[{
-                    "email": request.email,
-                    "org_id": str(institute_id),
-                    "role_code": "admin",
-                    "portal_scope": "admin",
-                    "app_code": "edushamiit_admin",
-                    "full_name": request.full_name,
-                    "password": request.password,
-                    "auth_user_id": str(user_id),
-                    "external_user_id": str(user_id),
-                    "source_stack": "edushamiit",
-                }],
-            )
-        except Exception:
-            pass
-
-        return {
-            "success": True,
-            "message": "Institute registered successfully. Pending superadmin approval.",
-            "data": {
-                "institute_id": institute_id,
-                "user_id": user_id
-            }
-        }
-    except HTTPException:
-        raise
-    except Exception as e:
-        raise HTTPException(status_code=500, detail=f"Onboarding failed: {str(e)}")
+async def onboard_institute(request: Request, payload: OnboardInstituteRequest):
+    from app.api.public_domains import public_self_onboard_institute
+    return await public_self_onboard_institute(payload.model_dump(), request)
 
 
 @router.post("/refresh",

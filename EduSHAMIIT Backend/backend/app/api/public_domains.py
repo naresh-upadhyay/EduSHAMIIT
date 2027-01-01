@@ -326,195 +326,35 @@ async def sync_federated_partner_tenant(
     ):
         if bv and not raw_branding.get(bk):
             raw_branding[bk] = bv
-    branding_json = json.dumps(raw_branding, default=str)
 
     if owner_password and len(owner_password) < 8:
         raise HTTPException(status_code=400, detail="owner_password must be at least 8 characters")
 
-    # Tables & indexes are managed by migrations 014, 015 & 035; ensure safe columns if standalone dev DB
-    try:
-        tbl_check = await exec_sql("SELECT to_regclass('public.federated_partners') AS fp, to_regclass('public.federated_partner_users') AS fpu;")
-        if not tbl_check or not tbl_check[0].get("fp") or not tbl_check[0].get("fpu"):
-            await exec_sql(
-                """
-                CREATE TABLE IF NOT EXISTS public.federated_partners (
-                    id UUID PRIMARY KEY,
-                    company_name TEXT,
-                    partner_code TEXT,
-                    status TEXT DEFAULT 'active',
-                    primary_domain TEXT,
-                    archived_primary_domain TEXT,
-                    owner_email TEXT,
-                    owner_name TEXT,
-                    branding JSONB NOT NULL DEFAULT '{}'::jsonb,
-                    deleted_at TIMESTAMPTZ,
-                    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
-                );
-                CREATE TABLE IF NOT EXISTS public.federated_partner_users (
-                    platform_user_id UUID NOT NULL REFERENCES public.platform_users(id) ON DELETE CASCADE,
-                    partner_id UUID NOT NULL,
-                    email TEXT,
-                    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-                    PRIMARY KEY (platform_user_id, partner_id)
-                );
-                CREATE INDEX IF NOT EXISTS idx_federated_partner_users_partner ON public.federated_partner_users(partner_id);
-                """,
-                (),
-                fetch=False,
-            )
-    except Exception:
-        pass
-
-    if is_deleted:
-        await exec_sql(
-            """
-            INSERT INTO public.federated_partners
-                (id, company_name, partner_code, status, primary_domain, owner_email, owner_name, owner_phone, support_email, support_phone, address, city, state, country, pincode, branding, deleted_at, updated_at)
-            VALUES (%s::uuid, %s, %s, 'archived', NULL, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s::jsonb, NOW(), NOW())
-            ON CONFLICT (id) DO UPDATE SET
-                status = 'archived',
-                archived_primary_domain = COALESCE(NULLIF(TRIM(public.federated_partners.primary_domain), ''), public.federated_partners.archived_primary_domain),
-                primary_domain = NULL,
-                deleted_at = COALESCE(public.federated_partners.deleted_at, NOW()),
-                updated_at = NOW();
-            UPDATE public.platform_users
-            SET status = 'suspended', updated_at = NOW()
-            WHERE partner_id = %s::uuid AND COALESCE(is_platform_owner, FALSE) = FALSE;
-            """,
-            (
-                partner_id, company_name, partner_code,
-                new_email or None, owner_name, owner_phone or None,
-                support_email or None, support_phone or None,
-                address or None, city or None, state or None, country or 'India', pincode or None,
-                branding_json, partner_id,
-            ),
-            fetch=False,
-        )
-        domains_payload = payload.get("domains")
-        if isinstance(domains_payload, list):
-            set_partner_manifest_cache(domains_payload)
-        invalidate_domain_cache()
-        nginx_synced = await sync_nginx_portal_map()
-        return {
-            "success": True,
-            "partner_id": partner_id,
-            "deleted": True,
-            "status": "archived",
-            "nginx_synced": nginx_synced,
-        }
-
-    # Reclaim this primary_domain from any stale OTHER partner row so domains stay strictly 1:1
-    if custom_dom:
-        await exec_sql(
-            """
-            UPDATE public.federated_partners
-            SET primary_domain = NULL, updated_at = NOW()
-            WHERE id <> %s::uuid
-              AND LOWER(TRIM(COALESCE(primary_domain, ''))) = LOWER(%s);
-            """,
-            (partner_id, custom_dom),
-            fetch=False,
-        )
-
-    await exec_sql(
-        """
-        INSERT INTO public.federated_partners
-            (id, company_name, partner_code, status, primary_domain, archived_primary_domain, owner_email, owner_name, owner_phone, support_email, support_phone, address, city, state, country, pincode, branding, deleted_at, updated_at)
-        VALUES (%s::uuid, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s::jsonb, NULL, NOW())
-        ON CONFLICT (id) DO UPDATE SET
-            company_name = COALESCE(NULLIF(EXCLUDED.company_name, ''), public.federated_partners.company_name),
-            partner_code = COALESCE(NULLIF(EXCLUDED.partner_code, ''), public.federated_partners.partner_code),
-            status = COALESCE(NULLIF(EXCLUDED.status, ''), public.federated_partners.status),
-            primary_domain = CASE WHEN %s = '' THEN NULL ELSE %s END,
-            archived_primary_domain = COALESCE(NULLIF(%s, ''), public.federated_partners.archived_primary_domain),
-            owner_email = COALESCE(NULLIF(EXCLUDED.owner_email, ''), public.federated_partners.owner_email),
-            owner_name = COALESCE(NULLIF(EXCLUDED.owner_name, ''), public.federated_partners.owner_name),
-            owner_phone = COALESCE(NULLIF(EXCLUDED.owner_phone, ''), public.federated_partners.owner_phone),
-            support_email = COALESCE(NULLIF(EXCLUDED.support_email, ''), public.federated_partners.support_email),
-            support_phone = COALESCE(NULLIF(EXCLUDED.support_phone, ''), public.federated_partners.support_phone),
-            address = COALESCE(NULLIF(EXCLUDED.address, ''), public.federated_partners.address),
-            city = COALESCE(NULLIF(EXCLUDED.city, ''), public.federated_partners.city),
-            state = COALESCE(NULLIF(EXCLUDED.state, ''), public.federated_partners.state),
-            country = COALESCE(NULLIF(EXCLUDED.country, ''), public.federated_partners.country),
-            pincode = COALESCE(NULLIF(EXCLUDED.pincode, ''), public.federated_partners.pincode),
-            branding = COALESCE(public.federated_partners.branding, '{}'::jsonb) || COALESCE(EXCLUDED.branding, '{}'::jsonb),
-            deleted_at = NULL,
-            updated_at = NOW();
-        UPDATE public.platform_users pu
-        SET status = CASE
-                WHEN %s IN ('suspended', 'terminated', 'archived')
-                 AND NOT EXISTS (
-                     SELECT 1
-                     FROM public.federated_partner_users fpu
-                     JOIN public.federated_partners fp ON fp.id = fpu.partner_id
-                     WHERE fpu.platform_user_id = pu.id
-                       AND fpu.partner_id <> %s::uuid
-                       AND fp.deleted_at IS NULL
-                       AND LOWER(COALESCE(fp.status, 'active')) NOT IN ('suspended', 'terminated', 'archived')
-                 )
-                THEN 'suspended'
-                WHEN %s NOT IN ('suspended', 'terminated', 'archived')
-                THEN 'active'
-                ELSE pu.status
-            END,
-            updated_at = NOW()
-        WHERE pu.partner_id = %s::uuid AND COALESCE(pu.is_platform_owner, FALSE) = FALSE;
-        """,
-        (
-            partner_id,
-            company_name,
-            partner_code,
-            status_val,
-            custom_dom or None,
-            custom_dom or None,
-            new_email or None,
-            owner_name,
-            owner_phone or None,
-            support_email or None,
-            support_phone or None,
-            address or None,
-            city or None,
-            state or None,
-            country or 'India',
-            pincode or None,
-            branding_json,
-            custom_dom or "",
-            custom_dom or None,
-            custom_dom or "",
-            status_val,
-            partner_id,
-            status_val,
-            partner_id,
-        ),
-        fetch=False,
-    )
-
-    try:
-        await call_sp(
-            "fn_seed_partner_public_website_defaults",
-            "%s::UUID, %s::JSONB",
-            (
-                partner_id,
-                json.dumps(
-                    {
-                        "company_name": company_name,
-                        "owner_email": new_email,
-                        "contact_email": support_email,
-                        "owner_phone": owner_phone,
-                        "contact_phone": support_phone,
-                        "address": address,
-                        "city": city,
-                        "state": state,
-                        "country": country,
-                        "pincode": pincode,
-                        "branding": raw_branding,
-                    },
-                    default=str,
-                ),
-            ),
-        )
-    except Exception:
-        pass
+    sync_sp_payload = {
+        "partner_id": partner_id,
+        "company_name": company_name,
+        "partner_code": partner_code,
+        "deleted": is_deleted,
+        "status": status_val,
+        "custom_domain": custom_dom,
+        "owner_email": new_email,
+        "owner_name": owner_name,
+        "owner_phone": owner_phone,
+        "support_email": support_email,
+        "support_phone": support_phone,
+        "address": address,
+        "city": city,
+        "state": state,
+        "country": country,
+        "pincode": pincode,
+        "branding": raw_branding,
+        "max_institutes_quota": payload.get("max_institutes_quota"),
+        "max_students_quota": payload.get("max_students_quota"),
+        "plan_code": payload.get("plan_code"),
+    }
+    sync_state = await call_sp("fn_sync_partner_tenant_state", "%s::JSONB", (json.dumps(sync_sp_payload, default=str),))
+    if not isinstance(sync_state, dict) or not sync_state.get("success"):
+        raise HTTPException(status_code=400, detail=(sync_state or {}).get("error", "Partner state sync failed"))
 
     domains_payload = payload.get("domains")
     if isinstance(domains_payload, list):
@@ -529,6 +369,15 @@ async def sync_federated_partner_tenant(
                     await invalidate_seo_ssr_cache(host_prefix=str(d["domain"]), purge_cloudflare=False)
     except Exception:
         pass
+
+    if is_deleted:
+        return {
+            "success": True,
+            "partner_id": partner_id,
+            "deleted": True,
+            "status": "archived",
+            "nginx_synced": nginx_synced,
+        }
 
     credentials_action = "none"
     synced_user_id: Optional[str] = None
@@ -896,3 +745,431 @@ async def get_public_lookup_options(key_code: str):
         raise HTTPException(status_code=403, detail="Lookup key not public")
     data = await call_sp("fn_platform_get_lookups", "%s, %s::BOOLEAN, %s, %s", (clean_key, False, "sort_order", "ASC"))
     return {"success": True, "data": data or {"key_code": clean_key, "values": []}}
+
+
+async def _resolve_partner_id_from_request(request: Request, partner_id: Optional[str] = None, host: Optional[str] = None) -> Optional[str]:
+    if partner_id and str(partner_id).strip() not in ("", "null", "all", "All Institutions"):
+        return str(partner_id).strip()
+    try:
+        req_host, _ = extract_request_hostname(request, explicit_host=host)
+        if req_host and not is_local_or_ip_host(req_host) and not is_reserved_platform_host(req_host):
+            tenant = await resolve_tenant_by_host(req_host)
+            if isinstance(tenant, dict) and tenant.get("partner_id"):
+                return str(tenant["partner_id"])
+    except Exception:
+        pass
+    return None
+
+
+@router.get("/plans")
+async def list_public_onboarding_plans(
+    request: Request,
+    partner_id: Optional[str] = Query(None),
+    host: Optional[str] = Query(None),
+):
+    eff_pid = await _resolve_partner_id_from_request(request, partner_id=partner_id, host=host)
+    plans = await call_sp("fn_public_list_onboarding_plans", "%s::UUID", (eff_pid,))
+    return {"success": True, "data": {"plans": plans if isinstance(plans, list) else [], "partner_id": eff_pid}}
+
+
+@router.get("/institutes/check-availability")
+async def public_check_institute_availability(
+    request: Request,
+    name: Optional[str] = Query(None),
+    admin_email: Optional[str] = Query(None),
+    subdomain: Optional[str] = Query(None),
+    partner_id: Optional[str] = Query(None),
+    host: Optional[str] = Query(None),
+):
+    eff_pid = await _resolve_partner_id_from_request(request, partner_id=partner_id, host=host)
+    data = await call_sp(
+        "fn_public_institute_check_onboarding_availability",
+        "%s, %s, %s, %s::UUID",
+        (name, admin_email, subdomain, eff_pid),
+    ) or {"success": True, "name_available": True, "email_available": True, "domain_available": True}
+    return {"success": True, "data": data}
+
+
+def _hash_public_onboarding_otp(email: str, otp: str) -> str:
+    import hashlib
+    from app.config import settings
+    salt = settings.JWT_SECRET or "edushamiit_onb_otp"
+    raw = f"pub_onb:{salt}:{email.strip().lower()}:{otp.strip()}".encode("utf-8")
+    return hashlib.sha256(raw).hexdigest()
+
+
+@router.post("/institutes/send-otp")
+async def public_send_onboarding_otp(payload: Dict[str, Any], request: Request):
+    from app.api.contact import _check_rate_limit
+    from app.services.email_service import get_email_service
+    ip = request.client.host if request.client else "unknown"
+    await _check_rate_limit(f"pub_onb_otp:{ip}", limit=8, window_seconds=300)
+
+    email = str(payload.get("email") or "").strip().lower()
+    if not email or "@" not in email or "." not in email:
+        raise HTTPException(status_code=400, detail="Valid administrator email is required")
+    eff_pid = await _resolve_partner_id_from_request(request, partner_id=payload.get("partner_id"), host=payload.get("host"))
+
+    otp_code = f"{secrets.randbelow(900000) + 100000}"
+    otp_hash = _hash_public_onboarding_otp(email, otp_code)
+    res = await call_sp(
+        "fn_public_onboarding_otp_send",
+        "%s, %s::UUID, %s, %s::INT",
+        (email, eff_pid, otp_hash, 10),
+    )
+    if not isinstance(res, dict) or not res.get("success"):
+        raise HTTPException(status_code=int((res or {}).get("status_code") or 400), detail=(res or {}).get("error", "OTP dispatch blocked"))
+
+    email_sent = False
+    try:
+        svc = get_email_service()
+        email_sent = bool(await asyncio.to_thread(
+            svc.send_email,
+            to_email=email,
+            subject="Your EduSHAMIIT Onboarding Verification OTP",
+            html_content=(
+                f"<p>Use verification OTP <strong>{otp_code}</strong> to verify your administrator email for institute onboarding.</p>"
+                "<p>This code expires in 10 minutes.</p>"
+            ),
+        ))
+    except Exception:
+        email_sent = False
+    return {
+        "success": True,
+        "message": "Verification OTP sent to your email.",
+        "data": {"challenge_id": res.get("challenge_id"), "email": email, "email_sent": email_sent},
+    }
+
+
+@router.post("/institutes/verify-otp")
+async def public_verify_onboarding_otp(payload: Dict[str, Any], request: Request):
+    email = str(payload.get("email") or "").strip().lower()
+    otp_code = str(payload.get("otp_code") or payload.get("otp") or "").strip()
+    if not email or not otp_code:
+        raise HTTPException(status_code=400, detail="Email and 6-digit OTP code are required")
+    eff_pid = await _resolve_partner_id_from_request(request, partner_id=payload.get("partner_id"), host=payload.get("host"))
+    otp_hash = _hash_public_onboarding_otp(email, otp_code)
+    ver_tok = secrets.token_urlsafe(24)
+    res = await call_sp(
+        "fn_public_onboarding_otp_verify",
+        "%s, %s, %s::UUID, %s",
+        (email, otp_hash, eff_pid, ver_tok),
+    )
+    if not isinstance(res, dict) or not res.get("success"):
+        raise HTTPException(status_code=int((res or {}).get("status_code") or 400), detail=(res or {}).get("error", "Invalid OTP code"))
+    return {"success": True, "data": res}
+
+
+@router.post("/coupons/validate")
+async def public_validate_onboarding_coupon(payload: Dict[str, Any], request: Request):
+    code = str(payload.get("coupon_code") or payload.get("code") or "").strip().upper()
+    plan_code = str(payload.get("plan_code") or "").strip()
+    email = str(payload.get("email") or "").strip().lower() or None
+    subtotal = float(payload.get("subtotal") or 0)
+    eff_pid = await _resolve_partner_id_from_request(request, partner_id=payload.get("partner_id"), host=payload.get("host"))
+    res = await call_sp(
+        "fn_public_validate_coupon",
+        "%s, %s, %s::NUMERIC, %s::UUID, %s",
+        (code, plan_code or None, subtotal, eff_pid, email),
+    )
+    if not isinstance(res, dict) or not res.get("valid"):
+        raise HTTPException(status_code=400, detail=(res or {}).get("error", "Invalid coupon code"))
+    return {"success": True, "data": res}
+
+
+@router.post("/institutes/onboard")
+async def public_self_onboard_institute(
+    payload: Dict[str, Any],
+    request: Request,
+):
+    """Public partner-branded / direct institute self-onboarding powered by PostgreSQL SPs."""
+    from app.api.contact import _check_rate_limit
+    from app.services.db_pool import exec_sql
+    from app.services.supabase_client import get_supabase
+    from app.services.email_service import get_email_service
+
+    ip = request.client.host if request.client else "unknown"
+    await _check_rate_limit(f"pub_onb:{ip}", limit=12, window_seconds=300)
+
+    admin_email = str(payload.get("email") or payload.get("admin_email") or "").strip().lower()
+    password = str(payload.get("password") or "")
+    inst_name = str(payload.get("institute_name") or payload.get("name") or "").strip()
+    full_name = str(payload.get("full_name") or payload.get("admin_name") or "Institute Admin").strip()
+    phone = str(payload.get("phone") or payload.get("institute_phone") or "").strip()
+    custom_dom = normalize_hostname(payload.get("custom_domain") or payload.get("subdomain"))
+    otp_token = str(payload.get("otp_verification_token") or payload.get("email_verification_token") or "").strip()
+
+    if not inst_name or len(inst_name) < 2:
+        raise HTTPException(status_code=400, detail="Valid institute name is required")
+    if not admin_email or "@" not in admin_email or "." not in admin_email:
+        raise HTTPException(status_code=400, detail="Valid administrator email is required")
+    if len(password) < 8:
+        raise HTTPException(status_code=400, detail="Password must be at least 8 characters long")
+
+    eff_pid = await _resolve_partner_id_from_request(
+        request,
+        partner_id=payload.get("partner_id"),
+        host=payload.get("host"),
+    )
+
+    avail = await call_sp(
+        "fn_public_institute_check_onboarding_availability",
+        "%s, %s, %s, %s::UUID",
+        (inst_name, admin_email, custom_dom or None, eff_pid),
+    ) or {}
+    if avail.get("name_available") is False:
+        raise HTTPException(status_code=409, detail="An institute with this name already exists")
+    if avail.get("email_available") is False:
+        raise HTTPException(status_code=409, detail="An account with this administrator email is already registered")
+    if custom_dom and avail.get("domain_available") is False:
+        raise HTTPException(status_code=409, detail=f"Domain '{custom_dom}' is already assigned to another active portal")
+
+    otp_check = await call_sp("fn_public_onboarding_consume_token", "%s, %s", (admin_email, otp_token))
+    if not isinstance(otp_check, dict) or not otp_check.get("success"):
+        raise HTTPException(
+            status_code=int((otp_check or {}).get("status_code") or 403),
+            detail=(otp_check or {}).get("error", "Email OTP verification is required before registering an institute"),
+        )
+
+    sb = get_supabase()
+    created_auth_uid: Optional[str] = None
+    try:
+        auth_resp = await sb.auth().admin_create_user({
+            "email": admin_email,
+            "password": password,
+            "email_confirm": True,
+            "user_metadata": {"role": "admin", "full_name": full_name, "email_verified": True},
+            "app_metadata": {"role": "admin"},
+        })
+        created_auth_uid = str(auth_resp.user.id)
+    except Exception as auth_err:
+        msg = str(auth_err)
+        if "already" in msg.lower() or "exists" in msg.lower() or "registered" in msg.lower():
+            raise HTTPException(status_code=409, detail="Email is already registered in authentication system")
+        raise HTTPException(status_code=400, detail=f"Account creation failed: {msg}")
+
+    sp_payload = {
+        **payload,
+        "admin_user_id": created_auth_uid,
+        "partner_id": eff_pid,
+        "institute_name": inst_name,
+        "full_name": full_name,
+        "email": admin_email,
+        "phone": phone,
+        "custom_domain": custom_dom or avail.get("suggested_domain") or "",
+    }
+
+    res = await call_sp("fn_public_institute_self_onboard", "%s::JSONB", (json.dumps(sp_payload, default=str),))
+    if not isinstance(res, dict) or not res.get("success"):
+        try:
+            await sb.auth().admin_delete_user(created_auth_uid)
+        except Exception:
+            pass
+        raise HTTPException(
+            status_code=int((res or {}).get("status_code") or 400),
+            detail=(res or {}).get("error", "Institute onboarding failed"),
+        )
+
+    inst_id = str(res["institute_id"])
+    portal_dom = str(res.get("custom_domain") or "")
+    portal_url = f"https://{portal_dom}/login" if portal_dom else "https://edu.shamiit.com/login"
+
+    # Best-effort welcome email, partner bell notification & Edge sync (never blocks success)
+    email_sent = False
+    try:
+        email_svc = get_email_service()
+        status_note = (
+            "Your 14-day free trial is active!"
+            if not res.get("payment_required")
+            else "Complete your checkout payment to activate your annual license."
+        )
+        email_sent = bool(await asyncio.to_thread(
+            email_svc.send_email,
+            to_email=admin_email,
+            subject=f"Welcome to EduSHAMIIT — {inst_name} ({res.get('status', 'pending_activation').upper()})",
+            html_content=(
+                f"<p>Hello {full_name},</p>"
+                f"<p>Your institution <strong>{inst_name}</strong> ({res.get('institute_code')}) has been provisioned. {status_note}</p>"
+                f"<p><strong>Portal URL:</strong> <a href='{portal_url}'>{portal_url}</a></p>"
+                f"<p><strong>Plan:</strong> {res.get('plan_code')} • <strong>Server:</strong> {res.get('server_type')} ({res.get('server_size_gb')} GB)</p>"
+                f"<p><strong>Max Users:</strong> {res.get('max_users')} • <strong>AI Tokens:</strong> {res.get('ai_token_limit')}</p>"
+            ),
+        ))
+    except Exception:
+        email_sent = False
+
+    if eff_pid:
+        try:
+            partner_admins = await exec_sql(
+                """
+                SELECT DISTINCT pu.id::text AS id
+                FROM public.platform_users pu
+                LEFT JOIN public.federated_partner_users fpu ON fpu.platform_user_id = pu.id
+                WHERE (pu.partner_id = %s::uuid OR fpu.partner_id = %s::uuid)
+                  AND pu.deleted_at IS NULL
+                LIMIT 5;
+                """,
+                (eff_pid, eff_pid),
+            )
+            for pa_row in partner_admins or []:
+                await exec_sql(
+                    """
+                    INSERT INTO public.notifications (
+                        partner_id, institute_id, user_id, title, body, message, type, category,
+                        reference_id, reference_type, action_url, portal_scope, priority, status
+                    )
+                    VALUES (%s::UUID, %s::UUID, %s::UUID, %s, %s, %s, 'institute_onboarded', 'PARTNERS', %s::UUID, 'institute', %s, 'partner', 'high', 'New');
+                    """,
+                    (
+                        eff_pid, inst_id, pa_row["id"],
+                        f"New Institute Onboarded: {inst_name}",
+                        f"{inst_name} ({res.get('institute_code')}) self-registered under {res.get('plan_code')}.",
+                        f"{inst_name} self-registered under {res.get('plan_code')}.",
+                        inst_id, f"/platform/institutes/{inst_id}",
+                    ),
+                    fetch=False,
+                )
+        except Exception:
+            pass
+
+    try:
+        invalidate_domain_cache()
+        await sync_nginx_portal_map()
+    except Exception:
+        pass
+
+    return {
+        "success": True,
+        "message": (
+            "Institute registered cleanly. Complete payment to activate!"
+            if res.get("payment_required")
+            else "Institute registered and trial activated!"
+        ),
+        "data": {
+            **res,
+            "portal_login_url": portal_url,
+            "email_sent": email_sent,
+        },
+    }
+
+
+@router.post("/institutes/razorpay/create-order")
+async def public_create_onboarding_razorpay_order(payload: Dict[str, Any]):
+    import hashlib
+    from app.platform.subscriptions import _resolve_razorpay_credentials
+    from app.services.db_pool import exec_sql
+
+    inst_id = str(payload.get("institute_id") or "").strip()
+    inv_id = str(payload.get("invoice_id") or "").strip()
+    if not inst_id or not inv_id:
+        raise HTTPException(status_code=400, detail="institute_id and invoice_id are required")
+
+    rows = await exec_sql(
+        """
+        SELECT si.id::text, si.institute_id::text, si.total_amount, si.currency, si.status,
+               i.name AS institute_name, i.owner_email
+        FROM public.subscription_invoices si
+        JOIN public.institutes i ON i.id = si.institute_id
+        WHERE si.id = %s::UUID AND si.institute_id = %s::UUID
+        LIMIT 1;
+        """,
+        (inv_id, inst_id),
+    )
+    if not rows:
+        raise HTTPException(status_code=404, detail="Onboarding invoice not found")
+    inv = rows[0]
+    if str(inv.get("status") or "").lower() == "paid":
+        raise HTTPException(status_code=400, detail="Invoice is already paid")
+
+    creds = _resolve_razorpay_credentials()
+    if not creds.get("key_id") or not creds.get("key_secret"):
+        raise HTTPException(status_code=400, detail="Razorpay API credentials are not configured in Platform Vault.")
+
+    amount_inr = float(inv.get("total_amount") or 0)
+    if amount_inr <= 0:
+        raise HTTPException(status_code=400, detail="Valid positive amount is required")
+
+    import razorpay
+    client = razorpay.Client(auth=(creds["key_id"], creds["key_secret"]))
+    receipt = f"onb_{secrets.token_hex(6)}"
+    try:
+        rzp_order = await asyncio.to_thread(
+            client.order.create,
+            {
+                "amount": max(100, int(round(amount_inr * 100))),
+                "currency": str(inv.get("currency") or "INR").upper(),
+                "receipt": receipt,
+                "notes": {"institute_id": inst_id, "invoice_id": inv_id, "source": "public_onboarding"},
+            },
+        )
+    except Exception as exc:
+        raise HTTPException(status_code=502, detail=f"Razorpay gateway error: {exc}")
+
+    return {
+        "success": True,
+        "data": {
+            "order_id": rzp_order.get("id"),
+            "key_id": creds["key_id"],
+            "amount": amount_inr,
+            "amount_paise": rzp_order.get("amount"),
+            "currency": rzp_order.get("currency") or "INR",
+            "invoice_id": inv_id,
+            "institute_id": inst_id,
+            "prefill": {"name": inv.get("institute_name") or "Institute Admin", "email": inv.get("owner_email") or ""},
+        },
+    }
+
+
+@router.post("/institutes/razorpay/verify-payment")
+async def public_verify_onboarding_razorpay_payment(payload: Dict[str, Any]):
+    import hashlib
+    from app.platform.subscriptions import _resolve_razorpay_credentials
+    from app.services.db_pool import exec_sql
+
+    inst_id = str(payload.get("institute_id") or "").strip()
+    inv_id = str(payload.get("invoice_id") or "").strip()
+    order_id = str(payload.get("razorpay_order_id") or "").strip()
+    payment_id = str(payload.get("razorpay_payment_id") or "").strip()
+    signature = str(payload.get("razorpay_signature") or "").strip()
+    if not all([inst_id, inv_id, order_id, payment_id, signature]):
+        raise HTTPException(status_code=400, detail="Missing Razorpay verification fields")
+
+    creds = _resolve_razorpay_credentials()
+    if not creds.get("key_secret"):
+        raise HTTPException(status_code=400, detail="Razorpay secret is not configured in Platform Vault.")
+
+    expected_sig = hmac.new(
+        creds["key_secret"].encode("utf-8"),
+        f"{order_id}|{payment_id}".encode("utf-8"),
+        hashlib.sha256,
+    ).hexdigest()
+    if not hmac.compare_digest(expected_sig, signature):
+        raise HTTPException(status_code=400, detail="Invalid Razorpay payment signature")
+
+    inv_rows = await exec_sql(
+        "SELECT total_amount FROM public.subscription_invoices WHERE id = %s::UUID AND institute_id = %s::UUID LIMIT 1;",
+        (inv_id, inst_id),
+    )
+    if not inv_rows:
+        raise HTTPException(status_code=404, detail="Onboarding invoice not found")
+    amount_inr = float(inv_rows[0].get("total_amount") or 0)
+
+    res = await call_sp(
+        "fn_platform_record_payment_idempotent",
+        "%s::UUID, %s::UUID, %s, %s, %s, %s, %s::NUMERIC, %s, %s::BOOLEAN, %s, %s::JSONB, %s::UUID",
+        (
+            inst_id,
+            inv_id,
+            "razorpay",
+            order_id,
+            payment_id,
+            f"pub_razorpay:{payment_id}",
+            amount_inr,
+            "captured",
+            True,
+            None,
+            json.dumps({"order_id": order_id, "payment_id": payment_id, "public_onboarding": True}),
+            None,
+        ),
+    )
+    return {"success": True, "data": {**(res or {}), "status": "active", "institute_id": inst_id}}

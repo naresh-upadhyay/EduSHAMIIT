@@ -429,7 +429,14 @@ def get_candidate_chain(
 
     if preferred_model:
         pref_lower = preferred_model.lower()
-        if "grok" in pref_lower or "xai" in pref_lower:
+        if "antigravity" in pref_lower:
+            # Antigravity CLI delegates to the highest-priority configured Gemini / fast agent model
+            if is_gemini_key_valid(get_gemini_key(user_id, resolved_secrets)):
+                try:
+                    candidates.append({"provider": "Antigravity CLI", "model": "gemini-2.5-flash", "llm": get_gemini_llm("gemini-2.5-flash", user_id, resolved_secrets)})
+                except Exception:
+                    pass
+        elif "grok" in pref_lower or "xai" in pref_lower:
             if is_grok_key_valid(get_grok_key(user_id, resolved_secrets)):
                 try:
                     candidates.append({"provider": "Grok", "model": preferred_model, "llm": get_grok_llm(preferred_model, user_id, resolved_secrets)})
@@ -545,6 +552,106 @@ def get_llm(task: str = "qa", force_openrouter: bool = False, preferred_model: O
     if candidates:
         return candidates[0]["llm"]
     return get_openrouter_llm("nvidia/nemotron-3.5-lightning:free", user_id, resolved_secrets)
+
+
+def list_available_ai_models(
+    user_id: Optional[str] = None,
+    resolved_secrets: Optional[Dict[str, str]] = None,
+    partner_id: Optional[str] = None,
+) -> List[Dict[str, Any]]:
+    """
+    Return dynamic AI models backed by configured Vault / runtime API keys plus Antigravity CLI.
+    """
+    if os.environ.get("TESTING") != "1":
+        try:
+            from app.services.supabase_client import resolve_runtime_ai_vault_secrets_sync
+            runtime_vault = resolve_runtime_ai_vault_secrets_sync(user_id=user_id, partner_id=partner_id)
+            if runtime_vault:
+                merged = dict(runtime_vault)
+                if resolved_secrets:
+                    merged.update({k: v for k, v in resolved_secrets.items() if v is not None and str(v).strip()})
+                resolved_secrets = merged
+        except Exception:
+            pass
+
+    models: List[Dict[str, Any]] = [
+        {
+            "provider_name": "Antigravity CLI",
+            "model_name": "antigravity-cli",
+            "display_name": "Antigravity CLI (Agentic Fast Router)",
+            "vault_configured": True,
+            "is_default": True,
+        }
+    ]
+
+    if is_gemini_key_valid(get_gemini_key(user_id, resolved_secrets)):
+        for m, label in (
+            ("gemini-2.5-flash", "Gemini 2.5 Flash (Vault API Key)"),
+            ("gemini-2.5-flash-lite", "Gemini 2.5 Flash Lite (Vault API Key)"),
+            ("gemini-2.0-flash", "Gemini 2.0 Flash (Vault API Key)"),
+        ):
+            models.append({
+                "provider_name": "Google Gemini",
+                "model_name": m,
+                "display_name": label,
+                "vault_configured": True,
+                "is_default": False,
+            })
+
+    if is_groq_key_valid(get_groq_key(user_id, resolved_secrets)):
+        for m in get_groq_models(user_id, resolved_secrets):
+            models.append({
+                "provider_name": "Groq",
+                "model_name": m,
+                "display_name": f"Groq • {m} (Vault API Key)",
+                "vault_configured": True,
+                "is_default": False,
+            })
+
+    if is_openai_key_valid(get_openai_key(user_id, resolved_secrets)):
+        for m, label in (
+            ("gpt-4o-mini", "OpenAI GPT-4o Mini (Vault API Key)"),
+            ("gpt-4o", "OpenAI GPT-4o (Vault API Key)"),
+        ):
+            models.append({
+                "provider_name": "OpenAI",
+                "model_name": m,
+                "display_name": label,
+                "vault_configured": True,
+                "is_default": False,
+            })
+
+    if is_grok_key_valid(get_grok_key(user_id, resolved_secrets)):
+        for m in get_grok_models(user_id, resolved_secrets):
+            models.append({
+                "provider_name": "xAI Grok",
+                "model_name": m,
+                "display_name": f"xAI • {m} (Vault API Key)",
+                "vault_configured": True,
+                "is_default": False,
+            })
+
+    if _is_real_key(get_cloudflare_key(user_id, resolved_secrets)) and get_cloudflare_account_id(user_id, resolved_secrets):
+        cf_m = get_cloudflare_model(user_id, resolved_secrets)
+        models.append({
+            "provider_name": "Cloudflare Workers AI",
+            "model_name": cf_m,
+            "display_name": f"Cloudflare • {cf_m} (Vault API Key)",
+            "vault_configured": True,
+            "is_default": False,
+        })
+
+    if is_openrouter_key_valid(get_openrouter_key(user_id, resolved_secrets)):
+        for m in get_openrouter_models(user_id, resolved_secrets):
+            models.append({
+                "provider_name": "OpenRouter",
+                "model_name": m,
+                "display_name": f"OpenRouter • {m} (Vault API Key)",
+                "vault_configured": True,
+                "is_default": False,
+            })
+
+    return models
 
 
 def get_fallback_llms(user_id: Optional[str] = None, resolved_secrets: Optional[Dict[str, str]] = None) -> List[Any]:

@@ -39,16 +39,26 @@ class PlanUpsertRequest(BaseModel):
     code: str
     plan_type: str = "erp"
     description: Optional[str] = None
+    billing_model: str = "per_user_per_day"
+    price_per_user_per_day: float = 2.0
+    currency: str = "INR"
     price_per_month: float = 0.0
     price_per_year: float = 0.0
     discount_percent: float = 0.0
     offer_text: Optional[str] = None
     trial_days: int = 14
     grace_period_days: int = 7
-    max_students: int = 500
-    max_teachers: int = 50
-    max_users: int = 600
-    max_storage_mb: int = 5120
+    max_students: Optional[int] = None
+    max_teachers: Optional[int] = None
+    max_users: int = 500
+    server_type: str = "professional"
+    server_size_gb: int = 50
+    server_spec: Optional[str] = None
+    max_storage_mb: Optional[int] = None
+    ai_enabled: bool = True
+    ai_token_limit: int = 1000000
+    discount_expires_at: Optional[str] = None
+    expires_at: Optional[str] = None
     is_active: bool = True
     features: List[str] = []
     plan_features: Optional[List[Dict[str, Any]]] = None
@@ -72,11 +82,27 @@ class FeatureOverrideRequest(BaseModel):
 class InvoiceCreateRequest(BaseModel):
     institute_id: str
     plan_id: Optional[str] = None
-    billing_cycle: str = "monthly"
+    billing_cycle: str = "yearly"
     subtotal: float
     tax_amount: float = 0.0
     discount_amount: float = 0.0
     notes: Optional[str] = None
+
+
+class CouponUpsertRequest(BaseModel):
+    id: Optional[str] = None
+    code: str
+    title: str
+    description: Optional[str] = None
+    discount_type: str = "percentage"
+    discount_value: float
+    max_discount_inr: Optional[float] = None
+    min_order_amount_inr: float = 0.0
+    applicable_plan_codes: List[str] = []
+    max_redemptions: Optional[int] = None
+    per_applicant_limit: int = 1
+    valid_until: Optional[str] = None
+    is_active: bool = True
 
 
 class ManualPaymentRequest(BaseModel):
@@ -102,7 +128,7 @@ class RazorpayOrderCreateRequest(BaseModel):
     institute_id: Optional[str] = None
     invoice_id: Optional[str] = None
     plan_code: Optional[str] = None
-    billing_cycle: str = "monthly"
+    billing_cycle: str = "yearly"
     amount: Optional[float] = None
     currency: str = "INR"
 
@@ -114,7 +140,7 @@ class RazorpayVerifyPaymentRequest(BaseModel):
     razorpay_payment_id: str
     razorpay_signature: str
     plan_code: Optional[str] = None
-    billing_cycle: str = "monthly"
+    billing_cycle: str = "yearly"
     amount: Optional[float] = None
 
 
@@ -161,35 +187,22 @@ async def list_subscriptions_and_plans(
 async def create_or_update_plan(
     body: PlanUpsertRequest,
     request: Request,
-    actor: dict = Depends(require_root_platform_owner),
+    actor: dict = Depends(require_platform_permission("platform.subscriptions.manage", "platform.subscriptions.update", "platform.subscriptions.create")),
 ):
+    pid, is_root = actor_partner_scope(actor)
+    payload_dict = body.model_dump()
+    if payload_dict.get("server_size_gb") is None and payload_dict.get("max_storage_mb"):
+        payload_dict["server_size_gb"] = max(10, int(round(float(payload_dict["max_storage_gb"]) / 1024.0)))
     res = await call_sp(
-        "fn_platform_upsert_plan",
-        "%s::UUID, %s, %s, %s, %s, %s::NUMERIC, %s::NUMERIC, %s::NUMERIC, %s, %s::INT, %s::INT, %s::INT, %s::INT, %s::INT, %s::INT, %s::BOOLEAN, %s::JSONB, %s::JSONB, %s::UUID",
-        (
-            body.plan_id,
-            body.name,
-            body.code,
-            body.plan_type,
-            body.description,
-            body.price_per_month,
-            body.price_per_year,
-            body.discount_percent,
-            body.offer_text,
-            body.trial_days,
-            body.grace_period_days,
-            body.max_students,
-            body.max_teachers,
-            body.max_users,
-            body.max_storage_mb,
-            body.is_active,
-            json.dumps(body.features or []),
-            json.dumps(body.plan_features or []),
-            actor["id"],
-        ),
+        "fn_platform_upsert_plan_scoped",
+        "%s::JSONB, %s::UUID, %s::UUID, %s::BOOLEAN",
+        (json.dumps(payload_dict), actor["id"], pid, is_root),
     )
     if not isinstance(res, dict) or not res.get("success"):
-        raise HTTPException(status_code=400, detail=(res or {}).get("error", "Failed to save subscription plan"))
+        raise HTTPException(
+            status_code=int((res or {}).get("status_code") or 400),
+            detail=(res or {}).get("error", "Failed to save subscription plan"),
+        )
 
     await record_platform_audit(actor, "SUBSCRIPTION_PLAN_SAVED", "subscription_plans", str(res.get("plan_id")), request=request)
     return {"success": True, "data": res}
@@ -200,15 +213,16 @@ async def clone_subscription_plan(
     plan_id: str,
     body: PlanCloneRequest,
     request: Request,
-    actor: dict = Depends(require_root_platform_owner),
+    actor: dict = Depends(require_platform_permission("platform.subscriptions.manage", "platform.subscriptions.create", "platform.subscriptions.update")),
 ):
+    pid, is_root = actor_partner_scope(actor)
     res = await call_sp(
-        "fn_platform_clone_plan",
-        "%s::UUID, %s, %s, %s::UUID",
-        (plan_id, body.code, body.name, actor["id"]),
+        "fn_platform_clone_plan_scoped",
+        "%s::UUID, %s, %s, %s::UUID, %s::UUID, %s::BOOLEAN",
+        (plan_id, body.name, body.code, actor["id"], pid, is_root),
     )
     if not isinstance(res, dict) or not res.get("success"):
-        raise HTTPException(status_code=400, detail=(res or {}).get("error", "Failed to clone plan"))
+        raise HTTPException(status_code=int((res or {}).get("status_code") or 400), detail=(res or {}).get("error", "Failed to clone plan"))
     await record_platform_audit(actor, "SUBSCRIPTION_PLAN_CLONED", "subscription_plans", str(res.get("plan_id")), request=request)
     return {"success": True, "data": res}
 
@@ -218,11 +232,12 @@ async def toggle_subscription_plan_status(
     plan_id: str,
     body: PlanStatusToggleRequest,
     request: Request,
-    actor: dict = Depends(require_root_platform_owner),
+    actor: dict = Depends(require_platform_permission("platform.subscriptions.manage", "platform.subscriptions.update")),
 ):
-    res = await call_sp("fn_platform_toggle_plan_status", "%s::UUID, %s::BOOLEAN", (plan_id, body.is_active))
+    pid, is_root = actor_partner_scope(actor)
+    res = await call_sp("fn_platform_toggle_plan_scoped", "%s::UUID, %s::BOOLEAN, %s::UUID, %s::BOOLEAN", (plan_id, body.is_active, pid, is_root))
     if not isinstance(res, dict) or not res.get("success"):
-        raise HTTPException(status_code=404, detail=(res or {}).get("error", "Plan not found"))
+        raise HTTPException(status_code=int((res or {}).get("status_code") or 404), detail=(res or {}).get("error", "Plan not found"))
     await record_platform_audit(actor, "SUBSCRIPTION_PLAN_STATUS_UPDATED", "subscription_plans", plan_id, request=request, metadata={"is_active": body.is_active})
     return {"success": True, "data": res}
 
@@ -231,32 +246,85 @@ async def toggle_subscription_plan_status(
 async def delete_subscription_plan(
     plan_id: str,
     request: Request,
-    actor: dict = Depends(require_root_platform_owner),
+    actor: dict = Depends(require_platform_permission("platform.subscriptions.manage", "platform.subscriptions.delete", "platform.subscriptions.update")),
 ):
-    res = await call_sp("fn_platform_delete_plan", "%s::UUID", (plan_id,))
+    pid, is_root = actor_partner_scope(actor)
+    res = await call_sp("fn_platform_delete_plan_scoped", "%s::UUID, %s::UUID, %s::BOOLEAN", (plan_id, pid, is_root))
     if not isinstance(res, dict) or not res.get("success"):
-        raise HTTPException(status_code=400, detail=(res or {}).get("error", "Cannot delete plan"))
+        raise HTTPException(status_code=int((res or {}).get("status_code") or 400), detail=(res or {}).get("error", "Cannot delete plan"))
     await record_platform_audit(actor, "SUBSCRIPTION_PLAN_DELETED", "subscription_plans", plan_id, request=request)
     return {"success": True, "data": res}
+
+
+@router.get("/subscriptions/coupons")
+async def list_subscription_coupons(
+    actor: dict = Depends(require_platform_permission("platform.subscriptions.read")),
+):
+    pid, is_root = actor_partner_scope(actor)
+    rows = await call_sp("fn_platform_list_coupons", "%s::UUID, %s::BOOLEAN", (pid, is_root))
+    return {"success": True, "data": rows if isinstance(rows, list) else []}
+
+
+@router.post("/subscriptions/coupons")
+async def upsert_subscription_coupon(
+    body: CouponUpsertRequest,
+    request: Request,
+    actor: dict = Depends(require_platform_permission("platform.subscriptions.manage", "platform.subscriptions.update", "platform.subscriptions.create")),
+):
+    pid, is_root = actor_partner_scope(actor)
+    res = await call_sp(
+        "fn_platform_upsert_coupon",
+        "%s::JSONB, %s::UUID, %s::UUID, %s::BOOLEAN",
+        (json.dumps(body.model_dump()), actor["id"], pid, is_root),
+    )
+    if not isinstance(res, dict) or not res.get("success"):
+        raise HTTPException(status_code=int((res or {}).get("status_code") or 400), detail=(res or {}).get("error", "Failed to save coupon"))
+    await record_platform_audit(actor, "SUBSCRIPTION_COUPON_SAVED", "subscription_coupons", str(res.get("coupon_id")), request=request)
+    return {"success": True, "data": res}
+
+
+@router.delete("/subscriptions/coupons/{coupon_id}")
+async def delete_subscription_coupon(
+    coupon_id: str,
+    request: Request,
+    actor: dict = Depends(require_platform_permission("platform.subscriptions.manage", "platform.subscriptions.delete")),
+):
+    pid, is_root = actor_partner_scope(actor)
+    res = await call_sp("fn_platform_delete_coupon", "%s::UUID, %s::UUID, %s::BOOLEAN", (coupon_id, pid, is_root))
+    if not isinstance(res, dict) or not res.get("success"):
+        raise HTTPException(status_code=int((res or {}).get("status_code") or 400), detail=(res or {}).get("error", "Failed to delete coupon"))
+    await record_platform_audit(actor, "SUBSCRIPTION_COUPON_DELETED", "subscription_coupons", coupon_id, request=request)
+    return {"success": True, "data": res}
+
+
+@router.post("/subscriptions/metering-dunning/run")
+async def run_subscription_metering_and_dunning(
+    request: Request,
+    actor: dict = Depends(require_root_platform_owner),
+):
+    res = await call_sp("fn_platform_run_subscription_metering_and_dunning", "", ())
+    await record_platform_audit(actor, "SUBSCRIPTION_METERING_DUNNING_RUN", "subscription_daily_metering", None, request=request, metadata=res or {})
+    return {"success": True, "data": res or {}}
 
 
 @router.post("/subscriptions/plans/bulk-action")
 async def bulk_action_plans(
     payload: Dict[str, Any],
     request: Request,
-    actor: dict = Depends(require_root_platform_owner),
+    actor: dict = Depends(require_platform_permission("platform.subscriptions.manage", "platform.subscriptions.update")),
 ):
+    pid, is_root = actor_partner_scope(actor)
     plan_ids = [str(p) for p in (payload.get("plan_ids") or []) if p]
     action = str(payload.get("action") or "").strip().lower()
     if not plan_ids or action not in ("activate", "deactivate", "delete"):
         raise HTTPException(status_code=400, detail="plan_ids and valid action required")
     results = []
-    for pid in plan_ids:
+    for pl_id in plan_ids:
         if action in ("activate", "deactivate"):
-            res = await call_sp("fn_platform_toggle_plan_status", "%s::UUID, %s::BOOLEAN", (pid, action == "activate")) or {}
+            res = await call_sp("fn_platform_toggle_plan_scoped", "%s::UUID, %s::BOOLEAN, %s::UUID, %s::BOOLEAN", (pl_id, action == "activate", pid, is_root)) or {}
         else:
-            res = await call_sp("fn_platform_delete_plan", "%s::UUID", (pid,)) or {}
-        results.append({"plan_id": pid, **res})
+            res = await call_sp("fn_platform_delete_plan_scoped", "%s::UUID, %s::UUID, %s::BOOLEAN", (pl_id, pid, is_root)) or {}
+        results.append({"plan_id": pl_id, **res})
     await record_platform_audit(actor, f"PLANS_BULK_{action.upper()}", "subscription_plans", None, request=request, metadata={"plan_ids": plan_ids})
     return {"success": True, "data": {"results": results}}
 
@@ -683,7 +751,10 @@ async def create_razorpay_subscription_order(
         plan_rows = await exec_sql(
             """
             SELECT COALESCE(price_per_month, 0) AS monthly_fee,
-                   COALESCE(price_per_year, 0) AS annual_fee
+                   CASE
+                       WHEN COALESCE(price_per_year, 0) > 0 THEN price_per_year
+                       ELSE ROUND(COALESCE(price_per_user_per_day, 2.0) * GREATEST(COALESCE(max_users, 500), 1) * 365.0 * (1.0 - COALESCE(discount_percent, 0) / 100.0), 2)
+                   END AS annual_fee
             FROM public.subscription_plans
             WHERE LOWER(code) = LOWER(%s)
             LIMIT 1;
@@ -691,7 +762,7 @@ async def create_razorpay_subscription_order(
             (body.plan_code.strip(),),
         )
         if plan_rows:
-            cyc = (body.billing_cycle or "monthly").strip().lower()
+            cyc = (body.billing_cycle or "yearly").strip().lower()
             amount_inr = float(plan_rows[0]["annual_fee"] if cyc in ("yearly", "annual") else plan_rows[0]["monthly_fee"])
 
     if amount_inr <= 0:

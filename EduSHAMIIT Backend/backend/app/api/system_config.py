@@ -682,61 +682,76 @@ async def save_system_config(payload: SystemConfigSave, user=Depends(require_sup
 
 @router.post("/upload")
 async def upload_system_file(
+    request: Request,
     file: UploadFile = File(...),
     file_type: str = Query("logo"), # "logo" or "favicon"
     user=Depends(get_current_user)
 ):
-    content_type = file.content_type or "application/octet-stream"
-    if content_type == "application/octet-stream" or not content_type.startswith("image/"):
-        if file.filename and file.filename.lower().endswith(".png"):
-            content_type = "image/png"
-        elif file.filename and file.filename.lower().endswith(".svg"):
-            content_type = "image/svg+xml"
-        elif file.filename and file.filename.lower().endswith(".gif"):
-            content_type = "image/gif"
-        else:
-            content_type = "image/jpeg"
-        
     file_bytes = await file.read()
     if len(file_bytes) == 0:
         raise HTTPException(status_code=400, detail="Empty image file")
-    
-    # Generate a unique path/filename
-    ext_map = {"image/jpeg": "jpg", "image/png": "png", "image/webp": "webp", "image/gif": "gif", "image/svg+xml": "svg"}
-    ext = ext_map.get(content_type, "jpg")
+    if len(file_bytes) > 15 * 1024 * 1024:
+        raise HTTPException(status_code=413, detail="Image exceeds 15 MB limit")
+
+    # Detect actual image content type from magic bytes first, fallback to header/extension
+    content_type = (file.content_type or "application/octet-stream").split(";")[0].strip().lower()
+    fname_low = (file.filename or "").lower()
+    if file_bytes.startswith(b"\x89PNG\r\n\x1a\n"):
+        content_type, ext = "image/png", "png"
+    elif file_bytes.startswith(b"\xff\xd8\xff"):
+        content_type, ext = "image/jpeg", "jpg"
+    elif file_bytes[:4] == b"RIFF" and file_bytes[8:12] == b"WEBP":
+        content_type, ext = "image/webp", "webp"
+    elif file_bytes.startswith(b"GIF87a") or file_bytes.startswith(b"GIF89a"):
+        content_type, ext = "image/gif", "gif"
+    elif file_bytes.startswith(b"\x00\x00\x01\x00") or file_bytes.startswith(b"\x00\x00\x02\x00"):
+        content_type, ext = "image/x-icon", "ico"
+    elif b"<svg" in file_bytes[:512].lower():
+        content_type, ext = "image/svg+xml", "svg"
+    elif fname_low.endswith(".ico"):
+        content_type, ext = "image/x-icon", "ico"
+    elif fname_low.endswith(".png") or content_type == "image/png":
+        content_type, ext = "image/png", "png"
+    elif fname_low.endswith(".svg") or content_type == "image/svg+xml":
+        content_type, ext = "image/svg+xml", "svg"
+    elif fname_low.endswith(".webp") or content_type == "image/webp":
+        content_type, ext = "image/webp", "webp"
+    elif fname_low.endswith(".gif") or content_type == "image/gif":
+        content_type, ext = "image/gif", "gif"
+    else:
+        content_type, ext = "image/jpeg", "jpg"
+
+    import re as _re
+    safe_ft = _re.sub(r"[^a-zA-Z0-9_-]", "", file_type or "logo") or "logo"
     timestamp = int(datetime.now(timezone.utc).timestamp())
-    storage_path = f"system/{file_type}_{timestamp}.{ext}"
-    
-    # Upload via httpx to Supabase storage REST API
+    storage_path = f"system/{safe_ft}_{timestamp}.{ext}"
+
     supabase_url = settings.SUPABASE_URL.rstrip("/")
     storage_url = f"{supabase_url}/storage/v1/object/avatars/{storage_path}"
-    
     headers = {
         "apikey": settings.SUPABASE_SERVICE_ROLE_KEY,
         "Authorization": f"Bearer {settings.SUPABASE_SERVICE_ROLE_KEY}",
-        "Content-Type": content_type
+        "Content-Type": content_type,
+        "x-upsert": "true",
     }
-    
-    async with httpx.AsyncClient() as client:
+
+    async with httpx.AsyncClient(timeout=httpx.Timeout(30.0)) as client:
         try:
             upload_response = await client.post(storage_url, headers=headers, content=file_bytes)
             if upload_response.status_code not in (200, 201):
-                raise HTTPException(status_code=500, detail=f"Storage upload failed: {upload_response.text}")
+                raise HTTPException(status_code=500, detail=f"Storage upload failed ({upload_response.status_code}): {upload_response.text}")
+        except HTTPException:
+            raise
         except Exception as e:
-            if isinstance(e, HTTPException):
-                raise e
-            raise HTTPException(status_code=500, detail=f"Storage upload request failed: {str(e)}")
-            
+            raise HTTPException(status_code=502, detail=f"Storage gateway upload failed: {str(e)}")
+
     from app.middleware.auth import get_public_supabase_url
-    public_url_base = get_public_supabase_url(supabase_url)
+    public_url_base = (get_public_supabase_url(supabase_url) or "").rstrip("/")
+    if not public_url_base:
+        public_url_base = str(request.base_url).rstrip("/")
     public_url = f"{public_url_base}/storage/v1/object/public/avatars/{storage_path}?t={timestamp}"
-    
-    return {
-        "success": True,
-        "data": {
-            "url": public_url
-        }
-    }
+
+    return {"success": True, "data": {"url": public_url}}
 
 @router.get("/stats")
 async def get_system_config_stats(institute_id: Optional[str] = Query(None), user=Depends(require_super_admin_or_director)):

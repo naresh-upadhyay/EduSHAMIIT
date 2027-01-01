@@ -1,10 +1,14 @@
+import 'dart:convert';
 import 'package:flutter/material.dart';
+import 'package:edu_shamiit_core/config/app_config.dart';
 import 'package:edu_shamiit_core/providers/public_website_config.dart';
+import 'package:edu_shamiit_core/services/tenant_domain_service.dart';
 import 'package:edu_shamiit_core/widgets/public_brand_widgets.dart';
 import 'package:edu_shamiit_core/widgets/public_footer.dart';
 import 'package:edu_shamiit_core/widgets/public_drawer.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:go_router/go_router.dart';
+import 'package:http/http.dart' as http;
 
 class SharedHomeScreen extends StatefulWidget {
   final String? systemName;
@@ -33,11 +37,15 @@ class _SharedHomeScreenState extends State<SharedHomeScreen> {
   final GlobalKey _modulesKey = GlobalKey();
   final GlobalKey _benefitsKey = GlobalKey();
   final GlobalKey _pricingKey = GlobalKey();
+  final GlobalKey _testimonialsKey = GlobalKey();
   final GlobalKey _aboutKey = GlobalKey();
+  List<Map<String, dynamic>> _publicPlans = [];
+  bool _loadingPlans = false;
 
   @override
   void initState() {
     super.initState();
+    _fetchPublicPlans();
     _scrollController.addListener(() {
       if (_scrollController.offset > 50) {
         if (!_isNavbarSticky) setState(() => _isNavbarSticky = true);
@@ -50,6 +58,38 @@ class _SharedHomeScreenState extends State<SharedHomeScreen> {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) _handleSectionKey(targetSection);
       });
+    }
+  }
+
+  Future<void> _fetchPublicPlans() async {
+    if (_loadingPlans) return;
+    _loadingPlans = true;
+    try {
+      final pid = TenantDomainService.instance.partnerId?.trim() ?? '';
+      final host = Uri.base.host.trim();
+      final uri = Uri.parse('${AppConfig.apiBaseUrl}/public/plans').replace(
+        queryParameters: {
+          if (pid.isNotEmpty) 'partner_id': pid,
+          if (host.isNotEmpty) 'host': host,
+        },
+      );
+      final resp = await http
+          .get(uri, headers: TenantDomainService.instance.tenantHeaders)
+          .timeout(const Duration(seconds: 6));
+      if (resp.statusCode == 200 && mounted) {
+        final decoded = json.decode(resp.body);
+        final rawPlans = (decoded['data']?['plans'] as List?) ?? [];
+        setState(() {
+          _publicPlans = rawPlans
+              .whereType<Map>()
+              .map((e) => Map<String, dynamic>.from(e))
+              .toList();
+        });
+      }
+    } catch (_) {
+      // Safe fallback when offline / widget test environment
+    } finally {
+      _loadingPlans = false;
     }
   }
 
@@ -132,6 +172,7 @@ class _SharedHomeScreenState extends State<SharedHomeScreen> {
             if (vis('stats')) _buildStatsSection(isDesktop, primary, secondary),
             if (vis('modules')) _buildModulesSection(isDesktop, name, primary, secondary),
             if (vis('benefits')) _buildWhyChooseUsSection(isDesktop, name, primary),
+            if (vis('pricing')) _buildPricingSection(isDesktop, name, primary, secondary),
             if (vis('testimonials')) _buildTestimonialsSection(isDesktop, name, primary, secondary),
             if (vis('cta')) _buildCTABanner(isDesktop, name, primary, secondary),
             PublicFooter(
@@ -795,6 +836,208 @@ class _SharedHomeScreenState extends State<SharedHomeScreen> {
     );
   }
 
+  Widget _buildPricingSection(bool isDesktop, String name, Color primary, Color secondary) {
+    return Container(
+      key: _pricingKey,
+      padding: EdgeInsets.symmetric(
+        horizontal: isDesktop ? 64 : 24,
+        vertical: 72,
+      ),
+      color: Colors.white,
+      child: Column(
+        children: [
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+            decoration: BoxDecoration(
+              color: primary.withValues(alpha: 0.08),
+              borderRadius: BorderRadius.circular(20),
+            ),
+            child: Text(
+              'TRANSPARENT YEARLY PLANS',
+              style: GoogleFonts.dmSans(
+                fontSize: 11,
+                fontWeight: FontWeight.w800,
+                letterSpacing: 1.1,
+                color: primary,
+              ),
+            ),
+          ),
+          const SizedBox(height: 12),
+          Text(
+            'Predictable Plans Scaled for Every Campus',
+            textAlign: TextAlign.center,
+            style: GoogleFonts.outfit(
+              fontSize: isDesktop ? 32 : 24,
+              fontWeight: FontWeight.bold,
+              color: const Color(0xFF0F172A),
+            ),
+          ),
+          const SizedBox(height: 10),
+          Text(
+            'Billed annually per active user seat with dedicated server infrastructure & AI quota included.',
+            textAlign: TextAlign.center,
+            style: GoogleFonts.dmSans(
+              fontSize: 14,
+              color: const Color(0xFF64748B),
+            ),
+          ),
+          const SizedBox(height: 36),
+          if (_publicPlans.isEmpty)
+            Container(
+              padding: const EdgeInsets.all(28),
+              decoration: BoxDecoration(
+                color: const Color(0xFFF8FAFC),
+                borderRadius: BorderRadius.circular(16),
+                border: Border.all(color: const Color(0xFFE2E8F0)),
+              ),
+              child: Column(
+                children: [
+                  Text(
+                    'Explore flexible yearly plans & start your free trial in minutes.',
+                    textAlign: TextAlign.center,
+                    style: GoogleFonts.dmSans(fontSize: 14, color: const Color(0xFF334155)),
+                  ),
+                  const SizedBox(height: 16),
+                  ElevatedButton.icon(
+                    onPressed: () => context.go('/get-started'),
+                    icon: const Icon(Icons.rocket_launch_outlined, size: 18),
+                    label: const Text('Start Onboarding'),
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: primary,
+                      foregroundColor: Colors.white,
+                      padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 14),
+                    ),
+                  ),
+                ],
+              ),
+            )
+          else
+            Wrap(
+              spacing: 20,
+              runSpacing: 20,
+              alignment: WrapAlignment.center,
+              children: _publicPlans.map((plan) {
+                final cur = '${plan['currency'] ?? 'INR'}'.toUpperCase();
+                final perDay = (plan['price_per_user_per_day'] as num?)?.toDouble() ?? 0.0;
+                final maxUsers = (plan['max_users'] as num?)?.toInt() ?? 500;
+                final serverType = '${plan['server_type'] ?? 'professional'}'.toLowerCase();
+                final serverLabel = serverType == 'bare_metal' ? 'Bare Metal Server' : 'Professional Server';
+                final serverGb = (plan['server_size_gb'] as num?)?.toInt() ?? 50;
+                final aiOn = plan['ai_enabled'] == true || ((plan['ai_token_limit'] as num?) ?? 0) > 0;
+                final aiTokens = (plan['ai_token_limit'] as num?)?.toInt() ?? 0;
+                final discPct = (plan['discount_percent'] as num?)?.toDouble() ?? 0.0;
+                final offerText = '${plan['offer_text'] ?? ''}'.trim();
+                final features = List<String>.from(plan['features'] ?? []);
+
+                return Container(
+                  width: isDesktop ? 340 : double.infinity,
+                  padding: const EdgeInsets.all(24),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFF8FAFC),
+                    borderRadius: BorderRadius.circular(18),
+                    border: Border.all(color: discPct > 0 ? primary.withValues(alpha: 0.45) : const Color(0xFFE2E8F0), width: discPct > 0 ? 1.5 : 1),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          Expanded(
+                            child: Text(
+                              '${plan['name'] ?? 'Plan'}',
+                              style: GoogleFonts.outfit(fontSize: 20, fontWeight: FontWeight.bold, color: const Color(0xFF0F172A)),
+                            ),
+                          ),
+                          if (discPct > 0 || offerText.isNotEmpty)
+                            Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                              decoration: BoxDecoration(color: primary.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(20)),
+                              child: Text(
+                                offerText.isNotEmpty ? offerText : '${discPct.toStringAsFixed(0)}% OFF',
+                                style: GoogleFonts.dmSans(fontSize: 11, fontWeight: FontWeight.w800, color: primary),
+                              ),
+                            ),
+                        ],
+                      ),
+                      const SizedBox(height: 12),
+                      Row(
+                        crossAxisAlignment: CrossAxisAlignment.baseline,
+                        textBaseline: TextBaseline.alphabetic,
+                        children: [
+                          Text(
+                            perDay > 0
+                                ? '$cur ${perDay.toStringAsFixed(2)}'
+                                : '$cur ${((plan['price_per_year'] as num?) ?? 0).toInt()}',
+                            style: GoogleFonts.outfit(fontSize: 28, fontWeight: FontWeight.w800, color: primary),
+                          ),
+                          const SizedBox(width: 6),
+                          Text(
+                            perDay > 0 ? '/ user / day' : '/ year',
+                            style: GoogleFonts.dmSans(fontSize: 12.5, color: const Color(0xFF64748B)),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 12),
+                      Wrap(
+                        spacing: 6,
+                        runSpacing: 6,
+                        children: [
+                          _miniSpecBadge('Up to $maxUsers Users', const Color(0xFFDBEAFE), const Color(0xFF1D4ED8)),
+                          _miniSpecBadge('$serverLabel • $serverGb GB', const Color(0xFFEDE9FE), const Color(0xFF6D28D9)),
+                          if (aiOn)
+                            _miniSpecBadge(
+                              aiTokens >= 1000000
+                                  ? 'AI: ${(aiTokens / 1000000).toStringAsFixed(aiTokens % 1000000 == 0 ? 0 : 1)}M Tokens'
+                                  : 'AI: ${(aiTokens / 1000).round()}K Tokens',
+                              const Color(0xFFDCFCE7),
+                              const Color(0xFF047857),
+                            ),
+                        ],
+                      ),
+                      const SizedBox(height: 14),
+                      ...features.take(5).map((f) => Padding(
+                            padding: const EdgeInsets.only(bottom: 6),
+                            child: Row(
+                              children: [
+                                Icon(Icons.check_circle, size: 16, color: secondary),
+                                const SizedBox(width: 8),
+                                Expanded(child: Text(f, style: GoogleFonts.dmSans(fontSize: 12.5, color: const Color(0xFF334155)))),
+                              ],
+                            ),
+                          )),
+                      const SizedBox(height: 16),
+                      SizedBox(
+                        width: double.infinity,
+                        child: ElevatedButton(
+                          onPressed: () => context.go('/get-started?plan=${Uri.encodeComponent('${plan['code'] ?? ''}')}'),
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: primary,
+                            foregroundColor: Colors.white,
+                            padding: const EdgeInsets.symmetric(vertical: 14),
+                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                          ),
+                          child: const Text('Choose Plan & Onboard'),
+                        ),
+                      ),
+                    ],
+                  ),
+                );
+              }).toList(),
+            ),
+        ],
+      ),
+    );
+  }
+
+  Widget _miniSpecBadge(String text, Color bg, Color fg) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+      decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(6)),
+      child: Text(text, style: GoogleFonts.dmSans(fontSize: 11, fontWeight: FontWeight.w700, color: fg)),
+    );
+  }
+
   Widget _buildTestimonialsSection(bool isDesktop, String name, Color primary, Color secondary) {
     final cfg = widget.websiteConfig;
     final testm = cfg?.testimonials ?? const {};
@@ -822,7 +1065,7 @@ class _SharedHomeScreenState extends State<SharedHomeScreen> {
           ];
 
     return Container(
-      key: _pricingKey,
+      key: _testimonialsKey,
       padding: EdgeInsets.symmetric(
         horizontal: isDesktop ? 64 : 24,
         vertical: 80,

@@ -13,6 +13,7 @@ import '../../../utils/page_visibility_service.dart';
 import '../../../widgets/dropdowns/dropdowns.dart';
 import '../models/live_chat_models.dart';
 import '../services/live_chat_api_service.dart';
+import 'chat_rich_text.dart';
 
 class PublicSupportChatWidget extends StatefulWidget {
   final String currentPath;
@@ -946,14 +947,26 @@ class _PublicSupportChatWidgetState extends State<PublicSupportChatWidget> {
           _buildScheduleUnavailableBanner(primary),
 
         if (_sending)
-          const Padding(
-            padding: EdgeInsets.symmetric(vertical: 8),
-            child: Row(
-              children: [
-                SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2)),
-                SizedBox(width: 8),
-                Text('EduAI is thinking...', style: TextStyle(fontSize: 11.5, color: Colors.grey)),
-              ],
+          Align(
+            alignment: Alignment.centerRight,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 8),
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+                decoration: BoxDecoration(
+                  color: primary.withValues(alpha: 0.08),
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: primary.withValues(alpha: 0.25)),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    SizedBox(width: 13, height: 13, child: CircularProgressIndicator(strokeWidth: 2, color: primary)),
+                    const SizedBox(width: 8),
+                    Text('${_aiCfg['assistant_name'] ?? 'AI Assistant'} is thinking...', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600, color: primary)),
+                  ],
+                ),
+              ),
             ),
           ),
 
@@ -1128,9 +1141,10 @@ class _PublicSupportChatWidgetState extends State<PublicSupportChatWidget> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
-                  isAi ? _personalizeGreetingText(m.bodyText) : m.bodyText,
-                  style: GoogleFonts.dmSans(fontSize: 12.5, color: isVisitor ? Colors.white : null, height: 1.4),
+                ChatRichText(
+                  text: isAi ? _personalizeGreetingText(m.bodyText) : m.bodyText,
+                  baseStyle: GoogleFonts.dmSans(fontSize: 12.5, color: isVisitor ? Colors.white : null, height: 1.42),
+                  accentColor: isVisitor ? Colors.white : primary,
                 ),
                 if (m.attachments.isNotEmpty) ...[
                   const SizedBox(height: 6),

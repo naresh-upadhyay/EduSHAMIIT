@@ -398,16 +398,33 @@ class _AdminSystemConfigScreenState
           source: ImageSource.gallery, maxWidth: 1000, imageQuality: 90);
       if (image == null) return;
 
-      final croppedBytes = await _cropImage(image.path);
-      if (croppedBytes == null) return; // User cancelled crop
+      final lowerName = image.name.toLowerCase();
+      Uint8List? uploadBytes;
+      if (lowerName.endsWith('.ico') || lowerName.endsWith('.svg')) {
+        uploadBytes = await image.readAsBytes();
+      } else {
+        try {
+          uploadBytes = await _cropImage(image.path);
+          if (uploadBytes == null) return; // User explicitly cancelled crop
+        } catch (_) {
+          // Graceful fallback if Web ImageCropper fails on a particular format
+          uploadBytes = await image.readAsBytes();
+        }
+      }
+      if (uploadBytes.isEmpty) return;
+
+      final safeName = (image.name.trim().isNotEmpty)
+          ? image.name.trim()
+          : '$fileType.png';
 
       setState(() => _isSaving = true);
 
       final res = await ApiService().multipartPostBytes(
         '/admin/system-config/upload?file_type=$fileType',
-        croppedBytes,
-        image.name,
+        uploadBytes,
+        safeName,
         'file',
+        timeout: const Duration(seconds: 60),
       );
 
       if (!mounted) return;

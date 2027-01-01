@@ -33,6 +33,7 @@ from pydantic import BaseModel, Field
 
 from app.config import settings
 from app.middleware.auth import get_current_user, require_institute_id, require_non_student_admin, require_module_rbac
+from app.services.subscription_service import consume_storage_quota, ensure_quota_available
 from app.api.recruitment import exec_sql, _serialize_datetime
 from app.services.db_pool import call_sp
 from app.services.email_service import get_email_service
@@ -2204,6 +2205,7 @@ async def upload_document(
         raise HTTPException(status_code=400, detail="Uploaded file is empty.")
     if file_size > 50 * 1024 * 1024:
         raise HTTPException(status_code=413, detail="File too large (maximum size is 50 MB).")
+    await ensure_quota_available(institute_id, "limit.max_storage_mb", file_size / (1024.0 * 1024.0))
 
     safe_original_name = file.filename or "document"
     ext = safe_original_name.rsplit(".", 1)[-1].lower() if "." in safe_original_name else "pdf"
@@ -2316,6 +2318,8 @@ async def upload_document(
         f"Document '{document_name}' ({doc_code}) uploaded by {user.get('email')}.",
         user, new_value=doc_rows[0]
     )
+
+    await consume_storage_quota(institute_id, file_size / (1024.0 * 1024.0))
 
     return {
         "success": True,

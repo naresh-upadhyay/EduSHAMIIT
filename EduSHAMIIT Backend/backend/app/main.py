@@ -150,11 +150,24 @@ async def lifespan(app: FastAPI):
                     print(f"[Fee Invoice Scheduler] Scheduler error: {e}", flush=True)
                 await asyncio.sleep(120)
 
+        async def _subscription_metering_dunning_scheduler():
+            await asyncio.sleep(30)
+            while True:
+                try:
+                    from app.services.db_pool import call_sp
+                    res = await call_sp("fn_platform_run_subscription_metering_and_dunning", "", ())
+                    if isinstance(res, dict) and (res.get("moved_to_grace", 0) > 0 or res.get("moved_to_expired", 0) > 0):
+                        print(f"[Subscription Metering & Dunning] {res}", flush=True)
+                except Exception as e:
+                    print(f"[Subscription Metering & Dunning] Scheduler error: {e}", flush=True)
+                await asyncio.sleep(21600)
+
         if os.environ.get("TESTING") != "1":
             asyncio.create_task(_archive_scheduler())
             asyncio.create_task(_optimization_scheduler())
             asyncio.create_task(_automation_rules_cron_scheduler())
             asyncio.create_task(_fee_invoices_cron_scheduler())
+            asyncio.create_task(_subscription_metering_dunning_scheduler())
     else:
         print("[Lifespan] Standby worker: singleton background schedulers handled by leader worker.", flush=True)
     _log_flusher_task = None
@@ -514,7 +527,10 @@ class AuditLoggingMiddleware:
         is_auth = any(p in path for p in ["login", "logout", "send-login-otp"])
         is_audit_action = is_write or is_auth or "export" in path or "backup" in path
 
-        if not is_audit_action:
+        # Skip buffering binary multipart uploads in audit middleware to prevent memory pressure/timeouts
+        headers_dict = {k.decode("latin-1").lower(): v.decode("latin-1") for k, v in (scope.get("headers") or [])}
+        is_multipart = "multipart/form-data" in headers_dict.get("content-type", "").lower()
+        if not is_audit_action or is_multipart:
             await self.app(scope, receive, send)
             return
 

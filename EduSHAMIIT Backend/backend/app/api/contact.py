@@ -711,17 +711,31 @@ async def submit_contact_query(payload: ContactQueryCreate, request: Request):
             (json.dumps([{k: (str(v) if k == "id" else v) for k, v in a.items()} for a in att_rows]), msg_id),
         )
 
-    # Notify admins & assigned staff in-app (when scoped to an institute)
-    if institute_id:
+    # Notify admins & assigned staff in-app (institute OR partner portal)
+    if institute_id or partner_id:
         try:
             notify_targets: List[str] = []
             if res.get("assigned_to"):
                 notify_targets.append(str(res["assigned_to"]))
-            adm_rows = await exec_sql(
-                "SELECT id FROM public.profiles WHERE institute_id = %s::UUID AND LOWER(role) IN ('super_admin','admin','director') ORDER BY created_at ASC LIMIT 3;",
-                (institute_id,),
-            )
-            for ar in adm_rows:
+            if institute_id:
+                adm_rows = await exec_sql(
+                    "SELECT id FROM public.profiles WHERE institute_id = %s::UUID AND LOWER(role) IN ('super_admin','admin','director') ORDER BY created_at ASC LIMIT 3;",
+                    (institute_id,),
+                )
+            else:
+                adm_rows = await exec_sql(
+                    """
+                    SELECT DISTINCT pu.id
+                    FROM public.platform_users pu
+                    LEFT JOIN public.federated_partner_users fpu ON fpu.platform_user_id = pu.id
+                    WHERE (pu.partner_id = %s::UUID OR fpu.partner_id = %s::UUID)
+                      AND pu.deleted_at IS NULL
+                      AND LOWER(COALESCE(pu.status, 'active')) IN ('active', 'approved')
+                    ORDER BY pu.id ASC LIMIT 5;
+                    """,
+                    (partner_id, partner_id),
+                )
+            for ar in adm_rows or []:
                 sid = str(ar["id"])
                 if sid not in notify_targets:
                     notify_targets.append(sid)
@@ -730,19 +744,21 @@ async def submit_contact_query(payload: ContactQueryCreate, request: Request):
                 await exec_sql(
                     """
                     INSERT INTO public.notifications (
-                        institute_id, user_id, title, body, message, type, category,
+                        institute_id, partner_id, user_id, title, body, message, type, category,
                         reference_id, reference_type, action_url, portal_scope, priority, status
                     )
-                    VALUES (%s::UUID, %s::UUID, %s, %s, %s, 'contact_enquiry', 'CONTACT_MANAGEMENT', %s::UUID, 'contact_query', %s, 'admin', %s, 'New');
+                    VALUES (%s::UUID, %s::UUID, %s::UUID, %s, %s, %s, 'contact_enquiry', 'CONTACT_MANAGEMENT', %s::UUID, 'contact_query', %s, %s, %s, 'New');
                     """,
                     (
                         institute_id,
+                        partner_id,
                         uid,
                         f"New Contact Enquiry [{res['reference_number']}]",
                         f"{payload.full_name.strip()} submitted '{clean_subject}'",
                         f"{payload.full_name.strip()} submitted '{clean_subject}'",
                         query_id,
-                        f"/admin/parent-requests?query_id={query_id}",
+                        f"/admin/parent-requests?query_id={query_id}" if institute_id else f"/platform/contact-queries?query_id={query_id}",
+                        "admin" if institute_id else "partner",
                         str(res.get("priority") or "medium").lower(),
                     ),
                 )

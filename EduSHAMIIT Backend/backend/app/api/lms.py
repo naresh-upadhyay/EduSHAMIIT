@@ -21,6 +21,7 @@ from fastapi.responses import FileResponse, RedirectResponse
 from pydantic import BaseModel, Field
 
 from app.middleware.auth import get_current_user, require_institute_id, require_module_rbac
+from app.services.subscription_service import consume_storage_quota, ensure_quota_available
 from app.services.badge_rules import evaluate_and_update_student_badges
 from app.services.bulk_spreadsheet import build_csv_bytes, build_xlsx_bytes, parse_tabular_bytes
 from app.services.exam_monitoring_ws import authenticate_ws_jwt
@@ -2213,6 +2214,13 @@ async def upload_lms_content_library_file(
             os.remove(storage_path)
         raise HTTPException(status_code=400, detail="Uploaded file cannot be empty.")
 
+    try:
+        await ensure_quota_available(institute_id, "limit.max_storage_mb", total_size / (1024.0 * 1024.0))
+    except HTTPException:
+        if os.path.exists(storage_path):
+            os.remove(storage_path)
+        raise
+
     checksum = hasher.hexdigest()
     mime = file.content_type or mimetypes.guess_type(orig_name)[0] or "application/octet-stream"
     inferred_type = (resource_type or "").strip().lower() or _infer_lms_resource_type(ext, mime)
@@ -2265,6 +2273,7 @@ async def upload_lms_content_library_file(
                 }),
             ),
         )
+        await consume_storage_quota(institute_id, total_size / (1024.0 * 1024.0))
         return {"success": True, "data": {**res, "document_id": doc_id, "file_url": file_url, "file_name": orig_name}}
 
     res = await _call_proc(
@@ -2296,6 +2305,7 @@ async def upload_lms_content_library_file(
             }),
         ),
     )
+    await consume_storage_quota(institute_id, total_size / (1024.0 * 1024.0))
     return {"success": True, "data": {**res, "document_id": doc_id, "file_url": file_url, "file_name": orig_name}}
 
 

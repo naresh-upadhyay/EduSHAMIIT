@@ -808,8 +808,9 @@ class _PublicWebsiteStudioWidgetState
       final res = await _api.multipartPostBytes(
         endpoint,
         bytes,
-        file.name,
+        file.name.isNotEmpty ? file.name : '$assetType.png',
         'file',
+        timeout: const Duration(seconds: 60),
       );
       final data = res['data'] is Map
           ? Map<String, dynamic>.from(res['data'])

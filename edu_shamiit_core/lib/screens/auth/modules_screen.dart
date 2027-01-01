@@ -247,20 +247,31 @@ class _SharedModulesScreenState extends State<SharedModulesScreen> {
       if (resp.statusCode == 200) {
         final decoded = json.decode(resp.body);
         if (decoded is Map<String, dynamic> && decoded['success'] == true) {
-          final dbRaw = (decoded['db_modules'] as List? ?? [])
+          final payload = decoded['data'] is Map
+              ? Map<String, dynamic>.from(decoded['data'] as Map)
+              : decoded;
+          final dbRaw = (payload['db_modules'] as List? ??
+                  decoded['db_modules'] as List? ??
+                  [])
               .whereType<Map>()
               .map((e) => Map<String, dynamic>.from(e))
               .toList();
-          final apiModsCfg = decoded['modules_config'] is Map
-              ? Map<String, dynamic>.from(decoded['modules_config'])
-              : (widget.websiteConfig?.modules ?? const <String, dynamic>{});
+          final apiModsCfg = payload['modules_config'] is Map
+              ? Map<String, dynamic>.from(payload['modules_config'] as Map)
+              : (decoded['modules_config'] is Map
+                  ? Map<String, dynamic>.from(decoded['modules_config'] as Map)
+                  : (widget.websiteConfig?.modules ?? const <String, dynamic>{}));
           final merged = _mergeModules(dbRaw, apiModsCfg);
 
           if (!mounted) return;
           setState(() {
             _modules = merged;
             _modulesConfig = apiModsCfg;
-            _brandNameOverride = decoded['brand_name']?.toString().trim() ?? '';
+            _brandNameOverride =
+                (payload['brand_name'] ?? decoded['brand_name'])
+                        ?.toString()
+                        .trim() ??
+                    '';
             _isLoading = false;
           });
 

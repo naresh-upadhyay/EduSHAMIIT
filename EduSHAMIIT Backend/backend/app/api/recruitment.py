@@ -1882,29 +1882,15 @@ async def get_available_interviewers(
     institute_id: str = Depends(require_institute_id),
     user: dict = Depends(get_current_user)
 ):
-    """Fetch eligible interviewers/staff from the institute for panel assignment."""
+    """Fetch eligible interviewers/staff (deduplicated across profiles & partner platform users) for panel assignment."""
     check_recruitment_permissions(user)
-
-    query = """
-        SELECT id, full_name, email, role, department, designation, avatar_url
-        FROM public.profiles
-        WHERE institute_id = %s AND LOWER(role) NOT IN ('student', 'parent') AND (LOWER(status) = 'active' OR status IS NULL)
-    """
-    params = [institute_id]
-
-    if q and q.strip():
-        term = f"%{q.strip()}%"
-        query += " AND (full_name ILIKE %s OR email ILIKE %s OR COALESCE(department, '') ILIKE %s OR COALESCE(designation, '') ILIKE %s OR COALESCE(role, '') ILIKE %s)"
-        params.extend([term, term, term, term, term])
-
-    if department and department.strip() and department.lower() != "all":
-        query += " AND department = %s"
-        params.append(department.strip())
-
-    query += " ORDER BY full_name ASC LIMIT 50"
-
-    rows = await exec_sql(query, tuple(params))
-    return {"success": True, "data": _serialize_datetime(rows)}
+    from app.services.db_pool import call_sp
+    rows = await call_sp(
+        "fn_hr_get_interviewers",
+        "%s::UUID, %s, %s",
+        (institute_id, q.strip() if q and q.strip() else None, department.strip() if department and department.strip() else None),
+    ) or []
+    return {"success": True, "data": _serialize_datetime(rows if isinstance(rows, list) else [])}
 
 
 @router.get("/interviews")
@@ -2116,13 +2102,24 @@ async def schedule_interview(
             fetch=False
         )
 
-    # Resolve interviewer names
+    # Resolve interviewer names across both profiles and platform_users
     interviewers = []
     if panel_ids:
         placeholders = ",".join(["%s"] * len(panel_ids))
         interviewers = await exec_sql(
-            f"SELECT id, full_name, email, role, department FROM public.profiles WHERE id IN ({placeholders})",
-            tuple(panel_ids)
+            f"""
+            SELECT DISTINCT ON (id) id, full_name, email, role, department
+            FROM (
+                SELECT id, full_name, email, role, department FROM public.profiles WHERE id IN ({placeholders})
+                UNION ALL
+                SELECT id, full_name, email,
+                       CASE WHEN is_platform_owner THEN 'platform_owner' ELSE 'platform_admin' END AS role,
+                       department
+                FROM public.platform_users WHERE id IN ({placeholders})
+            ) u
+            ORDER BY id
+            """,
+            tuple(panel_ids) + tuple(panel_ids),
         )
     interviewer_names = ", ".join([p["full_name"] for p in interviewers]) if interviewers else (user.get("full_name") or "HR Interview Panel")
 
@@ -2233,10 +2230,12 @@ async def schedule_interview(
     # 3. Candidate (Interviewee) Email Notification Dispatch with Calendar Sync
     # ------------------------------------------------------------------------
     candidate_email = app.get("candidate_email")
+    candidate_email_sent = False
+    candidate_email_error = None
     if candidate_email and "@" in candidate_email:
         try:
             email_svc = get_email_service()
-            email_svc.send_interview_scheduled_email(
+            candidate_email_sent = bool(email_svc.send_interview_scheduled_email(
                 to_email=candidate_email,
                 candidate_name=app["full_name"],
                 job_title=app["job_title"],
@@ -2251,9 +2250,14 @@ async def schedule_interview(
                 notes=data.notes,
                 raw_start_dt=raw_start_dt,
                 raw_end_dt=raw_end_dt
-            )
-            logger.info(f"Interview scheduled invitation email dispatched to candidate {candidate_email}")
+            ))
+            if candidate_email_sent:
+                logger.info(f"Interview scheduled invitation email dispatched to candidate {candidate_email}")
+            else:
+                candidate_email_error = "SMTP / Email service did not confirm delivery (check Vault SMTP configuration)"
+                logger.warning(f"Interview invitation email returned False for candidate {candidate_email}")
         except Exception as email_err:
+            candidate_email_error = str(email_err)
             logger.warning(f"Failed to send interview invitation email to {candidate_email}: {email_err}")
 
     # ------------------------------------------------------------------------
@@ -2348,7 +2352,17 @@ async def schedule_interview(
         candidate_id=str(app["candidate_id"]), job_id=str(app["job_id"]), user_id=user.get("id")
     )
 
-    return {"success": True, "message": "Interview scheduled successfully.", "data": _serialize_datetime(itw)}
+    out_data = _serialize_datetime(itw)
+    if isinstance(out_data, dict):
+        out_data["email_sent"] = candidate_email_sent
+        if candidate_email_error:
+            out_data["email_error"] = candidate_email_error
+    return {
+        "success": True,
+        "message": "Interview scheduled successfully." + (" Candidate email sent." if candidate_email_sent else ""),
+        "email_sent": candidate_email_sent,
+        "data": out_data,
+    }
 
 
 @router.post("/interviews/{id}/feedback")

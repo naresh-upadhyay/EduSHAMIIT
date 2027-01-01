@@ -750,12 +750,21 @@ class _PlatformInstituteRegisterScreenState
               children: _plans.map((p) {
                 final code = '${p['code']}';
                 final selected = code.toLowerCase() == _planCode.toLowerCase();
-                final price = _billingCycle == 'yearly' ? p['price_per_year'] : p['price_per_month'];
+                final cur = '${p['currency'] ?? 'INR'}'.toUpperCase();
+                final perUserDay = (p['price_per_user_per_day'] as num?)?.toDouble() ?? 0;
+                final maxUsers = (p['max_users'] as num?)?.toInt() ?? 500;
+                final yearly = (p['price_per_year'] as num?) ?? (perUserDay * maxUsers * 365);
+                final serverType = '${p['server_type'] ?? 'professional'}'.toLowerCase();
+                final serverLabel = serverType == 'bare_metal' ? 'Bare Metal' : 'Professional';
+                final serverGb = (p['server_size_gb'] as num?)?.toInt() ??
+                    (((p['max_storage_mb'] as num?) ?? 51200) / 1024).ceil();
+                final aiOn = p['ai_enabled'] == true || ((p['ai_token_limit'] as num?) ?? 0) > 0;
+                final aiTokens = (p['ai_token_limit'] as num?)?.toInt() ?? 0;
                 return InkWell(
                   borderRadius: BorderRadius.circular(12),
                   onTap: () => setState(() => _planCode = code),
                   child: Container(
-                    width: 220,
+                    width: 240,
                     padding: const EdgeInsets.all(14),
                     decoration: BoxDecoration(
                       color: selected ? primary.withValues(alpha: 0.1) : (isDark ? const Color(0xFF111827) : const Color(0xFFF8FAFC)),
@@ -777,7 +786,9 @@ class _PlatformInstituteRegisterScreenState
                         ),
                         const SizedBox(height: 4),
                         Text(
-                          '${formatInr(price as num?)} / ${_billingCycle == 'yearly' ? 'yr' : 'mo'}',
+                          perUserDay > 0
+                              ? '$cur ${perUserDay.toStringAsFixed(2)} / user / day'
+                              : '$cur ${yearly.toStringAsFixed(0)} / yr',
                           style: GoogleFonts.dmSans(fontSize: 13.5, fontWeight: FontWeight.w800, color: primary),
                         ),
                         if (_billingCycle == 'trial') ...[
@@ -795,7 +806,10 @@ class _PlatformInstituteRegisterScreenState
                           ),
                         ],
                         const SizedBox(height: 6),
-                        Text('${p['max_students'] ?? 500} students • ${p['max_teachers'] ?? 50} staff\n${p['max_storage_mb'] ?? 5120} MB encrypted storage', style: GoogleFonts.dmSans(fontSize: 11.5, color: Colors.grey)),
+                        Text(
+                          'Up to $maxUsers Users • $serverLabel ($serverGb GB)\n${aiOn ? 'AI Quota: $aiTokens tokens' : 'AI Add-on Optional'}',
+                          style: GoogleFonts.dmSans(fontSize: 11.5, color: Colors.grey),
+                        ),
                       ],
                     ),
                   ),
@@ -1012,9 +1026,18 @@ class _PlatformInstituteRegisterScreenState
           Text('Allocated Quotas & Plan', style: GoogleFonts.dmSans(fontSize: 12, fontWeight: FontWeight.w700)),
           const SizedBox(height: 6),
           _kv('Plan Tier', '${plan?['name'] ?? _planCode.toUpperCase()} ($_billingCycle)'),
-          _kv('Student Quota', '${plan?['max_students'] ?? 500} seats'),
-          _kv('Faculty Quota', '${plan?['max_teachers'] ?? 50} staff'),
-          _kv('Storage Vault', '${plan?['max_storage_mb'] ?? 5120} MB'),
+          _kv('Per-User / Day', '${plan?['currency'] ?? 'INR'} ${((plan?['price_per_user_per_day'] as num?) ?? 0).toStringAsFixed(2)}'),
+          _kv('User Capacity', '${plan?['max_users'] ?? 500} max users'),
+          _kv(
+            'Server Tier',
+            '${'${plan?['server_type'] ?? 'professional'}' == 'bare_metal' ? 'Bare Metal' : 'Professional'} (${plan?['server_size_gb'] ?? 100} GB)',
+          ),
+          _kv(
+            'AI Integration',
+            (plan?['ai_enabled'] == true || ((plan?['ai_token_limit'] as num?) ?? 0) > 0)
+                ? '${plan?['ai_token_limit'] ?? 0} tokens/mo'
+                : 'Disabled',
+          ),
           _kv('Primary Admin', _adminEmailCtrl.text.trim().isEmpty ? 'Pending' : _adminEmailCtrl.text.trim()),
           const Divider(height: 20),
           ...checks.map((c) => Padding(

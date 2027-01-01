@@ -279,6 +279,7 @@ export 'screens/live_chat/widgets/live_chat_auto_assignment_subtab.dart';
 export 'screens/live_chat/widgets/live_chat_reports_subtab.dart';
 export 'screens/live_chat/widgets/public_support_chat_widget.dart';
 export 'screens/live_chat/widgets/live_chat_admin_subtabs.dart';
+export 'screens/live_chat/widgets/chat_rich_text.dart';
 export 'screens/live_chat/live_chat_support_screen.dart';
 
 // Shared Alerts & Notifications Module

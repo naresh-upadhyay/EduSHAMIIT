@@ -351,9 +351,57 @@ class LiveChatApiService {
       _api.post('/live-chat/admin/knowledge-base/test-retrieval', {'query': query, 'simulate_ai': simulateAi});
 
   Future<Map<String, dynamic>> fetchAutomationRules() => _api.get('/live-chat/admin/automation-rules', useCache: false);
+  Future<Map<String, dynamic>> fetchAutomationLogs({int limit = 50}) =>
+      _api.get('/live-chat/admin/automation-logs', useCache: false, query: {'limit': limit});
+  Future<Map<String, dynamic>> seedRecommendedAutomationRules() =>
+      _api.post('/live-chat/admin/automation-rules/seed-recommended', {});
   Future<Map<String, dynamic>> saveAutomationRule(Map<String, dynamic> payload, {String? id}) =>
       id == null ? _api.post('/live-chat/admin/automation-rules', payload) : _api.put('/live-chat/admin/automation-rules/$id', payload);
   Future<Map<String, dynamic>> deleteAutomationRule(String id) => _api.delete('/live-chat/admin/automation-rules/$id');
+
+  Future<Map<String, dynamic>> sendVisitorOtp({
+    required String channel,
+    required String targetValue,
+    String? conversationId,
+  }) async {
+    final res = await http
+        .post(
+          Uri.parse('${AppConfig.apiBaseUrl}/live-chat/public/send-otp'),
+          headers: {'Content-Type': 'application/json'},
+          body: jsonEncode({
+            'channel': channel,
+            'target_value': targetValue,
+            if (conversationId != null) 'conversation_id': conversationId,
+          }),
+        )
+        .timeout(AppConfig.apiTimeout);
+    final decoded = jsonDecode(res.body) as Map<String, dynamic>;
+    if (res.statusCode >= 200 && res.statusCode < 300) return decoded;
+    throw Exception(decoded['detail']?.toString() ?? 'Failed to dispatch OTP');
+  }
+
+  Future<Map<String, dynamic>> verifyVisitorOtp({
+    required String channel,
+    required String targetValue,
+    required String otpCode,
+    String? conversationId,
+  }) async {
+    final res = await http
+        .post(
+          Uri.parse('${AppConfig.apiBaseUrl}/live-chat/public/verify-otp'),
+          headers: {'Content-Type': 'application/json'},
+          body: jsonEncode({
+            'channel': channel,
+            'target_value': targetValue,
+            'otp_code': otpCode,
+            if (conversationId != null) 'conversation_id': conversationId,
+          }),
+        )
+        .timeout(AppConfig.apiTimeout);
+    final decoded = jsonDecode(res.body) as Map<String, dynamic>;
+    if (res.statusCode >= 200 && res.statusCode < 300) return decoded;
+    throw Exception(decoded['detail']?.toString() ?? 'OTP verification failed');
+  }
 
   Future<Map<String, dynamic>> fetchConfig() => _api.get('/live-chat/admin/config', useCache: false);
   Future<Map<String, dynamic>> saveConfigDraft(Map<String, dynamic> payload) => _api.put('/live-chat/admin/config/draft', payload);

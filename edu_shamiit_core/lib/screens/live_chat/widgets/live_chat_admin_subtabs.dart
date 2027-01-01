@@ -829,14 +829,22 @@ class _LiveChatAiAssistantSubtabState extends State<LiveChatAiAssistantSubtab> {
         ? widget.aiModels
         : [
             {
-              'model_name': 'gemini-1.5-flash',
-              'display_name': 'Gemini 1.5 Flash (Shared Router)'
+              'model_name': 'antigravity-cli',
+              'display_name': 'Antigravity CLI (Agentic Fast Router)'
+            },
+            {
+              'model_name': 'gemini-2.5-flash',
+              'display_name': 'Gemini 2.5 Flash (Vault API Key)'
             },
             {
               'model_name': 'qwen/qwen3.8-27b',
-              'display_name': 'Groq Qwen 3.8 27B (Shared Router)'
+              'display_name': 'Groq Qwen 3.8 27B (Vault API Key)'
             },
           ];
+    final savedModel = ai['model_name']?.toString() ?? '';
+    final effectiveModel = modelOptions.any((m) => m['model_name'].toString() == savedModel)
+        ? savedModel
+        : modelOptions.first['model_name'].toString();
 
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -892,8 +900,7 @@ class _LiveChatAiAssistantSubtabState extends State<LiveChatAiAssistantSubtab> {
                     const SizedBox(width: 10),
                     Expanded(
                       child: AppSearchableDropdown<String>.fromMenuItems(
-                        value: ai['model_name']?.toString() ??
-                            modelOptions.first['model_name'].toString(),
+                        value: effectiveModel,
                         label: 'Configured AI Model',
                         items: modelOptions
                             .map((m) => DropdownMenuItem(
@@ -1096,14 +1103,29 @@ class _LiveChatAgentsTeamsSubtabState extends State<LiveChatAgentsTeamsSubtab> {
     try {
       final res = await LiveChatApiService.instance.fetchAgentsAndTeams();
       if (!mounted) return;
-      final agList = (res['agents'] as List? ?? [])
+      final rawAgents = (res['agents'] as List? ?? [])
           .whereType<Map>()
           .map((e) => Map<String, dynamic>.from(e))
           .toList();
-      final staffList = (res['institute_staff'] as List? ?? [])
+      final rawStaff = (res['institute_staff'] as List? ?? [])
           .whereType<Map>()
           .map((e) => Map<String, dynamic>.from(e))
           .toList();
+      List<Map<String, dynamic>> dedupeByProfile(List<Map<String, dynamic>> src) {
+        final out = <Map<String, dynamic>>[];
+        final seen = <String>{};
+        for (final row in src) {
+          final key = (row['profile_id']?.toString() ?? '').trim();
+          final emailKey = (row['email']?.toString() ?? '').trim().toLowerCase();
+          final uniq = key.isNotEmpty ? key : emailKey;
+          if (uniq.isNotEmpty && seen.contains(uniq)) continue;
+          if (uniq.isNotEmpty) seen.add(uniq);
+          out.add(row);
+        }
+        return out;
+      }
+      final agList = dedupeByProfile(rawAgents);
+      final staffList = dedupeByProfile(rawStaff);
       final roleList = (res['roles'] as List? ?? [])
           .whereType<Map>()
           .map((e) => Map<String, dynamic>.from(e))
@@ -2509,7 +2531,8 @@ class _LiveChatAgentsTeamsSubtabState extends State<LiveChatAgentsTeamsSubtab> {
 }
 
 // =========================================================================
-// 4. AUTOMATION RULES
+// =========================================================================
+// 4. AUTOMATION RULES ENGINE
 // =========================================================================
 class LiveChatAutomationSubtab extends StatefulWidget {
   const LiveChatAutomationSubtab({super.key});
@@ -2521,7 +2544,12 @@ class LiveChatAutomationSubtab extends StatefulWidget {
 
 class _LiveChatAutomationSubtabState extends State<LiveChatAutomationSubtab> {
   List<Map<String, dynamic>> _rules = [];
+  List<Map<String, dynamic>> _logs = [];
   bool _loading = true;
+  bool _seeding = false;
+  bool _showLogs = false;
+  String _statusFilter = 'ALL'; // ALL, ACTIVE, PAUSED
+  final _searchCtrl = TextEditingController();
 
   @override
   void initState() {
@@ -2529,51 +2557,724 @@ class _LiveChatAutomationSubtabState extends State<LiveChatAutomationSubtab> {
     _load();
   }
 
+  @override
+  void dispose() {
+    _searchCtrl.dispose();
+    super.dispose();
+  }
+
   Future<void> _load() async {
     setState(() => _loading = true);
-    final res = await LiveChatApiService.instance.fetchAutomationRules();
-    if (mounted) {
+    try {
+      final results = await Future.wait([
+        LiveChatApiService.instance.fetchAutomationRules(),
+        LiveChatApiService.instance.fetchAutomationLogs(limit: 50),
+      ]);
+      if (!mounted) return;
       setState(() {
-        _rules = (res['data'] as List? ?? [])
+        _rules = (results[0]['data'] as List? ?? [])
+            .whereType<Map>()
+            .map((e) => Map<String, dynamic>.from(e))
+            .toList();
+        _logs = (results[1]['data'] as List? ?? [])
             .whereType<Map>()
             .map((e) => Map<String, dynamic>.from(e))
             .toList();
         _loading = false;
       });
+    } catch (_) {
+      if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  Future<void> _seedRecommended() async {
+    setState(() => _seeding = true);
+    try {
+      final res =
+          await LiveChatApiService.instance.seedRecommendedAutomationRules();
+      if (!mounted) return;
+      final inserted = (res['inserted'] as num?)?.toInt() ?? 0;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text(inserted > 0
+            ? 'Seeded $inserted recommended automation rules!'
+            : 'Recommended automation rules are already active.'),
+        backgroundColor: Colors.green,
+      ));
+      await _load();
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text('Failed to seed: $e')));
+      }
+    } finally {
+      if (mounted) setState(() => _seeding = false);
+    }
+  }
+
+  Future<void> _openRuleDialog([Map<String, dynamic>? existing]) async {
+    final nameCtrl =
+        TextEditingController(text: existing?['rule_name']?.toString() ?? '');
+    final descCtrl =
+        TextEditingController(text: existing?['description']?.toString() ?? '');
+    final cond = (existing?['condition_json'] as Map?) ?? {};
+    final act = (existing?['action_json'] as Map?) ?? {};
+    final kwCtrl = TextEditingController(
+      text: ((cond['keywords'] as List?) ?? []).join(', '),
+    );
+    final replyCtrl =
+        TextEditingController(text: act['auto_reply']?.toString() ?? '');
+    final tagCtrl = TextEditingController(text: act['tag']?.toString() ?? '');
+    final qaLabelCtrl = TextEditingController(
+        text: act['quick_action_label']?.toString() ?? '');
+    final qaRouteCtrl = TextEditingController(
+        text: act['quick_action_route']?.toString() ?? '');
+    final orderCtrl = TextEditingController(
+        text: '${existing?['execution_order'] ?? 10}');
+
+    String triggerEvent =
+        existing?['trigger_event']?.toString() ?? 'ON_VISITOR_MESSAGE';
+    String priority = act['priority']?.toString() ?? 'Medium';
+    bool isActive = existing?['is_active'] != false;
+    bool triggerHandover = act['trigger_handover'] == true;
+    bool ringAdvisors = act['ring_advisors'] == true;
+    bool saving = false;
+
+    await showDialog(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setS) => AlertDialog(
+          title: Text(
+            existing == null
+                ? 'Create Live Chat Automation Rule'
+                : 'Edit Automation Rule',
+            style: GoogleFonts.outfit(fontWeight: FontWeight.bold),
+          ),
+          content: SizedBox(
+            width: 560,
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  TextField(
+                    controller: nameCtrl,
+                    decoration: const InputDecoration(
+                      labelText: 'Rule Name *',
+                      border: OutlineInputBorder(),
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  TextField(
+                    controller: descCtrl,
+                    maxLines: 2,
+                    decoration: const InputDecoration(
+                      labelText: 'Description',
+                      border: OutlineInputBorder(),
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: DropdownButtonFormField<String>(
+                          value: triggerEvent,
+                          decoration: const InputDecoration(
+                            labelText: 'Trigger Event',
+                            border: OutlineInputBorder(),
+                          ),
+                          items: const [
+                            DropdownMenuItem(
+                                value: 'ON_VISITOR_MESSAGE',
+                                child: Text('On Visitor Message')),
+                            DropdownMenuItem(
+                                value: 'ON_CONVERSATION_START',
+                                child: Text('On New Conversation')),
+                            DropdownMenuItem(
+                                value: 'ON_HANDOVER_REQUEST',
+                                child: Text('On Handover Request')),
+                            DropdownMenuItem(
+                                value: 'ON_OUTSIDE_HOURS',
+                                child: Text('On Outside Hours')),
+                          ],
+                          onChanged: (v) {
+                            if (v != null) setS(() => triggerEvent = v);
+                          },
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: DropdownButtonFormField<String>(
+                          value: priority,
+                          decoration: const InputDecoration(
+                            labelText: 'Set Priority',
+                            border: OutlineInputBorder(),
+                          ),
+                          items: const [
+                            DropdownMenuItem(value: 'Low', child: Text('Low')),
+                            DropdownMenuItem(
+                                value: 'Medium', child: Text('Medium')),
+                            DropdownMenuItem(
+                                value: 'High', child: Text('High')),
+                            DropdownMenuItem(
+                                value: 'Urgent', child: Text('Urgent')),
+                          ],
+                          onChanged: (v) {
+                            if (v != null) setS(() => priority = v);
+                          },
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      SizedBox(
+                        width: 90,
+                        child: TextField(
+                          controller: orderCtrl,
+                          keyboardType: TextInputType.number,
+                          decoration: const InputDecoration(
+                            labelText: 'Order',
+                            border: OutlineInputBorder(),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 10),
+                  TextField(
+                    controller: kwCtrl,
+                    decoration: const InputDecoration(
+                      labelText: 'Match Keywords (comma-separated)',
+                      hintText: 'e.g. admission, fees, agent, demo, hostel',
+                      border: OutlineInputBorder(),
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  TextField(
+                    controller: replyCtrl,
+                    maxLines: 2,
+                    decoration: const InputDecoration(
+                      labelText: 'Automated AI / System Reply (optional)',
+                      border: OutlineInputBorder(),
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: TextField(
+                          controller: tagCtrl,
+                          decoration: const InputDecoration(
+                            labelText: 'Assign Tag (e.g. HOT_LEAD)',
+                            border: OutlineInputBorder(),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: TextField(
+                          controller: qaLabelCtrl,
+                          decoration: const InputDecoration(
+                            labelText: 'Quick Action Button Label',
+                            border: OutlineInputBorder(),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: TextField(
+                          controller: qaRouteCtrl,
+                          decoration: const InputDecoration(
+                            labelText: 'Action Route / __handover__',
+                            border: OutlineInputBorder(),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 8),
+                  SwitchListTile(
+                    dense: true,
+                    contentPadding: EdgeInsets.zero,
+                    title: const Text('Rule Active'),
+                    value: isActive,
+                    onChanged: (v) => setS(() => isActive = v),
+                  ),
+                  SwitchListTile(
+                    dense: true,
+                    contentPadding: EdgeInsets.zero,
+                    title: const Text('Trigger Advisor Ring Alert'),
+                    value: ringAdvisors,
+                    onChanged: (v) => setS(() => ringAdvisors = v),
+                  ),
+                  SwitchListTile(
+                    dense: true,
+                    contentPadding: EdgeInsets.zero,
+                    title: const Text('Auto-Escalate to Live Agent Handover'),
+                    value: triggerHandover,
+                    onChanged: (v) => setS(() => triggerHandover = v),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          actions: [
+            TextButton(
+                onPressed: saving ? null : () => Navigator.pop(ctx),
+                child: const Text('Cancel')),
+            ElevatedButton(
+              onPressed: saving
+                  ? null
+                  : () async {
+                      if (nameCtrl.text.trim().isEmpty) return;
+                      setS(() => saving = true);
+                      final kws = kwCtrl.text
+                          .split(',')
+                          .map((e) => e.trim())
+                          .where((e) => e.isNotEmpty)
+                          .toList();
+                      final payload = <String, dynamic>{
+                        'rule_name': nameCtrl.text.trim(),
+                        'description': descCtrl.text.trim(),
+                        'trigger_event': triggerEvent,
+                        'execution_order':
+                            int.tryParse(orderCtrl.text.trim()) ?? 10,
+                        'is_active': isActive,
+                        'condition_json': {
+                          'keywords': kws,
+                        },
+                        'action_json': {
+                          'priority': priority,
+                          if (tagCtrl.text.trim().isNotEmpty)
+                            'tag': tagCtrl.text.trim().toUpperCase(),
+                          if (replyCtrl.text.trim().isNotEmpty)
+                            'auto_reply': replyCtrl.text.trim(),
+                          if (qaLabelCtrl.text.trim().isNotEmpty)
+                            'quick_action_label': qaLabelCtrl.text.trim(),
+                          if (qaRouteCtrl.text.trim().isNotEmpty)
+                            'quick_action_route': qaRouteCtrl.text.trim(),
+                          if (triggerHandover) 'trigger_handover': true,
+                          if (ringAdvisors) 'ring_advisors': true,
+                        },
+                      };
+                      try {
+                        await LiveChatApiService.instance.saveAutomationRule(
+                          payload,
+                          id: existing?['id']?.toString(),
+                        );
+                        if (ctx.mounted) Navigator.pop(ctx);
+                        await _load();
+                      } catch (e) {
+                        setS(() => saving = false);
+                        if (mounted) {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                              SnackBar(content: Text('Save failed: $e')));
+                        }
+                      }
+                    },
+              child: Text(saving ? 'Saving...' : 'Save Rule'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Future<void> _deleteRule(Map<String, dynamic> r) async {
+    final id = r['id']?.toString() ?? '';
+    if (id.isEmpty) return;
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Delete Automation Rule?'),
+        content: Text('Delete "${r['rule_name']}"? This cannot be undone.'),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: const Text('Cancel')),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(backgroundColor: Colors.redAccent),
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Delete', style: TextStyle(color: Colors.white)),
+          ),
+        ],
+      ),
+    );
+    if (ok == true) {
+      await LiveChatApiService.instance.deleteAutomationRule(id);
+      await _load();
     }
   }
 
   @override
   Widget build(BuildContext context) {
+    final q = _searchCtrl.text.trim().toLowerCase();
+    final filtered = _rules.where((r) {
+      final active = r['is_active'] != false;
+      if (_statusFilter == 'ACTIVE' && !active) return false;
+      if (_statusFilter == 'PAUSED' && active) return false;
+      if (q.isNotEmpty) {
+        final blob =
+            '${r['rule_name']} ${r['description']} ${r['trigger_event']} ${r['condition_json']} ${r['action_json']}'
+                .toLowerCase();
+        if (!blob.contains(q)) return false;
+      }
+      return true;
+    }).toList();
+
+    final activeCount = _rules.where((r) => r['is_active'] != false).length;
+    final totalExecs = _rules.fold<int>(
+        0, (sum, r) => sum + ((r['execution_count'] as num?)?.toInt() ?? 0));
+    final handoverRules = _rules.where((r) {
+      final act = (r['action_json'] as Map?) ?? {};
+      return act['trigger_handover'] == true || act['ring_advisors'] == true;
+    }).length;
+
     return _panel(
       context,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text('Live Chat & AI Automation Engine',
-              style: GoogleFonts.outfit(
-                  fontSize: 17, fontWeight: FontWeight.bold)),
-          const SizedBox(height: 4),
-          Text(
-              'Configure trigger rules with idempotent execution keys to avoid duplicate or infinite triggers.',
-              style: GoogleFonts.dmSans(fontSize: 12, color: Colors.grey)),
-          const SizedBox(height: 12),
+          Wrap(
+            spacing: 12,
+            runSpacing: 12,
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text('Live Chat & AI Automation Engine',
+                      style: GoogleFonts.outfit(
+                          fontSize: 18, fontWeight: FontWeight.bold)),
+                  const SizedBox(height: 2),
+                  Text(
+                      'Configure idempotent trigger rules, keyword routing, auto-replies, advisor ring alerts & escalation policies.',
+                      style:
+                          GoogleFonts.dmSans(fontSize: 12, color: Colors.grey)),
+                ],
+              ),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  OutlinedButton.icon(
+                    onPressed: _loading ? null : _load,
+                    icon: const Icon(Icons.refresh, size: 16),
+                    label: const Text('Refresh'),
+                  ),
+                  OutlinedButton.icon(
+                    onPressed: () => setState(() => _showLogs = !_showLogs),
+                    icon: Icon(
+                        _showLogs ? Icons.rule_folder : Icons.history_rounded,
+                        size: 16),
+                    label: Text(_showLogs
+                        ? 'View Rules (${_rules.length})'
+                        : 'Execution Logs (${_logs.length})'),
+                  ),
+                  OutlinedButton.icon(
+                    onPressed: _seeding ? null : _seedRecommended,
+                    icon: const Icon(Icons.auto_awesome, size: 16),
+                    label: Text(
+                        _seeding ? 'Seeding...' : 'Seed Recommended'),
+                  ),
+                  ElevatedButton.icon(
+                    onPressed: () => _openRuleDialog(),
+                    icon: const Icon(Icons.add_rounded, size: 17),
+                    label: const Text('Create Automation Rule'),
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: Theme.of(context).colorScheme.primary,
+                      foregroundColor: Colors.white,
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+          const SizedBox(height: 14),
+          Wrap(
+            spacing: 12,
+            runSpacing: 12,
+            children: [
+              _autoKpi('Total Rules', '${_rules.length}', Icons.rule_rounded,
+                  const Color(0xFF4F46E5)),
+              _autoKpi('Active Rules', '$activeCount',
+                  Icons.play_circle_fill_rounded, const Color(0xFF10B981)),
+              _autoKpi('Total Executions', '$totalExecs',
+                  Icons.bolt_rounded, const Color(0xFFF59E0B)),
+              _autoKpi('Escalation & Ring Rules', '$handoverRules',
+                  Icons.notifications_active_rounded, const Color(0xFF8B5CF6)),
+            ],
+          ),
+          const SizedBox(height: 14),
+          if (!_showLogs) ...[
+            Wrap(
+              spacing: 10,
+              runSpacing: 10,
+              alignment: WrapAlignment.spaceBetween,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                SizedBox(
+                  width: 300,
+                  child: TextField(
+                    controller: _searchCtrl,
+                    onChanged: (_) => setState(() {}),
+                    decoration: const InputDecoration(
+                      hintText: 'Search rules, keywords, tags...',
+                      prefixIcon: Icon(Icons.search, size: 18),
+                      isDense: true,
+                      border: OutlineInputBorder(),
+                    ),
+                  ),
+                ),
+                SegmentedButton<String>(
+                  segments: const [
+                    ButtonSegment(value: 'ALL', label: Text('All')),
+                    ButtonSegment(value: 'ACTIVE', label: Text('Active')),
+                    ButtonSegment(value: 'PAUSED', label: Text('Paused')),
+                  ],
+                  selected: {_statusFilter},
+                  onSelectionChanged: (s) =>
+                      setState(() => _statusFilter = s.first),
+                ),
+              ],
+            ),
+            const SizedBox(height: 14),
+          ],
           if (_loading)
-            const Center(child: CircularProgressIndicator())
+            const Padding(
+              padding: EdgeInsets.all(28),
+              child: Center(child: CircularProgressIndicator()),
+            )
+          else if (_showLogs) ...[
+            if (_logs.isEmpty)
+              const Padding(
+                padding: EdgeInsets.all(24),
+                child: Center(
+                    child: Text(
+                        'No automation execution events recorded yet.',
+                        style: TextStyle(color: Colors.grey))),
+              )
+            else
+              SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                child: DataTable(
+                  columns: const [
+                    DataColumn(label: Text('Executed At')),
+                    DataColumn(label: Text('Rule Name')),
+                    DataColumn(label: Text('Trigger')),
+                    DataColumn(label: Text('Conversation')),
+                    DataColumn(label: Text('Result')),
+                  ],
+                  rows: _logs.map((l) {
+                    return DataRow(cells: [
+                      DataCell(Text('${l['executed_at'] ?? ''}'.split('.').first,
+                          style: const TextStyle(fontSize: 12))),
+                      DataCell(Text('${l['rule_name'] ?? ''}',
+                          style: const TextStyle(
+                              fontSize: 12.5, fontWeight: FontWeight.w600))),
+                      DataCell(LcStatusPill(
+                          label: '${l['trigger_event'] ?? 'ON_MESSAGE'}',
+                          color: const Color(0xFF4F46E5))),
+                      DataCell(Text(
+                          '${l['reference_number'] ?? l['conversation_id'] ?? '-'}',
+                          style: const TextStyle(fontSize: 12))),
+                      DataCell(Text('${l['action_result'] ?? '{}'}',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(fontSize: 11.5))),
+                    ]);
+                  }).toList(),
+                ),
+              ),
+          ] else if (filtered.isEmpty)
+            Container(
+              padding: const EdgeInsets.all(28),
+              decoration: BoxDecoration(
+                color: Colors.grey.withValues(alpha: 0.05),
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: Colors.grey.withValues(alpha: 0.2)),
+              ),
+              child: Column(
+                children: [
+                  const Icon(Icons.auto_awesome_outlined,
+                      size: 36, color: Color(0xFF6366F1)),
+                  const SizedBox(height: 8),
+                  Text('No automation rules match your filter',
+                      style: GoogleFonts.outfit(
+                          fontSize: 15, fontWeight: FontWeight.bold)),
+                  const SizedBox(height: 4),
+                  const Text(
+                      'Click "Seed Recommended" or "Create Automation Rule" to enable automated tagging, quick action cards & live advisor rings.',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(fontSize: 12, color: Colors.grey)),
+                ],
+              ),
+            )
           else
-            ..._rules.map((r) => SwitchListTile(
-                  title: Text(r['rule_name']?.toString() ?? '',
-                      style: const TextStyle(fontWeight: FontWeight.w600)),
-                  subtitle:
-                      Text('${r['trigger_event']} • ${r['description'] ?? ''}'),
-                  value: r['is_active'] != false,
-                  onChanged: (v) async {
-                    await LiveChatApiService.instance.saveAutomationRule(
-                        {...r, 'is_active': v},
-                        id: r['id'].toString());
-                    _load();
-                  },
-                )),
+            SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: DataTable(
+                dataRowMinHeight: 58,
+                dataRowMaxHeight: 82,
+                columns: const [
+                  DataColumn(label: Text('Order')),
+                  DataColumn(label: Text('Rule & Description')),
+                  DataColumn(label: Text('Trigger Event')),
+                  DataColumn(label: Text('Keywords')),
+                  DataColumn(label: Text('Automated Actions')),
+                  DataColumn(label: Text('Runs')),
+                  DataColumn(label: Text('Active')),
+                  DataColumn(label: Text('Actions')),
+                ],
+                rows: filtered.map((r) {
+                  final cond = (r['condition_json'] as Map?) ?? {};
+                  final act = (r['action_json'] as Map?) ?? {};
+                  final kws = (cond['keywords'] as List? ?? [])
+                      .map((e) => e.toString())
+                      .toList();
+                  final actionsList = <String>[
+                    if (act['tag'] != null) 'Tag: ${act['tag']}',
+                    if (act['priority'] != null) 'Priority: ${act['priority']}',
+                    if (act['quick_action_label'] != null)
+                      'Btn: ${act['quick_action_label']}',
+                    if (act['trigger_handover'] == true) 'Auto-Handover',
+                    if (act['ring_advisors'] == true) 'Ring Advisors',
+                    if (act['auto_reply'] != null) 'Auto-Reply',
+                  ];
+                  return DataRow(cells: [
+                    DataCell(Text('#${r['execution_order'] ?? 10}',
+                        style: const TextStyle(fontWeight: FontWeight.w700))),
+                    DataCell(SizedBox(
+                      width: 240,
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(r['rule_name']?.toString() ?? '',
+                              style: const TextStyle(
+                                  fontWeight: FontWeight.w700, fontSize: 13),
+                              overflow: TextOverflow.ellipsis),
+                          if ((r['description']?.toString() ?? '').isNotEmpty)
+                            Text(r['description'].toString(),
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(
+                                    fontSize: 11, color: Colors.grey)),
+                        ],
+                      ),
+                    )),
+                    DataCell(LcStatusPill(
+                        label: '${r['trigger_event'] ?? 'ON_VISITOR_MESSAGE'}',
+                        color: const Color(0xFF4F46E5))),
+                    DataCell(SizedBox(
+                      width: 180,
+                      child: Wrap(
+                        spacing: 4,
+                        runSpacing: 4,
+                        children: kws
+                            .take(4)
+                            .map((k) => Container(
+                                  padding: const EdgeInsets.symmetric(
+                                      horizontal: 6, vertical: 2),
+                                  decoration: BoxDecoration(
+                                    color: const Color(0xFFEEF2FF),
+                                    borderRadius: BorderRadius.circular(6),
+                                  ),
+                                  child: Text(k,
+                                      style: const TextStyle(
+                                          fontSize: 10.5,
+                                          color: Color(0xFF3730A3))),
+                                ))
+                            .toList(),
+                      ),
+                    )),
+                    DataCell(SizedBox(
+                      width: 210,
+                      child: Wrap(
+                        spacing: 4,
+                        runSpacing: 4,
+                        children: actionsList
+                            .map((a) => Container(
+                                  padding: const EdgeInsets.symmetric(
+                                      horizontal: 6, vertical: 2),
+                                  decoration: BoxDecoration(
+                                    color: const Color(0xFFECFDF5),
+                                    borderRadius: BorderRadius.circular(6),
+                                  ),
+                                  child: Text(a,
+                                      style: const TextStyle(
+                                          fontSize: 10.5,
+                                          color: Color(0xFF065F46),
+                                          fontWeight: FontWeight.w600)),
+                                ))
+                            .toList(),
+                      ),
+                    )),
+                    DataCell(Text('${r['execution_count'] ?? 0}',
+                        style: const TextStyle(fontWeight: FontWeight.w700))),
+                    DataCell(Switch(
+                      value: r['is_active'] != false,
+                      onChanged: (v) async {
+                        await LiveChatApiService.instance.saveAutomationRule(
+                            {...r, 'is_active': v},
+                            id: r['id'].toString());
+                        _load();
+                      },
+                    )),
+                    DataCell(Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        IconButton(
+                          tooltip: 'Edit Rule',
+                          icon: const Icon(Icons.edit_outlined, size: 17),
+                          onPressed: () => _openRuleDialog(r),
+                        ),
+                        IconButton(
+                          tooltip: 'Delete Rule',
+                          icon: const Icon(Icons.delete_outline,
+                              size: 17, color: Colors.redAccent),
+                          onPressed: () => _deleteRule(r),
+                        ),
+                      ],
+                    )),
+                  ]);
+                }).toList(),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
+  Widget _autoKpi(String label, String val, IconData icon, Color color) {
+    return Container(
+      width: 200,
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.06),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: color.withValues(alpha: 0.2)),
+      ),
+      child: Row(
+        children: [
+          Container(
+            width: 34,
+            height: 34,
+            decoration: BoxDecoration(
+              color: color.withValues(alpha: 0.14),
+              borderRadius: BorderRadius.circular(9),
+            ),
+            child: Icon(icon, size: 18, color: color),
+          ),
+          const SizedBox(width: 10),
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(val,
+                  style: GoogleFonts.outfit(
+                      fontSize: 18, fontWeight: FontWeight.w800)),
+              Text(label,
+                  style: const TextStyle(fontSize: 11, color: Colors.grey)),
+            ],
+          ),
         ],
       ),
     );

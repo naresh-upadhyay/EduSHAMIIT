@@ -202,12 +202,17 @@ async def _verify_visitor_conversation(conversation_id: str, session_token: str)
     return conv
 
 
-async def _run_automation_for_message(institute_id: str, conv_id: str, message_text: str) -> List[Dict[str, Any]]:
+async def _run_automation_for_message(
+    institute_id: Optional[str],
+    conv_id: str,
+    message_text: str,
+    partner_id: Optional[str] = None,
+) -> List[Dict[str, Any]]:
     try:
         actions = await call_sp(
             "fn_lc_run_automation_for_message",
-            "%s::UUID, %s::UUID, %s",
-            (institute_id, conv_id, message_text or ""),
+            "%s::UUID, %s::UUID, %s, %s::UUID",
+            (institute_id, conv_id, message_text or "", partner_id),
         )
         return list(actions or [])
     except Exception as e:
@@ -825,6 +830,61 @@ async def get_public_conversation_messages(conversation_id: str, session_token: 
     }
 
 
+@router.post("/public/send-otp")
+async def send_lc_public_otp(payload: Dict[str, Any], request: Request):
+    import hashlib
+    import secrets as _secrets
+    channel = str(payload.get("channel") or "email").strip().lower()
+    target = str(payload.get("target_value") or "").strip()
+    conv_id = str(payload.get("conversation_id") or "").strip() or None
+    inst_id = str(payload.get("institute_id") or "").strip() or None
+    if channel not in ("email", "mobile", "phone"):
+        raise HTTPException(status_code=400, detail="Invalid OTP channel")
+    if channel == "email" and ("@" not in target or "." not in target):
+        raise HTTPException(status_code=400, detail="Enter a valid email address")
+    if channel in ("mobile", "phone") and len(re.sub(r"\D+", "", target)) < 7:
+        raise HTTPException(status_code=400, detail="Enter a valid phone number")
+
+    otp_code = f"{_secrets.randbelow(900000) + 100000}"
+    otp_hash = hashlib.sha256(f"{settings.SUPABASE_JWT_SECRET}:{otp_code}".encode()).hexdigest()
+    sp = await call_sp(
+        "fn_lc_visitor_create_otp",
+        "%s::UUID, %s::UUID, %s, %s, %s, 600",
+        (inst_id, conv_id, channel, target, otp_hash),
+    ) or {}
+    if not sp.get("success"):
+        raise HTTPException(status_code=int(sp.get("status_code") or 429), detail=sp.get("error") or "Please wait before requesting another code")
+
+    delivered = False
+    if channel == "email":
+        try:
+            from app.services.email_service import get_email_service
+            delivered = bool(get_email_service().send_email(
+                to_email=target.lower(),
+                subject="Your EduSHAMIIT Support Verification OTP",
+                html_content=f"<p>Hello,</p><p>Your verification code is <b>{otp_code}</b>. It expires in 10 minutes.</p>",
+            ))
+        except Exception:
+            delivered = False
+    return {"success": True, "message": "Verification OTP dispatched.", "data": {"channel": channel, "delivered": delivered, "expires_in_seconds": 600}}
+
+
+@router.post("/public/verify-otp")
+async def verify_lc_public_otp(payload: Dict[str, Any]):
+    import hashlib
+    channel = str(payload.get("channel") or "email").strip().lower()
+    target = str(payload.get("target_value") or "").strip()
+    otp_code = str(payload.get("otp_code") or "").strip()
+    conv_id = str(payload.get("conversation_id") or "").strip() or None
+    if len(otp_code) < 4:
+        raise HTTPException(status_code=400, detail="Enter valid OTP code")
+    otp_hash = hashlib.sha256(f"{settings.SUPABASE_JWT_SECRET}:{otp_code}".encode()).hexdigest()
+    sp = await call_sp("fn_lc_visitor_verify_otp", "%s, %s, %s, %s::UUID", (channel, target, otp_hash, conv_id)) or {}
+    if not sp.get("success"):
+        raise HTTPException(status_code=int(sp.get("status_code") or 400), detail=sp.get("error") or "Invalid OTP code")
+    return {"success": True, "data": sp}
+
+
 @router.post("/public/attachments")
 async def upload_public_chat_attachment(
     request: Request,
@@ -943,7 +1003,7 @@ async def _handle_visitor_message_core(conversation_id: str, payload: PublicMess
         "%s::UUID, %s, 4, %s::UUID, %s",
         (institute_id, clean_text, partner_id, kb_scope),
     ) or []
-    quick_actions = await _run_automation_for_message(institute_id, conversation_id, clean_text) if institute_id else []
+    quick_actions = await _run_automation_for_message(institute_id, conversation_id, clean_text, partner_id) if (institute_id or partner_id) else []
     for kb in kb_chunks:
         meta = kb.get("metadata") or {}
         if meta.get("quick_action_label") and meta.get("quick_action_route"):
@@ -1046,7 +1106,11 @@ async def send_public_chat_message(conversation_id: str, payload: PublicMessageP
             else {"support_available": False, "availability_reason": "AI Assistant is active 24/7 to help you!"}
         )
     )
-    avail_note = "" if avail["support_available"] else avail["availability_reason"]
+    avail_note = (
+        f"{int(avail.get('available_agents_count') or 1)} live support agents are ONLINE right now. NEVER claim agents are offline or unavailable; invite visitor to click Request Real Agent."
+        if avail.get("support_available")
+        else avail.get("availability_reason", "")
+    )
     visitor_name = (conv.get("visitor_full_name") or "").strip()
     portal_scope, public_facts, resolved_pid = await _build_edu_public_portal_facts(institute_id, partner_id)
 
@@ -1142,7 +1206,11 @@ async def stream_public_chat_message(conversation_id: str, payload: PublicMessag
                 else {"support_available": False, "availability_reason": "AI Assistant is active 24/7 to help you!"}
             )
         )
-        avail_note = "" if avail["support_available"] else avail["availability_reason"]
+        avail_note = (
+        f"{int(avail.get('available_agents_count') or 1)} live support agents are ONLINE right now. NEVER claim agents are offline or unavailable; invite visitor to click Request Real Agent."
+        if avail.get("support_available")
+        else avail.get("availability_reason", "")
+    )
         visitor_name = (conv.get("visitor_full_name") or "").strip()
         portal_scope, public_facts, resolved_pid = await _build_edu_public_portal_facts(institute_id, partner_id)
 
@@ -1312,6 +1380,31 @@ async def request_public_human_handover(conversation_id: str, payload: PublicHan
                 conversation_id,
                 target_agent_id=tid,
             )
+    elif partner_id:
+        notify_targets = target_ids if target_ids else ([assigned_id] if assigned_id else [])
+        for tid in notify_targets[:5]:
+            try:
+                await exec_sql(
+                    """
+                    INSERT INTO public.notifications (
+                        partner_id, user_id, title, body, message, type, category,
+                        reference_id, reference_type, action_url, portal_scope, priority, status
+                    )
+                    VALUES (%s::UUID, %s::UUID, %s, %s, %s, 'live_chat_handover', 'LIVE_CHAT', %s::UUID, 'live_chat_conversation', %s, 'partner', 'high', 'New');
+                    """,
+                    (
+                        partner_id,
+                        tid,
+                        f"Incoming Live Chat Ring [{res['reference_number']}]",
+                        f"{visitor_name} requested a live partner advisor.",
+                        f"{visitor_name} requested a live partner advisor.",
+                        conversation_id,
+                        f"/platform/live-chat?conversation_id={conversation_id}",
+                    ),
+                    fetch=False,
+                )
+            except Exception:
+                pass
 
     enriched_res = {
         **res,
@@ -1424,7 +1517,21 @@ async def download_live_chat_attachment(
 async def get_admin_lc_lookups(user=Depends(get_current_user)):
     _check_lc_permission(user, "live_chat.view")
     eff_institute = await _resolve_effective_institute_or_default(user)
-    return await call_sp("fn_lc_admin_get_lookups", "%s::UUID", (eff_institute,)) or {"success": True}
+    res = await call_sp("fn_lc_admin_get_lookups", "%s::UUID", (eff_institute,)) or {"success": True}
+    try:
+        from app.agents.router import list_available_ai_models
+        dyn_models = list_available_ai_models(partner_id=_resolve_partner_scope_id(user))
+        db_models = list(res.get("ai_models") or [])
+        seen = {str(m.get("model_name") or "") for m in db_models if isinstance(m, dict)}
+        merged = list(db_models)
+        for dm in dyn_models:
+            if dm["model_name"] not in seen:
+                merged.append(dm)
+                seen.add(dm["model_name"])
+        res["ai_models"] = merged
+    except Exception:
+        pass
+    return res
 
 
 @router.get("/admin/active-rings")
@@ -2079,7 +2186,7 @@ async def delete_knowledge_base_article(kb_id: str, user=Depends(get_current_use
 @router.post("/admin/knowledge-base/test-retrieval")
 async def test_public_kb_retrieval(payload: Dict[str, Any], user=Depends(get_current_user)):
     _check_lc_permission(user, "live_chat.manage_kb")
-    eff_institute = _resolve_institute_id(user)
+    eff_institute = await _resolve_effective_institute_or_default(user)
     eff_partner = _resolve_partner_scope_id(user) if not eff_institute else None
     portal_scope = "institute" if eff_institute else "partner"
     q = str(payload.get("query") or "")
@@ -2123,23 +2230,47 @@ async def test_public_kb_retrieval(payload: Dict[str, Any], user=Depends(get_cur
 @router.get("/admin/automation-rules")
 async def list_lc_automation_rules(user=Depends(get_current_user)):
     _check_lc_permission(user, "live_chat.view")
-    eff_institute = _resolve_institute_id(user)
-    data = await call_sp("fn_lc_admin_list_automation_rules", "%s::UUID", (eff_institute,)) or []
+    eff_institute = await _resolve_effective_institute_or_default(user)
+    eff_partner = _resolve_partner_scope_id(user) if not eff_institute else None
+    data = await call_sp("fn_lc_admin_list_automation_rules", "%s::UUID, %s::UUID", (eff_institute, eff_partner)) or []
     return {"success": True, "data": data}
+
+
+@router.get("/admin/automation-logs")
+async def list_lc_automation_logs(limit: int = Query(50, ge=1, le=200), user=Depends(get_current_user)):
+    _check_lc_permission(user, "live_chat.view")
+    eff_institute = await _resolve_effective_institute_or_default(user)
+    eff_partner = _resolve_partner_scope_id(user) if not eff_institute else None
+    data = await call_sp("fn_lc_admin_list_automation_logs", "%s::UUID, %s::INT, %s::UUID", (eff_institute, limit, eff_partner)) or []
+    return {"success": True, "data": data}
+
+
+@router.post("/admin/automation-rules/seed-recommended")
+async def seed_lc_automation_rules(user=Depends(get_current_user)):
+    _check_lc_permission(user, "live_chat.manage_settings")
+    eff_institute = await _resolve_effective_institute_or_default(user)
+    eff_partner = _resolve_partner_scope_id(user) if not eff_institute else None
+    res = await call_sp(
+        "fn_lc_seed_recommended_automation_rules",
+        "%s::UUID, %s::UUID, %s::UUID",
+        (eff_institute, str(user["id"]), eff_partner),
+    ) or {"success": True, "inserted": 0, "data": []}
+    return res
 
 
 @router.post("/admin/automation-rules")
 @router.put("/admin/automation-rules/{rule_id}")
 async def save_lc_automation_rule(payload: AutomationRulePayload, rule_id: Optional[str] = None, user=Depends(get_current_user)):
     _check_lc_permission(user, "live_chat.manage_settings")
-    eff_institute = _resolve_institute_id(user)
+    eff_institute = await _resolve_effective_institute_or_default(user)
+    eff_partner = _resolve_partner_scope_id(user) if not eff_institute else None
     body = payload.model_dump()
     if rule_id:
         body["id"] = rule_id
     data = await call_sp(
         "fn_lc_admin_save_automation_rule",
-        "%s::UUID, %s::UUID, %s::JSONB",
-        (eff_institute, str(user["id"]), json.dumps(body)),
+        "%s::UUID, %s::UUID, %s::JSONB, %s::UUID",
+        (eff_institute, str(user["id"]), json.dumps(body), eff_partner),
     )
     return {"success": True, "data": data}
 
@@ -2154,7 +2285,7 @@ async def delete_lc_automation_rule(rule_id: str, user=Depends(get_current_user)
 @router.get("/admin/config")
 async def get_lc_admin_config(user=Depends(get_current_user)):
     _check_lc_permission(user, "live_chat.view")
-    eff_institute = _resolve_institute_id(user)
+    eff_institute = await _resolve_effective_institute_or_default(user)
     eff_partner = _resolve_partner_scope_id(user) if not eff_institute else None
     return await call_sp("fn_lc_admin_get_config", "%s::UUID, %s::UUID", (eff_institute, eff_partner)) or {
         "success": True, "draft_config": {}, "published_config": {}, "prompt_history": []
@@ -2164,7 +2295,7 @@ async def get_lc_admin_config(user=Depends(get_current_user)):
 @router.put("/admin/config/draft")
 async def save_lc_config_draft(payload: Dict[str, Any], user=Depends(get_current_user)):
     _check_lc_permission(user, "live_chat.manage_widget")
-    eff_institute = _resolve_institute_id(user)
+    eff_institute = await _resolve_effective_institute_or_default(user)
     eff_partner = _resolve_partner_scope_id(user) if not eff_institute else None
     return await call_sp(
         "fn_lc_admin_save_config_draft",
@@ -2176,7 +2307,7 @@ async def save_lc_config_draft(payload: Dict[str, Any], user=Depends(get_current
 @router.post("/admin/config/publish")
 async def publish_lc_config(user=Depends(get_current_user)):
     _check_lc_permission(user, "live_chat.manage_widget")
-    eff_institute = _resolve_institute_id(user)
+    eff_institute = await _resolve_effective_institute_or_default(user)
     eff_partner = _resolve_partner_scope_id(user) if not eff_institute else None
     actor_name = await _resolve_agent_name(user)
     res = await call_sp(
@@ -2198,7 +2329,7 @@ async def publish_lc_config(user=Depends(get_current_user)):
 @router.post("/admin/config/revert")
 async def revert_lc_config_draft(user=Depends(get_current_user)):
     _check_lc_permission(user, "live_chat.manage_widget")
-    eff_institute = _resolve_institute_id(user)
+    eff_institute = await _resolve_effective_institute_or_default(user)
     eff_partner = _resolve_partner_scope_id(user) if not eff_institute else None
     return await call_sp(
         "fn_lc_admin_revert_config_draft",
@@ -2210,7 +2341,7 @@ async def revert_lc_config_draft(user=Depends(get_current_user)):
 @router.post("/admin/ai/playground")
 async def test_public_ai_playground(payload: AiPlaygroundPayload, user=Depends(get_current_user)):
     _check_lc_permission(user, "live_chat.manage_ai")
-    eff_institute = _resolve_institute_id(user)
+    eff_institute = await _resolve_effective_institute_or_default(user)
     eff_partner = _resolve_partner_scope_id(user) if not eff_institute else None
     if not eff_institute and not eff_partner and not (user.get("is_root_platform_owner") or user.get("is_platform_owner")):
         raise HTTPException(status_code=403, detail="Institute or Partner context required")

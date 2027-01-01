@@ -16,6 +16,11 @@ from app.services.ai_assistant_service import (
     AIUsageService,
     AISuggestionsService
 )
+from app.services.subscription_service import (
+    consume_storage_quota,
+    ensure_ai_quota_available,
+    ensure_quota_available,
+)
 from app.tools import get_all_tools, filter_tools_by_role
 
 router = APIRouter(dependencies=[Depends(require_module_rbac(
@@ -99,6 +104,8 @@ async def chat_message(
         raise HTTPException(status_code=400, detail="Message, image, or document is required")
     if len(message or "") > 32000:
         raise HTTPException(status_code=400, detail="Message exceeds maximum allowed length (32,000 characters)")
+
+    await ensure_ai_quota_available(institute_id, estimated_tokens=max(50, len(message or "") // 4))
 
     return StreamingResponse(
         _sse_generator(
@@ -546,6 +553,8 @@ async def upload_chat_attachment(
         content = await file.read(max_upload_bytes + 1)
         if len(content) > max_upload_bytes:
             raise HTTPException(status_code=413, detail="Attachment exceeds 15 MB limit")
+        delta_mb = len(content) / (1024.0 * 1024.0)
+        await ensure_quota_available(institute_id, "limit.max_storage_mb", delta_mb)
         clean_orig = sanitize_filename(file.filename or "upload.bin", fallback="upload.bin")
         safe_name = f"{uuid.uuid4().hex[:12]}_{clean_orig}"
 
@@ -555,6 +564,7 @@ async def upload_chat_attachment(
         local_path = os.path.join(upload_dir, safe_name)
         with open(local_path, "wb") as f:
             f.write(content)
+        await consume_storage_quota(institute_id, delta_mb)
 
         file_url = f"/api/chat/media/{safe_name}"
 
@@ -583,5 +593,7 @@ async def upload_chat_attachment(
                 "content_type": file.content_type
             }
         }
+    except HTTPException:
+        raise
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"Attachment upload failed: {str(e)}")

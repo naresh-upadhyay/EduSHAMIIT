@@ -42,6 +42,7 @@ from pydantic import BaseModel, Field
 
 from app.config import settings
 from app.middleware.auth import get_current_user, get_current_user_optional, require_institute_id, get_public_supabase_url, require_module_rbac
+from app.services.subscription_service import consume_storage_quota, ensure_quota_available
 from app.services.supabase_client import get_supabase
 from app.api.collab_editor import collab_hub, render_collaborative_editor_html, render_access_denied_html, save_sheets_to_disk, resolve_local_file_path, ensure_local_document_file
 
@@ -1936,6 +1937,7 @@ async def upload_document(
     file_bytes = b"".join(chunks)
     if file_size == 0:
         raise HTTPException(status_code=400, detail="Uploaded file is empty")
+    await ensure_quota_available(institute_id, "limit.max_storage_mb", file_size / (1024.0 * 1024.0))
 
     safe_name = os.path.basename(file.filename or "document")
     extension = safe_name.rsplit(".", 1)[-1].lower() if "." in safe_name else "bin"
@@ -2044,6 +2046,7 @@ async def upload_document(
     )
 
     created_doc = _serialize_datetime(res[0]) if res else {}
+    await consume_storage_quota(institute_id, file_size / (1024.0 * 1024.0))
     return {
         "success": True,
         "message": "Document uploaded successfully",
