@@ -1050,6 +1050,60 @@ async def transition_institute_status(
     return {"success": True, "data": res}
 
 
+@router.post("/institutes/{institute_id}/approve")
+async def approve_platform_institute(
+    institute_id: str,
+    request: Request,
+    body: Optional[Dict[str, Any]] = None,
+    actor: dict = Depends(require_platform_permission("platform.institutes.suspend")),
+):
+    reason = str((body or {}).get("reason") or "Approved via Platform Approvals inbox").strip()
+    return await transition_institute_status(
+        institute_id=institute_id,
+        body=InstituteStatusRequest(action="activate", reason=reason),
+        request=request,
+        actor=actor,
+    )
+
+
+@router.post("/institutes/{institute_id}/reject")
+async def reject_platform_institute(
+    institute_id: str,
+    request: Request,
+    body: Optional[Dict[str, Any]] = None,
+    actor: dict = Depends(require_platform_permission("platform.institutes.suspend")),
+):
+    reason = str((body or {}).get("reason") or "").strip()
+    if not reason:
+        raise HTTPException(status_code=400, detail="Rejection reason is mandatory")
+    await enforce_partner_owns_institute(actor, institute_id)
+    rows = await exec_sql(
+        """
+        UPDATE public.institutes
+        SET subscription_status = 'rejected',
+            suspension_reason = %s,
+            updated_at = NOW()
+        WHERE id = %s::uuid
+          AND deleted_at IS NULL
+        RETURNING id::TEXT AS id, name, subscription_status;
+        """,
+        (reason, institute_id),
+    ) or []
+    if not rows:
+        raise HTTPException(status_code=404, detail="Institute not found")
+    await record_platform_audit(
+        actor,
+        "INSTITUTE_REJECT",
+        "institutes",
+        institute_id,
+        target_institute_id=institute_id,
+        reason=reason,
+        request=request,
+        metadata=rows[0],
+    )
+    return {"success": True, "data": rows[0]}
+
+
 @router.post("/institutes/bulk-status")
 async def bulk_transition_institute_status(
     body: BulkInstituteStatusRequest,

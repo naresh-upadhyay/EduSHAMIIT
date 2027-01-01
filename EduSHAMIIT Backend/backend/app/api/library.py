@@ -4504,10 +4504,11 @@ async def approve_library_request(
         raise HTTPException(status_code=403, detail="Insufficient permissions to decide library requests")
 
     user_id = current_user.get("id")
+    allow_self = bool(current_user.get("is_system_root") or current_user.get("is_platform_owner") or role in ("owner", "super_admin"))
     res = await call_sp(
         "fn_library_decide_request",
-        "%s::UUID, %s::UUID, %s::BOOLEAN, %s::UUID, %s",
-        (institute_id, request_id, bool(payload.approved), user_id, payload.comments),
+        "%s::UUID, %s::UUID, %s::BOOLEAN, %s::UUID, %s, %s::BOOLEAN, %s::BOOLEAN",
+        (institute_id, request_id, bool(payload.approved), user_id, payload.comments, False, allow_self),
     ) or {}
     if not res.get("success"):
         raise HTTPException(status_code=int(res.get("status_code") or 404), detail=res.get("error") or "Library request not found")

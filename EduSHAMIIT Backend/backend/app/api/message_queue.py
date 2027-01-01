@@ -944,6 +944,58 @@ async def retry_single_message(
     return rows[0]["res"] if rows else {}
 
 
+class DecideQueueMessageRequest(BaseModel):
+    action: Optional[str] = "approve"
+    reason: Optional[str] = None
+    comments: Optional[str] = None
+
+
+@router.post("/{queue_id}/approve")
+async def approve_queued_message(
+    queue_id: str,
+    req: Optional[DecideQueueMessageRequest] = None,
+    user=Depends(get_current_user),
+    institute_id=Depends(require_institute_id),
+):
+    _check_mq_permission(user, "message_queue.send")
+    allow_self = bool(user.get("is_system_root") or user.get("is_platform_owner") or str(user.get("role") or "").lower() in ("owner", "super_admin"))
+    note = ((req.reason or req.comments) if req else None)
+    rows = await exec_sql(
+        "SELECT public.fn_mq_decide_message(%s::UUID, %s::UUID, %s::UUID, 'approve', %s, %s::BOOLEAN) AS res;",
+        (institute_id, queue_id, user.get("id"), note, allow_self),
+    )
+    res = rows[0]["res"] if rows else {}
+    if not res.get("success"):
+        raise HTTPException(status_code=int(res.get("status_code") or 400), detail=res.get("error") or "Failed to approve queued message")
+    await _record_mq_audit(institute_id, user, "APPROVE_MESSAGE", queue_id, f"Status={res.get('status')}")
+    notify_worker_wakeup()
+    await mq_ws_manager.broadcast(institute_id, {"type": "QUEUE_UPDATED", "queue_id": queue_id})
+    return res
+
+
+@router.post("/{queue_id}/reject")
+async def reject_queued_message(
+    queue_id: str,
+    req: DecideQueueMessageRequest,
+    user=Depends(get_current_user),
+    institute_id=Depends(require_institute_id),
+):
+    _check_mq_permission(user, "message_queue.cancel")
+    reason_text = (req.reason or req.comments or "").strip()
+    if not reason_text:
+        raise HTTPException(status_code=400, detail="Rejection reason is mandatory")
+    rows = await exec_sql(
+        "SELECT public.fn_mq_decide_message(%s::UUID, %s::UUID, %s::UUID, 'reject', %s, FALSE) AS res;",
+        (institute_id, queue_id, user.get("id"), reason_text),
+    )
+    res = rows[0]["res"] if rows else {}
+    if not res.get("success"):
+        raise HTTPException(status_code=int(res.get("status_code") or 400), detail=res.get("error") or "Failed to reject queued message")
+    await _record_mq_audit(institute_id, user, "REJECT_MESSAGE", queue_id, req.reason.strip())
+    await mq_ws_manager.broadcast(institute_id, {"type": "QUEUE_UPDATED", "queue_id": queue_id})
+    return res
+
+
 @router.websocket("/ws")
 async def message_queue_websocket(websocket: WebSocket, institute_id: Optional[str] = None, token: Optional[str] = None):
     """Institution-scoped real-time WebSocket stream for Message Queue updates."""

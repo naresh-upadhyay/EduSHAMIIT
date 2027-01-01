@@ -297,7 +297,14 @@ class _SharedCareersScreenState extends State<SharedCareersScreen> {
       backgroundColor: const Color(0xFFF8FAFC),
       appBar: PreferredSize(
         preferredSize: const Size.fromHeight(70),
-        child: _buildNavbar(showDesktopNavbar, name),
+        child: PublicBrandNavbar(
+          systemName: name,
+          systemLogo: widget.systemLogo,
+          websiteConfig: widget.websiteConfig,
+          showDesktopLinks: showDesktopNavbar,
+          isSticky: _isNavbarSticky,
+          currentPath: '/careers',
+        ),
       ),
       drawer: showDesktopNavbar
           ? null
@@ -305,31 +312,6 @@ class _SharedCareersScreenState extends State<SharedCareersScreen> {
               systemName: name,
               systemLogo: resolvedLogo,
               websiteConfig: widget.websiteConfig,
-              onScrollToSection: (section) {
-                if (section == 'Careers' || section == 'ScrollToTop') {
-                  if (_scrollController.hasClients) {
-                    _scrollController.animateTo(
-                      0,
-                      duration: const Duration(milliseconds: 400),
-                      curve: Curves.easeInOut,
-                    );
-                  }
-                } else if (section == 'Home') {
-                  context.go('/');
-                } else if (section == 'Features') {
-                  context.go('/#features');
-                } else if (section == 'Modules') {
-                  context.go('/#modules');
-                } else if (section == 'Benefits') {
-                  context.go('/#benefits');
-                } else if (section == 'Pricing') {
-                  context.go('/#pricing');
-                } else if (section == 'About Us') {
-                  context.go('/#about');
-                } else {
-                  context.go('/');
-                }
-              },
             ),
       body: SingleChildScrollView(
         controller: _scrollController,
@@ -411,184 +393,6 @@ class _SharedCareersScreenState extends State<SharedCareersScreen> {
               },
             ),
           ],
-        ),
-      ),
-    );
-  }
-
-  // ==========================================================================
-  // TOP NAVBAR (MATCHING HOME PAGE)
-  // ==========================================================================
-  Widget _buildNavbar(bool showDesktopNavbar, String name) {
-    final logoUrl =
-        PublicBrandHelper.brandLogo(widget.websiteConfig, widget.systemLogo);
-    final brandColor = PublicBrandHelper.primaryColor(widget.websiteConfig);
-
-    return Container(
-      decoration: BoxDecoration(
-        color: _isNavbarSticky
-            ? Colors.white.withValues(alpha: 0.95)
-            : Colors.white,
-        boxShadow: _isNavbarSticky
-            ? [
-                BoxShadow(
-                  color: Colors.black.withValues(alpha: 0.05),
-                  blurRadius: 10,
-                  offset: const Offset(0, 4),
-                )
-              ]
-            : null,
-        border: Border(
-          bottom: BorderSide(
-            color: const Color(0xFFE2E8F0)
-                .withValues(alpha: _isNavbarSticky ? 0.0 : 1.0),
-          ),
-        ),
-      ),
-      padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
-      child: SafeArea(
-        child: Row(
-          children: [
-            // Logo & Title
-            InkWell(
-              onTap: () => context.go('/'),
-              child: Row(
-                children: [
-                  if (logoUrl != null && logoUrl.isNotEmpty)
-                    Container(
-                      width: 32,
-                      height: 32,
-                      decoration: BoxDecoration(
-                        color: const Color(0xFF6366F1).withValues(alpha: 0.1),
-                        borderRadius: BorderRadius.circular(8),
-                      ),
-                      child: Image.network(
-                        AppConfig.resolveUrl(logoUrl),
-                        fit: BoxFit.contain,
-                        errorBuilder: (context, error, stackTrace) =>
-                            const Icon(
-                          Icons.school_outlined,
-                          color: Color(0xFF6366F1),
-                          size: 20,
-                        ),
-                      ),
-                    )
-                  else
-                    Container(
-                      padding: const EdgeInsets.all(6),
-                      decoration: BoxDecoration(
-                        color: const Color(0xFF6366F1).withValues(alpha: 0.1),
-                        borderRadius: BorderRadius.circular(8),
-                      ),
-                      child: const Icon(
-                        Icons.school_outlined,
-                        color: Color(0xFF6366F1),
-                        size: 20,
-                      ),
-                    ),
-                  const SizedBox(width: 10),
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Text(
-                        name,
-                        style: GoogleFonts.outfit(
-                          fontSize: 16,
-                          fontWeight: FontWeight.bold,
-                          color: const Color(0xFF0F172A),
-                        ),
-                      ),
-                      Text(
-                        widget.websiteConfig?.tagline.isNotEmpty == true
-                            ? widget.websiteConfig!.tagline
-                            : 'Smart Management. Better Education.',
-                        style: GoogleFonts.outfit(
-                          fontSize: 9,
-                          color: const Color(0xFF64748B),
-                        ),
-                      ),
-                    ],
-                  ),
-                ],
-              ),
-            ),
-            const Spacer(),
-
-            // Desktop Links
-            if (showDesktopNavbar) ...[
-              _buildNavbarLink('Home', () => context.go('/')),
-              _buildNavbarLink(
-                  'Features', () => context.go('/#features')),
-              _buildNavbarLink('Modules', () => context.go('/#modules')),
-              _buildNavbarLink(
-                  'Benefits', () => context.go('/#benefits')),
-              _buildNavbarLink('Pricing', () => context.go('/#pricing')),
-              _buildNavbarLink('About Us', () => context.go('/#about')),
-              _buildNavbarLink('Careers', () {
-                _scrollController.animateTo(
-                  0,
-                  duration: const Duration(milliseconds: 400),
-                  curve: Curves.easeInOut,
-                );
-              }),
-              _buildNavbarLink('Contact Us', () => context.go('/contact')),
-              const SizedBox(width: 16),
-              OutlinedButton(
-                onPressed: () => context.go('/login'),
-                style: OutlinedButton.styleFrom(
-                  foregroundColor: const Color(0xFF0F172A),
-                  side: const BorderSide(color: Color(0xFFCBD5E1)),
-                  shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(8)),
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-                ),
-                child: Text('Login',
-                    style: GoogleFonts.dmSans(
-                        fontSize: 13, fontWeight: FontWeight.bold)),
-              ),
-              const SizedBox(width: 12),
-              ElevatedButton(
-                onPressed: () => context.go('/get-started'),
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: brandColor,
-                  foregroundColor: Colors.white,
-                  elevation: 0,
-                  shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(8)),
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-                ),
-                child: Text('Get Started',
-                    style: GoogleFonts.dmSans(
-                        fontSize: 13, fontWeight: FontWeight.bold)),
-              ),
-            ] else
-              Builder(
-                builder: (context) => IconButton(
-                  icon: const Icon(Icons.menu, color: Color(0xFF0F172A)),
-                  onPressed: () => Scaffold.of(context).openDrawer(),
-                ),
-              ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildNavbarLink(String label, VoidCallback onTap) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 8),
-      child: TextButton(
-        onPressed: onTap,
-        style: TextButton.styleFrom(foregroundColor: const Color(0xFF475569)),
-        child: Text(
-          label,
-          style: GoogleFonts.dmSans(
-            fontSize: 13,
-            fontWeight: FontWeight.w600,
-          ),
         ),
       ),
     );

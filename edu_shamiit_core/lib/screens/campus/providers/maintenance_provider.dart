@@ -406,6 +406,20 @@ class MaintenanceNotifier extends StateNotifier<MaintenanceState> {
   Future<void> exportCsv() async {
     await _api.exportCsv();
   }
+
+  Future<Map<String, dynamic>> decideCostApproval(
+    String requestId, {
+    required String decision,
+    String? comments,
+  }) async {
+    final res = await _api.decideCostApproval(
+      requestId,
+      decision: decision,
+      comments: comments,
+    );
+    await loadAll();
+    return res;
+  }
 }
 
 final maintenanceProvider = StateNotifierProvider<MaintenanceNotifier, MaintenanceState>((ref) {

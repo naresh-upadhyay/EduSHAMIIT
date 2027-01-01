@@ -748,8 +748,13 @@ async def approve_notice(
         raise HTTPException(status_code=403, detail="Missing permission to approve notices")
 
     try:
-        sql = "SELECT public.fn_approve_reject_notice(%s::UUID, %s::UUID, %s::UUID, 'approve', NULL) AS result;"
-        rows = await exec_sql(sql, (institute_id, notice_id, user_id))
+        allow_self = bool(user.get("is_system_root") or user.get("is_platform_owner") or str(user.get("role") or "").lower() in ("owner", "super_admin"))
+        sql = "SELECT public.fn_approve_reject_notice(%s::UUID, %s::UUID, %s::UUID, 'approve', NULL, %s::BOOLEAN) AS result;"
+        rows = await exec_sql(sql, (institute_id, notice_id, user_id, allow_self))
+        res_obj = rows[0]["result"] if rows else {}
+        if isinstance(res_obj, dict) and not res_obj.get("success", True):
+            err = str(res_obj.get("error") or "Failed to approve notice")
+            raise HTTPException(status_code=403 if "self-approve" in err.lower() else 400, detail=err)
         nrows = await exec_sql("SELECT title, created_by::TEXT AS created_by FROM public.notices WHERE id = %s::UUID LIMIT 1;", (notice_id,)) or []
         if nrows and nrows[0].get("created_by") and str(nrows[0]["created_by"]) != str(user_id):
             await emit_notification(
@@ -790,8 +795,11 @@ async def reject_notice(
         raise HTTPException(status_code=400, detail="Rejection reason is mandatory")
 
     try:
-        sql = "SELECT public.fn_approve_reject_notice(%s::UUID, %s::UUID, %s::UUID, 'reject', %s) AS result;"
+        sql = "SELECT public.fn_approve_reject_notice(%s::UUID, %s::UUID, %s::UUID, 'reject', %s, FALSE) AS result;"
         rows = await exec_sql(sql, (institute_id, notice_id, user_id, req.reason.strip()))
+        res_obj = rows[0]["result"] if rows else {}
+        if isinstance(res_obj, dict) and not res_obj.get("success", True):
+            raise HTTPException(status_code=400, detail=str(res_obj.get("error") or "Failed to reject notice"))
         nrows = await exec_sql("SELECT title, created_by::TEXT AS created_by FROM public.notices WHERE id = %s::UUID LIMIT 1;", (notice_id,)) or []
         if nrows and nrows[0].get("created_by") and str(nrows[0]["created_by"]) != str(user_id):
             await emit_notification(

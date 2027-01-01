@@ -1051,11 +1051,12 @@ async def approve_leave(
     user=Depends(require_teacher_admin),
     institute_id=Depends(require_institute_id),
 ):
+    allow_self = bool(user.get("is_system_root") or user.get("is_platform_owner") or str(user.get("role") or "").lower() in ("owner", "super_admin"))
     from app.services.db_pool import call_sp
     res = await call_sp(
         "fn_process_leave_action",
-        "%s::UUID, %s::UUID, %s, %s, %s::UUID",
-        (institute_id, leave_id, "approve", "Approved by Teacher Admin", user["id"]),
+        "%s::UUID, %s::UUID, %s, %s::UUID, %s, %s::BOOLEAN",
+        (institute_id, leave_id, "approve", user["id"], "Approved by Teacher Admin", allow_self),
     ) or {}
     if isinstance(res, dict) and not res.get("success", True):
         raise HTTPException(status_code=400, detail=res.get("message") or "Failed to approve leave")
@@ -1075,8 +1076,8 @@ async def reject_leave(
     from app.services.db_pool import call_sp
     res = await call_sp(
         "fn_process_leave_action",
-        "%s::UUID, %s::UUID, %s, %s, %s::UUID",
-        (institute_id, leave_id, "reject", reason, user["id"]),
+        "%s::UUID, %s::UUID, %s, %s::UUID, %s, %s::BOOLEAN",
+        (institute_id, leave_id, "reject", user["id"], reason, False),
     ) or {}
     if isinstance(res, dict) and not res.get("success", True):
         raise HTTPException(status_code=400, detail=res.get("message") or "Failed to reject leave")

@@ -16,7 +16,13 @@ import 'package:flutter/foundation.dart' show kIsWeb;
 class DriverManagementTab extends ConsumerStatefulWidget {
   final String? instituteId;
   final int initialTab;
-  const DriverManagementTab({super.key, this.instituteId, this.initialTab = 0});
+  final String? initialLeaveId;
+  const DriverManagementTab({
+    super.key,
+    this.instituteId,
+    this.initialTab = 0,
+    this.initialLeaveId,
+  });
 
   @override
   ConsumerState<DriverManagementTab> createState() => DriverManagementTabState();
@@ -34,7 +40,9 @@ class DriverManagementTabState extends ConsumerState<DriverManagementTab>
   List<dynamic> _driverPerformance = [];
   List<dynamic> _driverTrainings = [];
   List<dynamic> _driverViolations = [];
+  List<dynamic> _driverLeaves = [];
   bool _isLoading = true;
+  bool _leaveDeciding = false;
 
   // Selected items for details panes
   dynamic _selectedDriver;
@@ -83,6 +91,11 @@ class DriverManagementTabState extends ConsumerState<DriverManagementTab>
   int _violCurrentPage = 1;
   int _violPageSize = 10;
 
+  // Leaves state & filters
+  final TextEditingController _leaveSearchController = TextEditingController();
+  String _leaveSearchQuery = '';
+  String _leaveStatusFilter = 'All';
+
   // DB sorting state per tab
   String _drvSortBy = 'name';
   String _drvSortDir = 'ASC';
@@ -127,10 +140,12 @@ class DriverManagementTabState extends ConsumerState<DriverManagementTab>
   @override
   void initState() {
     super.initState();
-    final initIdx = widget.initialTab.clamp(0, 4);
+    final initIdx = ((widget.initialLeaveId ?? '').trim().isNotEmpty && widget.initialTab == 0)
+        ? 5
+        : widget.initialTab.clamp(0, 5);
     _visitedTabs.add(initIdx);
     _tabController =
-        TabController(length: 5, vsync: this, initialIndex: initIdx);
+        TabController(length: 6, vsync: this, initialIndex: initIdx);
     _tabController.addListener(() {
       if (mounted && !_tabController.indexIsChanging) {
         _loadTabIfNeeded(_tabController.index);
@@ -146,7 +161,7 @@ class DriverManagementTabState extends ConsumerState<DriverManagementTab>
         setState(() {});
       }
     });
-    _loadTabIfNeeded(widget.initialTab.clamp(0, 4));
+    _loadTabIfNeeded(initIdx);
     _searchController.addListener(() {
       setState(() {
         _searchQuery = _searchController.text;
@@ -171,9 +186,14 @@ class DriverManagementTabState extends ConsumerState<DriverManagementTab>
         _violCurrentPage = 1;
       });
     });
+    _leaveSearchController.addListener(() {
+      setState(() {
+        _leaveSearchQuery = _leaveSearchController.text;
+      });
+    });
     _tabSyncSub = listenTabSyncForPath('/admin/driver-management', (tab) {
       if (!mounted) return;
-      final targetIdx = tab.clamp(0, 4);
+      final targetIdx = tab.clamp(0, 5);
       _visitedTabs.add(targetIdx);
       if (_tabController.index != targetIdx) {
         _tabController.animateTo(targetIdx);
@@ -188,8 +208,9 @@ class DriverManagementTabState extends ConsumerState<DriverManagementTab>
     if (widget.initialTab != oldWidget.initialTab) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) {
-          _tabController.animateTo(widget.initialTab);
-          _loadTabIfNeeded(widget.initialTab);
+          final target = widget.initialTab.clamp(0, 5);
+          _tabController.animateTo(target);
+          _loadTabIfNeeded(target);
         }
       });
     }
@@ -203,6 +224,7 @@ class DriverManagementTabState extends ConsumerState<DriverManagementTab>
     _docSearchController.dispose();
     _trainSearchController.dispose();
     _violSearchController.dispose();
+    _leaveSearchController.dispose();
     super.dispose();
   }
 
@@ -268,6 +290,14 @@ class DriverManagementTabState extends ConsumerState<DriverManagementTab>
           final violRes = await ApiService().get(violEndpoint, useCache: false);
           final rawViol = violRes['data'];
           _driverViolations = (rawViol is List) ? rawViol : [];
+          break;
+        case 5: // Leaves & Requests
+          final leaveEndpoint = instituteId != null
+              ? '/transport/drivers/leaves?institute_id=$instituteId'
+              : '/transport/drivers/leaves';
+          final leaveRes = await ApiService().get(leaveEndpoint, useCache: false);
+          final rawLeaves = leaveRes['data'];
+          _driverLeaves = (rawLeaves is List) ? rawLeaves : [];
           break;
       }
       _loadedTabs.add(tabIndex);
@@ -750,6 +780,7 @@ Generated on: ${DateFormatter.formatDateTime(DateTime.now().toUtc(), withSeconds
     'bus_tracking.screen.drivers.tab.performance.view',
     'bus_tracking.screen.drivers.tab.training.view',
     'bus_tracking.screen.drivers.tab.violations.view',
+    'bus_tracking.screen.drivers.tab.leaves.view',
   ];
 
   // Custom Floating TabBar Widget
@@ -757,7 +788,10 @@ Generated on: ${DateFormatter.formatDateTime(DateTime.now().toUtc(), withSeconds
     final perm = ref.watch(permissionProvider);
     final visible = [
       for (int i = 0; i < _driverTabPermKeys.length; i++)
-        if (perm.isSystemRoot || perm.canViewTab(_driverTabPermKeys[i])) i,
+        if (perm.isSystemRoot ||
+            perm.canViewTab(_driverTabPermKeys[i]) ||
+            (i == 5 && perm.canViewTab(_driverTabPermKeys[0])))
+          i,
     ];
     final safeVisible = visible.isEmpty ? [0] : visible;
     if (!safeVisible.contains(_tabController.index)) {
@@ -773,6 +807,7 @@ Generated on: ${DateFormatter.formatDateTime(DateTime.now().toUtc(), withSeconds
       _buildTabItem(Icons.speed_rounded, 'Performance'),
       _buildTabItem(Icons.school_outlined, 'Training'),
       _buildTabItem(Icons.warning_amber_rounded, 'Violations'),
+      _buildTabItem(Icons.event_busy_rounded, 'Leaves & Requests'),
     ];
     final currentPos = safeVisible.indexOf(_tabController.index);
     final activePos = currentPos >= 0 ? currentPos : 0;
@@ -838,7 +873,7 @@ Generated on: ${DateFormatter.formatDateTime(DateTime.now().toUtc(), withSeconds
   }
 
   Widget _buildTabContent(bool isDesktop, double availableWidth) {
-    final activeIdx = _tabController.index.clamp(0, 4);
+    final activeIdx = _tabController.index.clamp(0, 5);
     _visitedTabs.add(activeIdx);
 
     return IndexedStack(
@@ -858,6 +893,9 @@ Generated on: ${DateFormatter.formatDateTime(DateTime.now().toUtc(), withSeconds
             : const SizedBox.shrink(),
         _visitedTabs.contains(4)
             ? _buildViolationsTab(availableWidth)
+            : const SizedBox.shrink(),
+        _visitedTabs.contains(5)
+            ? _buildDriverLeavesTab(availableWidth)
             : const SizedBox.shrink(),
       ],
     );
@@ -6866,6 +6904,347 @@ Generated on: ${DateFormatter.formatDateTime(DateTime.now().toUtc(), withSeconds
         );
       },
     );
+  }
+
+  Widget _buildDriverLeavesTab(double availableWidth) {
+    final q = _leaveSearchQuery.trim().toLowerCase();
+    final filtered = _driverLeaves.where((row) {
+      final st = '${row['status'] ?? 'pending'}'.toLowerCase();
+      if (_leaveStatusFilter != 'All' &&
+          st != _leaveStatusFilter.toLowerCase()) {
+        return false;
+      }
+      if (q.isEmpty) return true;
+      final name = '${row['driver_name'] ?? ''}'.toLowerCase();
+      final code = '${row['driver_code'] ?? ''}'.toLowerCase();
+      final reason = '${row['reason'] ?? ''}'.toLowerCase();
+      final type = '${row['leave_type'] ?? ''}'.toLowerCase();
+      return name.contains(q) ||
+          code.contains(q) ||
+          reason.contains(q) ||
+          type.contains(q);
+    }).toList();
+
+    final pendingCount = _driverLeaves
+        .where((e) => '${e['status'] ?? ''}'.toLowerCase() == 'pending')
+        .length;
+    final approvedCount = _driverLeaves
+        .where((e) => '${e['status'] ?? ''}'.toLowerCase() == 'approved')
+        .length;
+    final rejectedCount = _driverLeaves
+        .where((e) => '${e['status'] ?? ''}'.toLowerCase() == 'rejected')
+        .length;
+
+    return SingleChildScrollView(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Wrap(
+            spacing: 12,
+            runSpacing: 12,
+            children: [
+              _buildLeaveSummaryChip(
+                  'Total Requests', '${_driverLeaves.length}', _blue),
+              _buildLeaveSummaryChip('Pending Approval', '$pendingCount', _orange),
+              _buildLeaveSummaryChip('Approved', '$approvedCount', _green),
+              _buildLeaveSummaryChip('Rejected', '$rejectedCount', _red),
+            ],
+          ),
+          const SizedBox(height: 16),
+          Container(
+            padding: const EdgeInsets.all(16),
+            decoration: BoxDecoration(
+              color: _cardBg,
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: _border),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Wrap(
+                  spacing: 12,
+                  runSpacing: 10,
+                  alignment: WrapAlignment.spaceBetween,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    SizedBox(
+                      width: availableWidth > 720 ? 320 : availableWidth - 64,
+                      child: TextField(
+                        controller: _leaveSearchController,
+                        decoration: InputDecoration(
+                          prefixIcon: const Icon(Icons.search_rounded, size: 18),
+                          hintText: 'Search driver, code, leave type or reason...',
+                          isDense: true,
+                          filled: true,
+                          fillColor: _inputBg,
+                          border: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(8),
+                            borderSide: BorderSide(color: _border),
+                          ),
+                        ),
+                      ),
+                    ),
+                    Wrap(
+                      spacing: 8,
+                      children: [
+                        for (final st in ['All', 'pending', 'approved', 'rejected'])
+                          ChoiceChip(
+                            label: Text(st == 'All'
+                                ? 'All'
+                                : '${st[0].toUpperCase()}${st.substring(1)}'),
+                            selected: _leaveStatusFilter == st,
+                            onSelected: (_) =>
+                                setState(() => _leaveStatusFilter = st),
+                          ),
+                        IconButton(
+                          tooltip: 'Refresh Driver Leaves',
+                          onPressed: _leaveDeciding
+                              ? null
+                              : () => _loadTabIfNeeded(5, forceReload: true),
+                          icon: const Icon(Icons.refresh_rounded, size: 20),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 16),
+                if (filtered.isEmpty)
+                  Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 36),
+                    child: Center(
+                      child: Text(
+                        'No driver leave requests match the current filter.',
+                        style: GoogleFonts.inter(
+                            fontSize: 13, color: _textSecondary),
+                      ),
+                    ),
+                  )
+                else
+                  SingleChildScrollView(
+                    scrollDirection: Axis.horizontal,
+                    child: ConstrainedBox(
+                      constraints: BoxConstraints(
+                          minWidth: math.max(availableWidth - 72, 720)),
+                      child: DataTable(
+                        headingRowColor: WidgetStateProperty.all(_inputBg),
+                        columns: const [
+                          DataColumn(label: Text('Driver')),
+                          DataColumn(label: Text('Leave Type')),
+                          DataColumn(label: Text('Dates')),
+                          DataColumn(label: Text('Reason')),
+                          DataColumn(label: Text('Status')),
+                          DataColumn(label: Text('Actions')),
+                        ],
+                        rows: filtered.map((row) {
+                          final leaveId = '${row['id'] ?? ''}';
+                          final st = '${row['status'] ?? 'pending'}'.toLowerCase();
+                          final isPending = st == 'pending';
+                          final isFocus = (widget.initialLeaveId ?? '').isNotEmpty &&
+                              leaveId == widget.initialLeaveId;
+                          final badgeColor = st == 'approved'
+                              ? _green
+                              : (st == 'rejected' ? _red : _orange);
+                          return DataRow(
+                            color: isFocus
+                                ? WidgetStateProperty.all(
+                                    _accent.withValues(alpha: 0.08))
+                                : null,
+                            cells: [
+                              DataCell(Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                children: [
+                                  Text('${row['driver_name'] ?? 'Driver'}',
+                                      style: GoogleFonts.inter(
+                                          fontWeight: FontWeight.w600,
+                                          fontSize: 13,
+                                          color: _textPrimary)),
+                                  if ('${row['driver_code'] ?? ''}'.isNotEmpty)
+                                    Text('${row['driver_code']}',
+                                        style: GoogleFonts.inter(
+                                            fontSize: 11,
+                                            color: _textSecondary)),
+                                ],
+                              )),
+                              DataCell(Text('${row['leave_type'] ?? 'Leave'}',
+                                  style: GoogleFonts.inter(
+                                      fontSize: 12.5, color: _textPrimary))),
+                              DataCell(Text(
+                                  '${_formatDate(row['start_date']?.toString())} → ${_formatDate(row['end_date']?.toString())}',
+                                  style: GoogleFonts.inter(
+                                      fontSize: 12.5, color: _textPrimary))),
+                              DataCell(ConstrainedBox(
+                                constraints: const BoxConstraints(maxWidth: 260),
+                                child: Text('${row['reason'] ?? '—'}',
+                                    overflow: TextOverflow.ellipsis,
+                                    maxLines: 2,
+                                    style: GoogleFonts.inter(
+                                        fontSize: 12.5, color: _textSecondary)),
+                              )),
+                              DataCell(Container(
+                                padding: const EdgeInsets.symmetric(
+                                    horizontal: 10, vertical: 4),
+                                decoration: BoxDecoration(
+                                  color: badgeColor.withValues(alpha: 0.14),
+                                  borderRadius: BorderRadius.circular(12),
+                                ),
+                                child: Text(
+                                  st.toUpperCase(),
+                                  style: GoogleFonts.inter(
+                                      fontSize: 11,
+                                      fontWeight: FontWeight.w700,
+                                      color: badgeColor),
+                                ),
+                              )),
+                              DataCell(isPending
+                                  ? Row(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        TextButton.icon(
+                                          onPressed: _leaveDeciding
+                                              ? null
+                                              : () => _decideDriverLeave(
+                                                  leaveId, true),
+                                          icon: const Icon(
+                                              Icons.check_circle_outline_rounded,
+                                              size: 16,
+                                              color: _green),
+                                          label: Text('Approve',
+                                              style: GoogleFonts.inter(
+                                                  fontSize: 12,
+                                                  fontWeight: FontWeight.w600,
+                                                  color: _green)),
+                                        ),
+                                        TextButton.icon(
+                                          onPressed: _leaveDeciding
+                                              ? null
+                                              : () => _decideDriverLeave(
+                                                  leaveId, false),
+                                          icon: const Icon(
+                                              Icons.cancel_outlined,
+                                              size: 16,
+                                              color: _red),
+                                          label: Text('Reject',
+                                              style: GoogleFonts.inter(
+                                                  fontSize: 12,
+                                                  fontWeight: FontWeight.w600,
+                                                  color: _red)),
+                                        ),
+                                      ],
+                                    )
+                                  : Text('Processed',
+                                      style: GoogleFonts.inter(
+                                          fontSize: 12, color: _textSecondary))),
+                            ],
+                          );
+                        }).toList(),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildLeaveSummaryChip(String label, String value, Color color) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+      decoration: BoxDecoration(
+        color: _cardBg,
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: _border),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Container(
+            width: 8,
+            height: 8,
+            decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+          ),
+          const SizedBox(width: 8),
+          Text('$label: ',
+              style: GoogleFonts.inter(fontSize: 12.5, color: _textSecondary)),
+          Text(value,
+              style: GoogleFonts.inter(
+                  fontSize: 13.5,
+                  fontWeight: FontWeight.w700,
+                  color: _textPrimary)),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _decideDriverLeave(String leaveId, bool approve) async {
+    String remarks = 'Approved via Driver Management';
+    if (!approve) {
+      final ctrl = TextEditingController();
+      final ok = await showDialog<bool>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: const Text('Reject Driver Leave'),
+          content: TextField(
+            controller: ctrl,
+            maxLines: 3,
+            decoration: const InputDecoration(
+              labelText: 'Rejection Reason *',
+              hintText: 'Provide mandatory reason...',
+              border: OutlineInputBorder(),
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: const Text('Cancel'),
+            ),
+            ElevatedButton(
+              style: ElevatedButton.styleFrom(
+                  backgroundColor: _red, foregroundColor: Colors.white),
+              onPressed: () {
+                if (ctrl.text.trim().isEmpty) return;
+                Navigator.pop(ctx, true);
+              },
+              child: const Text('Reject Leave'),
+            ),
+          ],
+        ),
+      );
+      remarks = ctrl.text.trim();
+      ctrl.dispose();
+      if (ok != true || remarks.isEmpty) return;
+    }
+
+    setState(() => _leaveDeciding = true);
+    try {
+      await ApiService().put('/transport/drivers/leaves/$leaveId/decide', {
+        'status': approve ? 'Approved' : 'Rejected',
+        'remarks': remarks,
+      });
+      await _loadTabIfNeeded(5, forceReload: true);
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(approve
+                ? 'Driver leave approved successfully'
+                : 'Driver leave rejected'),
+            backgroundColor: approve ? _green : _red,
+          ),
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+              content: Text('Failed to update driver leave: $e'),
+              backgroundColor: _red),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _leaveDeciding = false);
+    }
   }
 
   Widget _buildPaginationRow(

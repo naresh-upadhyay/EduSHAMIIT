@@ -32,11 +32,11 @@ class PublicDrawer extends StatelessWidget {
       if (vis('trusted'))
         const _DrawerItem(icon: Icons.star_outline, label: 'Features', section: 'Features', route: '/'),
       if (vis('modules'))
-        _DrawerItem(
+        const _DrawerItem(
           icon: Icons.widgets_outlined,
           label: 'Modules',
           section: 'Modules',
-          route: onScrollToSection != null ? '/' : '/modules',
+          route: '/modules',
         ),
       if (vis('benefits'))
         const _DrawerItem(icon: Icons.check_circle_outline, label: 'Benefits', section: 'Benefits', route: '/'),

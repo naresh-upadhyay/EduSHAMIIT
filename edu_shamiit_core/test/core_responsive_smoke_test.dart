@@ -49,6 +49,13 @@ class _StubAuthNotifier extends StateNotifier<AuthState>
   Future<void> updateUserData(Map<String, dynamic> patch) async {}
 
   @override
+  void syncExternalSession({
+    required String token,
+    required Map<String, dynamic> userData,
+    UserRole? role,
+  }) {}
+
+  @override
   Future<void> signOut() async {}
 
   Future<bool> refreshToken() async => true;

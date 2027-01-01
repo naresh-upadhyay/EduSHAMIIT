@@ -938,6 +938,16 @@ async def upload_document(
     institute_id: str = Depends(require_institute_id)
 ):
     check_onboarding_permissions(user)
+    if auto_verify:
+        from app.services.rbac_service import has_permission
+        can_verify = bool(
+            user.get("is_system_root")
+            or user.get("is_platform_owner")
+            or str(user.get("role") or "").lower() in ("owner", "super_admin", "hr_manager", "director", "principal")
+            or has_permission(user, "hr_onboarding.feature.verify", "hr_onboarding.screen.main.update")
+        )
+        if not can_verify:
+            auto_verify = False
 
     doc_res = await exec_sql("""
         SELECT d.id, d.institute_id, d.onboarding_id, d.document_name, o.onboarding_code, c.full_name as candidate_name

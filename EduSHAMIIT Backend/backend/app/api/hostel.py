@@ -401,6 +401,7 @@ class HostelConcessionPayload(BaseModel):
     notes: Optional[str] = None
     approved_by: Optional[str] = None
     invoice_id: Optional[str] = None
+    require_approval: Optional[bool] = False
 
 class HostelPenaltyPayload(BaseModel):
     student_id: str
@@ -3710,7 +3711,8 @@ async def apply_concession(
         "reason": reason,
         "notes": reason,
         "approved_by": payload.approved_by,
-        "invoice_id": payload.invoice_id
+        "invoice_id": payload.invoice_id,
+        "require_approval": bool(payload.require_approval),
     }
 
     rows = await exec_sql(
@@ -3721,6 +3723,28 @@ async def apply_concession(
     if not result.get("success"):
         raise HTTPException(status_code=400, detail=result.get("message", "Failed to apply concession."))
     return {"success": True, "data": _serialize_val(result)}
+
+
+@router.post("/concessions/{concession_id}/decide")
+@router.post("/fees/concessions/{concession_id}/decide")
+async def decide_hostel_concession(
+    concession_id: str,
+    payload: Dict[str, Any] = Body(...),
+    current_user: dict = Depends(require_non_student_admin)
+):
+    institute_id = _get_institute_id(current_user)
+    user_id = current_user.get("id")
+    action = str(payload.get("action") or payload.get("decision") or "").strip()
+    reason = str(payload.get("reason") or payload.get("remarks") or "").strip() or None
+    allow_self = bool(current_user.get("is_system_root") or current_user.get("is_platform_owner") or str(current_user.get("role") or "").lower() in ("owner", "super_admin"))
+    rows = await exec_sql(
+        "SELECT public.fn_decide_hostel_concession(%s::UUID, %s::UUID, %s, %s::UUID, %s, %s::BOOLEAN) AS result;",
+        (institute_id, concession_id, action, user_id, reason, allow_self),
+    )
+    res = rows[0]["result"] if rows else {}
+    if not res.get("success"):
+        raise HTTPException(status_code=int(res.get("status_code") or 400), detail=res.get("error") or "Hostel concession decision failed")
+    return {"success": True, "data": _serialize_val(res)}
 
 
 @router.post("/penalties")

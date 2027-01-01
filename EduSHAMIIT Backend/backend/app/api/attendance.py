@@ -1075,9 +1075,10 @@ async def handle_leave_request_action(
     _require_permission(current_user, "attendance.leave.approve")
     actor_id = str(current_user.get("id"))
 
+    allow_self = bool(current_user.get("is_system_root") or current_user.get("is_platform_owner") or str(current_user.get("role") or "").lower() in ("owner", "super_admin"))
     rows = await exec_sql(
-        "SELECT public.fn_process_leave_action(%s::UUID, %s::UUID, %s, %s::UUID, %s) AS result;",
-        (institute_id, str(leave_id), payload.action, actor_id, payload.remarks)
+        "SELECT public.fn_process_leave_action(%s::UUID, %s::UUID, %s, %s::UUID, %s, %s::BOOLEAN) AS result;",
+        (institute_id, str(leave_id), payload.action, actor_id, payload.remarks, allow_self)
     )
     if not rows or not rows[0].get("result"):
         raise HTTPException(status_code=400, detail="Failed to process leave action")
@@ -1127,8 +1128,8 @@ async def handle_batch_leave_request_action(
     for req_id in target_ids:
         try:
             rows = await exec_sql(
-                "SELECT public.fn_process_leave_action(%s::UUID, %s::UUID, %s, %s::UUID, %s) AS result;",
-                (institute_id, str(req_id), payload.action, actor_id, payload.remarks)
+                "SELECT public.fn_process_leave_action(%s::UUID, %s::UUID, %s, %s::UUID, %s, %s::BOOLEAN) AS result;",
+                (institute_id, str(req_id), payload.action, actor_id, payload.remarks, bool(current_user.get("is_system_root") or current_user.get("is_platform_owner")))
             )
             res = rows[0]["result"] if rows else {}
             if res.get("success"):

@@ -5,7 +5,12 @@ import 'driver_management_tab.dart';
 
 class DriverManagementScreen extends ConsumerStatefulWidget {
   final int initialTab;
-  const DriverManagementScreen({super.key, this.initialTab = 0});
+  final String? initialLeaveId;
+  const DriverManagementScreen({
+    super.key,
+    this.initialTab = 0,
+    this.initialLeaveId,
+  });
 
   @override
   ConsumerState<DriverManagementScreen> createState() => _DriverManagementScreenState();
@@ -29,6 +34,7 @@ class _DriverManagementScreenState extends ConsumerState<DriverManagementScreen>
         key: _driverTabKey,
         instituteId: instituteId,
         initialTab: widget.initialTab,
+        initialLeaveId: widget.initialLeaveId,
       ),
     );
   }

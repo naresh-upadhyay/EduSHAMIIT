@@ -170,11 +170,11 @@ class _SharedTermsConditionsScreenState
           systemName: name,
           systemLogo: widget.systemLogo,
           websiteConfig: cfg,
-          showDesktopLinks: screenWidth >= 1050,
+          showDesktopLinks: screenWidth >= 1150,
           currentPath: '/terms-conditions',
         ),
       ),
-      drawer: screenWidth >= 1050
+      drawer: screenWidth >= 1150
           ? null
           : PublicDrawer(
               systemName: name,

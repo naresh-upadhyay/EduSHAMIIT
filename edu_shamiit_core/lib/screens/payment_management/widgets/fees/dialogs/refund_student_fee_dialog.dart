@@ -33,6 +33,7 @@ class _RefundStudentFeeDialogState extends ConsumerState<RefundStudentFeeDialog>
 
   String _refundMode = 'Bank Transfer';
   bool _isSubmitting = false;
+  bool _requireApproval = false;
   String? _errorMessage;
 
   final List<String> _refundModes = [
@@ -96,6 +97,7 @@ class _RefundStudentFeeDialogState extends ConsumerState<RefundStudentFeeDialog>
       'refund_mode': _refundMode,
       'reference_number': _referenceController.text.trim().isEmpty ? null : _referenceController.text.trim(),
       'reason': _reasonController.text.trim().isEmpty ? 'Fee overpayment refund' : _reasonController.text.trim(),
+      'require_approval': _requireApproval,
       if (widget.invoiceId != null) 'invoice_id': widget.invoiceId,
       if (widget.paymentId != null) 'payment_id': widget.paymentId,
     };
@@ -109,21 +111,28 @@ class _RefundStudentFeeDialogState extends ConsumerState<RefundStudentFeeDialog>
     if (result['success'] == true) {
       Navigator.of(context).pop(true);
       final voucher = result['refund_number'] ?? 'COMPLETED';
+      final isPending = '${result['status'] ?? ''}'.toUpperCase() == 'PENDING' || _requireApproval;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Row(
             children: [
-              const Icon(Icons.check_circle_rounded, color: Colors.white, size: 20),
+              Icon(
+                isPending ? Icons.hourglass_top_rounded : Icons.check_circle_rounded,
+                color: Colors.white,
+                size: 20,
+              ),
               const SizedBox(width: 10),
               Expanded(
                 child: Text(
-                  'Fee refund of ${formatIndianCurrency(parsedAmount)} processed successfully ($voucher)',
+                  isPending
+                      ? 'Fee refund of ${formatIndianCurrency(parsedAmount)} queued for Maker-Checker approval ($voucher)'
+                      : 'Fee refund of ${formatIndianCurrency(parsedAmount)} processed successfully ($voucher)',
                   style: const TextStyle(fontWeight: FontWeight.w600),
                 ),
               ),
             ],
           ),
-          backgroundColor: const Color(0xFF16A34A),
+          backgroundColor: isPending ? const Color(0xFFF59E0B) : const Color(0xFF16A34A),
           behavior: SnackBarBehavior.floating,
           duration: const Duration(seconds: 4),
         ),
@@ -446,7 +455,25 @@ class _RefundStudentFeeDialogState extends ConsumerState<RefundStudentFeeDialog>
                     ),
                   ),
                 ),
-                const SizedBox(height: 22),
+                const SizedBox(height: 12),
+
+                SwitchListTile.adaptive(
+                  contentPadding: EdgeInsets.zero,
+                  value: _requireApproval,
+                  onChanged: (v) => setState(() => _requireApproval = v),
+                  title: const Text(
+                    'Submit for Maker-Checker Approval',
+                    style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+                  ),
+                  subtitle: Text(
+                    'Route refund through My Approvals before disbursing',
+                    style: TextStyle(
+                      fontSize: 11.5,
+                      color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 16),
 
                 // Action Buttons
                 Row(

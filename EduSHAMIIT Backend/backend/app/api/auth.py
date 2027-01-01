@@ -272,6 +272,190 @@ async def _build_mfa_challenge_response(
     )
 
 
+def _resolve_target_institute_from_request(raw_req: Optional[Request]) -> Optional[str]:
+    """Resolve target institute_id from explicit header or registered custom institute domain."""
+    if raw_req is None:
+        return None
+    for hdr in ("x-institute-id", "X-Institute-Id", "x-org-id", "X-Org-ID"):
+        val = (raw_req.headers.get(hdr) or "").strip()
+        if val:
+            try:
+                uuid.UUID(val)
+                return val
+            except ValueError:
+                pass
+    try:
+        from app.services.domain_service import (
+            extract_request_hostname,
+            is_local_or_ip_host,
+            is_reserved_platform_host,
+            resolve_tenant_by_host_sync,
+        )
+        host, _ = extract_request_hostname(raw_req)
+        if host and not is_local_or_ip_host(host) and not is_reserved_platform_host(host):
+            ten = resolve_tenant_by_host_sync(host)
+            if (
+                ten
+                and ten.get("is_tenant_domain")
+                and not ten.get("is_partner_domain")
+                and ten.get("institute_id")
+            ):
+                return str(ten["institute_id"])
+    except Exception:
+        pass
+    return None
+
+
+async def _find_best_profile_by_email(
+    sb,
+    email: str,
+    target_institute_id: Optional[str] = None,
+) -> Optional[Dict[str, Any]]:
+    """Multi-org aware lookup for public.profiles by email (never crashes with maybe_single on multi-institute users)."""
+    clean_email = (email or "").strip().lower()
+    if not clean_email:
+        return None
+    res = await sb.table("profiles").select("*").ilike("email", clean_email).limit(25).aexecute()
+    rows = res.data or []
+    if not rows:
+        return None
+    if target_institute_id:
+        t_low = target_institute_id.strip().lower()
+        matching = [r for r in rows if str(r.get("institute_id") or "").strip().lower() == t_low]
+        if not matching:
+            return None
+        active = [r for r in matching if str(r.get("status") or "Active").lower() == "active"]
+        return active[0] if active else matching[0]
+    active = [r for r in rows if str(r.get("status") or "Active").lower() == "active"]
+    return active[0] if active else rows[0]
+
+
+async def _ensure_local_profile_from_central(
+    sb,
+    email: str,
+    central_body: Dict[str, Any],
+    *,
+    target_institute_id: Optional[str] = None,
+    raw_password: Optional[str] = None,
+) -> Optional[Dict[str, Any]]:
+    """Auto-provision a local institute profile when Master Central Identity confirms an active institute membership."""
+    from app.services.db_pool import exec_one
+
+    clean_email = (email or "").strip().lower()
+    if not clean_email or not isinstance(central_body, dict):
+        return None
+    c_data = central_body.get("data") if isinstance(central_body.get("data"), dict) else central_body
+    c_user = c_data.get("user") if isinstance(c_data.get("user"), dict) else c_data
+    memberships = c_user.get("memberships") or c_data.get("memberships") or []
+    if not isinstance(memberships, list):
+        memberships = []
+
+    is_hq_owner = bool(c_user.get("is_company_owner") or c_user.get("is_hq_root") or c_data.get("is_hq_root"))
+    inst_memberships = [
+        m for m in memberships
+        if isinstance(m, dict)
+        and str(m.get("org_type") or "").upper() in ("INSTITUTE", "SCHOOL", "CAMPUS")
+        and m.get("org_id")
+        and str(m.get("status") or "active").lower() not in ("suspended", "archived", "terminated", "cancelled", "inactive")
+    ]
+
+    chosen_inst_id: Optional[str] = None
+    matched_membership: Optional[Dict[str, Any]] = None
+    if target_institute_id:
+        t_low = target_institute_id.strip().lower()
+        for m in inst_memberships:
+            if str(m.get("org_id")).strip().lower() == t_low:
+                chosen_inst_id = str(m["org_id"]).strip()
+                matched_membership = m
+                break
+        if not chosen_inst_id and (
+            is_hq_owner
+            or (
+                str(c_user.get("org_type") or "").upper() in ("INSTITUTE", "SCHOOL", "CAMPUS")
+                and str(c_user.get("org_id") or "").strip().lower() == t_low
+            )
+        ):
+            chosen_inst_id = target_institute_id.strip()
+        if not chosen_inst_id:
+            return None
+    else:
+        primary_org_id = str(c_user.get("org_id") or "").strip()
+        if primary_org_id and str(c_user.get("org_type") or "").upper() in ("INSTITUTE", "SCHOOL", "CAMPUS"):
+            chosen_inst_id = primary_org_id
+            for m in inst_memberships:
+                if str(m.get("org_id")).strip().lower() == primary_org_id.lower():
+                    matched_membership = m
+                    break
+        if not chosen_inst_id and inst_memberships:
+            chosen_inst_id = str(inst_memberships[0]["org_id"]).strip()
+            matched_membership = inst_memberships[0]
+
+    if not chosen_inst_id:
+        return None
+
+    # Confirm chosen institute exists locally
+    inst_row = await sb.table("institutes").select("id").eq("id", chosen_inst_id).maybe_single().aexecute()
+    if not inst_row.data:
+        return None
+
+    existing = await _find_best_profile_by_email(sb, clean_email, target_institute_id=chosen_inst_id)
+    if existing:
+        return existing
+
+    full_name = str(c_user.get("full_name") or clean_email.split("@")[0]).strip()
+    raw_role = str((matched_membership or {}).get("role_code") or c_user.get("role") or "admin").strip().lower()
+    if raw_role in ("platform_owner", "partner_owner", "platform_super_admin", "institute_admin", "owner", "super_admin"):
+        mapped_role = "super_admin" if is_hq_owner else "admin"
+    elif raw_role in ("admin", "principal", "director", "teacher", "student", "parent", "finance", "hr", "staff", "driver"):
+        mapped_role = raw_role
+    else:
+        mapped_role = "admin"
+
+    # Ensure Supabase auth.users exists without duplicating existing email
+    auth_uid: Optional[str] = None
+    try:
+        au = await exec_one("SELECT id::text AS id FROM auth.users WHERE LOWER(email) = LOWER(%s) LIMIT 1;", (clean_email,))
+        if au and au.get("id"):
+            auth_uid = str(au["id"])
+        else:
+            auth_resp = await sb.auth().admin_create_user(
+                {
+                    "email": clean_email,
+                    "password": raw_password or (secrets.token_urlsafe(18) + "A1#"),
+                    "email_confirm": True,
+                    "user_metadata": {
+                        "full_name": full_name,
+                        "email_verified": True,
+                        "institute_id": chosen_inst_id,
+                    },
+                }
+            )
+            auth_uid = str(auth_resp.user.id)
+    except Exception as au_err:
+        logger.debug(f"Auth user ensure fallback for {clean_email}: {au_err}")
+
+    profile_id = str(uuid.uuid4())
+    if auth_uid:
+        taken = await exec_one("SELECT 1 FROM public.profiles WHERE id = %s::uuid LIMIT 1;", (auth_uid,))
+        if not taken:
+            profile_id = auth_uid
+
+    generated_user_id = f"ADM-{uuid.uuid4().hex[:6].upper()}"
+    await sb.table("profiles").insert(
+        {
+            "id": profile_id,
+            "institute_id": chosen_inst_id,
+            "user_id": generated_user_id,
+            "full_name": full_name,
+            "email": clean_email,
+            "role": mapped_role,
+            "status": "Active",
+        }
+    ).aexecute()
+    created = await sb.table("profiles").select("*").eq("id", profile_id).maybe_single().aexecute()
+    return created.data
+
+
 async def _issue_tenant_login_session(
     sb,
     raw_req: Request,
@@ -466,11 +650,13 @@ async def login(request: LoginRequest, raw_req: Request):
         sb = get_supabase()
         email = (request.email or "").strip().lower()
         password = request.password
+        target_institute_id = _resolve_target_institute_from_request(raw_req)
 
-        # Check lockout status first
-        profile_check = await sb.table("profiles").select("*").ilike("email", email).maybe_single().aexecute()
-        p_check = profile_check.data
-        sec_settings = get_security_settings(p_check.get("institute_id") if p_check else None)
+        # Check lockout status first (multi-org safe)
+        p_check = await _find_best_profile_by_email(sb, email, target_institute_id=target_institute_id)
+        sec_settings = get_security_settings(
+            p_check.get("institute_id") if p_check else target_institute_id
+        )
         lockout_limit = int(sec_settings.get("failed_attempts_lockout") or 5)
 
         if p_check:
@@ -501,21 +687,19 @@ async def login(request: LoginRequest, raw_req: Request):
         )
 
         req_host, _ = extract_request_hostname(raw_req)
-        central_res = None
-        if p_check:
-            central_res = await proxy_central_identity_post(
-                "/login",
-                {
-                    "email": email,
-                    "password": password,
-                    "host": req_host or "",
-                    "app_code": "edushamiit_admin",
-                    **({"totp_code": request.totp_code} if request.totp_code else {}),
-                },
-            )
-            if isinstance(central_res, dict) and int(central_res.get("status_code") or 0) == 403:
-                c_body = central_res.get("body") if isinstance(central_res.get("body"), dict) else {}
-                raise HTTPException(status_code=403, detail=str(c_body.get("detail") or "Access denied"))
+        central_res = await proxy_central_identity_post(
+            "/login",
+            {
+                "email": email,
+                "password": password,
+                "host": req_host or "",
+                "app_code": "edushamiit_admin",
+                **({"totp_code": request.totp_code} if request.totp_code else {}),
+            },
+        )
+        if isinstance(central_res, dict) and int(central_res.get("status_code") or 0) == 403:
+            c_body = central_res.get("body") if isinstance(central_res.get("body"), dict) else {}
+            raise HTTPException(status_code=403, detail=str(c_body.get("detail") or "Access denied"))
 
         central_ok = bool(
             isinstance(central_res, dict)
@@ -525,9 +709,22 @@ async def login(request: LoginRequest, raw_req: Request):
         )
 
         auth_response = None
-        if central_ok and p_check:
-            user_id = p_check["id"]
+        if central_ok:
             p = p_check
+            if not p:
+                p = await _ensure_local_profile_from_central(
+                    sb,
+                    email,
+                    central_res["body"],
+                    target_institute_id=target_institute_id,
+                    raw_password=password,
+                )
+            if not p:
+                raise HTTPException(
+                    status_code=403,
+                    detail="Access denied: You do not have an active profile for this institute.",
+                )
+            user_id = p["id"]
         else:
             try:
                 auth_response = await sb.auth().sign_in_with_password({
@@ -559,13 +756,15 @@ async def login(request: LoginRequest, raw_req: Request):
                 raise HTTPException(status_code=401, detail="Invalid email or password")
 
             user_id = auth_response.user.id
-            profile = await sb.table("profiles").select("*").eq("id", user_id).maybe_single().aexecute()
+            p = await _find_best_profile_by_email(sb, email, target_institute_id=target_institute_id)
+            if not p:
+                profile = await sb.table("profiles").select("*").eq("id", user_id).maybe_single().aexecute()
+                p = profile.data
 
-            if not profile.data:
+            if not p:
                 raise HTTPException(status_code=404, detail="Profile not found")
 
-            # profile.data is a dict (due to maybe_single in aexecute)
-            p = profile.data
+            user_id = p["id"]
 
         # Enforce strict custom-domain tenant binding at login
         assert_domain_tenant_match(raw_req, p.get("institute_id"))
@@ -719,9 +918,16 @@ async def verify_mfa_login(request: MfaVerifyRequest, raw_req: Request):
                 c_email = str((c_data.get("user") or {}).get("email") or c_data.get("email") or "").strip().lower()
                 if c_email:
                     sb = get_supabase()
-                    prof_res = await sb.table("profiles").select("*").ilike("email", c_email).limit(1).aexecute()
-                    if prof_res.data:
-                        p = prof_res.data[0]
+                    target_institute_id = _resolve_target_institute_from_request(raw_req)
+                    p = await _find_best_profile_by_email(sb, c_email, target_institute_id=target_institute_id)
+                    if not p:
+                        p = await _ensure_local_profile_from_central(
+                            sb,
+                            c_email,
+                            c_body,
+                            target_institute_id=target_institute_id,
+                        )
+                    if p:
                         assert_domain_tenant_match(raw_req, p.get("institute_id"))
                         sec_settings = get_security_settings(p.get("institute_id"))
                         return await _issue_tenant_login_session(sb=sb, raw_req=raw_req, p=p, sec_settings=sec_settings)
@@ -1224,24 +1430,30 @@ async def check_rate_limit(sb, identifier: str) -> bool:
     return len(result.data) < settings.OTP_RATE_LIMIT_PER_HOUR
 
 
-async def find_user_by_identifier(sb, identifier: str) -> dict:
-    """Find user by email or user_id."""
-    # Try to find by email first
-    result = await sb.table("profiles").select("*").eq("email", identifier).maybe_single().aexecute()
-    
-    if result.data:
-        return result.data
-    
-    # Try to find by user_id (UUID)
+async def find_user_by_identifier(sb, identifier: str, target_institute_id: Optional[str] = None) -> dict:
+    """Find user by email or user_id (multi-org aware)."""
+    clean = (identifier or "").strip()
+    if not clean:
+        return None
+    if "@" in clean:
+        found = await _find_best_profile_by_email(sb, clean.lower(), target_institute_id=target_institute_id)
+        if found:
+            return found
+
+    # Try to find by user_id (UUID or ERP code)
     try:
-        uuid.UUID(identifier)
-        result = await sb.table("profiles").select("*").eq("id", identifier).maybe_single().aexecute()
+        uuid.UUID(clean)
+        result = await sb.table("profiles").select("*").eq("id", clean).maybe_single().aexecute()
         if result.data:
             return result.data
     except ValueError:
         pass
-    
-    return None
+
+    q = sb.table("profiles").select("*").eq("user_id", clean)
+    if target_institute_id:
+        q = q.eq("institute_id", target_institute_id)
+    res = await q.limit(1).aexecute()
+    return res.data[0] if res.data else None
 
 
 @router.post("/send-otp",
@@ -1774,34 +1986,37 @@ async def send_login_otp(request: SendLoginOtpRequest, raw_req: Request):
     try:
         sb = get_supabase()
         email_service = get_email_service()
-        
-        user = await find_user_by_identifier(sb, request.identifier)
-        if not user:
+        target_institute_id = _resolve_target_institute_from_request(raw_req)
+
+        user = await find_user_by_identifier(sb, request.identifier, target_institute_id=target_institute_id)
+        if not user and "@" not in (request.identifier or ""):
             raise HTTPException(status_code=404, detail="User not found")
 
-        from app.services.domain_service import assert_domain_tenant_match
-        assert_domain_tenant_match(raw_req, user.get("institute_id"))
-            
-        # Check institute subscription status
-        role_lower = user.get("role", "").lower()
-        institute_id = user.get("institute_id")
-        if institute_id and role_lower != "super_admin":
-            institute_res = await sb.table("institutes").select("subscription_status").eq("id", institute_id).maybe_single().aexecute()
-            if institute_res.data:
-                institute_status = institute_res.data.get("subscription_status")
-                if institute_status:
-                    status_lower = institute_status.lower()
-                    if status_lower in ("new", "expired"):
-                        raise HTTPException(
-                            status_code=403,
-                            detail=f"Access denied: Institute subscription is {status_lower}."
-                        )
-            
-        user_id = user["id"]
-        user_email = user.get("email") or (request.identifier if "@" in request.identifier else None)
-
-        from app.services.domain_service import extract_request_hostname
+        from app.services.domain_service import (
+            assert_domain_tenant_match,
+            extract_request_hostname,
+        )
         from app.services.master_hub_client import proxy_central_identity_post
+
+        if user:
+            assert_domain_tenant_match(raw_req, user.get("institute_id"))
+            # Check institute subscription status
+            role_lower = user.get("role", "").lower()
+            institute_id = user.get("institute_id")
+            if institute_id and role_lower != "super_admin":
+                institute_res = await sb.table("institutes").select("subscription_status").eq("id", institute_id).maybe_single().aexecute()
+                if institute_res.data:
+                    institute_status = institute_res.data.get("subscription_status")
+                    if institute_status:
+                        status_lower = institute_status.lower()
+                        if status_lower in ("new", "expired"):
+                            raise HTTPException(
+                                status_code=403,
+                                detail=f"Access denied: Institute subscription is {status_lower}."
+                            )
+
+        user_id = user["id"] if user else None
+        user_email = (user.get("email") if user else None) or (request.identifier.strip().lower() if "@" in request.identifier else None)
 
         req_host, _ = extract_request_hostname(raw_req)
         central_res = await proxy_central_identity_post(
@@ -1827,6 +2042,9 @@ async def send_login_otp(request: SendLoginOtpRequest, raw_req: Request):
                 status_code=int(central_res["status_code"]),
                 detail=str(c_body.get("detail") or "OTP request denied"),
             )
+
+        if not user:
+            raise HTTPException(status_code=404, detail="User not found")
 
         # Generate & store OTP atomically via RPC stored procedure (local fallback)
         otp = generate_otp(settings.OTP_LENGTH)
@@ -1878,53 +2096,41 @@ async def send_login_otp(request: SendLoginOtpRequest, raw_req: Request):
 async def verify_login_otp(request: VerifyLoginOtpRequest, raw_req: Request):
     try:
         sb = get_supabase()
-        user = await find_user_by_identifier(sb, request.identifier)
-        if not user:
+        target_institute_id = _resolve_target_institute_from_request(raw_req)
+        user = await find_user_by_identifier(sb, request.identifier, target_institute_id=target_institute_id)
+        if not user and "@" not in (request.identifier or ""):
             raise HTTPException(status_code=404, detail="User not found")
 
-        from app.services.domain_service import assert_domain_tenant_match
-        assert_domain_tenant_match(raw_req, user.get("institute_id"))
-            
-        # Check institute subscription status
-        role_lower = user.get("role", "").lower()
-        institute_id = user.get("institute_id")
-        if institute_id and role_lower != "super_admin":
-            institute_res = await sb.table("institutes").select("subscription_status").eq("id", institute_id).maybe_single().aexecute()
-            if institute_res.data:
-                institute_status = institute_res.data.get("subscription_status")
-                if institute_status:
-                    status_lower = institute_status.lower()
-                    if status_lower in ("new", "expired"):
-                        raise HTTPException(
-                            status_code=403,
-                            detail=f"Access denied: Institute subscription is {status_lower}."
-                        )
-            
-        user_id = user["id"]
-        
-        admin_roles = {
-            "admin", "teacher_admin", "student_admin", "super_admin", "director", 
-            "principal", "finance", "hr", "transport", "library", "security", 
-            "sports", "support", "driver", "hostel", "exam_ctrl"
-        }
-        req_role = request.role.lower() if request.role else ""
-        user_role = user["role"].lower()
-        roles_match = (req_role == user_role) or (req_role in admin_roles and user_role in admin_roles)
-        
-        if request.role and not roles_match:
-            raise HTTPException(status_code=403, detail="Selected role does not match registered profile")
-
-        from app.services.domain_service import extract_request_hostname
+        from app.services.domain_service import (
+            assert_domain_tenant_match,
+            extract_request_hostname,
+        )
         from app.services.master_hub_client import (
             proxy_central_identity_post,
             schedule_master_sync,
         )
 
+        if user:
+            assert_domain_tenant_match(raw_req, user.get("institute_id"))
+            role_lower = user.get("role", "").lower()
+            institute_id = user.get("institute_id")
+            if institute_id and role_lower != "super_admin":
+                institute_res = await sb.table("institutes").select("subscription_status").eq("id", institute_id).maybe_single().aexecute()
+                if institute_res.data:
+                    institute_status = institute_res.data.get("subscription_status")
+                    if institute_status:
+                        status_lower = institute_status.lower()
+                        if status_lower in ("new", "expired"):
+                            raise HTTPException(
+                                status_code=403,
+                                detail=f"Access denied: Institute subscription is {status_lower}."
+                            )
+
         req_host, _ = extract_request_hostname(raw_req)
         central_res = await proxy_central_identity_post(
             "/otp/verify",
             {
-                "identifier": user.get("email") or request.identifier,
+                "identifier": (user.get("email") if user else None) or request.identifier.strip().lower(),
                 "otp": request.otp.strip(),
                 "purpose": "login",
                 "app_code": "edushamiit_admin",
@@ -1938,11 +2144,36 @@ async def verify_login_otp(request: VerifyLoginOtpRequest, raw_req: Request):
             c_body = central_res.get("body") if isinstance(central_res.get("body"), dict) else {}
             if c_status == 200 and (c_body.get("success") or c_body.get("mfa_required")):
                 otp_valid = True
+                if not user and "@" in (request.identifier or ""):
+                    user = await _ensure_local_profile_from_central(
+                        sb,
+                        request.identifier.strip().lower(),
+                        c_body,
+                        target_institute_id=target_institute_id,
+                    )
             elif c_status in (403, 429):
                 raise HTTPException(
                     status_code=c_status,
                     detail=str(c_body.get("detail") or "OTP verification denied"),
                 )
+
+        if not user:
+            raise HTTPException(status_code=404, detail="User not found")
+
+        assert_domain_tenant_match(raw_req, user.get("institute_id"))
+        user_id = user["id"]
+
+        admin_roles = {
+            "admin", "teacher_admin", "student_admin", "super_admin", "director", 
+            "principal", "finance", "hr", "transport", "library", "security", 
+            "sports", "support", "driver", "hostel", "exam_ctrl"
+        }
+        req_role = request.role.lower() if request.role else ""
+        user_role = user["role"].lower()
+        roles_match = (req_role == user_role) or (req_role in admin_roles and user_role in admin_roles)
+        
+        if request.role and not roles_match:
+            raise HTTPException(status_code=403, detail="Selected role does not match registered profile")
 
         # Verify OTP code atomically via RPC stored procedure
         if not otp_valid:
@@ -2319,13 +2550,31 @@ async def tenant_google_oauth_exchange(request: dict, raw_req: Request):
     )
     email = verified["email"]
     sb = get_supabase()
-    prof_res = await sb.table("profiles").select("*").ilike("email", email).limit(1).aexecute()
-    if not prof_res.data:
+    target_institute_id = _resolve_target_institute_from_request(raw_req)
+    p = await _find_best_profile_by_email(sb, email, target_institute_id=target_institute_id)
+    if not p:
+        try:
+            from app.services.domain_service import extract_request_hostname
+            from app.services.master_hub_client import proxy_central_identity_post
+            req_host, _ = extract_request_hostname(raw_req)
+            ctx_res = await proxy_central_identity_post(
+                "/resolve-context",
+                {"email": email, "app_code": "edushamiit_admin", "host": req_host or ""},
+            )
+            if isinstance(ctx_res, dict) and int(ctx_res.get("status_code") or 0) == 200:
+                p = await _ensure_local_profile_from_central(
+                    sb,
+                    email,
+                    ctx_res.get("body") if isinstance(ctx_res.get("body"), dict) else {},
+                    target_institute_id=target_institute_id,
+                )
+        except Exception:
+            pass
+    if not p:
         raise HTTPException(
             status_code=403,
             detail=f"No active account is registered for '{email}'. Contact your administrator.",
         )
-    p = prof_res.data[0]
     if str(p.get("status") or "ACTIVE").upper() in ("INACTIVE", "SUSPENDED", "LOCKED", "DISABLED"):
         raise HTTPException(status_code=403, detail="Account is suspended or inactive")
 

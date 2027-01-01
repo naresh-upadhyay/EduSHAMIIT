@@ -234,4 +234,20 @@ class SafetyComplianceApiService {
       return {'success': false, 'message': e.toString()};
     }
   }
+
+  /// 16. Supervisor Sign-Off for Safety Incident
+  Future<Map<String, dynamic>> signOffIncident(
+    String incidentId, {
+    bool triggerEmergencyOverride = false,
+    String? signOffNotes,
+  }) async {
+    try {
+      return await _api.post('/v1/safety-compliance/incidents/$incidentId/sign-off', {
+        'trigger_emergency_override': triggerEmergencyOverride,
+        if (signOffNotes != null && signOffNotes.trim().isNotEmpty) 'sign_off_notes': signOffNotes.trim(),
+      });
+    } catch (e) {
+      return {'success': false, 'message': e.toString()};
+    }
+  }
 }

@@ -103,6 +103,12 @@ class _PlatformApprovalsScreenState
         return 'XP Approval';
       case 'xp_goal_milestone':
         return 'Goal Milestone';
+      case 'xp_reward_redemption':
+        return 'XP Reward Redemption';
+      case 'xp_appeal':
+        return 'XP Appeal';
+      case 'institute_onboarding':
+        return 'Institute Onboarding';
       default:
         return 'Approval';
     }
@@ -113,6 +119,11 @@ class _PlatformApprovalsScreenState
     if (raw == '/platform/announcements' &&
         '${item['id'] ?? ''}'.trim().isNotEmpty) {
       raw = '/platform/announcements?notice_id=${item['id']}';
+    }
+    if ('${item['domain'] ?? ''}' == 'institute_onboarding' &&
+        (raw.isEmpty || raw == '/platform/institutes') &&
+        '${item['id'] ?? ''}'.trim().isNotEmpty) {
+      raw = '/platform/institutes/${item['id']}';
     }
     if (raw.isEmpty ||
         raw == '/platform/dashboard' ||
@@ -153,6 +164,7 @@ class _PlatformApprovalsScreenState
     addAll('hr_policies', 'hr_policy', 'HR Policy', '');
     addAll('work_items', 'work_review', 'Work Review', '/platform/work/board');
     addAll('notices', 'notice_approval', 'Notice Approval', '/platform/announcements');
+    addAll('institutes', 'institute_onboarding', 'Institute Onboarding', '/platform/institutes');
     return combined;
   }
 
@@ -329,6 +341,30 @@ class _PlatformApprovalsScreenState
           '/v1/xp/goals/$goalId/milestones/$id/${approve ? 'approve' : 'reject'}',
           approve ? {} : {'reason': reason, 'comments': reason},
           extraHeaders: extraHeaders,
+        );
+        return true;
+      case 'xp_reward_redemption':
+        await api.post(
+          '/v1/xp/rewards/redemptions/$id/${approve ? 'approve' : 'reject'}',
+          {'comments': approve ? 'Approved via My Approvals inbox' : reason},
+          extraHeaders: extraHeaders,
+        );
+        return true;
+      case 'xp_appeal':
+        await api.post(
+          '/v1/xp/appeals/$id/resolve',
+          {
+            'decision': approve ? 'APPROVED' : 'REJECTED',
+            'resolution_notes':
+                approve ? 'Approved via My Approvals inbox' : reason,
+          },
+          extraHeaders: extraHeaders,
+        );
+        return true;
+      case 'institute_onboarding':
+        await api.post(
+          '/platform/institutes/$id/${approve ? 'approve' : 'reject'}',
+          approve ? {} : {'reason': reason},
         );
         return true;
       default:

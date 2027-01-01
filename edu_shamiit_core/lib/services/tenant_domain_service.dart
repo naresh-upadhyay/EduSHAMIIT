@@ -61,6 +61,74 @@ class TenantDomainService {
         normalizedUserInstitute == instituteId!.trim().toLowerCase();
   }
 
+  /// Multi-tenant & multi-organization domain scope check across Partner,
+  /// Platform HQ, and Institute portals.
+  bool matchesTenantScope(
+    Map<String, dynamic>? userData, {
+    bool isPlatformMode = false,
+  }) {
+    if (!isTenantDomain) return true;
+    if (userData == null || userData.isEmpty) return false;
+
+    final memberships = userData['memberships'];
+    bool hasMembershipFor(String targetId) {
+      final t = targetId.trim().toLowerCase();
+      if (t.isEmpty || memberships is! List) return false;
+      for (final m in memberships) {
+        if (m is Map) {
+          final oid = (m['org_id'] ?? m['institute_id'] ?? m['partner_id'] ?? '')
+              .toString()
+              .trim()
+              .toLowerCase();
+          if (oid == t) return true;
+        }
+      }
+      return false;
+    }
+
+    if (isPlatformMode || isPartnerDomain) {
+      final targetPartner = (partnerId ?? instituteId ?? '').trim().toLowerCase();
+      if (targetPartner.isEmpty) return true;
+
+      final userPartner = (userData['partner_id'] ?? '').toString().trim().toLowerCase();
+      if (userPartner == targetPartner) return true;
+
+      final userOrg = (userData['org_id'] ?? '').toString().trim().toLowerCase();
+      if (userOrg == targetPartner) return true;
+
+      final allowedPartners = userData['allowed_partner_ids'];
+      if (allowedPartners is List &&
+          allowedPartners.any((e) => e.toString().trim().toLowerCase() == targetPartner)) {
+        return true;
+      }
+
+      if (hasMembershipFor(targetPartner)) return true;
+
+      // Root Platform Owner / SHAMIIT HQ owner retains global access
+      if (userData['is_root_platform_owner'] == true || userData['is_company_owner'] == true) {
+        return true;
+      }
+      return false;
+    }
+
+    final targetInstitute = (instituteId ?? '').trim().toLowerCase();
+    if (targetInstitute.isEmpty) return true;
+
+    final directInst = (userData['institute_id'] ?? userData['effective_institute_id'] ?? userData['org_id'] ?? '')
+        .toString()
+        .trim()
+        .toLowerCase();
+    if (directInst == targetInstitute) return true;
+
+    final scopedInstitutes = userData['scoped_institute_ids'];
+    if (scopedInstitutes is List &&
+        scopedInstitutes.any((e) => e.toString().trim().toLowerCase() == targetInstitute)) {
+      return true;
+    }
+
+    return hasMembershipFor(targetInstitute);
+  }
+
   /// Resolves tenant metadata from `/api/public/tenant-by-host`.
   /// Never throws — falls back gracefully so offline/dev launches still boot.
   Future<void> initialize({

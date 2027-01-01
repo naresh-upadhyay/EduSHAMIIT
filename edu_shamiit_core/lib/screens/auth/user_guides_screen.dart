@@ -1009,11 +1009,11 @@ The institute instance will transition to the expired status and all user logins
           systemName: name,
           systemLogo: widget.systemLogo,
           websiteConfig: cfg,
-          showDesktopLinks: screenWidth >= 1050,
+          showDesktopLinks: screenWidth >= 1150,
           currentPath: '/user-guides',
         ),
       ),
-      drawer: screenWidth >= 1050
+      drawer: screenWidth >= 1150
           ? null
           : PublicDrawer(
               systemName: name,

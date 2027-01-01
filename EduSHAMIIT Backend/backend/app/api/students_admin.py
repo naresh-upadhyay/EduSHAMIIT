@@ -1628,10 +1628,11 @@ async def list_leave_applications(
 
 @router.put("/leave/{leave_id}/approve")
 async def approve_leave(leave_id: str, request: Optional[dict] = None, user=Depends(require_student_admin), institute_id=Depends(require_institute_id)):
+    allow_self = bool(user.get("is_system_root") or user.get("is_platform_owner") or str(user.get("role") or "").lower() in ("owner", "super_admin"))
     res = await call_sp(
         "fn_process_leave_action",
-        "%s::UUID, %s::UUID, %s, %s::UUID, %s",
-        (institute_id, leave_id, "APPROVE", user["id"], (request or {}).get("remarks") or (request or {}).get("reason")),
+        "%s::UUID, %s::UUID, %s, %s::UUID, %s, %s::BOOLEAN",
+        (institute_id, leave_id, "APPROVE", user["id"], (request or {}).get("remarks") or (request or {}).get("reason"), allow_self),
     )
     if not res or not res.get("success"):
         raise HTTPException(status_code=400, detail=(res or {}).get("message") or "Failed to approve leave")
@@ -1642,8 +1643,8 @@ async def approve_leave(leave_id: str, request: Optional[dict] = None, user=Depe
 async def reject_leave(leave_id: str, request: Optional[dict] = None, user=Depends(require_student_admin), institute_id=Depends(require_institute_id)):
     res = await call_sp(
         "fn_process_leave_action",
-        "%s::UUID, %s::UUID, %s, %s::UUID, %s",
-        (institute_id, leave_id, "REJECT", user["id"], (request or {}).get("reason") or (request or {}).get("remarks") or ""),
+        "%s::UUID, %s::UUID, %s, %s::UUID, %s, %s::BOOLEAN",
+        (institute_id, leave_id, "REJECT", user["id"], (request or {}).get("reason") or (request or {}).get("remarks") or "", False),
     )
     if not res or not res.get("success"):
         raise HTTPException(status_code=400, detail=(res or {}).get("message") or "Failed to reject leave")
@@ -1906,41 +1907,47 @@ async def admin_update_library_request_status(
     institute_id=Depends(require_institute_id),
     student_admin=Depends(require_student_admin)
 ):
-    new_status = request.get("status")
-    if new_status not in ["approved", "rejected"]:
+    new_status = str(request.get("status") or "").strip().lower()
+    if new_status not in ("approved", "rejected"):
         raise HTTPException(status_code=400, detail="status must be 'approved' or 'rejected'")
-        
-    sb = get_supabase()
-    
-    # Fetch request
-    req_res = await sb.table("library_requests").select("*").eq("id", request_id).eq("institute_id", institute_id).maybe_single().aexecute()
-    req = req_res.data
-    if not req:
-        raise HTTPException(status_code=404, detail="Request not found")
-        
-    res = await sb.table("library_requests").update({"status": new_status}).eq("id", request_id).aexecute()
-    
-    # Custom premium feature: if approved, automatically insert the book into library_books!
-    if new_status == "approved":
+    comments = str(request.get("comments") or request.get("reason") or "").strip() or None
+    if new_status == "rejected" and not comments:
+        comments = "Rejected by Library Admin"
+
+    from app.services.db_pool import call_sp
+    allow_self = bool(user.get("is_system_root") or user.get("is_platform_owner") or str(user.get("role") or "").lower() in ("owner", "super_admin"))
+    res = await call_sp(
+        "fn_library_decide_request",
+        "%s::UUID, %s::UUID, %s::BOOLEAN, %s::UUID, %s, %s::BOOLEAN, %s::BOOLEAN",
+        (institute_id, request_id, new_status == "approved", user.get("id"), comments, True, allow_self),
+    ) or {}
+    if not res.get("success"):
+        raise HTTPException(status_code=int(res.get("status_code") or 404), detail=res.get("error") or "Request not found")
+
+    uid = str(res.get("uid") or "")
+    if uid and uid != str(user.get("id") or ""):
         try:
-            book_data = {
-                "institute_id": institute_id,
-                "title": req["title"],
-                "author": req["author"],
-                "isbn": req.get("isbn") or "",
-                "category": "New Acquisition",
-                "shelf_location": "A-1 (Acquisition)",
-                "total_copies": 1,
-                "available_copies": 1,
-                "is_digital": False
-            }
-            await sb.table("library_books").insert(book_data).aexecute()
-        except Exception as e:
-            print(f"Failed to auto-insert approved book: {str(e)}", flush=True)
+            from app.services.notification_hub import emit_notification
+            await emit_notification(
+                title=f"Library Request {new_status.title()}: {res.get('title') or 'Request'}",
+                message=comments or f"Your library request has been {new_status}.",
+                notif_type="library_request",
+                category="Library",
+                priority="normal",
+                institute_id=institute_id,
+                user_id=uid,
+                reference_id=request_id,
+                reference_type="library_request",
+                action_url="/student/library",
+                portal_scope="student",
+                actor_id=str(user.get("id") or ""),
+            )
+        except Exception:
+            pass
 
     return {
         "success": True,
         "message": f"Request status updated to {new_status}",
-        "data": res.data[0]
+        "data": res,
     }
 

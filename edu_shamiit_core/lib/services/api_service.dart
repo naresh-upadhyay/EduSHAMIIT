@@ -114,9 +114,17 @@ class ApiService {
               prefs.getString('refresh_token') ??
               '')
           .trim();
-      if (refreshTok.isEmpty) return null;
 
-      final uri = Uri.parse('${AppConfig.apiBaseUrl}/auth/refresh');
+      final uri = Uri.parse(
+        isPlatformMode
+            ? '${AppConfig.apiBaseUrl}/platform/auth/refresh'
+            : '${AppConfig.apiBaseUrl}/auth/refresh',
+      );
+      final currentTok = (isPlatformMode
+              ? prefs.getString('platform_auth_token')
+              : prefs.getString('auth_token')) ??
+          '';
+      if (refreshTok.isEmpty && (!isPlatformMode || currentTok.isEmpty)) return null;
       final res = await _rawRefreshClient
           .post(
             uri,
@@ -124,8 +132,11 @@ class ApiService {
               'Content-Type': 'application/json',
               'Accept': 'application/json',
               ...TenantDomainService.instance.tenantHeaders,
+              if (currentTok.isNotEmpty) 'Authorization': 'Bearer $currentTok',
             },
-            body: jsonEncode({'refresh_token': refreshTok}),
+            body: jsonEncode({
+              if (refreshTok.isNotEmpty) 'refresh_token': refreshTok,
+            }),
           )
           .timeout(AppConfig.connectionTimeout);
       if (res.statusCode < 200 || res.statusCode >= 300) return null;

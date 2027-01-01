@@ -4561,6 +4561,33 @@ async def list_admin_pending_approvals(
     return {"success": True, "data": data}
 
 
+@router.post("/support-sessions/{session_id}/decide", summary="Institute Admin approval or rejection for pending support access")
+async def decide_admin_support_session(
+    session_id: str,
+    request: Request,
+    payload: Optional[Dict[str, Any]] = None,
+    institute_id: Optional[str] = Query(None),
+    user=Depends(require_super_admin_or_director),
+):
+    from app.services.db_pool import call_sp
+    header_inst = (
+        request.headers.get("x-institute-id")
+        or request.headers.get("X-Institute-Id")
+        or ""
+    ).strip() or None
+    eff_institute = resolve_institute_id(user, explicit_institute_id=institute_id or (payload or {}).get("institute_id") or header_inst)
+    decision = str((payload or {}).get("decision") or (payload or {}).get("action") or "").strip().lower()
+    note = str((payload or {}).get("note") or (payload or {}).get("reason") or (payload or {}).get("remarks") or "").strip() or None
+    res = await call_sp(
+        "fn_admin_decide_support_session",
+        "%s::UUID, %s::UUID, %s::UUID, %s, %s",
+        (session_id, eff_institute, user["id"], decision, note),
+    ) or {}
+    if not res.get("success"):
+        raise HTTPException(status_code=int(res.get("status_code") or 400), detail=res.get("error") or "Failed to decide support session")
+    return {"success": True, "data": res}
+
+
 
 
 

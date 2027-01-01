@@ -871,6 +871,53 @@ class _SafetyComplianceCenterPanelState
                       tooltip: 'Edit / Resolve',
                       onPressed: () => widget.onEditItem?.call(item),
                     ),
+                    IconButton(
+                      icon: const Icon(Icons.verified_user_outlined,
+                          size: 16, color: Color(0xFF0D9488)),
+                      tooltip: 'Supervisor Sign-Off',
+                      onPressed: () async {
+                        final notesCtrl = TextEditingController();
+                        final confirmed = await showDialog<bool>(
+                          context: context,
+                          builder: (ctx) => AlertDialog(
+                            title: Text('Supervisor Sign-Off • ${item.incidentCode}'),
+                            content: TextField(
+                              controller: notesCtrl,
+                              maxLines: 2,
+                              decoration: const InputDecoration(
+                                labelText: 'Sign-off Notes (optional)',
+                                border: OutlineInputBorder(),
+                              ),
+                            ),
+                            actions: [
+                              TextButton(
+                                onPressed: () => Navigator.pop(ctx, false),
+                                child: const Text('Cancel'),
+                              ),
+                              ElevatedButton(
+                                onPressed: () => Navigator.pop(ctx, true),
+                                child: const Text('Sign Off'),
+                              ),
+                            ],
+                          ),
+                        );
+                        final notes = notesCtrl.text.trim();
+                        notesCtrl.dispose();
+                        if (confirmed == true) {
+                          final res = await ref
+                              .read(safetyComplianceProvider.notifier)
+                              .signOffIncident(item.id, signOffNotes: notes);
+                          if (context.mounted) {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              SnackBar(
+                                content: Text(res['message']?.toString() ?? 'Incident signed off.'),
+                                backgroundColor: const Color(0xFF0D9488),
+                              ),
+                            );
+                          }
+                        }
+                      },
+                    ),
                     if (item.severity == 'Critical')
                       IconButton(
                         icon: const Icon(Icons.emergency_share_rounded,

@@ -175,11 +175,11 @@ class _SharedPrivacyPolicyScreenState extends State<SharedPrivacyPolicyScreen> {
           systemName: name,
           systemLogo: widget.systemLogo,
           websiteConfig: cfg,
-          showDesktopLinks: screenWidth >= 1050,
+          showDesktopLinks: screenWidth >= 1150,
           currentPath: '/privacy-policy',
         ),
       ),
-      drawer: screenWidth >= 1050
+      drawer: screenWidth >= 1150
           ? null
           : PublicDrawer(
               systemName: name,

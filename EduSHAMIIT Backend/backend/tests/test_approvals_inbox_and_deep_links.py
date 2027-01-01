@@ -26,8 +26,8 @@ def test_edu_finance_decide_voucher_sp_arg_order_and_header():
     from app.api.finance import decide_voucher
 
     src = inspect.getsource(decide_voucher)
-    assert "%s::UUID, %s::UUID, %s, %s::UUID, %s" in src
-    assert "(target_institute, v_uuid, decision, actor_id, reason)" in src
+    assert "%s::UUID, %s::UUID, %s, %s::UUID, %s, %s::BOOLEAN" in src
+    assert "(target_institute, v_uuid, decision, actor_id, reason, allow_self)" in src
     assert "x-institute-id" in src.lower()
 
 

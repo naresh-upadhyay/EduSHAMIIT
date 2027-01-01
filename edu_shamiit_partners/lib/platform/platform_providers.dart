@@ -114,6 +114,13 @@ class PlatformAuthNotifier extends StateNotifier<PlatformAuthState> {
       ApiService.isPlatformMode = true;
 
       final user = jsonDecode(userJson) as Map<String, dynamic>;
+      if (!TenantDomainService.instance.matchesTenantScope(
+        user,
+        isPlatformMode: true,
+      )) {
+        await logout(notifyServer: false);
+        return;
+      }
       await _applyUser(token, prefs.getString('platform_session_id'), user);
 
       // Refresh authoritative identity (including saved preferred_theme & preferred_primary_color) from PostgreSQL
@@ -131,7 +138,7 @@ class PlatformAuthNotifier extends StateNotifier<PlatformAuthState> {
           await _applyUser(token, prefs.getString('platform_session_id'), fresh);
         }
       } catch (e) {
-        if (e is ApiException && e.message.toLowerCase().contains('unauthorized')) {
+        if (e is ApiException && (e.statusCode == 401 || e.statusCode == 403 || e.message.toLowerCase().contains('unauthorized') || e.message.toLowerCase().contains('not authenticated'))) {
           await logout(notifyServer: false);
         }
       }
@@ -176,10 +183,11 @@ class PlatformAuthNotifier extends StateNotifier<PlatformAuthState> {
     if (callUid.isNotEmpty) {
       CallService.instance.initialize(callUid, AppConfig.baseUrl);
     }
-    final authSt = _ref?.read(authProvider);
-    if (authSt != null && (!authSt.isAuthenticated || authSt.token != token)) {
-      _ref?.read(authProvider.notifier).initialize();
-    }
+    _ref?.read(authProvider.notifier).syncExternalSession(
+      token: token,
+      userData: user,
+      role: isOwner ? UserRole.superAdmin : UserRole.admin,
+    );
   }
 
   void applyFreshUser(Map<String, dynamic> user) {
@@ -377,6 +385,7 @@ class PlatformAuthNotifier extends StateNotifier<PlatformAuthState> {
   Future<void> _persistLogin(Map<String, dynamic> data) async {
     final token = data['token'].toString();
     final sessionId = data['session_id']?.toString();
+    final refreshTok = (data['refresh_token'] ?? data['central_token'])?.toString().trim();
     final user = Map<String, dynamic>.from(data['user'] as Map);
     final prefs = await SharedPreferences.getInstance();
     // Flush old browser stored data whenever a new user logs in
@@ -386,6 +395,9 @@ class PlatformAuthNotifier extends StateNotifier<PlatformAuthState> {
     await StorageQuotaGuard.safeSetString(prefs, 'platform_auth_token', token);
     if (sessionId != null) {
       await StorageQuotaGuard.safeSetString(prefs, 'platform_session_id', sessionId);
+    }
+    if (refreshTok != null && refreshTok.isNotEmpty) {
+      await StorageQuotaGuard.safeSetString(prefs, 'supabase_refresh_token', refreshTok);
     }
     await StorageQuotaGuard.safeSetString(prefs, 'platform_user_json', compactUser);
     // Mirror into shared edu_shamiit_core keys so shared widgets/dialogs stay authenticated

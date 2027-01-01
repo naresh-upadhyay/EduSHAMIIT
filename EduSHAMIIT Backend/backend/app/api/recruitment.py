@@ -473,6 +473,7 @@ class OfferCreate(BaseModel):
     terms: Optional[str] = None
     notes: Optional[str] = None
     send_immediately: bool = False
+    require_approval: bool = False
 
 
 class HireCandidateRequest(BaseModel):
@@ -2605,8 +2606,12 @@ async def create_offer(
         raise HTTPException(status_code=404, detail="Application not found.")
     app = app_res[0]
 
-    initial_status = "Sent" if data.send_immediately else "Draft"
-    sent_timestamp = "NOW()" if data.send_immediately else "NULL"
+    if data.require_approval:
+        initial_status = "Pending Approval"
+        sent_timestamp = "NULL"
+    else:
+        initial_status = "Sent" if data.send_immediately else "Draft"
+        sent_timestamp = "NOW()" if data.send_immediately else "NULL"
 
     insert_sql = f"""
         INSERT INTO public.recruitment_offers (
@@ -2705,6 +2710,8 @@ async def send_offer(
     if not offer_rows:
         raise HTTPException(status_code=404, detail="Offer not found.")
     offer = offer_rows[0]
+    if str(offer.get("status") or "") in ("Pending Approval", "Approval Rejected"):
+        raise HTTPException(status_code=400, detail=f"Cannot dispatch offer while status is '{offer.get('status')}'. Obtain offer approval first.")
 
     rows = await exec_sql(
         "UPDATE public.recruitment_offers SET status = 'Sent', sent_at = NOW(), updated_at = NOW() WHERE id = %s AND institute_id = %s RETURNING *",
@@ -2744,6 +2751,67 @@ async def send_offer(
         )
 
     return {"success": True, "message": "Offer marked as sent and email dispatched to candidate.", "data": _serialize_datetime(rows[0])}
+
+
+@router.post("/offers/{id}/submit-approval")
+async def submit_offer_for_approval(
+    id: str,
+    institute_id: str = Depends(require_institute_id),
+    user: dict = Depends(get_current_user),
+):
+    check_recruitment_permissions(user, require_admin=True)
+    rows = await exec_sql(
+        """
+        UPDATE public.recruitment_offers
+        SET status = 'Pending Approval', approval_requested_by = %s::UUID, approval_requested_at = NOW(), updated_at = NOW()
+        WHERE id = %s::UUID AND institute_id = %s::UUID AND status IN ('Draft', 'Approval Rejected')
+        RETURNING *;
+        """,
+        (user.get("id"), id, institute_id),
+    )
+    if not rows:
+        raise HTTPException(status_code=400, detail="Offer not found or cannot be submitted for approval in current status")
+    return {"success": True, "message": "Offer submitted for approval", "data": _serialize_datetime(rows[0])}
+
+
+@router.post("/offers/{id}/approval")
+async def decide_offer_approval(
+    id: str,
+    payload: Optional[Dict[str, Any]] = None,
+    institute_id: str = Depends(require_institute_id),
+    user: dict = Depends(get_current_user),
+):
+    check_recruitment_permissions(user, require_admin=True)
+    action = str((payload or {}).get("action") or (payload or {}).get("decision") or "").strip().lower()
+    notes = str((payload or {}).get("reason") or (payload or {}).get("notes") or (payload or {}).get("remarks") or "").strip()
+    if action not in ("approve", "approved", "reject", "rejected"):
+        raise HTTPException(status_code=400, detail="Action must be approve or reject")
+    is_approve = action.startswith("approv")
+    if not is_approve and not notes:
+        raise HTTPException(status_code=400, detail="Rejection reason is mandatory")
+
+    existing = await exec_sql(
+        "SELECT id, status, approval_requested_by::TEXT AS req_by, created_by::TEXT AS created_by FROM public.recruitment_offers WHERE id = %s::UUID AND institute_id = %s::UUID LIMIT 1;",
+        (id, institute_id),
+    ) or []
+    if not existing:
+        raise HTTPException(status_code=404, detail="Offer not found")
+    allow_self = bool(user.get("is_system_root") or user.get("is_platform_owner") or str(user.get("role") or "").lower() in ("owner", "super_admin"))
+    req_by = existing[0].get("req_by") or existing[0].get("created_by")
+    if is_approve and not allow_self and req_by and str(req_by) == str(user.get("id") or ""):
+        raise HTTPException(status_code=403, detail="Offer submitter cannot self-approve their own offer")
+
+    target_status = "Approved" if is_approve else "Approval Rejected"
+    rows = await exec_sql(
+        """
+        UPDATE public.recruitment_offers
+        SET status = %s, approved_by = %s::UUID, approved_at = NOW(), approval_notes = COALESCE(NULLIF(%s, ''), approval_notes), updated_at = NOW()
+        WHERE id = %s::UUID AND institute_id = %s::UUID
+        RETURNING *;
+        """,
+        (target_status, user.get("id"), notes, id, institute_id),
+    )
+    return {"success": True, "message": f"Offer {target_status}", "data": _serialize_datetime(rows[0])}
 
 
 @router.post("/offers/{id}/accept")
@@ -2856,6 +2924,8 @@ async def get_offer_letter_pdf(
     if not offer_rows:
         raise HTTPException(status_code=404, detail="Offer not found.")
     offer = offer_rows[0]
+    if str(offer.get("status") or "") in ("Pending Approval", "Approval Rejected"):
+        raise HTTPException(status_code=400, detail=f"Cannot dispatch offer while status is '{offer.get('status')}'. Obtain offer approval first.")
 
     institute_name = offer.get("institute_name") or "EduSHAMIIT"
     salary_disp = f"{offer['salary']}" if offer.get("salary") is not None else None

@@ -1201,10 +1201,11 @@ async def approve_appointment(
     """Approve a scheduled visitor appointment."""
     effective_institute_id = _get_institute_id(current_user, institute_id)
     approver = payload.decided_by_name if payload else current_user.get("full_name", "Host")
+    allow_self = bool(current_user.get("is_system_root") or current_user.get("is_platform_owner") or str(current_user.get("role") or "").lower() in ("owner", "super_admin"))
     try:
         rows = await exec_sql(
-            "SELECT public.fn_visitors_decide_appointment(%s::UUID, %s::UUID, 'APPROVED', NULL, %s) AS result;",
-            (effective_institute_id, appointment_id, approver)
+            "SELECT public.fn_visitors_decide_appointment(%s::UUID, %s::UUID, 'APPROVED', NULL, %s, %s::BOOLEAN, %s::UUID) AS result;",
+            (effective_institute_id, appointment_id, approver, allow_self, current_user.get("id"))
         )
         if rows and rows[0].get("result") and rows[0]["result"].get("success"):
             try:
@@ -1253,12 +1254,14 @@ async def reject_appointment(
 ):
     """Reject a scheduled visitor appointment with reason."""
     effective_institute_id = _get_institute_id(current_user, institute_id)
-    reason = payload.reason if payload else "Host unavailable"
+    reason = (payload.reason if payload else None) or ""
+    if not str(reason).strip():
+        raise HTTPException(status_code=400, detail="Rejection reason is mandatory")
     approver = payload.decided_by_name if payload else current_user.get("full_name", "Host")
     try:
         rows = await exec_sql(
-            "SELECT public.fn_visitors_decide_appointment(%s::UUID, %s::UUID, 'REJECTED', %s, %s) AS result;",
-            (effective_institute_id, appointment_id, reason, approver)
+            "SELECT public.fn_visitors_decide_appointment(%s::UUID, %s::UUID, 'REJECTED', %s, %s, FALSE, %s::UUID) AS result;",
+            (effective_institute_id, appointment_id, str(reason).strip(), approver, current_user.get("id"))
         )
         if rows and rows[0].get("result") and rows[0]["result"].get("success"):
             try:

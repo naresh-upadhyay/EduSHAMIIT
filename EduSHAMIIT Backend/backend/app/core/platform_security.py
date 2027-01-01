@@ -70,8 +70,17 @@ async def get_platform_user(request: Request) -> Dict[str, Any]:
     if not _is_valid_uuid(user_id):
         raise HTTPException(status_code=401, detail="Invalid user identifier")
 
-    is_central_rs256 = bool(payload.get("identity_id") and payload.get("iss", "").endswith("/api/identity"))
-    if is_central_rs256 and email_claim and (payload.get("is_platform_owner") or payload.get("is_partner_owner") or payload.get("portal_scope") == "platform"):
+    is_central_rs256 = bool(
+        str(payload.get("iss") or "").rstrip("/").endswith("/api/identity")
+        and (payload.get("identity_id") or payload.get("sub"))
+    )
+    portal_scope_claim = str(payload.get("portal_scope") or "").strip().lower()
+    if is_central_rs256 and email_claim and (
+        payload.get("is_platform_owner")
+        or payload.get("is_partner_owner")
+        or payload.get("is_company_owner")
+        or portal_scope_claim in ("platform", "partner", "master")
+    ):
         from app.services.db_pool import exec_sql
         pu = await exec_sql(
             "SELECT id::text FROM public.platform_users WHERE LOWER(email) = LOWER(%s) AND deleted_at IS NULL AND LOWER(status) = 'active' LIMIT 1;",
@@ -79,6 +88,25 @@ async def get_platform_user(request: Request) -> Dict[str, Any]:
         )
         if pu:
             user_id = pu[0]["id"]
+        else:
+            from app.platform.auth import _ensure_local_platform_user_from_central
+            from app.services.domain_service import extract_request_hostname as _extract_host
+            from app.services.master_hub_client import proxy_central_identity_post
+
+            c_host, _ = _extract_host(request)
+            ctx_res = await proxy_central_identity_post(
+                "/resolve-context",
+                {"email": email_claim, "host": c_host or "", "app_code": "edushamiit_partners"},
+            )
+            if isinstance(ctx_res, dict) and int(ctx_res.get("status_code") or 0) == 200:
+                ctx_data = (ctx_res.get("body") or {}).get("data") if isinstance(ctx_res.get("body"), dict) else {}
+                synced_uid = await _ensure_local_platform_user_from_central(
+                    email=email_claim,
+                    central_data=ctx_data if isinstance(ctx_data, dict) else {},
+                    fallback_full_name=str(payload.get("full_name") or ""),
+                )
+                if synced_uid:
+                    user_id = synced_uid
     else:
         # Verify active platform user & unrevoked local session in PostgreSQL
         sess_check = await call_sp(
@@ -101,6 +129,7 @@ async def get_platform_user(request: Request) -> Dict[str, Any]:
     if str(identity.get("status") or "").lower() != "active":
         raise HTTPException(status_code=403, detail="Platform user account is disabled or suspended")
 
+    identity.setdefault("id", user_id)
     identity["token_jti"] = token_jti
     identity["correlation_id"] = request.headers.get("X-Correlation-Id") or str(uuid.uuid4())
 
@@ -194,6 +223,23 @@ async def get_platform_user(request: Request) -> Dict[str, Any]:
     )
     identity["partner_id"] = resolved_partner_id
     identity["is_root_platform_owner"] = is_root
+    try:
+        ap_rows = await exec_sql(
+            """
+            SELECT partner_id::text AS pid FROM public.federated_partner_users
+            WHERE platform_user_id = %s::uuid
+            UNION
+            SELECT partner_id::text AS pid FROM public.platform_users
+            WHERE id = %s::uuid AND partner_id IS NOT NULL;
+            """,
+            (user_id, user_id),
+        ) or []
+        allowed_pids = sorted({str(r["pid"]).strip() for r in ap_rows if r.get("pid")})
+        if resolved_partner_id and resolved_partner_id not in allowed_pids:
+            allowed_pids.append(resolved_partner_id)
+        identity["allowed_partner_ids"] = allowed_pids
+    except Exception:
+        identity["allowed_partner_ids"] = [resolved_partner_id] if resolved_partner_id else []
     if resolved_partner_id:
         identity["all_institutes_scope"] = False
         try:

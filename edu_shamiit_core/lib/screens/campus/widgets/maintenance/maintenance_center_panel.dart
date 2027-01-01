@@ -525,6 +525,21 @@ class _MaintenanceCenterPanelState
                                               widget.onEditRequest!(item);
                                           },
                                         ),
+                                        if (item.status.toLowerCase() ==
+                                            'pending cost approval')
+                                          IconButton(
+                                            icon: const Icon(
+                                                Icons.price_check_rounded,
+                                                size: 15),
+                                            color: const Color(0xFF10B981),
+                                            padding: EdgeInsets.zero,
+                                            constraints: const BoxConstraints(
+                                                minWidth: 26, minHeight: 26),
+                                            tooltip: 'Approve / Reject High Cost',
+                                            onPressed: () =>
+                                                _openCostApprovalDialog(
+                                                    context, notifier, item),
+                                          ),
                                         IconButton(
                                           icon: const Icon(Icons.delete_outline,
                                               size: 15),
@@ -1192,6 +1207,82 @@ class _MaintenanceCenterPanelState
         ),
       ],
     );
+  }
+
+  Future<void> _openCostApprovalDialog(
+    BuildContext context,
+    MaintenanceNotifier notifier,
+    MaintenanceRequestItem item,
+  ) async {
+    final commentsCtrl = TextEditingController();
+    final decision = await showDialog<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text('Maintenance Cost Approval • ${item.requestCode}'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              'Estimated: ₹${item.estimatedCost.toStringAsFixed(0)} • Actual: ₹${item.actualCost.toStringAsFixed(0)}',
+              style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13),
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              controller: commentsCtrl,
+              maxLines: 3,
+              decoration: const InputDecoration(
+                labelText: 'Approver Remarks (mandatory for reject)',
+                border: OutlineInputBorder(),
+              ),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('Cancel'),
+          ),
+          OutlinedButton(
+            style: OutlinedButton.styleFrom(
+                foregroundColor: const Color(0xFFEF4444)),
+            onPressed: () {
+              if (commentsCtrl.text.trim().isEmpty) return;
+              Navigator.pop(ctx, 'reject');
+            },
+            child: const Text('Reject Cost'),
+          ),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(
+                backgroundColor: const Color(0xFF10B981),
+                foregroundColor: Colors.white),
+            onPressed: () => Navigator.pop(ctx, 'approve'),
+            child: const Text('Approve Cost'),
+          ),
+        ],
+      ),
+    );
+    final comments = commentsCtrl.text.trim();
+    commentsCtrl.dispose();
+    if (decision == null) return;
+    final res = await notifier.decideCostApproval(
+      item.id,
+      decision: decision,
+      comments: comments,
+    );
+    if (context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(res['message']?.toString() ??
+              (decision == 'approve'
+                  ? 'Maintenance cost approved.'
+                  : 'Maintenance cost rejected.')),
+          backgroundColor: decision == 'approve'
+              ? const Color(0xFF10B981)
+              : const Color(0xFFEF4444),
+        ),
+      );
+    }
   }
 }
 

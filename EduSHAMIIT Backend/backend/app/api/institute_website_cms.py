@@ -1176,6 +1176,47 @@ async def issue_admission_offer(
     return {"success": True, "data": res.get("data")}
 
 
+@router.post("/admissions/{app_id}/decide")
+async def decide_admission_application(
+    app_id: str,
+    payload: Dict[str, Any],
+    user: dict = Depends(get_current_user),
+    institute_id: str = Depends(require_institute_id),
+):
+    _require_cms_role(user)
+    aid = _safe_uuid(app_id)
+    action = str(payload.get("action") or payload.get("decision") or "").strip().lower()
+    reason = str(payload.get("reason") or payload.get("notes") or payload.get("remarks") or "").strip()
+    status_map = {
+        "approve": "accepted",
+        "accept": "accepted",
+        "waitlist": "waitlisted",
+        "reject": "rejected",
+        "under_review": "under_review",
+    }
+    target = status_map.get(action)
+    if not target:
+        raise HTTPException(status_code=400, detail="Unsupported admission decision action")
+    if target == "rejected" and not reason:
+        raise HTTPException(status_code=400, detail="Rejection reason is mandatory")
+    from app.services.db_pool import exec_sql
+    rows = await exec_sql(
+        """
+        UPDATE public.admission_applications
+        SET status = %s,
+            review_notes = COALESCE(NULLIF(%s, ''), review_notes),
+            last_reviewed_at = NOW(),
+            updated_at = NOW()
+        WHERE id = %s::UUID AND institute_id = %s::UUID
+        RETURNING id::TEXT, application_number, status;
+        """,
+        (target, reason, aid, institute_id),
+    )
+    if not rows:
+        raise HTTPException(status_code=404, detail="Admission application not found")
+    return {"success": True, "data": rows[0]}
+
+
 @router.post("/admissions/{app_id}/enroll")
 async def enroll_admission_applicant(
     app_id: str,

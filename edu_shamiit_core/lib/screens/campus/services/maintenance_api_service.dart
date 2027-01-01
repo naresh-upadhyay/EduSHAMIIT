@@ -287,4 +287,20 @@ class MaintenanceApiService {
       return {'success': false, 'error': e.toString()};
     }
   }
+
+  /// 20. Approve or Reject High-Cost Maintenance Closure
+  Future<Map<String, dynamic>> decideCostApproval(
+    String requestId, {
+    required String decision,
+    String? comments,
+  }) async {
+    try {
+      return await _api.post('/v1/maintenance/requests/$requestId/cost-approval', {
+        'decision': decision,
+        if (comments != null && comments.trim().isNotEmpty) 'comments': comments.trim(),
+      });
+    } catch (e) {
+      return {'success': false, 'error': e.toString()};
+    }
+  }
 }

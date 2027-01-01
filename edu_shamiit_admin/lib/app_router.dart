@@ -36,6 +36,8 @@ import 'package:edu_shamiit_admin/student/features/student/exams/screens/live_ex
 import 'package:edu_shamiit_admin/student/features/student/exams/screens/online_exam_screen.dart' deferred as d_online_exam_screen;
 import 'package:edu_shamiit_admin/student/features/student/exams/screens/student_exams.dart' deferred as d_student_exams;
 import 'package:edu_shamiit_admin/student/features/student/fees/screens/student_fees.dart' deferred as d_student_fees;
+import 'package:edu_shamiit_admin/student/features/student/hostel/screens/student_hostel_outing_screen.dart' deferred as d_student_hostel_outing_screen;
+import 'package:edu_shamiit_admin/student/features/student/requests/screens/student_my_requests_screen.dart' deferred as d_student_my_requests_screen;
 import 'package:edu_shamiit_admin/student/features/student/results/screens/student_results.dart' deferred as d_student_results;
 import 'package:edu_shamiit_admin/student/features/student/transport/screens/student_transport_screen.dart' deferred as d_student_transport_screen;
 
@@ -760,6 +762,31 @@ final routerProvider = Provider<GoRouter>((ref) {
             },
           ),
           GoRoute(
+            path: '/student/hostel',
+            pageBuilder: (_, state) {
+              final reqId = state.uri.queryParameters['request_id'] ?? state.uri.queryParameters['id'];
+              return NoTransitionPage(
+                key: ValueKey('stu_hostel_${reqId ?? 'all'}'),
+                child: DeferredScreen(
+                  chunkId: 'd_student_hostel_outing_screen',
+                  loader: d_student_hostel_outing_screen.loadLibrary,
+                  builder: (_) => d_student_hostel_outing_screen.StudentHostelOutingScreen(initialRequestId: reqId),
+                ),
+              );
+            },
+          ),
+          GoRoute(
+            path: '/student/my-requests',
+            pageBuilder: (_, __) => NoTransitionPage(
+              key: const ValueKey('stu_my_requests'),
+              child: DeferredScreen(
+                chunkId: 'd_student_my_requests_screen',
+                loader: d_student_my_requests_screen.loadLibrary,
+                builder: (_) => d_student_my_requests_screen.StudentMyRequestsScreen(),
+              ),
+            ),
+          ),
+          GoRoute(
             path: '/student/library',
             pageBuilder: (_, __) => const NoTransitionPage(child: LibraryManagementScreen()),
           ),
@@ -943,7 +970,14 @@ final routerProvider = Provider<GoRouter>((ref) {
           ),
           GoRoute(
             path: '/admin/calendar',
-            pageBuilder: (_, __) => const NoTransitionPage(child: UniversalCalendarScreen()),
+            pageBuilder: (_, state) {
+              final eventId = state.uri.queryParameters['event_id'] ??
+                  state.uri.queryParameters['schedule_id'];
+              return NoTransitionPage(
+                key: ValueKey('adm_cal_${eventId ?? 'all'}'),
+                child: const UniversalCalendarScreen(),
+              );
+            },
           ),
           GoRoute(
             path: '/calendar',
@@ -2001,8 +2035,21 @@ final routerProvider = Provider<GoRouter>((ref) {
           GoRoute(
             path: '/admin/driver-management',
             pageBuilder: (context, state) {
-              final tab = int.tryParse(state.uri.queryParameters['tab'] ?? '0') ?? 0;
-              return NoTransitionPage(child: DeferredScreen(chunkId: 'd_driver_management_screen', loader: d_driver_management_screen.loadLibrary, builder: (_) => d_driver_management_screen.DriverManagementScreen(key: ValueKey('admin_driver_screen'), initialTab: tab)));
+              final leaveId = state.uri.queryParameters['leave_id'] ?? state.uri.queryParameters['id'];
+              final tab = int.tryParse(state.uri.queryParameters['tab'] ?? '') ??
+                  (leaveId != null ? 5 : 0);
+              return NoTransitionPage(
+                key: ValueKey('admin_driver_screen_${tab}_${leaveId ?? 'all'}'),
+                child: DeferredScreen(
+                  chunkId: 'd_driver_management_screen',
+                  loader: d_driver_management_screen.loadLibrary,
+                  builder: (_) => d_driver_management_screen.DriverManagementScreen(
+                    key: ValueKey('admin_driver_widget_${tab}_${leaveId ?? 'all'}'),
+                    initialTab: tab,
+                    initialLeaveId: leaveId,
+                  ),
+                ),
+              );
             },
           ),
           GoRoute(

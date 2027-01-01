@@ -542,16 +542,24 @@ class _SharedContactUsScreenState extends State<SharedContactUsScreen> {
       );
     }
 
-    final viewportIsDesktop = MediaQuery.sizeOf(context).width >= 900;
+    final showDesktopNavbar = MediaQuery.sizeOf(context).width >= 1150;
     return Theme(
       data: formTheme,
       child: Scaffold(
         backgroundColor: bgColor,
         appBar: PreferredSize(
           preferredSize: const Size.fromHeight(70),
-          child: _buildNavbar(viewportIsDesktop, name),
+          child: PublicBrandNavbar(
+            systemName: name,
+            systemLogo: widget.systemLogo,
+            websiteConfig: widget.websiteConfig,
+            showDesktopLinks: showDesktopNavbar,
+            isDark: _isDarkForm,
+            showBackButton: true,
+            currentPath: '/contact',
+          ),
         ),
-        drawer: viewportIsDesktop
+        drawer: showDesktopNavbar
             ? null
             : PublicDrawer(
                 systemName: name,
@@ -560,115 +568,6 @@ class _SharedContactUsScreenState extends State<SharedContactUsScreen> {
                 websiteConfig: widget.websiteConfig,
               ),
         body: Builder(builder: buildResponsiveBody),
-      ),
-    );
-  }
-
-  Widget _buildNavbar(bool isDesktop, String name) {
-    final logoUrl =
-        PublicBrandHelper.brandLogo(widget.websiteConfig, widget.systemLogo);
-    final brandColor = PublicBrandHelper.primaryColor(widget.websiteConfig);
-    final canGoBack = context.canPop();
-    return Container(
-      decoration: BoxDecoration(
-        color: _isDarkForm ? const Color(0xFF0B1120) : Colors.white,
-        border: Border(bottom: BorderSide(color: _isDarkForm ? Colors.white12 : const Color(0xFFE2E8F0))),
-      ),
-      padding: EdgeInsets.symmetric(horizontal: isDesktop ? 24 : 12, vertical: 10),
-      child: SafeArea(
-        child: Row(
-          children: [
-            if (canGoBack) ...[
-              IconButton(
-                tooltip: 'Back',
-                onPressed: () => context.pop(),
-                icon: Icon(Icons.arrow_back_rounded, color: _isDarkForm ? Colors.white : const Color(0xFF0F172A), size: 20),
-              ),
-              const SizedBox(width: 4),
-            ],
-            Expanded(
-              child: InkWell(
-                onTap: () => context.go('/'),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Container(
-                      width: 34,
-                      height: 34,
-                      padding: const EdgeInsets.all(4),
-                      decoration: BoxDecoration(
-                        color: brandColor.withValues(alpha: 0.12),
-                        borderRadius: BorderRadius.circular(8),
-                      ),
-                      child: (logoUrl != null && logoUrl.isNotEmpty)
-                          ? Image.network(AppConfig.resolveUrl(logoUrl), fit: BoxFit.contain, errorBuilder: (_, __, ___) => Icon(Icons.school_outlined, color: brandColor, size: 20))
-                          : Icon(Icons.school_outlined, color: brandColor, size: 20),
-                    ),
-                    const SizedBox(width: 10),
-                    Flexible(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          Text(
-                            name,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: GoogleFonts.outfit(fontSize: 16, fontWeight: FontWeight.bold, color: _isDarkForm ? Colors.white : const Color(0xFF0F172A)),
-                          ),
-                          Text(
-                            widget.websiteConfig?.tagline.isNotEmpty == true
-                                ? widget.websiteConfig!.tagline
-                                : 'Smart Management. Better Education.',
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: GoogleFonts.outfit(fontSize: 9, color: _isDarkForm ? Colors.white60 : const Color(0xFF64748B)),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-            if (isDesktop) ...[
-              TextButton(onPressed: () => context.go('/'), child: Text('Home', style: GoogleFonts.dmSans(fontSize: 13, fontWeight: FontWeight.w600, color: _isDarkForm ? Colors.white70 : const Color(0xFF475569)))),
-              TextButton(onPressed: () => context.go('/modules'), child: Text('Modules', style: GoogleFonts.dmSans(fontSize: 13, fontWeight: FontWeight.w600, color: _isDarkForm ? Colors.white70 : const Color(0xFF475569)))),
-              TextButton(onPressed: () => context.go('/help-center'), child: Text('Help Center', style: GoogleFonts.dmSans(fontSize: 13, fontWeight: FontWeight.w600, color: _isDarkForm ? Colors.white70 : const Color(0xFF475569)))),
-              const SizedBox(width: 12),
-              OutlinedButton(
-                onPressed: () => context.go('/login'),
-                style: OutlinedButton.styleFrom(
-                  foregroundColor: _isDarkForm ? Colors.white : const Color(0xFF0F172A),
-                  side: BorderSide(color: _isDarkForm ? Colors.white24 : const Color(0xFFCBD5E1)),
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-                ),
-                child: Text('Login', style: GoogleFonts.dmSans(fontSize: 13, fontWeight: FontWeight.bold)),
-              ),
-              if (widget.websiteConfig?.isSectionVisible('get_started_btn') ?? true) ...[
-                const SizedBox(width: 10),
-                ElevatedButton(
-                  onPressed: () => context.go('/get-started'),
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: brandColor,
-                    foregroundColor: Colors.white,
-                    elevation: 0,
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-                  ),
-                  child: Text('Get Started', style: GoogleFonts.dmSans(fontSize: 13, fontWeight: FontWeight.bold)),
-                ),
-              ],
-            ] else
-              Builder(
-                builder: (ctx) => IconButton(
-                  icon: Icon(Icons.menu, color: _isDarkForm ? Colors.white : const Color(0xFF0F172A)),
-                  onPressed: () => Scaffold.of(ctx).openDrawer(),
-                ),
-              ),
-          ],
-        ),
       ),
     );
   }

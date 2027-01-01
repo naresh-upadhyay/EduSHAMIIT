@@ -21,6 +21,7 @@ class _ApplyConcessionDialogState extends ConsumerState<ApplyConcessionDialog> {
   late TextEditingController _reasonController;
   late TextEditingController _approvedByController;
   bool _isSubmitting = false;
+  bool _requireApproval = false;
 
   final List<String> _types = [
     'Merit Scholarship',
@@ -68,6 +69,7 @@ class _ApplyConcessionDialogState extends ConsumerState<ApplyConcessionDialog> {
       'reason': _reasonController.text.trim(),
       'notes': _reasonController.text.trim(),
       'approved_by': _approvedByController.text.trim(),
+      'require_approval': _requireApproval,
     };
 
     final success = await ref.read(hostelProvider.notifier).applyConcession(payload);
@@ -298,7 +300,25 @@ class _ApplyConcessionDialogState extends ConsumerState<ApplyConcessionDialog> {
                   controller: _approvedByController,
                   decoration: _inputDecoration(isDark),
                 ),
-                const SizedBox(height: 24),
+                const SizedBox(height: 12),
+
+                SwitchListTile.adaptive(
+                  contentPadding: EdgeInsets.zero,
+                  value: _requireApproval,
+                  onChanged: (v) => setState(() => _requireApproval = v),
+                  title: const Text(
+                    'Submit for Maker-Checker Approval',
+                    style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+                  ),
+                  subtitle: Text(
+                    'Queue in My Approvals before applying hostel concession',
+                    style: TextStyle(
+                      fontSize: 11.5,
+                      color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 20),
 
                 // Buttons
                 Wrap(

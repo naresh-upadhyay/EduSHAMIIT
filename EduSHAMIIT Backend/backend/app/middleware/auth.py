@@ -249,8 +249,13 @@ def resolve_institute_id(
     raise HTTPException(status_code=400, detail="Institute (institute_id) is required")
 
 
-async def _enrich_user_profile_context(user: dict, *, raise_on_inactive: bool = True) -> dict:
-    """Backfill home institute_id & ERP role from public.profiles when JWT claims omit them."""
+async def _enrich_user_profile_context(
+    user: dict,
+    *,
+    raise_on_inactive: bool = True,
+    request: Optional[Request] = None,
+) -> dict:
+    """Backfill home institute_id & ERP role from public.profiles when JWT claims omit them (multi-org aware)."""
     if not user or not user.get("id"):
         return user
     if not user.get("profile_id") or not user.get("institute_id") or str(user.get("role") or "").lower() in ("", "authenticated"):
@@ -258,10 +263,61 @@ async def _enrich_user_profile_context(user: dict, *, raise_on_inactive: bool = 
             from app.services.db_pool import exec_sql
 
             uid_str = str(user.get("id") or "")
-            email_str = str(user.get("email") or "")
+            email_str = str(user.get("email") or "").strip().lower()
+            target_inst = str(user.get("institute_id") or user.get("org_id") or "").strip() or None
+            if not target_inst and request is not None:
+                hdr_inst = (
+                    request.headers.get("x-institute-id")
+                    or request.headers.get("X-Institute-Id")
+                    or request.headers.get("x-org-id")
+                    or request.headers.get("X-Org-ID")
+                    or ""
+                ).strip()
+                if _is_valid_uuid(hdr_inst):
+                    target_inst = hdr_inst
+                else:
+                    try:
+                        from app.services.domain_service import (
+                            extract_request_hostname,
+                            is_local_or_ip_host,
+                            is_reserved_platform_host,
+                            resolve_tenant_by_host_sync,
+                        )
+                        rh, _ = extract_request_hostname(request)
+                        if rh and not is_local_or_ip_host(rh) and not is_reserved_platform_host(rh):
+                            ten = resolve_tenant_by_host_sync(rh)
+                            if ten and not ten.get("is_partner_domain") and ten.get("institute_id"):
+                                target_inst = str(ten["institute_id"])
+                    except Exception:
+                        pass
+
             prof_rows = await exec_sql(
-                "SELECT id::text AS profile_id, institute_id::text AS institute_id, role, status FROM public.profiles WHERE id = %s::UUID OR user_id = %s::text ORDER BY CASE WHEN id = %s::UUID THEN 0 ELSE 1 END LIMIT 1",
-                (user.get("id"), uid_str, user.get("id")),
+                """
+                SELECT id::text AS profile_id,
+                       institute_id::text AS institute_id,
+                       role,
+                       status
+                FROM public.profiles
+                WHERE (
+                    id = %s::UUID
+                    OR user_id = %s::text
+                    OR (%s <> '' AND LOWER(COALESCE(email, '')) = %s)
+                )
+                  AND (%s::UUID IS NULL OR institute_id = %s::UUID)
+                ORDER BY
+                    CASE WHEN id = %s::UUID THEN 0 ELSE 1 END,
+                    CASE WHEN LOWER(COALESCE(status, 'Active')) = 'active' THEN 0 ELSE 1 END
+                LIMIT 1;
+                """,
+                (
+                    user.get("id"),
+                    uid_str,
+                    email_str,
+                    email_str,
+                    target_inst if _is_valid_uuid(target_inst) else None,
+                    target_inst if _is_valid_uuid(target_inst) else None,
+                    user.get("id"),
+                ),
             )
             if prof_rows:
                 pr = prof_rows[0]
@@ -347,15 +403,7 @@ async def _hydrate_user_rbac(user: dict, request: Request) -> dict:
             pass
         return user
 
-    await _enrich_user_profile_context(user, raise_on_inactive=True)
-
-    try:
-        from app.services.domain_service import assert_domain_tenant_match
-        assert_domain_tenant_match(request, user.get("institute_id"))
-    except HTTPException:
-        raise
-    except Exception as dom_err:
-        raise HTTPException(status_code=503, detail=f"Tenant domain verification failed: {dom_err}")
+    await _enrich_user_profile_context(user, raise_on_inactive=True, request=request)
 
     eff = await get_effective_permissions(
         user_id=user.get("id"),
@@ -370,9 +418,19 @@ async def _hydrate_user_rbac(user: dict, request: Request) -> dict:
     user["permissions"] = eff.get("allowed_keys") or []
     user["denied_permissions"] = eff.get("denied_keys") or []
     user["scopes"] = eff.get("scopes_by_key") or {}
-    if not user.get("institute_id") and user.get("id"):
+    if not user.get("institute_id") and (user.get("id") or user.get("email")):
         try:
-            p_res = await call_sp("fn_platform_resolve_identity", "%s::UUID", (str(user["id"]),))
+            platform_uid = str(user.get("id") or "")
+            p_res = await call_sp("fn_platform_resolve_identity", "%s::UUID", (platform_uid,)) if _is_valid_uuid(platform_uid) else None
+            if (not isinstance(p_res, dict) or not p_res.get("is_platform_user")) and user.get("email"):
+                from app.services.db_pool import exec_sql
+                pu_rows = await exec_sql(
+                    "SELECT id::TEXT AS id FROM public.platform_users WHERE LOWER(email) = LOWER(%s) LIMIT 1;",
+                    (str(user.get("email")).strip(),),
+                ) or []
+                if pu_rows and pu_rows[0].get("id"):
+                    platform_uid = str(pu_rows[0]["id"])
+                    p_res = await call_sp("fn_platform_resolve_identity", "%s::UUID", (platform_uid,))
             if isinstance(p_res, dict) and p_res.get("is_platform_user") and str(p_res.get("status") or "").lower() == "active":
                 user["is_platform_user"] = True
                 user["is_platform_owner"] = bool(p_res.get("is_platform_owner"))
@@ -381,18 +439,29 @@ async def _hydrate_user_rbac(user: dict, request: Request) -> dict:
                 user["full_name"] = user.get("full_name") or p_res.get("full_name")
                 p_allowed = list(p_res.get("permissions") or [])
                 p_denied = list(p_res.get("denied_permissions") or [])
-                user["permissions"] = list(dict.fromkeys([*(user["permissions"] or []), *p_allowed]))
-                user["denied_permissions"] = list(dict.fromkeys([*(user["denied_permissions"] or []), *p_denied]))
+                user["permissions"] = list(dict.fromkeys([*(user.get("permissions") or []), *p_allowed]))
+                user["denied_permissions"] = list(dict.fromkeys([*(user.get("denied_permissions") or []), *p_denied]))
                 if user["is_platform_owner"]:
                     if user["is_root_platform_owner"]:
                         user["is_system_root"] = True
-                    elif header_institute and _is_valid_uuid(header_institute) and user.get("partner_id"):
+                    elif header_institute and _is_valid_uuid(header_institute):
                         from app.services.db_pool import exec_sql
                         irows = await exec_sql(
                             "SELECT partner_id::TEXT AS pid FROM public.institutes WHERE id = %s::UUID AND deleted_at IS NULL LIMIT 1;",
                             (header_institute,),
                         ) or []
-                        if not irows or str(irows[0].get("pid") or "").lower() != str(user["partner_id"]).lower():
+                        allowed_pids: set[str] = set()
+                        if user.get("partner_id"):
+                            allowed_pids.add(str(user["partner_id"]).strip().lower())
+                        fpu_rows = await exec_sql(
+                            "SELECT partner_id::TEXT AS pid FROM public.federated_partner_users WHERE platform_user_id = %s::UUID;",
+                            (platform_uid,),
+                        ) or []
+                        for r in fpu_rows:
+                            if r.get("pid"):
+                                allowed_pids.add(str(r["pid"]).strip().lower())
+                        inst_pid = str(irows[0].get("pid") or "").strip().lower() if irows else ""
+                        if not inst_pid or inst_pid not in allowed_pids:
                             raise HTTPException(
                                 status_code=403,
                                 detail="Access denied: Institute belongs to a different partner organization.",
@@ -402,6 +471,19 @@ async def _hydrate_user_rbac(user: dict, request: Request) -> dict:
             raise
         except Exception:
             pass
+
+    try:
+        from app.services.domain_service import assert_domain_tenant_match
+        is_plat_actor = bool(user.get("is_platform_user") or user.get("is_platform_owner") or user.get("is_root_platform_owner"))
+        assert_domain_tenant_match(
+            request,
+            user.get("institute_id"),
+            is_platform_login=is_plat_actor,
+        )
+    except HTTPException:
+        raise
+    except Exception as dom_err:
+        raise HTTPException(status_code=503, detail=f"Tenant domain verification failed: {dom_err}")
     if user.get("denied_permissions"):
         d_set = set(user["denied_permissions"])
         user["permissions"] = [p for p in (user.get("permissions") or []) if p not in d_set]
@@ -455,7 +537,9 @@ async def get_current_user(request: Request) -> dict:
     if cached:
         user = {
             "id": cached.get("sub"),
-            "institute_id": cached.get("institute_id"),
+            "institute_id": cached.get("institute_id") or cached.get("org_id"),
+            "org_id": cached.get("org_id") or cached.get("institute_id"),
+            "org_type": cached.get("org_type"),
             "role": cached.get("role"),
             "class": cached.get("class"),
             "email": cached.get("email"),
@@ -537,12 +621,14 @@ async def get_current_user_optional(request: Request) -> Optional[dict]:
         return await _enrich_user_profile_context(
             {
                 "id": cached.get("sub"),
-                "institute_id": cached.get("institute_id"),
+                "institute_id": cached.get("institute_id") or cached.get("org_id"),
+                "org_id": cached.get("org_id") or cached.get("institute_id"),
                 "role": cached.get("role"),
                 "class": cached.get("class"),
                 "email": cached.get("email"),
             },
             raise_on_inactive=True,
+            request=request,
         )
     # 2. Cache miss — decode JWT (supports Master RS256 JWKS and local HS256)
     try:
@@ -556,11 +642,13 @@ async def get_current_user_optional(request: Request) -> Optional[dict]:
             {
                 "id": payload.get("sub"),
                 "institute_id": payload.get("institute_id") or payload.get("org_id"),
+                "org_id": payload.get("org_id") or payload.get("institute_id"),
                 "role": payload.get("role"),
                 "class": payload.get("class"),
                 "email": payload.get("email"),
             },
             raise_on_inactive=True,
+            request=request,
         )
     except (JWTError, HTTPException):
         return None

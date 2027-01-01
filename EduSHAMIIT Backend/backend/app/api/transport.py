@@ -621,11 +621,12 @@ async def decide_driver_leave(
     remarks = str((body or {}).get("reason") or (body or {}).get("remarks") or "").strip()
     if action == "reject" and not remarks:
         raise HTTPException(status_code=400, detail="Rejection reason is mandatory")
+    allow_self = bool(user.get("is_system_root") or user.get("is_platform_owner") or str(user.get("role") or "").lower() in ("owner", "super_admin"))
     from app.services.db_pool import call_sp
     res = await call_sp(
         "fn_process_leave_action",
-        "%s::UUID, %s::UUID, %s, %s, %s::UUID",
-        (target_institute, leave_id, action, remarks or "Processed by Transport Admin", user.get("id")),
+        "%s::UUID, %s::UUID, %s, %s::UUID, %s, %s::BOOLEAN",
+        (target_institute, leave_id, action, user.get("id"), remarks or "Processed by Transport Admin", allow_self),
     ) or {}
     if isinstance(res, dict) and not res.get("success", True):
         raise HTTPException(status_code=400, detail=res.get("message") or "Failed to decide driver leave")

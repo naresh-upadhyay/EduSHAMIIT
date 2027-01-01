@@ -9,7 +9,7 @@ Provides high-performance endpoints executing PostgreSQL stored procedures:
 - Streaming CSV Export
 """
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response, status
+from fastapi import APIRouter, Body, Depends, HTTPException, Query, Request, Response, status
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
 from typing import Optional, List, Dict, Any, Union
@@ -390,6 +390,26 @@ async def trigger_emergency_safety_interlock(
 # ============================================================================
 # 4. STATUTORY CERTIFICATES ENDPOINTS
 # ============================================================================
+
+@router.post("/incidents/{incident_id}/sign-off", summary="Supervisor sign-off for safety incident or emergency override")
+async def sign_off_safety_incident(
+    incident_id: str,
+    payload: Optional[Dict[str, Any]] = Body(default=None),
+    current_user: Optional[Dict[str, Any]] = Depends(require_non_student_admin)
+):
+    institute_id = get_institute_id(current_user)
+    user_id = get_user_id(current_user)
+    user_name = get_user_name(current_user)
+    notes = str((payload or {}).get("sign_off_notes") or (payload or {}).get("notes") or (payload or {}).get("remarks") or "").strip() or None
+    rows = await exec_sql(
+        "SELECT public.fn_safety_sign_off_override(%s::UUID, %s::UUID, %s::UUID, %s, %s) AS res;",
+        (institute_id, incident_id, user_id, user_name, notes),
+    )
+    res = rows[0]["res"] if rows else {}
+    if not res.get("success"):
+        raise HTTPException(status_code=int(res.get("status_code") or 400), detail=res.get("error") or "Sign-off failed")
+    return res
+
 
 @router.get("/certificates", summary="List Statutory Compliance Certificates")
 async def list_compliance_certificates(

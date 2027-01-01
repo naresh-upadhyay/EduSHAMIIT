@@ -438,6 +438,27 @@ class SafetyComplianceNotifier extends StateNotifier<SafetyComplianceState> {
       state = state.copyWith(isSubmitting: false);
     }
   }
+
+  Future<Map<String, dynamic>> signOffIncident(
+    String incidentId, {
+    bool triggerEmergencyOverride = false,
+    String? signOffNotes,
+  }) async {
+    state = state.copyWith(isSubmitting: true);
+    try {
+      final res = await _api.signOffIncident(
+        incidentId,
+        triggerEmergencyOverride: triggerEmergencyOverride,
+        signOffNotes: signOffNotes,
+      );
+      await loadAll();
+      return res;
+    } catch (e) {
+      return {'success': false, 'message': e.toString()};
+    } finally {
+      state = state.copyWith(isSubmitting: false);
+    }
+  }
 }
 
 final safetyComplianceProvider = StateNotifierProvider<SafetyComplianceNotifier, SafetyComplianceState>((ref) {

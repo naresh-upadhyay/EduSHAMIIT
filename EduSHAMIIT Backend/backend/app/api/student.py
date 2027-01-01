@@ -2607,6 +2607,100 @@ async def get_student_xp_history(
 
 
 
+@router.get("/my-requests")
+async def get_student_my_requests(
+    user=Depends(get_current_user),
+    institute_id=Depends(require_institute_id),
+):
+    """Unified tracker for all pending/decided student approval requests."""
+    from app.services.db_pool import call_sp
+    data = await call_sp(
+        "fn_student_get_my_requests",
+        "%s::UUID, %s::UUID",
+        (institute_id, user["id"]),
+    ) or {"items": [], "total": 0}
+    return {"success": True, "data": data}
+
+
+@router.get("/hostel/leave-outing")
+async def get_student_hostel_outings(
+    user=Depends(get_current_user),
+    institute_id=Depends(require_institute_id),
+):
+    """Fetch hostel admission summary & outing/leave requests for logged-in student."""
+    from app.services.db_pool import call_sp
+    data = await call_sp(
+        "fn_student_get_hostel_outings",
+        "%s::UUID, %s::UUID",
+        (institute_id, user["id"]),
+    ) or {"has_hostel_admission": False, "requests": []}
+    return {"success": True, "data": data}
+
+
+@router.post("/hostel/leave-outing")
+async def submit_student_hostel_outing(
+    request: dict,
+    user=Depends(get_current_user),
+    institute_id=Depends(require_institute_id),
+):
+    """Submit a hostel leave or outing request as the logged-in student."""
+    from app.services.db_pool import call_sp
+    payload = dict(request or {})
+    payload["student_id"] = str(user["id"])
+    res = await call_sp(
+        "fn_hostel_leave_outing_create_or_update",
+        "%s::UUID, %s::UUID, %s::JSONB",
+        (institute_id, user["id"], json.dumps(payload)),
+    ) or {}
+    if not isinstance(res, dict) or not res.get("success"):
+        raise HTTPException(status_code=400, detail=(res or {}).get("message") or "Failed to submit hostel outing request")
+    try:
+        from app.services.notification_hub import emit_role_notifications
+        req_obj = res.get("data") if isinstance(res.get("data"), dict) else res
+        rid = str((req_obj or {}).get("id") or "")
+        await emit_role_notifications(
+            institute_id=str(institute_id),
+            roles=("owner", "super_admin", "admin", "hostel_warden"),
+            title=f"Hostel Outing Request: {user.get('full_name') or 'Student'}",
+            message=f"{payload.get('request_type') or 'OUTING'} to {payload.get('destination') or 'campus out'}",
+            notif_type="hostel_outing",
+            category="Hostel",
+            priority="normal",
+            reference_id=rid or None,
+            reference_type="hostel_leave_outing_request",
+            action_url=f"/admin/hostel?tab=outing&request_id={rid}" if rid else "/admin/hostel?tab=outing",
+            portal_scope="admin",
+            actor_id=str(user["id"]),
+            actor_name=user.get("full_name"),
+        )
+    except Exception:
+        pass
+    return {"success": True, "data": res}
+
+
+@router.post("/hostel/leave-outing/{request_id}/cancel")
+async def cancel_student_hostel_outing(
+    request_id: str,
+    request: Optional[dict] = None,
+    user=Depends(get_current_user),
+    institute_id=Depends(require_institute_id),
+):
+    from app.services.db_pool import call_sp
+    from app.services.db_pool import exec_sql
+    own = await exec_sql(
+        "SELECT student_id::TEXT AS student_id FROM public.hostel_leave_outing_requests WHERE id = %s::UUID AND institute_id = %s::UUID AND deleted_at IS NULL LIMIT 1;",
+        (request_id, institute_id),
+    ) or []
+    if not own or str(own[0].get("student_id")) != str(user["id"]):
+        raise HTTPException(status_code=404, detail="Hostel outing request not found")
+    res = await call_sp(
+        "fn_hostel_leave_outing_cancel",
+        "%s::UUID, %s::UUID, %s::UUID, %s::JSONB",
+        (institute_id, user["id"], request_id, json.dumps({"reason": (request or {}).get("reason") or "Cancelled by student"})),
+    ) or {}
+    return {"success": True, "data": res}
+
+
 @router.post("/leave/apply")
 async def apply_leave(request: dict, user=Depends(get_current_user), institute_id=Depends(require_institute_id)):
     from app.services.db_pool import call_sp

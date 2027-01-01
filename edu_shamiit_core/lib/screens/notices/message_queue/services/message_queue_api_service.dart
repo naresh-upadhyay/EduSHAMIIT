@@ -102,6 +102,18 @@ class MessageQueueApiService {
     return await _api.post('/announcements/message-queue/$queueId/retry', {});
   }
 
+  Future<Map<String, dynamic>> approveMessage(String queueId, {String? comments}) async {
+    return await _api.post('/announcements/message-queue/$queueId/approve', {
+      if (comments != null && comments.trim().isNotEmpty) 'comments': comments.trim(),
+    });
+  }
+
+  Future<Map<String, dynamic>> rejectMessage(String queueId, {required String reason}) async {
+    return await _api.post('/announcements/message-queue/$queueId/reject', {
+      'reason': reason.trim(),
+    });
+  }
+
   Future<Map<String, dynamic>> bulkActions(List<String> queueIds, String action, {Map<String, dynamic>? params}) async {
     return await _api.post('/announcements/message-queue/bulk-actions', {
       'queue_ids': queueIds,

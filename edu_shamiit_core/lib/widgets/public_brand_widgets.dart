@@ -148,6 +148,8 @@ class PublicBrandNavbar extends StatelessWidget {
   final PublicWebsiteConfig? websiteConfig;
   final bool showDesktopLinks;
   final bool isSticky;
+  final bool isDark;
+  final bool showBackButton;
   final String currentPath;
   final void Function(String section)? onScrollToSection;
 
@@ -158,6 +160,8 @@ class PublicBrandNavbar extends StatelessWidget {
     this.websiteConfig,
     required this.showDesktopLinks,
     this.isSticky = false,
+    this.isDark = false,
+    this.showBackButton = false,
     this.currentPath = '/',
     this.onScrollToSection,
   });
@@ -179,10 +183,13 @@ class PublicBrandNavbar extends StatelessWidget {
     final showModules = websiteConfig?.isSectionVisible('modules') ?? true;
     final showBenefits = websiteConfig?.isSectionVisible('benefits') ?? true;
     final showTestimonials = websiteConfig?.isSectionVisible('testimonials') ?? true;
+    final canGoBack = showBackButton && context.canPop();
 
     return Container(
       decoration: BoxDecoration(
-        color: isSticky ? Colors.white.withValues(alpha: 0.96) : Colors.white,
+        color: isDark
+            ? const Color(0xFF0B1120)
+            : (isSticky ? Colors.white.withValues(alpha: 0.96) : Colors.white),
         boxShadow: isSticky
             ? [
                 BoxShadow(
@@ -194,97 +201,115 @@ class PublicBrandNavbar extends StatelessWidget {
             : null,
         border: Border(
           bottom: BorderSide(
-            color: const Color(0xFFE2E8F0).withValues(alpha: isSticky ? 0.0 : 1.0),
+            color: (isDark ? Colors.white12 : const Color(0xFFE2E8F0))
+                .withValues(alpha: isSticky ? 0.0 : 1.0),
           ),
         ),
       ),
-      padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
+      padding: EdgeInsets.symmetric(
+        horizontal: showDesktopLinks ? 28 : 16,
+        vertical: 12,
+      ),
       child: SafeArea(
         child: Row(
           children: [
-            Flexible(
-              fit: FlexFit.loose,
-              child: InkWell(
-                onTap: () {
-                  if (currentPath == '/' && onScrollToSection != null) {
-                    onScrollToSection!('Home');
-                  } else {
-                    context.go('/');
-                  }
-                },
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    if (logoUrl != null && logoUrl.isNotEmpty)
-                      Container(
-                        width: 34,
-                        height: 34,
-                        decoration: BoxDecoration(
-                          color: secondary.withValues(alpha: 0.1),
-                          borderRadius: BorderRadius.circular(8),
-                        ),
-                        clipBehavior: Clip.antiAlias,
-                        child: Image.network(
-                          AppConfig.resolveUrl(logoUrl),
-                          fit: BoxFit.contain,
-                          errorBuilder: (_, __, ___) => Icon(
+            if (canGoBack) ...[
+              IconButton(
+                tooltip: 'Back',
+                onPressed: () => context.pop(),
+                icon: Icon(
+                  Icons.arrow_back_rounded,
+                  color: isDark ? Colors.white : const Color(0xFF0F172A),
+                  size: 20,
+                ),
+              ),
+              const SizedBox(width: 4),
+            ],
+            SizedBox(
+              width: showDesktopLinks ? 250 : null,
+              child: ConstrainedBox(
+                constraints: BoxConstraints(maxWidth: showDesktopLinks ? 250 : 260),
+                child: InkWell(
+                  onTap: () {
+                    if (currentPath == '/' && onScrollToSection != null) {
+                      onScrollToSection!('Home');
+                    } else {
+                      context.go('/');
+                    }
+                  },
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      if (logoUrl != null && logoUrl.isNotEmpty)
+                        Container(
+                          width: 34,
+                          height: 34,
+                          decoration: BoxDecoration(
+                            color: secondary.withValues(alpha: 0.1),
+                            borderRadius: BorderRadius.circular(8),
+                          ),
+                          clipBehavior: Clip.antiAlias,
+                          child: Image.network(
+                            AppConfig.resolveUrl(logoUrl),
+                            fit: BoxFit.contain,
+                            errorBuilder: (_, __, ___) => Icon(
+                              Icons.school_outlined,
+                              color: primary,
+                              size: 20,
+                            ),
+                          ),
+                        )
+                      else
+                        Container(
+                          padding: const EdgeInsets.all(6),
+                          decoration: BoxDecoration(
+                            color: secondary.withValues(alpha: 0.1),
+                            borderRadius: BorderRadius.circular(8),
+                          ),
+                          child: Icon(
                             Icons.school_outlined,
                             color: primary,
                             size: 20,
                           ),
                         ),
-                      )
-                    else
-                      Container(
-                        padding: const EdgeInsets.all(6),
-                        decoration: BoxDecoration(
-                          color: secondary.withValues(alpha: 0.1),
-                          borderRadius: BorderRadius.circular(8),
-                        ),
-                        child: Icon(
-                          Icons.school_outlined,
-                          color: primary,
-                          size: 20,
+                      const SizedBox(width: 10),
+                      Flexible(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Text(
+                              name,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: GoogleFonts.outfit(
+                                fontSize: 16,
+                                fontWeight: FontWeight.bold,
+                                color: isDark ? Colors.white : const Color(0xFF0F172A),
+                              ),
+                            ),
+                            Text(
+                              tagline,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: GoogleFonts.outfit(
+                                fontSize: 9,
+                                color: isDark ? Colors.white60 : const Color(0xFF64748B),
+                              ),
+                            ),
+                          ],
                         ),
                       ),
-                    const SizedBox(width: 10),
-                    Flexible(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          Text(
-                            name,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: GoogleFonts.outfit(
-                              fontSize: 16,
-                              fontWeight: FontWeight.bold,
-                              color: const Color(0xFF0F172A),
-                            ),
-                          ),
-                          Text(
-                            tagline,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: GoogleFonts.outfit(
-                              fontSize: 9,
-                              color: const Color(0xFF64748B),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
               ),
             ),
-            const SizedBox(width: 12),
             if (showDesktopLinks) ...[
+              const SizedBox(width: 24),
               Expanded(
-                flex: 3,
                 child: Align(
-                  alignment: Alignment.centerRight,
+                  alignment: Alignment.centerLeft,
                   child: SingleChildScrollView(
                     scrollDirection: Axis.horizontal,
                     child: Row(
@@ -295,6 +320,7 @@ class PublicBrandNavbar extends StatelessWidget {
                           'Home',
                           active: currentPath == '/',
                           primary: primary,
+                          isDark: isDark,
                           onTap: () {
                             if (currentPath == '/' && onScrollToSection != null) {
                               onScrollToSection!('Home');
@@ -303,64 +329,119 @@ class PublicBrandNavbar extends StatelessWidget {
                             }
                           },
                         ),
-                        if (onScrollToSection != null) ...[
-                          if (showFeatures)
-                            _navLink(context, 'Features', primary: primary, onTap: () => onScrollToSection!('Features')),
-                          if (showModules)
-                            _navLink(context, 'Modules', primary: primary, onTap: () => onScrollToSection!('Modules')),
-                          if (showBenefits)
-                            _navLink(context, 'Benefits', primary: primary, onTap: () => onScrollToSection!('Benefits')),
-                          if (showTestimonials)
-                            _navLink(context, 'Stories', primary: primary, onTap: () => onScrollToSection!('Pricing')),
-                        ] else ...[
-                          if (showModules)
-                            _navLink(context, 'Modules', active: currentPath == '/modules', primary: primary, onTap: () => context.go('/modules')),
-                          if (websiteConfig?.isSectionVisible('faq') ?? true)
-                            _navLink(context, 'FAQ', active: currentPath == '/faq', primary: primary, onTap: () => context.go('/faq')),
-                          if (websiteConfig?.isSectionVisible('help_center') ?? true)
-                            _navLink(context, 'Help Center', active: currentPath == '/help-center', primary: primary, onTap: () => context.go('/help-center')),
-                          if (websiteConfig?.isSectionVisible('user_guides') ?? true)
-                            _navLink(context, 'User Guides', active: currentPath == '/user-guides', primary: primary, onTap: () => context.go('/user-guides')),
-                        ],
+                        if (showFeatures)
+                          _navLink(
+                            context,
+                            'Features',
+                            primary: primary,
+                            isDark: isDark,
+                            onTap: () {
+                              if (currentPath == '/' && onScrollToSection != null) {
+                                onScrollToSection!('Features');
+                              } else {
+                                context.go('/#features');
+                              }
+                            },
+                          ),
+                        if (showModules)
+                          _navLink(
+                            context,
+                            'Modules',
+                            active: currentPath == '/modules',
+                            primary: primary,
+                            isDark: isDark,
+                            onTap: () => context.go('/modules'),
+                          ),
+                        if (showBenefits)
+                          _navLink(
+                            context,
+                            'Benefits',
+                            primary: primary,
+                            isDark: isDark,
+                            onTap: () {
+                              if (currentPath == '/' && onScrollToSection != null) {
+                                onScrollToSection!('Benefits');
+                              } else {
+                                context.go('/#benefits');
+                              }
+                            },
+                          ),
+                        if (showTestimonials)
+                          _navLink(
+                            context,
+                            'Stories',
+                            primary: primary,
+                            isDark: isDark,
+                            onTap: () {
+                              if (currentPath == '/' && onScrollToSection != null) {
+                                onScrollToSection!('Pricing');
+                              } else {
+                                context.go('/#pricing');
+                              }
+                            },
+                          ),
+                        if (websiteConfig?.isSectionVisible('help_center') ?? true)
+                          _navLink(
+                            context,
+                            'Help Center',
+                            active: currentPath == '/help-center',
+                            primary: primary,
+                            isDark: isDark,
+                            onTap: () => context.go('/help-center'),
+                          ),
                         if (showCareers)
-                          _navLink(context, 'Careers', active: currentPath.startsWith('/careers'), primary: primary, onTap: () => context.go('/careers')),
+                          _navLink(
+                            context,
+                            'Careers',
+                            active: currentPath.startsWith('/careers'),
+                            primary: primary,
+                            isDark: isDark,
+                            onTap: () => context.go('/careers'),
+                          ),
                         if (showContact)
-                          _navLink(context, 'Contact Us', active: currentPath == '/contact', primary: primary, onTap: () => context.go('/contact')),
-                        const SizedBox(width: 10),
-                        OutlinedButton(
-                          onPressed: () => context.go('/login'),
-                          style: OutlinedButton.styleFrom(
-                            foregroundColor: const Color(0xFF0F172A),
-                            side: const BorderSide(color: Color(0xFFCBD5E1)),
-                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-                            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                          _navLink(
+                            context,
+                            'Contact Us',
+                            active: currentPath == '/contact',
+                            primary: primary,
+                            isDark: isDark,
+                            onTap: () => context.go('/contact'),
                           ),
-                          child: Text('Login', style: GoogleFonts.dmSans(fontSize: 13, fontWeight: FontWeight.bold)),
-                        ),
-                        if (showGetStarted) ...[
-                          const SizedBox(width: 10),
-                          ElevatedButton(
-                            onPressed: () => context.go('/get-started'),
-                            style: ElevatedButton.styleFrom(
-                              backgroundColor: primary,
-                              foregroundColor: Colors.white,
-                              elevation: 0,
-                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-                              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-                            ),
-                            child: Text('Get Started', style: GoogleFonts.dmSans(fontSize: 13, fontWeight: FontWeight.bold)),
-                          ),
-                        ],
                       ],
                     ),
                   ),
                 ),
               ),
+              const SizedBox(width: 16),
+              OutlinedButton(
+                onPressed: () => context.go('/login'),
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: isDark ? Colors.white : const Color(0xFF0F172A),
+                  side: BorderSide(color: isDark ? Colors.white24 : const Color(0xFFCBD5E1)),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                ),
+                child: Text('Login', style: GoogleFonts.dmSans(fontSize: 13, fontWeight: FontWeight.bold)),
+              ),
+              if (showGetStarted) ...[
+                const SizedBox(width: 10),
+                ElevatedButton(
+                  onPressed: () => context.go('/get-started'),
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: primary,
+                    foregroundColor: Colors.white,
+                    elevation: 0,
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                  ),
+                  child: Text('Get Started', style: GoogleFonts.dmSans(fontSize: 13, fontWeight: FontWeight.bold)),
+                ),
+              ],
             ] else ...[
               const Spacer(),
               Builder(
                 builder: (ctx) => IconButton(
-                  icon: const Icon(Icons.menu, color: Color(0xFF0F172A)),
+                  icon: Icon(Icons.menu, color: isDark ? Colors.white : const Color(0xFF0F172A)),
                   onPressed: () => Scaffold.of(ctx).openDrawer(),
                 ),
               ),
@@ -377,13 +458,19 @@ class PublicBrandNavbar extends StatelessWidget {
     required VoidCallback onTap,
     required Color primary,
     bool active = false,
+    bool isDark = false,
   }) {
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 6),
       child: TextButton(
         onPressed: onTap,
         style: TextButton.styleFrom(
-          foregroundColor: active ? primary : const Color(0xFF475569),
+          foregroundColor: active
+              ? primary
+              : (isDark ? Colors.white70 : const Color(0xFF475569)),
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+          minimumSize: Size.zero,
+          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
         ),
         child: Text(
           label,

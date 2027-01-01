@@ -1,10 +1,14 @@
+import 'dart:ui' show PointerDeviceKind;
 import 'package:edu_shamiit_admin/app_router.dart';
 import 'package:edu_shamiit_admin/screens/admin_search_catalog.dart';
+import 'package:edu_shamiit_admin/screens/dashboard_screen.dart';
 import 'package:edu_shamiit_admin/screens/modules/quick_access/approvals_inbox_screen.dart';
+import 'package:edu_shamiit_admin/student/shared/widgets/student_shell_scaffold.dart';
 import 'package:edu_shamiit_core/edu_shamiit_core.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -120,6 +124,194 @@ void main() {
       expect(visibleIds.contains('adm_roles'), isTrue);
       expect(visibleIds.contains('adm_roles_overrides'), isFalse);
       expect(visibleIds.contains('adm_fees'), isFalse);
+    });
+
+    testWidgets(
+        'AdminDashboardScreen renders reorganized domain sections, PINNED shortcuts, Fold Sections & Expand menus without overflow',
+        (tester) async {
+      tester.view.physicalSize = const Size(1440, 960);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(() {
+        tester.view.resetPhysicalSize();
+        tester.view.resetDevicePixelRatio();
+      });
+
+      final rootPerm = PermissionState.fromJson({
+        'role_name': 'super_admin',
+        'role_code': 'SUPER_ADMIN',
+        'is_system_root': true,
+        'portal_access': 'ADMIN',
+        'allowed_keys': const <String>[],
+        'denied_keys': const <String>[],
+      });
+
+      final router = GoRouter(
+        initialLocation: '/admin/dashboard',
+        routes: [
+          ShellRoute(
+            builder: (_, __, child) => AdminDashboardScreen(child: child),
+            routes: [
+              GoRoute(
+                path: '/admin/dashboard',
+                builder: (_, __) => const Scaffold(body: Text('AdminDashboardBody')),
+              ),
+              GoRoute(
+                path: '/admin/approvals',
+                builder: (_, __) => const Scaffold(body: Text('AdminApprovalsBody')),
+              ),
+            ],
+          ),
+        ],
+      );
+      addTearDown(router.dispose);
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            authProvider.overrideWith((ref) => _FakeAdminAuthNotifier(ref)),
+            roleProvider.overrideWith((_) => RoleNotifier()..setRole(UserRole.superAdmin)),
+            permissionProvider.overrideWith((_) => _FixedPermissionNotifier(rootPerm)),
+          ],
+          child: MaterialApp.router(
+            routerConfig: router,
+            theme: getStudentTheme(brightness: Brightness.light),
+          ),
+        ),
+      );
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 250));
+
+      expect(tester.takeException(), isNull);
+      expect(find.text('PINNED'), findsNothing);
+      expect(find.text('WORKSPACE & COMMAND'), findsOneWidget);
+      expect(find.text('ACADEMICS & LEARNING'), findsOneWidget);
+      expect(find.text('Fold Sections'), findsOneWidget);
+      expect(find.text('Expand menus'), findsOneWidget);
+      expect(find.text('Ctrl+K'), findsWidgets);
+
+      await tester.tap(find.text('Fold Sections'));
+      await tester.pump();
+      expect(find.text('Open Sections'), findsOneWidget);
+      // Active section stays visible even when sections are folded
+      expect(find.text('WORKSPACE & COMMAND'), findsOneWidget);
+      expect(find.text('My Approvals'), findsOneWidget);
+
+      await tester.tap(find.text('Open Sections'));
+      await tester.pump();
+      expect(find.text('Fold Sections'), findsOneWidget);
+
+      // Hover My Approvals tile and pin it to top PINNED section
+      final gesture = await tester.createGesture(kind: PointerDeviceKind.mouse);
+      await gesture.addPointer(location: tester.getCenter(find.text('My Approvals').first));
+      addTearDown(gesture.removePointer);
+      await tester.pump();
+      await tester.tap(find.byIcon(Icons.star_outline_rounded).first);
+      await tester.pump();
+      expect(find.text('PINNED'), findsOneWidget);
+
+      await tester.tap(find.text('Expand menus'));
+      await tester.pump();
+      expect(find.text('Collapse menus'), findsOneWidget);
+
+      await tester.enterText(find.byType(TextField).first, 'Vault');
+      await tester.pump();
+      expect(find.text('Vault Secrets'), findsWidgets);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets(
+        'StudentShellScaffold renders domain sections, PINNED shortcuts, search & Fold Sections without overflow',
+        (tester) async {
+      tester.view.physicalSize = const Size(1440, 960);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(() {
+        tester.view.resetPhysicalSize();
+        tester.view.resetDevicePixelRatio();
+      });
+
+      final studentPerm = PermissionState.fromJson({
+        'role_name': 'student',
+        'role_code': 'STUDENT',
+        'is_system_root': false,
+        'portal_access': 'STUDENT',
+        'allowed_keys': const <String>[],
+        'denied_keys': const <String>[],
+        'routes': const [
+          '/student/dashboard',
+          '/student/lms',
+          '/student/live-classes',
+          '/student/exams',
+          '/student/fees',
+          '/student/messaging',
+          '/student/profile',
+        ],
+      });
+
+      final router = GoRouter(
+        initialLocation: '/student/dashboard',
+        routes: [
+          ShellRoute(
+            builder: (_, state, child) => StudentShellScaffold(
+              location: state.uri.toString(),
+              child: child,
+            ),
+            routes: [
+              GoRoute(
+                path: '/student/dashboard',
+                builder: (_, __) => const Scaffold(body: Text('StudentDashboardBody')),
+              ),
+              GoRoute(
+                path: '/student/lms',
+                builder: (_, __) => const Scaffold(body: Text('StudentLmsBody')),
+              ),
+            ],
+          ),
+        ],
+      );
+      addTearDown(router.dispose);
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            authProvider.overrideWith((ref) => _FakeAdminAuthNotifier(ref)),
+            roleProvider.overrideWith((_) => RoleNotifier()..setRole(UserRole.student)),
+            permissionProvider.overrideWith((_) => _FixedPermissionNotifier(studentPerm)),
+          ],
+          child: MaterialApp.router(
+            routerConfig: router,
+            theme: getStudentTheme(brightness: Brightness.light),
+          ),
+        ),
+      );
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 250));
+
+      expect(tester.takeException(), isNull);
+      expect(find.text('PINNED'), findsNothing);
+      expect(find.text('WORKSPACE & LEARNING'), findsOneWidget);
+      expect(find.text('EXAMS & PROGRESS'), findsOneWidget);
+      expect(find.text('Fold Sections'), findsOneWidget);
+      expect(find.text('Ctrl+K'), findsWidgets);
+
+      await tester.tap(find.text('Fold Sections'));
+      await tester.pump();
+      expect(find.text('Open Sections'), findsOneWidget);
+      // Active section stays visible even when sections are folded
+      expect(find.text('LMS (Learning)'), findsOneWidget);
+
+      // Hover LMS tile and pin it to top PINNED section
+      final gesture = await tester.createGesture(kind: PointerDeviceKind.mouse);
+      await gesture.addPointer(location: tester.getCenter(find.text('LMS (Learning)').first));
+      addTearDown(gesture.removePointer);
+      await tester.pump();
+      await tester.tap(find.byIcon(Icons.star_outline_rounded).first);
+      await tester.pump();
+      expect(find.text('PINNED'), findsOneWidget);
+
+      await tester.enterText(find.byType(TextField).first, 'Fees');
+      await tester.pump();
+      expect(find.text('FEES & CAMPUS LIFE'), findsOneWidget);
+      expect(tester.takeException(), isNull);
     });
   });
 }

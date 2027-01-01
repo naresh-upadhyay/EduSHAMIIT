@@ -850,6 +850,7 @@ class _MqDataTableState extends ConsumerState<MqDataTable> {
   Widget _buildRowActions(
       BuildContext context, WidgetRef ref, MessageQueueItem item) {
     final notifier = ref.read(messageQueueProvider.notifier);
+    final isAwaitingApproval = item.status == 'AWAITING_APPROVAL';
     final canSend = [
       'DRAFT',
       'QUEUED',
@@ -857,7 +858,6 @@ class _MqDataTableState extends ConsumerState<MqDataTable> {
       'RETRY_PENDING',
       'FAILED',
       'DEAD_LETTER',
-      'AWAITING_APPROVAL'
     ].contains(item.status);
     final canRetry =
         ['FAILED', 'DEAD_LETTER', 'RETRY_PENDING'].contains(item.status);
@@ -881,9 +881,42 @@ class _MqDataTableState extends ConsumerState<MqDataTable> {
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
+        if (isAwaitingApproval) ...[
+          IconButton(
+            tooltip: 'Approve Broadcast',
+            icon: const Icon(Icons.check_circle_outline_rounded,
+                size: 16, color: Color(0xFF10B981)),
+            onPressed: () async {
+              try {
+                await MessageQueueApiService.instance.approveMessage(item.id);
+                notifier.refreshAll();
+                if (context.mounted) {
+                  ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+                      content: Text('${item.queueCode} approved & queued'),
+                      backgroundColor: const Color(0xFF10B981)));
+                }
+              } catch (e) {
+                if (context.mounted) {
+                  ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+                      content: Text('Approve failed: $e'),
+                      backgroundColor: const Color(0xFFEF4444)));
+                }
+              }
+            },
+          ),
+          IconButton(
+            tooltip: 'Reject Broadcast',
+            icon: const Icon(Icons.highlight_off_rounded,
+                size: 16, color: Color(0xFFEF4444)),
+            onPressed: () => _openRejectDialog(context, ref, item),
+          ),
+        ],
         IconButton(
-          tooltip:
-              canSend ? 'Send Now' : 'Send Now not available in ${item.status}',
+          tooltip: isAwaitingApproval
+              ? 'Approval required before sending'
+              : (canSend
+                  ? 'Send Now'
+                  : 'Send Now not available in ${item.status}'),
           icon: Icon(Icons.send_rounded,
               size: 16,
               color: canSend
@@ -924,7 +957,17 @@ class _MqDataTableState extends ConsumerState<MqDataTable> {
           icon: const Icon(Icons.more_vert_rounded, size: 16),
           onSelected: (act) async {
             try {
-              if (act == 'edit') {
+              if (act == 'approve') {
+                await MessageQueueApiService.instance.approveMessage(item.id);
+                notifier.refreshAll();
+                if (context.mounted) {
+                  ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+                      content: Text('${item.queueCode} approved & queued'),
+                      backgroundColor: const Color(0xFF10B981)));
+                }
+              } else if (act == 'reject') {
+                await _openRejectDialog(context, ref, item);
+              } else if (act == 'edit') {
                 await _openEditDialog(context, ref, item);
               } else if (act == 'reschedule') {
                 await _openRescheduleDialog(context, ref, item);
@@ -952,6 +995,12 @@ class _MqDataTableState extends ConsumerState<MqDataTable> {
             }
           },
           itemBuilder: (_) => [
+            if (isAwaitingApproval) ...[
+              const PopupMenuItem(
+                  value: 'approve', child: Text('Approve & Queue')),
+              const PopupMenuItem(
+                  value: 'reject', child: Text('Reject Broadcast')),
+            ],
             PopupMenuItem(
                 enabled: canEdit,
                 value: 'edit',
@@ -972,6 +1021,53 @@ class _MqDataTableState extends ConsumerState<MqDataTable> {
         ),
       ],
     );
+  }
+
+  Future<void> _openRejectDialog(
+      BuildContext context, WidgetRef ref, MessageQueueItem item) async {
+    final reasonCtrl = TextEditingController();
+    final rejected = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text('Reject ${item.queueCode}'),
+        content: TextField(
+          controller: reasonCtrl,
+          maxLines: 3,
+          decoration: const InputDecoration(
+            labelText: 'Rejection Reason *',
+            hintText: 'Provide mandatory reason for rejecting this broadcast...',
+            border: OutlineInputBorder(),
+          ),
+        ),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.of(ctx).pop(false),
+              child: const Text('Cancel')),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(
+                backgroundColor: const Color(0xFFEF4444),
+                foregroundColor: Colors.white),
+            onPressed: () {
+              if (reasonCtrl.text.trim().isEmpty) return;
+              Navigator.of(ctx).pop(true);
+            },
+            child: const Text('Reject'),
+          ),
+        ],
+      ),
+    );
+    final reason = reasonCtrl.text.trim();
+    reasonCtrl.dispose();
+    if (rejected == true && reason.isNotEmpty) {
+      await MessageQueueApiService.instance
+          .rejectMessage(item.id, reason: reason);
+      ref.read(messageQueueProvider.notifier).refreshAll();
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('${item.queueCode} rejected')),
+        );
+      }
+    }
   }
 
   Future<void> _openEditDialog(

@@ -26,6 +26,7 @@ class _ApplyStudentConcessionDialogState extends ConsumerState<ApplyStudentConce
   final TextEditingController _reasonController = TextEditingController();
   String _concessionType = 'Academic Merit Scholarship';
   bool _submitting = false;
+  bool _requireApproval = false;
 
   List<PaymentLookupItem> _concessionTypes = [];
 
@@ -176,7 +177,22 @@ class _ApplyStudentConcessionDialogState extends ConsumerState<ApplyStudentConce
                   contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
                 ),
               ),
-              const SizedBox(height: 24),
+              const SizedBox(height: 12),
+
+              SwitchListTile.adaptive(
+                contentPadding: EdgeInsets.zero,
+                value: _requireApproval,
+                onChanged: (v) => setState(() => _requireApproval = v),
+                title: const Text(
+                  'Submit for Maker-Checker Approval',
+                  style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+                ),
+                subtitle: Text(
+                  'Queue in My Approvals instead of applying immediately',
+                  style: TextStyle(fontSize: 11.5, color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B)),
+                ),
+              ),
+              const SizedBox(height: 20),
 
               Row(
                 mainAxisAlignment: MainAxisAlignment.end,
@@ -215,6 +231,7 @@ class _ApplyStudentConcessionDialogState extends ConsumerState<ApplyStudentConce
       'concession_type': _concessionType,
       'amount': amt,
       'reason': _reasonController.text.trim(),
+      'require_approval': _requireApproval,
     });
 
     if (mounted) {
@@ -223,7 +240,14 @@ class _ApplyStudentConcessionDialogState extends ConsumerState<ApplyStudentConce
         Navigator.of(context).pop();
         ref.read(studentFeeProvider.notifier).loadAllData();
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Fee concession applied successfully!'), backgroundColor: Color(0xFF16A34A)),
+          SnackBar(
+            content: Text(_requireApproval
+                ? 'Fee concession submitted for Maker-Checker approval!'
+                : 'Fee concession applied successfully!'),
+            backgroundColor: _requireApproval
+                ? const Color(0xFFF59E0B)
+                : const Color(0xFF16A34A),
+          ),
         );
       }
     }

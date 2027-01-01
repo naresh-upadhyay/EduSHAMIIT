@@ -59,6 +59,13 @@ class FakeAuthNotifier extends StateNotifier<AuthState> implements AuthNotifier 
   Future<void> updateUserData(Map<String, dynamic> patch) async {}
 
   @override
+  void syncExternalSession({
+    required String token,
+    required Map<String, dynamic> userData,
+    UserRole? role,
+  }) {}
+
+  @override
   Future<void> signOut() async {
     state = AuthState();
   }

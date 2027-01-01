@@ -109,10 +109,15 @@ def _mint_platform_jwt(
     partner_id: Optional[str] = None,
 ) -> tuple[str, datetime]:
     exp = datetime.now(timezone.utc) + timedelta(minutes=10 if mfa_pending else hours * 60)
+    is_owner_role = any(
+        (isinstance(r, dict) and bool(r.get("is_system_owner")))
+        or (isinstance(r, str) and r.strip().upper() in ("PLATFORM_OWNER", "PLATFORM_SUPER_ADMIN", "PARTNER_OWNER"))
+        for r in (roles or [])
+    )
     claims: Dict[str, Any] = {
         "sub": user_id,
         "email": email,
-        "role": "platform_owner" if any(r.get("is_system_owner") for r in roles) else "platform_staff",
+        "role": "platform_owner" if is_owner_role else "platform_staff",
         "token_domain": "platform",
         "jti": jti,
         "mfa_pending": mfa_pending,
@@ -228,8 +233,11 @@ async def _enforce_partner_domain_user(
             identity["partner_id"] = tenant_partner_id
             identity["is_root_platform_owner"] = False
             identity["all_institutes_scope"] = False
+            all_pids = sorted({*allowed_partner_ids, tenant_partner_id})
+            identity["allowed_partner_ids"] = all_pids
     elif identity.get("partner_id"):
-        pass
+        all_pids = sorted({*allowed_partner_ids, str(identity["partner_id"]).strip().lower()})
+        identity["allowed_partner_ids"] = all_pids
     elif allowed_partner_ids and not (
         bool(identity.get("is_platform_owner"))
         and not identity.get("partner_id")
@@ -238,6 +246,7 @@ async def _enforce_partner_domain_user(
         identity["partner_id"] = sorted(allowed_partner_ids)[0]
         identity["is_root_platform_owner"] = False
         identity["all_institutes_scope"] = False
+        identity["allowed_partner_ids"] = sorted(allowed_partner_ids)
 
     # Reject Partner-scoped accounts attempting to sign into SHAMIIT Company HQ host
     from app.services.domain_service import is_local_or_ip_host, is_reserved_platform_host
@@ -570,6 +579,9 @@ async def platform_login(body: PlatformLoginRequest, request: Request):
                 )
             if str(identity.get("status") or "").lower() != "active":
                 raise HTTPException(status_code=403, detail="Platform account is disabled or suspended")
+            c_memberships = c_data.get("memberships") if isinstance(c_data.get("memberships"), list) else []
+            if c_memberships:
+                identity["memberships"] = c_memberships
             await _enforce_partner_domain_user(request, user_id, identity)
             session_resp = await _finalize_platform_login_session(
                 identity=identity,
@@ -1107,6 +1119,105 @@ async def platform_verify_login_otp(body: PlatformVerifyLoginOtpRequest, request
 @router.get("/me")
 async def platform_me(platform_user: Dict[str, Any] = Depends(get_platform_user)):
     return {"success": True, "data": platform_user}
+
+
+@router.post("/refresh")
+async def platform_refresh_session(request: Request, body: Optional[Dict[str, Any]] = None):
+    """Refresh an active Partner/Platform JWT cleanly without forcing spurious 401 logouts."""
+    from app.services.db_pool import exec_sql
+
+    auth_hdr = (request.headers.get("Authorization") or "").strip()
+    token_str = auth_hdr[7:].strip() if auth_hdr.startswith("Bearer ") else ""
+    if not token_str and isinstance(body, dict):
+        token_str = str(body.get("token") or body.get("refresh_token") or "").strip()
+    if not token_str:
+        raise HTTPException(status_code=401, detail="Not authenticated")
+
+    try:
+        platform_user = await get_platform_user(request)
+    except HTTPException:
+        # Try GoTrue refresh_token fallback when provided
+        rtok = str((body or {}).get("refresh_token") or "").strip() if isinstance(body, dict) else ""
+        if not rtok:
+            raise HTTPException(status_code=401, detail="Session expired. Please sign in again.")
+        sb = get_supabase()
+        try:
+            ref_res = await sb.auth().refresh_session(rtok)
+            user_id = str(ref_res.user.id)
+            identity = await call_sp("fn_platform_resolve_identity", "%s::UUID", (user_id,))
+            if not isinstance(identity, dict) or not identity.get("is_platform_user"):
+                raise HTTPException(status_code=403, detail="Platform administration privileges required")
+            await _enforce_partner_domain_user(request, user_id, identity)
+            return await _finalize_platform_login_session(
+                identity=identity,
+                user_id=user_id,
+                email=str(identity.get("email") or ""),
+                request=request,
+                refresh_token=ref_res.session.refresh_token if ref_res.session else rtok,
+                audit_action="PLATFORM_SESSION_REFRESHED",
+            )
+        except HTTPException:
+            raise
+        except Exception:
+            raise HTTPException(status_code=401, detail="Session expired. Please sign in again.")
+
+    jti = str(uuid.uuid4())
+    is_owner_flag = bool(platform_user.get("is_platform_owner"))
+    roles = [
+        r if isinstance(r, dict) else {"code": str(r), "is_system_owner": is_owner_flag}
+        for r in (platform_user.get("roles") or [])
+    ] or ([{"code": "PLATFORM_OWNER", "is_system_owner": True}] if is_owner_flag else [])
+    email = str(platform_user.get("email") or "").strip().lower()
+    user_id = str(platform_user["id"])
+    new_token, exp = _mint_platform_jwt(
+        user_id,
+        email,
+        jti,
+        roles,
+        mfa_pending=False,
+        partner_id=platform_user.get("partner_id"),
+    )
+    ip, ua, dev_browser = _parse_ua(request)
+    device_name, browser_name = dev_browser.split("|", 1)
+    await call_sp(
+        "fn_platform_register_login_session",
+        "%s::UUID, %s, %s, %s, %s, %s, %s, %s::BOOLEAN, %s::TIMESTAMPTZ",
+        (user_id, email, jti, ip, ua, device_name, browser_name, bool(platform_user.get("mfa_enabled")), exp.isoformat()),
+    )
+    return {
+        "success": True,
+        "data": {
+            "token": new_token,
+            "user": platform_user,
+        },
+    }
+
+
+@router.get("/organizations")
+async def platform_list_user_organizations(platform_user: Dict[str, Any] = Depends(get_platform_user)):
+    """Return all partner organizations accessible to the currently authenticated platform/partner user."""
+    from app.services.db_pool import exec_sql
+
+    uid = str(platform_user["id"])
+    rows = await exec_sql(
+        """
+        SELECT DISTINCT fp.id::text AS org_id,
+               fp.company_name AS org_name,
+               fp.partner_code AS org_code,
+               fp.primary_domain AS org_domain,
+               fp.logo_url AS org_logo_url,
+               fp.status AS org_status
+        FROM public.federated_partners fp
+        WHERE fp.deleted_at IS NULL
+          AND (
+              fp.id IN (SELECT partner_id FROM public.federated_partner_users WHERE platform_user_id = %s::uuid)
+              OR fp.id = (SELECT partner_id FROM public.platform_users WHERE id = %s::uuid LIMIT 1)
+          )
+        ORDER BY fp.company_name ASC;
+        """,
+        (uid, uid),
+    ) or []
+    return {"success": True, "data": rows}
 
 
 @router.post("/logout")

@@ -235,6 +235,7 @@ class RefundStudentFeePayload(BaseModel):
     reason: Optional[str] = "Overpayment Refund"
     invoice_id: Optional[str] = None
     payment_id: Optional[str] = None
+    require_approval: Optional[bool] = False
 
 
 class ApplyStudentConcessionPayload(BaseModel):
@@ -242,6 +243,13 @@ class ApplyStudentConcessionPayload(BaseModel):
     invoice_id: Optional[str] = None
     concession_type: str
     amount: float
+    reason: Optional[str] = None
+    require_approval: Optional[bool] = False
+
+
+class ConcessionOrRefundDecisionPayload(BaseModel):
+    action: Optional[str] = None  # approve | reject
+    decision: Optional[str] = None  # alias for action
     reason: Optional[str] = None
 
 
@@ -1783,16 +1791,17 @@ async def refund_student_fee(
     if payload.amount <= 0:
         raise HTTPException(status_code=400, detail="Refund amount must be greater than 0")
 
+    req_approval = bool(payload.require_approval)
     rows = await exec_sql(
         """
         SELECT public.fn_refund_student_fee(
-            %s::UUID, %s::UUID, %s, %s, %s, %s, %s::UUID, %s::UUID, %s::UUID, %s, %s
+            %s::UUID, %s::UUID, %s, %s, %s, %s, %s::UUID, %s::UUID, %s::UUID, %s, %s, %s::BOOLEAN
         ) AS result;
         """,
         (
             institute_id, sid, payload.amount, payload.refund_mode,
             payload.reference_number, payload.reason or "Overpayment Refund",
-            inv_id, pay_id, user_id, user_name, user_role
+            inv_id, pay_id, user_id, user_name, user_role, req_approval
         )
     )
     if rows and rows[0].get("result"):
@@ -1800,25 +1809,64 @@ async def refund_student_fee(
         if not res.get("success"):
             raise HTTPException(status_code=400, detail=res.get("message", "Refund failed"))
         try:
-            from app.services.notification_hub import emit_notification
-            await emit_notification(
-                title=f"Fee Refund Processed (INR {payload.amount:,.2f})",
-                message=payload.reason or "Overpayment refund credited.",
-                notif_type="fee_refund",
-                category="Finance",
-                priority="normal",
-                institute_id=institute_id,
-                user_id=sid,
-                reference_id=inv_id or pay_id or sid,
-                reference_type="fee_refund",
-                action_url="/admin/fees?tab=refunds",
-                actor_id=user_id,
-                actor_name=user_name,
-            )
+            from app.services.notification_hub import emit_notification, emit_role_notifications
+            if str(res.get("status") or "").upper() == "PENDING":
+                await emit_role_notifications(
+                    institute_id=str(institute_id),
+                    roles=("owner", "super_admin", "admin", "accountant"),
+                    title=f"Fee Refund Approval Required (INR {payload.amount:,.2f})",
+                    message=payload.reason or "Overpayment refund awaiting approval.",
+                    notif_type="fee_refund",
+                    category="Finance",
+                    priority="high",
+                    reference_id=str(res.get("refund_id") or "") or None,
+                    reference_type="fee_refund",
+                    action_url="/admin/approvals",
+                    portal_scope="admin",
+                    actor_id=user_id,
+                    actor_name=user_name,
+                    exclude_user_id=str(user_id or ""),
+                )
+            else:
+                await emit_notification(
+                    title=f"Fee Refund Processed (INR {payload.amount:,.2f})",
+                    message=payload.reason or "Overpayment refund credited.",
+                    notif_type="fee_refund",
+                    category="Finance",
+                    priority="normal",
+                    institute_id=institute_id,
+                    user_id=sid,
+                    reference_id=inv_id or pay_id or sid,
+                    reference_type="fee_refund",
+                    action_url="/admin/fees?tab=refunds",
+                    actor_id=user_id,
+                    actor_name=user_name,
+                )
         except Exception:
             pass
         return res
     return {"success": True, "message": "Refund processed successfully"}
+
+
+@router.post("/student-fees/refunds/{refund_id}/decide")
+async def decide_student_fee_refund(
+    refund_id: str,
+    payload: ConcessionOrRefundDecisionPayload,
+    current_user: dict = Depends(get_current_user),
+):
+    _require_finance_admin(current_user)
+    institute_id = _get_institute_id(current_user)
+    user_id = _clean_uuid(current_user.get("id"))
+    allow_self = bool(current_user.get("is_system_root") or current_user.get("is_platform_owner") or str(current_user.get("role") or "").lower() in ("owner", "super_admin"))
+    act = str(payload.action or payload.decision or "").strip()
+    rows = await exec_sql(
+        "SELECT public.fn_decide_student_fee_refund(%s::UUID, %s::UUID, %s, %s::UUID, %s, %s::BOOLEAN) AS result;",
+        (institute_id, refund_id, act, user_id, payload.reason, allow_self),
+    )
+    res = rows[0]["result"] if rows else {}
+    if not res.get("success"):
+        raise HTTPException(status_code=int(res.get("status_code") or 400), detail=res.get("error") or "Refund decision failed")
+    return res
 
 
 @router.post("/student-fees/concessions", status_code=status.HTTP_201_CREATED)
@@ -1833,18 +1881,62 @@ async def apply_student_fee_concession(
     user_name = current_user.get("full_name") or "Admin"
     sid = _clean_uuid(payload.student_id)
     inv_id = _clean_uuid(payload.invoice_id)
+    req_approval = bool(payload.require_approval)
 
     rows = await exec_sql(
         """
         SELECT public.fn_apply_student_concession(
-            %s::UUID, %s::UUID, %s::UUID, %s, %s, %s, %s::UUID, %s
+            %s::UUID, %s::UUID, %s::UUID, %s, %s, %s, %s::UUID, %s, %s::BOOLEAN
         ) AS result;
         """,
-        (institute_id, sid, inv_id, payload.concession_type, payload.amount, payload.reason, user_id, user_name)
+        (institute_id, sid, inv_id, payload.concession_type, payload.amount, payload.reason, user_id, user_name, req_approval)
     )
     if rows and rows[0].get("result"):
-        return rows[0]["result"]
+        res = rows[0]["result"]
+        if str(res.get("status") or "").upper() == "PENDING":
+            try:
+                from app.services.notification_hub import emit_role_notifications
+                await emit_role_notifications(
+                    institute_id=str(institute_id),
+                    roles=("owner", "super_admin", "admin", "accountant"),
+                    title=f"Fee Concession Approval Required (INR {payload.amount:,.2f})",
+                    message=f"{payload.concession_type}: {payload.reason or 'Awaiting approval'}",
+                    notif_type="fee_concession",
+                    category="Finance",
+                    priority="normal",
+                    reference_id=str(res.get("concession_id") or "") or None,
+                    reference_type="fee_concession",
+                    action_url="/admin/approvals",
+                    portal_scope="admin",
+                    actor_id=user_id,
+                    actor_name=user_name,
+                    exclude_user_id=str(user_id or ""),
+                )
+            except Exception:
+                pass
+        return res
     return {"success": True, "message": "Concession applied successfully"}
+
+
+@router.post("/student-fees/concessions/{concession_id}/decide")
+async def decide_student_fee_concession(
+    concession_id: str,
+    payload: ConcessionOrRefundDecisionPayload,
+    current_user: dict = Depends(get_current_user),
+):
+    _require_finance_admin(current_user)
+    institute_id = _get_institute_id(current_user)
+    user_id = _clean_uuid(current_user.get("id"))
+    allow_self = bool(current_user.get("is_system_root") or current_user.get("is_platform_owner") or str(current_user.get("role") or "").lower() in ("owner", "super_admin"))
+    act = str(payload.action or payload.decision or "").strip()
+    rows = await exec_sql(
+        "SELECT public.fn_decide_student_fee_concession(%s::UUID, %s::UUID, %s, %s::UUID, %s, %s::BOOLEAN) AS result;",
+        (institute_id, concession_id, act, user_id, payload.reason, allow_self),
+    )
+    res = rows[0]["result"] if rows else {}
+    if not res.get("success"):
+        raise HTTPException(status_code=int(res.get("status_code") or 400), detail=res.get("error") or "Concession decision failed")
+    return res
 
 
 @router.delete("/student-fees/concessions/{concession_id}")

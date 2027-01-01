@@ -102,6 +102,58 @@ class _AdminApprovalsInboxScreenState
         return 'Visitor Request';
       case 'library_request':
         return 'Library Request';
+      case 'support_session':
+        return 'Support Access';
+      case 'driver_leave':
+        return 'Driver Leave';
+      case 'permission_request':
+        return 'Late/Early Permission';
+      case 'attendance_correction':
+        return 'Attendance Correction';
+      case 'salary_advance':
+        return 'Salary Advance';
+      case 'fee_concession':
+        return 'Fee Concession';
+      case 'fee_refund':
+        return 'Fee Refund';
+      case 'hostel_concession':
+        return 'Hostel Concession';
+      case 'hostel_staff_leave':
+        return 'Hostel Staff Leave';
+      case 'transport_change_request':
+        return 'Transport Change';
+      case 'message_queue_approval':
+        return 'Message Queue';
+      case 'maintenance_cost':
+        return 'Maintenance Cost';
+      case 'recruitment_offer':
+        return 'Recruitment Offer';
+      case 'onboarding_document':
+        return 'Onboarding Document';
+      case 'marks_moderation':
+        return 'Marks Moderation';
+      case 'revaluation_request':
+        return 'Revaluation Request';
+      case 'publication_batch':
+        return 'Result Publication';
+      case 'question_bank_approval':
+        return 'Question Bank';
+      case 'exam_issue_report':
+        return 'Exam Issue Report';
+      case 'report_template_approval':
+        return 'Report Template';
+      case 'lms_course':
+        return 'LMS Course';
+      case 'cms_content_approval':
+        return 'Website Content';
+      case 'cms_page_approval':
+        return 'Website Page';
+      case 'admission_application':
+        return 'Admission Application';
+      case 'xp_reward_redemption':
+        return 'XP Reward Redemption';
+      case 'xp_appeal':
+        return 'XP Appeal';
       default:
         return 'Approval';
     }
@@ -250,6 +302,150 @@ class _AdminApprovalsInboxScreenState
         await api.post('/library/requests/$id/approve', {
           'approved': approve,
           'comments': approve ? 'Approved via My Approvals inbox' : reason,
+        });
+        return true;
+      case 'support_session':
+        await api.post('/admin/institutes/support-sessions/$id/decide', {
+          'decision': approve ? 'approve' : 'reject',
+          if (reason != null) 'note': reason,
+        });
+        return true;
+      case 'driver_leave':
+        await api.put('/transport/drivers/leaves/$id/decide', {
+          'status': approve ? 'Approved' : 'Rejected',
+          'remarks': approve ? 'Approved via My Approvals inbox' : reason,
+        });
+        return true;
+      case 'permission_request':
+        await api.post('/attendance/permissions/requests/$id/action', {
+          'action': approve ? 'APPROVE' : 'REJECT',
+          'remarks': approve ? 'Approved via My Approvals inbox' : reason,
+        });
+        return true;
+      case 'attendance_correction':
+        await api.post('/attendance/correction-requests/$id/action', {
+          'action': approve ? 'APPROVE' : 'REJECT',
+          'remarks': approve ? 'Approved via My Approvals inbox' : reason,
+        });
+        return true;
+      case 'salary_advance':
+        await api.post('/payment-management/staff-salary/advances/$id/status', {
+          'status': approve ? 'Approved' : 'Rejected',
+          if (!approve && reason != null) 'rejection_reason': reason,
+        });
+        return true;
+      case 'fee_concession':
+        await api.post('/payment-management/student-fees/concessions/$id/decide', {
+          'decision': approve ? 'approve' : 'reject',
+          if (reason != null) 'reason': reason,
+        });
+        return true;
+      case 'fee_refund':
+        await api.post('/payment-management/student-fees/refunds/$id/decide', {
+          'decision': approve ? 'approve' : 'reject',
+          if (reason != null) 'reason': reason,
+        });
+        return true;
+      case 'hostel_concession':
+        await api.post('/hostel/concessions/$id/decide', {
+          'decision': approve ? 'approve' : 'reject',
+          if (reason != null) 'reason': reason,
+        });
+        return true;
+      case 'transport_change_request':
+        await api.post('/transport/change-requests/$id/review', {
+          'status': approve ? 'Approved' : 'Rejected',
+          'decision': approve ? 'approve' : 'reject',
+          'remarks': approve ? 'Approved via My Approvals inbox' : reason,
+        });
+        return true;
+      case 'message_queue_approval':
+        await api.post(
+          '/announcements/message-queue/$id/${approve ? 'approve' : 'reject'}',
+          approve
+              ? {'comments': 'Approved via My Approvals inbox'}
+              : {'reason': reason},
+        );
+        return true;
+      case 'maintenance_cost':
+        await api.post('/maintenance/requests/$id/cost-approval', {
+          'decision': approve ? 'approve' : 'reject',
+          'comments': approve ? 'Approved via My Approvals inbox' : reason,
+        });
+        return true;
+      case 'recruitment_offer':
+        await api.post('/recruitment/offers/$id/approval', {
+          'decision': approve ? 'approve' : 'reject',
+          'notes': approve ? 'Approved via My Approvals inbox' : reason,
+        });
+        return true;
+      case 'onboarding_document':
+        await api.post(
+          '/onboarding/documents/$id/${approve ? 'verify' : 'reject'}',
+          approve
+              ? {'notes': 'Verified via My Approvals inbox'}
+              : {'reason': reason},
+        );
+        return true;
+      case 'marks_moderation':
+        await api.post('/results-assessment/moderation/action', {
+          'queue_ids': [id],
+          'action': approve ? 'APPROVE' : 'REJECT',
+          if (reason != null) 'remarks': reason,
+        });
+        return true;
+      case 'revaluation_request':
+        await api.post('/results-assessment/revaluation/$id/action', {
+          'action': approve ? 'APPROVE' : 'REJECT',
+          if (reason != null) 'remarks': reason,
+        });
+        return true;
+      case 'publication_batch':
+        await api.post(
+          '/results-assessment/publications/batches/$id/${approve ? 'approve' : 'reject'}',
+          approve
+              ? {'comments': 'Approved via My Approvals inbox'}
+              : {'reason': reason},
+        );
+        return true;
+      case 'question_bank_approval':
+        await api.post('/question-bank/$id/approve', {
+          'approved': approve,
+          if (reason != null) 'comments': reason,
+        });
+        return true;
+      case 'lms_course':
+        await api.post(
+          '/lms/studio/courses/$id/lifecycle/${approve ? 'approve_course' : 'reject_course'}',
+          {
+            if (reason != null) 'reason': reason,
+            'notes': approve ? 'Approved via My Approvals inbox' : reason,
+          },
+        );
+        return true;
+      case 'admission_application':
+        await api.post('/admin/website/admissions/$id/decide', {
+          'decision': approve ? 'approve' : 'reject',
+          if (reason != null) 'reason': reason,
+        });
+        return true;
+      case 'report_template_approval':
+        await api.post('/results-assessment/studio/templates/$id/approval', {
+          'action': approve ? 'APPROVE' : 'REJECT',
+          'comments': approve ? 'Approved via My Approvals inbox' : (reason ?? 'Rejected'),
+        });
+        return true;
+      case 'xp_reward_redemption':
+        await api.post(
+          '/v1/xp/rewards/redemptions/$id/${approve ? 'approve' : 'reject'}',
+          {'comments': approve ? 'Approved via My Approvals inbox' : reason},
+        );
+        return true;
+      case 'xp_appeal':
+        await api.post('/v1/xp/appeals/$id/resolve', {
+          'decision': approve ? 'APPROVED' : 'REJECTED',
+          'resolution_notes':
+              approve ? 'Approved via My Approvals inbox' : reason,
         });
         return true;
       default:

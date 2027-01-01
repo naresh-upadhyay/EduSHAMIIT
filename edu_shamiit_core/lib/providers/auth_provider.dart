@@ -80,10 +80,17 @@ class AuthNotifier extends StateNotifier<AuthState> {
     state = state.copyWith(isLoading: true);
     try {
       final prefs = await SharedPreferences.getInstance();
-      final token = prefs.getString('platform_auth_token') ?? prefs.getString('auth_token');
-      final userDataStr = prefs.getString('platform_user_json') ?? prefs.getString('user_data');
+      final platformToken = prefs.getString('platform_auth_token');
+      final hasPlatformToken =
+          platformToken != null && platformToken.isNotEmpty && ApiService.isPlatformMode;
+      final token = hasPlatformToken
+          ? platformToken
+          : (prefs.getString('auth_token') ?? platformToken);
+      final userDataStr = hasPlatformToken
+          ? (prefs.getString('platform_user_json') ?? prefs.getString('user_data'))
+          : (prefs.getString('user_data') ?? prefs.getString('platform_user_json'));
       final roleStr = prefs.getString('user_role') ??
-          (prefs.getString('platform_auth_token') != null ? 'super_admin' : null);
+          (hasPlatformToken ? 'super_admin' : null);
 
       if (token != null && token.isNotEmpty && roleStr != null) {
         final role = UserRoleExtension.fromString(roleStr);
@@ -91,12 +98,19 @@ class AuthNotifier extends StateNotifier<AuthState> {
         if (userDataStr != null) {
           userData = jsonDecode(userDataStr) as Map<String, dynamic>;
         }
-        final storedInstituteId =
-            (userData?['institute_id'] ?? userData?['effective_institute_id'] ?? prefs.getString('institute_id'))
-                ?.toString();
-        if (!TenantDomainService.instance.matchesInstituteId(storedInstituteId)) {
-          debugPrint('[AuthProvider] Cleared stale session from wrong institute domain.');
-          await _clearSession();
+        final effectiveScopeData = userData ??
+            <String, dynamic>{
+              if ((prefs.getString('institute_id') ?? '').isNotEmpty)
+                'institute_id': prefs.getString('institute_id'),
+            };
+        if (!TenantDomainService.instance.matchesTenantScope(
+          effectiveScopeData,
+          isPlatformMode: hasPlatformToken,
+        )) {
+          debugPrint('[AuthProvider] Cleared stale session from wrong tenant domain.');
+          if (!hasPlatformToken) {
+            await _clearSession(preservePlatformKeys: true);
+          }
           state = AuthState(isLoading: false);
           return;
         }
@@ -331,9 +345,11 @@ class AuthNotifier extends StateNotifier<AuthState> {
     final supabaseAccessToken = data['supabase_access_token'] as String?;
     final refreshToken = data['refresh_token'] as String?;
     final user = Map<String, dynamic>.from(data['user'] as Map);
-    final userInstituteId = (user['institute_id'] ?? user['effective_institute_id'])?.toString();
-    if (!TenantDomainService.instance.matchesInstituteId(userInstituteId)) {
-      await _clearSession();
+    if (!TenantDomainService.instance.matchesTenantScope(
+      user,
+      isPlatformMode: ApiService.isPlatformMode,
+    )) {
+      await _clearSession(preservePlatformKeys: true);
       final domainLabel = TenantDomainService.instance.instituteName ??
           (TenantDomainService.instance.activeHost.isNotEmpty
               ? TenantDomainService.instance.activeHost
@@ -469,6 +485,28 @@ class AuthNotifier extends StateNotifier<AuthState> {
     );
   }
 
+  /// Synchronously mirror an active Partner/Platform session into [AuthNotifier]
+  /// without triggering storage flushes or racing async disk initialization.
+  void syncExternalSession({
+    required String token,
+    required Map<String, dynamic> userData,
+    UserRole? role,
+  }) {
+    final resolvedRole = role ??
+        UserRoleExtension.fromString(
+          (userData['role'] ?? 'super_admin').toString(),
+        );
+    state = AuthState(
+      isLoading: false,
+      isAuthenticated: token.isNotEmpty,
+      mfaRequired: false,
+      role: resolvedRole,
+      token: token,
+      userData: userData,
+    );
+    ref.read(roleProvider.notifier).setRole(resolvedRole);
+  }
+
   /// Sign out — clears local session.
   Future<void> signOut() async {
     if (_isSigningOut) return;
@@ -572,9 +610,25 @@ class AuthNotifier extends StateNotifier<AuthState> {
     }
   }
 
-  Future<void> _clearSession() async {
+  Future<void> _clearSession({bool preservePlatformKeys = false}) async {
     final prefs = await SharedPreferences.getInstance();
-    await StorageQuotaGuard.flushOldStorageOnLogin(prefs);
+    if (!preservePlatformKeys && !ApiService.isPlatformMode) {
+      await StorageQuotaGuard.flushOldStorageOnLogin(prefs);
+      return;
+    }
+    const keys = [
+      'auth_token',
+      'user_role',
+      'user_data',
+      'user_name',
+      'institute_id',
+      'current_institute_id',
+      'supabase_access_token',
+      'supabase_refresh_token',
+    ];
+    for (final k in keys) {
+      await prefs.remove(k);
+    }
   }
 
   /// Get stored role (static helper for splash screen).
