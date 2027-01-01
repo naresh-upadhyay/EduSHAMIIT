@@ -7,6 +7,7 @@ import '../../../../services/screen_share_service.dart';
 import '../../../../utils/js_helper.dart';
 import '../models/broadcast_models.dart';
 import '../services/broadcast_api_service.dart';
+import '../utils/whiteboard_stream_bridge.dart';
 
 class BroadcastProvider extends ChangeNotifier {
   final BroadcastApiService _api = BroadcastApiService();
@@ -26,8 +27,28 @@ class BroadcastProvider extends ChangeNotifier {
   String? _errorMessage;
   String? get errorMessage => _errorMessage;
 
+  bool _isConnectingOAuth = false;
+  bool get isConnectingOAuth => _isConnectingOAuth;
+
+  bool _oauthConfigured = true;
+  bool get oauthConfigured => _oauthConfigured;
+
+  String? _oauthFeedbackMessage;
+  String? get oauthFeedbackMessage => _oauthFeedbackMessage;
+
+  void clearOAuthFeedback() {
+    _oauthFeedbackMessage = null;
+    _safeNotifyListeners();
+  }
+
   BroadcastOverviewData? _overview;
   BroadcastOverviewData? get overview => _overview;
+
+  List<ConnectedStreamingAccountItem> _connectedAccounts = [];
+  List<ConnectedStreamingAccountItem> get connectedAccounts =>
+      _connectedAccounts.isNotEmpty
+          ? _connectedAccounts
+          : (_overview?.connectedAccounts ?? const []);
 
   List<ScheduledBroadcastItem> _scheduledList = [];
   List<ScheduledBroadcastItem> get scheduledList => _scheduledList;
@@ -58,7 +79,9 @@ class BroadcastProvider extends ChangeNotifier {
   lk.EventsListener<lk.RoomEvent>? _roomListener;
   lk.LocalVideoTrack? _cameraTrack;
   lk.LocalVideoTrack? _screenTrack;
+  lk.LocalVideoTrack? _whiteboardTrack;
   lk.LocalAudioTrack? _audioTrack;
+  StudioWhiteboardStroke? _activePreviewStroke;
   bool _isMicOn = false;
   bool _isCamOn = false;
   bool _isScreenSharing = false;
@@ -239,6 +262,7 @@ class BroadcastProvider extends ChangeNotifier {
     _safeNotifyListeners();
 
     if (nextMode == 'screen' || nextMode == 'screen_camera') {
+      await _disposeWhiteboardTrack();
       if (!_isScreenSharing) {
         await toggleScreenShare(forceOn: true);
       }
@@ -246,13 +270,23 @@ class BroadcastProvider extends ChangeNotifier {
         unawaited(toggleCamera(forceOn: true));
       }
     } else if (nextMode == 'camera') {
+      await _disposeWhiteboardTrack();
       if (!_isCamOn) {
         await toggleCamera(forceOn: true);
       }
+    } else if (nextMode == 'whiteboard') {
+      if (_isScreenSharing) {
+        await toggleScreenShare(forceOn: false);
+      }
+      unawaited(_syncWhiteboardVideoTrack());
     } else if (nextMode == 'camera_whiteboard') {
+      if (_isScreenSharing) {
+        await toggleScreenShare(forceOn: false);
+      }
       if (!_isCamOn) {
         unawaited(toggleCamera(forceOn: true));
       }
+      unawaited(_syncWhiteboardVideoTrack());
     }
 
     await _syncStudioMediaStateToBackend();
@@ -422,8 +456,22 @@ class BroadcastProvider extends ChangeNotifier {
     return _isScreenSharing;
   }
 
+  void previewWhiteboardStroke(StudioWhiteboardStroke? stroke) {
+    _activePreviewStroke = stroke;
+    WhiteboardStreamBridge.renderFrame(
+      boardTheme: whiteboardBoardTheme,
+      strokes: whiteboardStrokes,
+      activeStroke: _activePreviewStroke,
+    );
+  }
+
   void addWhiteboardStroke(StudioWhiteboardStroke stroke) {
+    _activePreviewStroke = null;
     whiteboardStrokes.add(stroke);
+    WhiteboardStreamBridge.renderFrame(
+      boardTheme: whiteboardBoardTheme,
+      strokes: whiteboardStrokes,
+    );
     _safeNotifyListeners();
     unawaited(_publishStudioData({
       'type': 'whiteboard_stroke',
@@ -434,23 +482,98 @@ class BroadcastProvider extends ChangeNotifier {
   void undoWhiteboardStroke() {
     if (whiteboardStrokes.isEmpty) return;
     whiteboardStrokes.removeLast();
+    WhiteboardStreamBridge.renderFrame(
+      boardTheme: whiteboardBoardTheme,
+      strokes: whiteboardStrokes,
+    );
     _safeNotifyListeners();
     unawaited(_publishStudioData({'type': 'whiteboard_undo'}));
   }
 
   void clearWhiteboardStrokes() {
+    _activePreviewStroke = null;
     whiteboardStrokes.clear();
+    WhiteboardStreamBridge.renderFrame(
+      boardTheme: whiteboardBoardTheme,
+      strokes: whiteboardStrokes,
+    );
     _safeNotifyListeners();
     unawaited(_publishStudioData({'type': 'whiteboard_clear'}));
   }
 
   void setWhiteboardTheme(String boardTheme) {
     whiteboardBoardTheme = boardTheme;
+    WhiteboardStreamBridge.renderFrame(
+      boardTheme: whiteboardBoardTheme,
+      strokes: whiteboardStrokes,
+    );
     _safeNotifyListeners();
     unawaited(_publishStudioData({
       'type': 'whiteboard_theme',
       'boardTheme': boardTheme,
     }));
+  }
+
+  Future<void> _syncWhiteboardVideoTrack() async {
+    if (!isWhiteboardVisible || _isScreenSharing) {
+      await _disposeWhiteboardTrack();
+      return;
+    }
+    try {
+      if (_whiteboardTrack == null) {
+        final track = await WhiteboardStreamBridge.createVideoTrack(
+          boardTheme: whiteboardBoardTheme,
+          strokes: whiteboardStrokes,
+          activeStroke: _activePreviewStroke,
+          badgeLabel: 'EDUSHAMIIT LIVE WHITEBOARD',
+        );
+        if (track == null) return;
+        _whiteboardTrack = track;
+        await _whiteboardTrack!.start();
+      } else {
+        WhiteboardStreamBridge.renderFrame(
+          boardTheme: whiteboardBoardTheme,
+          strokes: whiteboardStrokes,
+          activeStroke: _activePreviewStroke,
+          badgeLabel: 'EDUSHAMIIT LIVE WHITEBOARD',
+        );
+      }
+
+      final local = _studioRoom?.localParticipant;
+      if (local != null &&
+          _studioRoom?.connectionState == lk.ConnectionState.connected) {
+        final alreadyPublished = local.videoTrackPublications.any(
+          (p) => p.track?.mediaStreamTrack.id == _whiteboardTrack!.mediaStreamTrack.id,
+        );
+        if (!alreadyPublished) {
+          await local.publishVideoTrack(_whiteboardTrack!);
+        }
+      }
+    } catch (e) {
+      debugPrint('[BroadcastProvider] Whiteboard track publish notice: $e');
+    }
+  }
+
+  Future<void> _disposeWhiteboardTrack() async {
+    if (_whiteboardTrack != null) {
+      try {
+        final local = _studioRoom?.localParticipant;
+        if (local != null) {
+          for (final pub in local.videoTrackPublications.toList()) {
+            if (pub.track?.mediaStreamTrack.id ==
+                _whiteboardTrack!.mediaStreamTrack.id) {
+              await local.removePublishedTrack(pub.sid);
+            }
+          }
+        }
+      } catch (_) {}
+      try {
+        await _whiteboardTrack!.stop();
+        await _whiteboardTrack!.dispose();
+      } catch (_) {}
+      _whiteboardTrack = null;
+    }
+    await WhiteboardStreamBridge.stopCapture();
   }
 
   Future<void> _publishStudioData(Map<String, dynamic> payload) async {
@@ -570,6 +693,8 @@ class BroadcastProvider extends ChangeNotifier {
         try {
           await _studioRoom!.localParticipant?.setScreenShareEnabled(true);
         } catch (_) {}
+      } else if (isWhiteboardVisible) {
+        await _syncWhiteboardVideoTrack();
       }
     } catch (e) {
       debugPrint('[BroadcastProvider] LiveKit studio connect notice: $e');
@@ -624,6 +749,7 @@ class BroadcastProvider extends ChangeNotifier {
       await _disposeLocalCameraTrack();
       await _disposeLocalAudioTrack();
       await _disposeLocalScreenTrack();
+      await _disposeWhiteboardTrack();
       await ScreenShareService.stopService();
       releaseHardwareMediaTracks(releaseVideo: true, releaseAudio: true);
       _isCamOn = false;
@@ -716,12 +842,21 @@ class BroadcastProvider extends ChangeNotifier {
                 .toList()
             : _overview!.analyticsPoints;
 
+        final rawDests = res['destinations'] as List<dynamic>?;
+        final nextDests = rawDests != null
+            ? rawDests
+                .whereType<Map<String, dynamic>>()
+                .map(BroadcastDestinationItem.fromJson)
+                .toList()
+            : _overview!.destinations;
+
         _overview = BroadcastOverviewData(
           activeBroadcast: curr.copyWith(
             likesCount: serverLikes ?? curr.likesCount,
             currentViewers: serverViewers ?? curr.currentViewers,
           ),
-          destinations: _overview!.destinations,
+          destinations: nextDests,
+          connectedAccounts: _overview!.connectedAccounts,
           analyticsPoints: nextPoints,
           scheduledBroadcasts: _overview!.scheduledBroadcasts,
           liveSessions: _overview!.liveSessions,
@@ -731,14 +866,37 @@ class BroadcastProvider extends ChangeNotifier {
     }
   }
 
+  Future<void> _refreshAccountsReadinessQuietly() async {
+    final res = await _api.fetchConnectedAccounts();
+    _oauthConfigured = res['oauthConfigured'] == true;
+    final list = res['accounts'];
+    if (list is List<ConnectedStreamingAccountItem>) {
+      _connectedAccounts = list;
+    }
+    _safeNotifyListeners();
+  }
+
   Future<void> loadOverview({bool preserveEditedForm = false}) async {
     _isLoading = true;
     _errorMessage = null;
     _safeNotifyListeners();
 
+    final ytStatus = Uri.base.queryParameters['yt_oauth'];
+    if (ytStatus == 'connected') {
+      final email = Uri.base.queryParameters['yt_email'] ?? '';
+      _oauthFeedbackMessage = email.isNotEmpty
+          ? 'Google / YouTube connected ($email)!'
+          : 'Google / YouTube channel connected!';
+    } else if (ytStatus == 'error') {
+      final msg = Uri.base.queryParameters['yt_msg'] ?? 'Authorization did not complete';
+      _oauthFeedbackMessage = 'YouTube OAuth notice: $msg';
+    }
+
     final data = await _api.fetchOverview();
     if (data != null) {
       _overview = data;
+      _connectedAccounts = data.connectedAccounts;
+      unawaited(_refreshAccountsReadinessQuietly());
       final active = data.activeBroadcast;
       if (active != null) {
         if (!preserveEditedForm || !_hasEditedFormLocally) {
@@ -876,10 +1034,10 @@ class BroadcastProvider extends ChangeNotifier {
         active = _overview?.activeBroadcast;
       }
       if (active == null) return false;
+      await connectStudioToLiveKit(active.id);
+      await _syncStudioMediaStateToBackend();
       final success = await _api.startBroadcast(active.id);
       if (success) {
-        await connectStudioToLiveKit(active.id);
-        await _syncStudioMediaStateToBackend();
         await loadOverview();
       }
       return success;
@@ -968,6 +1126,7 @@ class BroadcastProvider extends ChangeNotifier {
       _overview = BroadcastOverviewData(
         activeBroadcast: active.copyWith(likesCount: newLikes),
         destinations: _overview!.destinations,
+        connectedAccounts: _overview!.connectedAccounts,
         analyticsPoints: _overview!.analyticsPoints,
         scheduledBroadcasts: _overview!.scheduledBroadcasts,
         liveSessions: _overview!.liveSessions,
@@ -999,6 +1158,7 @@ class BroadcastProvider extends ChangeNotifier {
       _overview = BroadcastOverviewData(
         activeBroadcast: _overview!.activeBroadcast,
         destinations: updatedList,
+        connectedAccounts: _overview!.connectedAccounts,
         analyticsPoints: _overview!.analyticsPoints,
         scheduledBroadcasts: _overview!.scheduledBroadcasts,
         liveSessions: _overview!.liveSessions,
@@ -1006,6 +1166,142 @@ class BroadcastProvider extends ChangeNotifier {
       _safeNotifyListeners();
     }
     return success;
+  }
+
+  Future<Map<String, dynamic>> connectYouTubeWithGoogle({String? redirectPath}) async {
+    _isConnectingOAuth = true;
+    _oauthFeedbackMessage = null;
+    _safeNotifyListeners();
+    try {
+      final origin = getCurrentOriginWeb();
+      final targetPath = redirectPath ?? Uri.base.path;
+      final redirectTo = origin.isNotEmpty
+          ? '$origin$targetPath'
+          : Uri.base.removeFragment().toString();
+      final startRes = await _api.startYouTubeOAuth(
+        redirectTo: redirectTo,
+        popup: true,
+      );
+      final authUrl = startRes['authorizeUrl']?.toString() ?? '';
+      if (startRes['success'] != true || authUrl.isEmpty) {
+        final err = startRes['detail']?.toString() ??
+            startRes['message']?.toString() ??
+            'Google / YouTube OAuth is not configured on this server.';
+        _oauthFeedbackMessage = err;
+        _safeNotifyListeners();
+        return {'success': false, 'message': err};
+      }
+
+      final popRes = await launchOAuthPopupWeb(authUrl);
+      if (popRes['blocked'] == true) {
+        final fallbackRes = await _api.startYouTubeOAuth(
+          redirectTo: redirectTo,
+          popup: false,
+        );
+        final nextUrl = fallbackRes['authorizeUrl']?.toString() ?? authUrl;
+        navigateSameTabWeb(nextUrl);
+        return {'success': true, 'redirecting': true, 'message': 'Redirecting to Google...'};
+      }
+
+      await loadOverview(preserveEditedForm: true);
+      if (popRes['success'] == true) {
+        final msg = popRes['message']?.toString() ?? 'YouTube channel connected!';
+        _oauthFeedbackMessage = msg;
+        _safeNotifyListeners();
+        return {'success': true, 'message': msg};
+      }
+      if (popRes['closed'] == true) {
+        return {'success': false, 'message': 'Google authorization window closed.'};
+      }
+      final msg = popRes['message']?.toString() ?? 'YouTube authorization did not complete.';
+      _oauthFeedbackMessage = msg;
+      _safeNotifyListeners();
+      return {'success': false, 'message': msg};
+    } finally {
+      _isConnectingOAuth = false;
+      _safeNotifyListeners();
+    }
+  }
+
+  Future<Map<String, dynamic>> connectManualPlatformAccount({
+    required String platformKey,
+    required String channelName,
+    String? accountEmail,
+    String? serverUrl,
+    String? streamKey,
+    String? channelUrl,
+  }) async {
+    final res = await _api.connectManualAccount(
+      platformKey: platformKey,
+      channelName: channelName,
+      accountEmail: accountEmail,
+      serverUrl: serverUrl,
+      streamKey: streamKey,
+      channelUrl: channelUrl,
+    );
+    if (res['success'] == true) {
+      await loadOverview(preserveEditedForm: true);
+    }
+    return res;
+  }
+
+  Future<bool> disconnectPlatformAccount(int accountId) async {
+    final ok = await _api.deleteConnectedAccount(accountId);
+    if (ok) {
+      await loadOverview(preserveEditedForm: true);
+    }
+    return ok;
+  }
+
+  Future<Map<String, dynamic>> attachAccountToBroadcast(int accountId) async {
+    var active = _overview?.activeBroadcast;
+    if (active == null) {
+      if (titleController.text.trim().isEmpty) {
+        titleController.text = 'Live Simulcast Broadcast';
+      }
+      final created = await saveOrCreateBroadcastSetup();
+      if (!created) {
+        return {'success': false, 'message': 'Could not initialize broadcast setup.'};
+      }
+      active = _overview?.activeBroadcast;
+    }
+    if (active == null) {
+      return {'success': false, 'message': 'No active broadcast session.'};
+    }
+    final res = await _api.attachAccountDestination(
+      broadcastId: active.id,
+      accountId: accountId,
+      title: titleController.text.trim().isNotEmpty ? titleController.text.trim() : active.title,
+      description: descriptionController.text.trim(),
+      privacy: selectedPrivacy,
+      streamQuality: selectedQuality,
+    );
+    if (res['success'] == true) {
+      await loadOverview(preserveEditedForm: true);
+    }
+    return res;
+  }
+
+  Future<Map<String, dynamic>> attachAllConnectedAccountsToBroadcast() async {
+    var active = _overview?.activeBroadcast;
+    if (active == null) {
+      if (titleController.text.trim().isEmpty) {
+        titleController.text = 'Live Simulcast Broadcast';
+      }
+      final created = await saveOrCreateBroadcastSetup();
+      if (!created) {
+        return {'success': false, 'message': 'Could not initialize broadcast setup.'};
+      }
+      active = _overview?.activeBroadcast;
+    }
+    if (active == null) {
+      return {'success': false, 'message': 'No active broadcast session.'};
+    }
+    final res = await _api.attachAllAccounts(active.id);
+    if (res['success'] == true || (res['attached'] as num? ?? 0) > 0) {
+      await loadOverview(preserveEditedForm: true);
+    }
+    return res;
   }
 
   Future<bool> addDestination({

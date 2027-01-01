@@ -2287,6 +2287,81 @@ Future<Map<String, dynamic>> openRazorpayCheckout({
   return completer.future;
 }
 
+Future<Map<String, dynamic>> launchOAuthPopupWeb(
+  String url, {
+  String messageType = 'shamiit_yt_oauth',
+  Duration timeout = const Duration(minutes: 4),
+}) async {
+  final completer = Completer<Map<String, dynamic>>();
+  StreamSubscription<html.MessageEvent>? sub;
+  Timer? pollTimer;
+  Timer? timeoutTimer;
+  html.WindowBase? popupWin;
+
+  void finish(Map<String, dynamic> result) {
+    if (completer.isCompleted) return;
+    sub?.cancel();
+    pollTimer?.cancel();
+    timeoutTimer?.cancel();
+    completer.complete(result);
+  }
+
+  try {
+    popupWin = html.window.open(
+      url,
+      messageType,
+      'width=560,height=720,menubar=no,toolbar=no,status=no,resizable=yes,scrollbars=yes',
+    );
+    final opened = popupWin;
+
+    sub = html.window.onMessage.listen((event) {
+      try {
+        final raw = event.data;
+        Map<String, dynamic>? map;
+        if (raw is Map) {
+          map = Map<String, dynamic>.from(raw);
+        } else if (raw is String && raw.startsWith('{')) {
+          final parsed = jsonDecode(raw);
+          if (parsed is Map) map = Map<String, dynamic>.from(parsed);
+        }
+        if (map != null && map['type'] == messageType) {
+          finish(map);
+        }
+      } catch (_) {}
+    });
+
+    pollTimer = Timer.periodic(const Duration(milliseconds: 600), (_) {
+      try {
+        if (opened.closed == true) {
+          finish({'success': false, 'closed': true});
+        }
+      } catch (_) {}
+    });
+
+    timeoutTimer = Timer(timeout, () {
+      finish({'success': false, 'timeout': true});
+    });
+  } catch (e) {
+    finish({'success': false, 'blocked': true, 'error': e.toString()});
+  }
+  return completer.future;
+}
+
+String getCurrentOriginWeb() {
+  try {
+    return html.window.location.origin;
+  } catch (_) {
+    return '';
+  }
+}
+
+void navigateSameTabWeb(String url) {
+  try {
+    html.window.location.assign(url);
+  } catch (_) {}
+}
+
+
 
 
 

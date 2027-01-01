@@ -178,6 +178,103 @@ class BroadcastApiService {
     }
   }
 
+  Future<Map<String, dynamic>> fetchConnectedAccounts() async {
+    try {
+      final res = await _api.get('/broadcasts/accounts', useCache: false);
+      final raw = (res['accounts'] as List<dynamic>?) ?? [];
+      return {
+        'success': res['success'] == true,
+        'oauthConfigured': res['oauthConfigured'] == true,
+        'accounts': raw
+            .whereType<Map<String, dynamic>>()
+            .map(ConnectedStreamingAccountItem.fromJson)
+            .toList(),
+      };
+    } catch (e) {
+      debugPrint('[BroadcastApiService] fetchConnectedAccounts error: $e');
+      return {'success': false, 'oauthConfigured': false, 'accounts': <ConnectedStreamingAccountItem>[]};
+    }
+  }
+
+  Future<Map<String, dynamic>> connectManualAccount({
+    required String platformKey,
+    required String channelName,
+    String? accountEmail,
+    String? serverUrl,
+    String? streamKey,
+    String? channelUrl,
+  }) async {
+    try {
+      return await _api.post('/broadcasts/accounts', {
+        'platformKey': platformKey,
+        'channelName': channelName,
+        if (accountEmail != null && accountEmail.isNotEmpty) 'accountEmail': accountEmail,
+        if (serverUrl != null && serverUrl.isNotEmpty) 'serverUrl': serverUrl,
+        if (streamKey != null && streamKey.isNotEmpty) 'streamKey': streamKey,
+        if (channelUrl != null && channelUrl.isNotEmpty) 'channelUrl': channelUrl,
+      });
+    } catch (e) {
+      debugPrint('[BroadcastApiService] connectManualAccount error: $e');
+      return {'success': false, 'message': e.toString()};
+    }
+  }
+
+  Future<bool> deleteConnectedAccount(int accountId) async {
+    try {
+      final res = await _api.delete('/broadcasts/accounts/$accountId');
+      return res['success'] == true;
+    } catch (e) {
+      debugPrint('[BroadcastApiService] deleteConnectedAccount error: $e');
+      return false;
+    }
+  }
+
+  Future<Map<String, dynamic>> startYouTubeOAuth({
+    String? redirectTo,
+    bool popup = true,
+  }) async {
+    try {
+      return await _api.post('/broadcasts/oauth/youtube/start', {
+        if (redirectTo != null && redirectTo.isNotEmpty) 'redirectTo': redirectTo,
+        'popup': popup,
+      });
+    } catch (e) {
+      debugPrint('[BroadcastApiService] startYouTubeOAuth error: $e');
+      return {'success': false, 'message': e.toString()};
+    }
+  }
+
+  Future<Map<String, dynamic>> attachAccountDestination({
+    required int broadcastId,
+    required int accountId,
+    String? title,
+    String? description,
+    String? privacy,
+    String? streamQuality,
+  }) async {
+    try {
+      return await _api.post('/broadcasts/$broadcastId/destinations/from-account', {
+        'accountId': accountId,
+        if (title != null) 'title': title,
+        if (description != null) 'description': description,
+        if (privacy != null) 'privacy': privacy,
+        if (streamQuality != null) 'streamQuality': streamQuality,
+      });
+    } catch (e) {
+      debugPrint('[BroadcastApiService] attachAccountDestination error: $e');
+      return {'success': false, 'message': e.toString()};
+    }
+  }
+
+  Future<Map<String, dynamic>> attachAllAccounts(int broadcastId) async {
+    try {
+      return await _api.post('/broadcasts/$broadcastId/destinations/attach-all', {});
+    } catch (e) {
+      debugPrint('[BroadcastApiService] attachAllAccounts error: $e');
+      return {'success': false, 'message': e.toString()};
+    }
+  }
+
   Future<bool> toggleDestination(int destinationId, bool isActive) async {
     try {
       final res = await _api.post(

@@ -2,6 +2,7 @@ import 'package:edu_shamiit_core/widgets/dropdowns/dropdowns.dart';
 import 'package:edu_shamiit_core/widgets/app_gradient_switch.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:url_launcher/url_launcher.dart';
 import '../models/broadcast_models.dart';
 import '../providers/broadcast_provider.dart';
 import 'add_destination_dialog.dart';
@@ -841,9 +842,67 @@ class LiveStreamingTabView extends StatelessWidget {
     );
   }
 
+  IconData _platformIcon(String key) {
+    switch (key.toLowerCase()) {
+      case 'youtube':
+        return Icons.play_circle_filled;
+      case 'facebook':
+        return Icons.facebook;
+      case 'twitch':
+        return Icons.live_tv_rounded;
+      case 'linkedin':
+        return Icons.work_outline_rounded;
+      case 'instagram':
+        return Icons.camera_alt_outlined;
+      case 'teams':
+        return Icons.groups;
+      case 'zoom':
+        return Icons.videocam;
+      default:
+        return Icons.cast_connected;
+    }
+  }
+
+  Color _platformColor(BuildContext context, String key) {
+    switch (key.toLowerCase()) {
+      case 'youtube':
+        return const Color(0xFFFF0000);
+      case 'facebook':
+        return const Color(0xFF1877F2);
+      case 'twitch':
+        return const Color(0xFF9146FF);
+      case 'linkedin':
+        return const Color(0xFF0A66C2);
+      case 'instagram':
+        return const Color(0xFFE4405F);
+      case 'teams':
+        return const Color(0xFF5558AF);
+      case 'zoom':
+        return const Color(0xFF2D8CFF);
+      default:
+        return Theme.of(context).colorScheme.primary;
+    }
+  }
+
+  Future<void> _launchExternalUrl(BuildContext context, String url) async {
+    final uri = Uri.tryParse(url.trim());
+    if (uri == null) return;
+    final launched = await launchUrl(uri, mode: LaunchMode.externalApplication);
+    if (!launched && context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Could not open URL: $url')),
+      );
+    }
+  }
+
   Widget _buildDestinationsCard(
       BuildContext context, List<BroadcastDestinationItem> destinations) {
     final cs = Theme.of(context).colorScheme;
+    final accounts = provider.connectedAccounts;
+    final linkedAccountIds =
+        destinations.where((d) => d.accountId != null).map((d) => d.accountId!).toSet();
+    final feedback = provider.oauthFeedbackMessage;
+
     return Container(
       padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
@@ -860,7 +919,7 @@ class LiveStreamingTabView extends StatelessWidget {
               const SizedBox(width: 8),
               Expanded(
                 child: Text(
-                  'Broadcast Destinations',
+                  'Broadcast Destinations & Simulcast',
                   style: TextStyle(
                       fontSize: 15,
                       fontWeight: FontWeight.bold,
@@ -873,16 +932,259 @@ class LiveStreamingTabView extends StatelessWidget {
                   context: context,
                   builder: (_) => AddDestinationDialog(provider: provider),
                 ),
-                icon: const Icon(Icons.add, size: 16),
+                icon: const Icon(Icons.add, size: 15),
                 label: const Text('Add Platform'),
                 style: OutlinedButton.styleFrom(
                   padding:
-                      const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                      const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
                 ),
               ),
             ],
           ),
+          const SizedBox(height: 10),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              ElevatedButton.icon(
+                onPressed: provider.isConnectingOAuth
+                    ? null
+                    : () async {
+                        final res = await provider.connectYouTubeWithGoogle();
+                        if (!context.mounted) return;
+                        final msg = res['message']?.toString() ?? '';
+                        if (msg.isNotEmpty) {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            SnackBar(
+                              content: Text(msg),
+                              backgroundColor: res['success'] == true
+                                  ? const Color(0xFF16A34A)
+                                  : const Color(0xFFD97706),
+                            ),
+                          );
+                        }
+                      },
+                icon: provider.isConnectingOAuth
+                    ? const SizedBox(
+                        width: 14,
+                        height: 14,
+                        child: CircularProgressIndicator(
+                            strokeWidth: 2, color: Colors.white),
+                      )
+                    : const Icon(Icons.play_circle_filled, size: 16),
+                label: Text(provider.isConnectingOAuth
+                    ? 'Connecting...'
+                    : 'Connect Google / YouTube'),
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: const Color(0xFFDC2626),
+                  foregroundColor: Colors.white,
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                  textStyle: const TextStyle(
+                      fontSize: 12.5, fontWeight: FontWeight.w600),
+                ),
+              ),
+              if (accounts.isNotEmpty)
+                FilledButton.tonalIcon(
+                  onPressed: () async {
+                    final res =
+                        await provider.attachAllConnectedAccountsToBroadcast();
+                    if (!context.mounted) return;
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(
+                        content: Text(res['message']?.toString() ??
+                            'Simulcast targets synced'),
+                        backgroundColor: res['success'] == true
+                            ? const Color(0xFF16A34A)
+                            : const Color(0xFFD97706),
+                      ),
+                    );
+                  },
+                  icon: const Icon(Icons.all_inclusive, size: 15),
+                  label: Text('Stream All (${accounts.length})'),
+                  style: FilledButton.styleFrom(
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 11, vertical: 8),
+                    textStyle: const TextStyle(
+                        fontSize: 12, fontWeight: FontWeight.w600),
+                  ),
+                ),
+            ],
+          ),
+          if (!provider.oauthConfigured) ...[
+            const SizedBox(height: 10),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+              decoration: BoxDecoration(
+                color: const Color(0xFFF59E0B).withValues(alpha: 0.12),
+                borderRadius: BorderRadius.circular(8),
+                border: Border.all(
+                    color: const Color(0xFFF59E0B).withValues(alpha: 0.35)),
+              ),
+              child: Text(
+                'Note: Google OAuth secrets are not set in Vault yet. Add GOOGLE_CLIENT_ID & GOOGLE_CLIENT_SECRET in Vault Secrets, or add manual RTMP keys below.',
+                style: TextStyle(fontSize: 11.5, color: cs.onSurface),
+              ),
+            ),
+          ],
+          if (feedback != null && feedback.isNotEmpty) ...[
+            const SizedBox(height: 10),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+              decoration: BoxDecoration(
+                color: cs.primaryContainer.withValues(alpha: 0.55),
+                borderRadius: BorderRadius.circular(8),
+              ),
+              child: Row(
+                children: [
+                  Icon(Icons.info_outline, size: 16, color: cs.primary),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      feedback,
+                      style: TextStyle(fontSize: 12, color: cs.onSurface),
+                    ),
+                  ),
+                  IconButton(
+                    icon: const Icon(Icons.close, size: 15),
+                    padding: EdgeInsets.zero,
+                    constraints: const BoxConstraints(),
+                    onPressed: provider.clearOAuthFeedback,
+                  ),
+                ],
+              ),
+            ),
+          ],
+          if (accounts.isNotEmpty) ...[
+            const SizedBox(height: 12),
+            Text(
+              'Connected Accounts (${accounts.length})',
+              style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w700,
+                  color: cs.onSurfaceVariant),
+            ),
+            const SizedBox(height: 6),
+            ...accounts.map((acc) {
+              final alreadyAdded = linkedAccountIds.contains(acc.id);
+              final brand = _platformColor(context, acc.platformKey);
+              return Container(
+                margin: const EdgeInsets.only(bottom: 6),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                decoration: BoxDecoration(
+                  color: cs.surfaceContainerLow,
+                  borderRadius: BorderRadius.circular(8),
+                  border: Border.all(
+                      color: cs.outlineVariant.withValues(alpha: 0.45)),
+                ),
+                child: Row(
+                  children: [
+                    Icon(_platformIcon(acc.platformKey),
+                        size: 17, color: brand),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            acc.channelName,
+                            style: const TextStyle(
+                                fontSize: 12.5, fontWeight: FontWeight.w600),
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                          Text(
+                            [
+                              acc.platformName,
+                              if (acc.accountEmail.isNotEmpty) acc.accountEmail,
+                              if (acc.hasOAuthToken) 'OAuth Connected',
+                            ].join(' · '),
+                            style: TextStyle(
+                                fontSize: 10.5, color: cs.onSurfaceVariant),
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                          if (acc.statusMessage != null &&
+                              acc.statusMessage!.isNotEmpty)
+                            Text(
+                              acc.statusMessage!,
+                              style: const TextStyle(
+                                  fontSize: 10.5, color: Color(0xFFD97706)),
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                        ],
+                      ),
+                    ),
+                    if (alreadyAdded)
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 8, vertical: 4),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFF16A34A).withValues(alpha: 0.14),
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        child: const Text(
+                          'Added',
+                          style: TextStyle(
+                              fontSize: 11,
+                              color: Color(0xFF16A34A),
+                              fontWeight: FontWeight.w600),
+                        ),
+                      )
+                    else
+                      TextButton(
+                        onPressed: () async {
+                          final res =
+                              await provider.attachAccountToBroadcast(acc.id);
+                          if (!context.mounted) return;
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            SnackBar(
+                              content: Text(
+                                res['message']?.toString() ??
+                                    (res['success'] == true
+                                        ? 'Added ${acc.channelName} to broadcast'
+                                        : 'Failed to attach ${acc.channelName}'),
+                              ),
+                              backgroundColor: res['success'] == true
+                                  ? const Color(0xFF16A34A)
+                                  : const Color(0xFFDC2626),
+                            ),
+                          );
+                        },
+                        style: TextButton.styleFrom(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 8, vertical: 4),
+                          minimumSize: Size.zero,
+                          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                        ),
+                        child: const Text('+ Add',
+                            style: TextStyle(
+                                fontSize: 11.5, fontWeight: FontWeight.w600)),
+                      ),
+                    IconButton(
+                      icon: Icon(Icons.delete_outline,
+                          size: 16, color: cs.onSurfaceVariant),
+                      tooltip: 'Disconnect Account',
+                      padding: const EdgeInsets.all(4),
+                      constraints: const BoxConstraints(),
+                      onPressed: () =>
+                          provider.disconnectPlatformAccount(acc.id),
+                    ),
+                  ],
+                ),
+              );
+            }),
+          ],
           const SizedBox(height: 12),
+          Text(
+            'Active Broadcast Targets (${destinations.where((d) => d.isActive).length}/${destinations.length})',
+            style: TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w700,
+                color: cs.onSurfaceVariant),
+          ),
+          const SizedBox(height: 6),
           if (destinations.isEmpty)
             Container(
               padding: const EdgeInsets.all(14),
@@ -891,7 +1193,7 @@ class LiveStreamingTabView extends StatelessWidget {
                 borderRadius: BorderRadius.circular(10),
               ),
               child: Text(
-                'No external RTMP destinations configured yet. Click "+ Add Platform" to relay to YouTube, Facebook, Zoom, Teams, or custom RTMP.',
+                'Connect Google / YouTube above or click "+ Add Platform" to simulcast across YouTube, Facebook, Twitch, LinkedIn, Zoom, Teams, and Custom RTMP at once.',
                 style: TextStyle(fontSize: 12.5, color: cs.onSurfaceVariant),
               ),
             )
@@ -905,29 +1207,15 @@ class LiveStreamingTabView extends StatelessWidget {
   Widget _buildDestinationRow(
       BuildContext context, BroadcastDestinationItem dest) {
     final cs = Theme.of(context).colorScheme;
-    final IconData icon;
-    final Color brandColor;
-    switch (dest.platformKey.toLowerCase()) {
-      case 'youtube':
-        icon = Icons.play_circle_filled;
-        brandColor = const Color(0xFFFF0000);
-        break;
-      case 'facebook':
-        icon = Icons.facebook;
-        brandColor = const Color(0xFF1877F2);
-        break;
-      case 'teams':
-        icon = Icons.groups;
-        brandColor = const Color(0xFF5558AF);
-        break;
-      case 'zoom':
-        icon = Icons.videocam;
-        brandColor = const Color(0xFF2D8CFF);
-        break;
-      default:
-        icon = Icons.cast_connected;
-        brandColor = Theme.of(context).colorScheme.primary;
-    }
+    final icon = _platformIcon(dest.platformKey);
+    final brandColor = _platformColor(context, dest.platformKey);
+    final syncLower = dest.syncStatus.toLowerCase();
+    final isStreaming = syncLower == 'streaming' ||
+        dest.externalLifecycleStatus.toLowerCase() == 'live';
+    final isError = syncLower == 'error';
+    final statusBadgeColor = isStreaming
+        ? const Color(0xFF16A34A)
+        : (isError ? const Color(0xFFDC2626) : cs.primary);
 
     return Container(
       margin: const EdgeInsets.only(bottom: 10),
@@ -935,7 +1223,11 @@ class LiveStreamingTabView extends StatelessWidget {
       decoration: BoxDecoration(
         color: cs.surfaceContainerLow,
         borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: cs.outlineVariant.withValues(alpha: 0.5)),
+        border: Border.all(
+          color: isStreaming
+              ? const Color(0xFF16A34A).withValues(alpha: 0.45)
+              : cs.outlineVariant.withValues(alpha: 0.5),
+        ),
       ),
       child: Row(
         children: [
@@ -952,19 +1244,81 @@ class LiveStreamingTabView extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
-                  dest.destinationName,
-                  style: TextStyle(
-                      fontSize: 13.5,
-                      fontWeight: FontWeight.w600,
-                      color: cs.onSurface),
-                  overflow: TextOverflow.ellipsis,
+                Row(
+                  children: [
+                    Flexible(
+                      child: Text(
+                        dest.destinationName,
+                        style: TextStyle(
+                            fontSize: 13.5,
+                            fontWeight: FontWeight.w600,
+                            color: cs.onSurface),
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                    const SizedBox(width: 6),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 6, vertical: 2),
+                      decoration: BoxDecoration(
+                        color: statusBadgeColor.withValues(alpha: 0.14),
+                        borderRadius: BorderRadius.circular(6),
+                      ),
+                      child: Text(
+                        (isStreaming ? 'LIVE' : dest.syncStatus).toUpperCase(),
+                        style: TextStyle(
+                          fontSize: 9.5,
+                          fontWeight: FontWeight.w700,
+                          color: statusBadgeColor,
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
+                const SizedBox(height: 2),
                 Text(
-                  '${dest.syncStatus.toUpperCase()} · ${dest.rtmpUrl}',
+                  [
+                    if (dest.viewers > 0) '${dest.viewers} watching',
+                    if (dest.liveLikes > 0) '${dest.liveLikes} likes',
+                    if (dest.rtmpUrl.isNotEmpty) dest.rtmpUrl,
+                  ].join(' · '),
                   style: TextStyle(fontSize: 11, color: cs.onSurfaceVariant),
                   overflow: TextOverflow.ellipsis,
                 ),
+                if (dest.errorMessage != null && dest.errorMessage!.isNotEmpty)
+                  Text(
+                    dest.errorMessage!,
+                    style: const TextStyle(
+                        fontSize: 10.5, color: Color(0xFFDC2626)),
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                if (dest.watchUrl != null && dest.watchUrl!.isNotEmpty)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 4),
+                    child: InkWell(
+                      onTap: () => _launchExternalUrl(context, dest.watchUrl!),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(Icons.open_in_new, size: 12, color: brandColor),
+                          const SizedBox(width: 4),
+                          Flexible(
+                            child: Text(
+                              'Watch on ${dest.platformKey == 'youtube' ? 'YouTube' : 'Platform'}',
+                              style: TextStyle(
+                                fontSize: 11,
+                                color: brandColor,
+                                fontWeight: FontWeight.w600,
+                                decoration: TextDecoration.underline,
+                              ),
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
               ],
             ),
           ),
@@ -1004,15 +1358,26 @@ class LiveStreamingTabView extends StatelessWidget {
                 ScaffoldMessenger.of(context).showSnackBar(
                   const SnackBar(content: Text('RTMP URL copied!')),
                 );
+              } else if (action == 'copy_watch' &&
+                  dest.watchUrl != null &&
+                  dest.watchUrl!.isNotEmpty) {
+                await Clipboard.setData(ClipboardData(text: dest.watchUrl!));
+                if (!context.mounted) return;
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(content: Text('Watch URL copied!')),
+                );
               } else if (action == 'delete') {
                 await provider.deleteDestination(dest.id);
               }
             },
-            itemBuilder: (_) => const [
-              PopupMenuItem(value: 'edit', child: Text('Edit URL & Key')),
-              PopupMenuItem(value: 'test', child: Text('Test Connection')),
-              PopupMenuItem(value: 'copy', child: Text('Copy RTMP URL')),
-              PopupMenuItem(
+            itemBuilder: (_) => [
+              const PopupMenuItem(value: 'edit', child: Text('Edit URL & Key')),
+              const PopupMenuItem(value: 'test', child: Text('Test Connection')),
+              const PopupMenuItem(value: 'copy', child: Text('Copy RTMP URL')),
+              if (dest.watchUrl != null && dest.watchUrl!.isNotEmpty)
+                const PopupMenuItem(
+                    value: 'copy_watch', child: Text('Copy Watch URL')),
+              const PopupMenuItem(
                 value: 'delete',
                 child: Text('Remove Platform',
                     style: TextStyle(color: Color(0xFFDC2626))),

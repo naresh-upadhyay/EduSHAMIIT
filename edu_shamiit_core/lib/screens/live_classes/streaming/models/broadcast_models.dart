@@ -294,6 +294,13 @@ class BroadcastDestinationItem {
   final bool isConnected;
   final String syncStatus;
   final int viewers;
+  final int liveLikes;
+  final int? accountId;
+  final String? externalBroadcastId;
+  final String? externalStreamId;
+  final String? watchUrl;
+  final String externalLifecycleStatus;
+  final String? errorMessage;
 
   const BroadcastDestinationItem({
     required this.id,
@@ -305,6 +312,13 @@ class BroadcastDestinationItem {
     required this.isConnected,
     required this.syncStatus,
     required this.viewers,
+    this.liveLikes = 0,
+    this.accountId,
+    this.externalBroadcastId,
+    this.externalStreamId,
+    this.watchUrl,
+    this.externalLifecycleStatus = 'ready',
+    this.errorMessage,
   });
 
   factory BroadcastDestinationItem.fromJson(Map<String, dynamic> json) {
@@ -318,6 +332,14 @@ class BroadcastDestinationItem {
       isConnected: json['isConnected'] as bool? ?? false,
       syncStatus: json['syncStatus'] as String? ?? 'ready',
       viewers: (json['viewers'] as num?)?.toInt() ?? 0,
+      liveLikes: (json['liveLikes'] as num?)?.toInt() ?? 0,
+      accountId: (json['accountId'] as num?)?.toInt(),
+      externalBroadcastId: json['externalBroadcastId'] as String?,
+      externalStreamId: json['externalStreamId'] as String?,
+      watchUrl: json['watchUrl'] as String?,
+      externalLifecycleStatus:
+          json['externalLifecycleStatus'] as String? ?? 'ready',
+      errorMessage: json['errorMessage'] as String?,
     );
   }
 
@@ -328,6 +350,11 @@ class BroadcastDestinationItem {
     bool? isActive,
     bool? isConnected,
     String? syncStatus,
+    int? viewers,
+    int? liveLikes,
+    String? watchUrl,
+    String? externalLifecycleStatus,
+    String? errorMessage,
   }) {
     return BroadcastDestinationItem(
       id: id,
@@ -338,7 +365,68 @@ class BroadcastDestinationItem {
       isActive: isActive ?? this.isActive,
       isConnected: isConnected ?? this.isConnected,
       syncStatus: syncStatus ?? this.syncStatus,
-      viewers: viewers,
+      viewers: viewers ?? this.viewers,
+      liveLikes: liveLikes ?? this.liveLikes,
+      accountId: accountId,
+      externalBroadcastId: externalBroadcastId,
+      externalStreamId: externalStreamId,
+      watchUrl: watchUrl ?? this.watchUrl,
+      externalLifecycleStatus:
+          externalLifecycleStatus ?? this.externalLifecycleStatus,
+      errorMessage: errorMessage ?? this.errorMessage,
+    );
+  }
+}
+
+class ConnectedStreamingAccountItem {
+  final int id;
+  final String platformKey;
+  final String platformName;
+  final String accountEmail;
+  final String channelName;
+  final String channelUrl;
+  final String avatarUrl;
+  final String externalAccountId;
+  final String serverUrl;
+  final bool hasStreamKey;
+  final bool isConnected;
+  final bool isEnabled;
+  final bool hasOAuthToken;
+  final String? statusMessage;
+
+  const ConnectedStreamingAccountItem({
+    required this.id,
+    required this.platformKey,
+    required this.platformName,
+    required this.accountEmail,
+    required this.channelName,
+    required this.channelUrl,
+    required this.avatarUrl,
+    required this.externalAccountId,
+    required this.serverUrl,
+    required this.hasStreamKey,
+    required this.isConnected,
+    required this.isEnabled,
+    required this.hasOAuthToken,
+    this.statusMessage,
+  });
+
+  factory ConnectedStreamingAccountItem.fromJson(Map<String, dynamic> json) {
+    return ConnectedStreamingAccountItem(
+      id: (json['id'] as num?)?.toInt() ?? 0,
+      platformKey: json['platformKey'] as String? ?? 'custom_rtmp',
+      platformName: json['platformName'] as String? ?? 'Platform',
+      accountEmail: json['accountEmail'] as String? ?? '',
+      channelName: json['channelName'] as String? ?? 'Connected Channel',
+      channelUrl: json['channelUrl'] as String? ?? '',
+      avatarUrl: json['avatarUrl'] as String? ?? '',
+      externalAccountId: json['externalAccountId'] as String? ?? '',
+      serverUrl: json['serverUrl'] as String? ?? '',
+      hasStreamKey: json['hasStreamKey'] as bool? ?? false,
+      isConnected: json['isConnected'] as bool? ?? false,
+      isEnabled: json['isEnabled'] as bool? ?? true,
+      hasOAuthToken: json['hasOAuthToken'] as bool? ?? false,
+      statusMessage: json['statusMessage'] as String?,
     );
   }
 }
@@ -551,6 +639,7 @@ class BroadcastSettingsData {
 class BroadcastOverviewData {
   final LiveBroadcastItem? activeBroadcast;
   final List<BroadcastDestinationItem> destinations;
+  final List<ConnectedStreamingAccountItem> connectedAccounts;
   final List<AnalyticsPoint> analyticsPoints;
   final List<ScheduledBroadcastItem> scheduledBroadcasts;
   final List<BroadcastLiveSessionItem> liveSessions;
@@ -558,6 +647,7 @@ class BroadcastOverviewData {
   const BroadcastOverviewData({
     this.activeBroadcast,
     required this.destinations,
+    this.connectedAccounts = const [],
     required this.analyticsPoints,
     required this.scheduledBroadcasts,
     required this.liveSessions,
@@ -572,6 +662,11 @@ class BroadcastOverviewData {
       destinations: (json['destinations'] as List<dynamic>?)
               ?.map((e) =>
                   BroadcastDestinationItem.fromJson(e as Map<String, dynamic>))
+              .toList() ??
+          [],
+      connectedAccounts: (json['connectedAccounts'] as List<dynamic>?)
+              ?.map((e) => ConnectedStreamingAccountItem.fromJson(
+                  e as Map<String, dynamic>))
               .toList() ??
           [],
       analyticsPoints: (json['analyticsPoints'] as List<dynamic>?)

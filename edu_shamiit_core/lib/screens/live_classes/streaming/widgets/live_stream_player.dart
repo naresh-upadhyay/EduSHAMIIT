@@ -886,6 +886,7 @@ class _LiveStreamPlayerState extends State<LiveStreamPlayer> {
                         ],
                       );
                     });
+                    widget.provider.previewWhiteboardStroke(_activeStroke);
                   },
                   onPanEnd: (_) {
                     if (_activeStroke != null) {
