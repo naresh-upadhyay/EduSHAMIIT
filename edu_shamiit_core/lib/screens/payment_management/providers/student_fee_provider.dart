@@ -213,18 +213,6 @@ class StudentFeeNotifier extends StateNotifier<StudentFeeState> {
     }
   }
 
-  void _prefetchOtherTabsInBackground() {
-    if (state.feeStructures.isEmpty) {
-      loadFeeStructures().catchError((_) {});
-    }
-    if (state.invoicesList.isEmpty) {
-      loadInvoices().catchError((_) {});
-    }
-    if (state.paymentsList.isEmpty) {
-      loadPayments().catchError((_) {});
-    }
-  }
-
   Future<void> loadMetadata() async {
     final meta = await _service.getStudentFeeMetadata();
     final rawClasses = meta['classes'] as List<String>? ?? [];

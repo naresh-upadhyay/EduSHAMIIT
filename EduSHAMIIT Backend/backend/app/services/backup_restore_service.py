@@ -200,6 +200,102 @@ def _json_safe_value(val: Any) -> Any:
     return str(val)
 
 
+def _file_sha256_and_size(file_path: str) -> Tuple[str, int]:
+    h = hashlib.sha256()
+    total = 0
+    with open(file_path, "rb") as f:
+        while True:
+            chunk = f.read(1024 * 1024)
+            if not chunk:
+                break
+            h.update(chunk)
+            total += len(chunk)
+    return h.hexdigest(), total
+
+
+def _iter_file_chunks(file_path: str, chunk_size: int = 1024 * 1024):
+    with open(file_path, "rb") as f:
+        while True:
+            chunk = f.read(chunk_size)
+            if not chunk:
+                break
+            yield chunk
+
+
+def _collect_asset_tokens(val: Any, token_set: Set[str], max_tokens: int = 200000) -> None:
+    if len(token_set) >= max_tokens or val is None:
+        return
+    if isinstance(val, str):
+        s = val.strip()
+        if 3 <= len(s) <= 512 and ("/" in s or "." in s):
+            token_set.add(s)
+            base_url = s.split("?", 1)[0]
+            token_set.add(base_url)
+            bn = os.path.basename(base_url)
+            if bn:
+                token_set.add(bn)
+            if "/storage/v1/object/" in base_url:
+                suffix = base_url.split("/storage/v1/object/", 1)[1].lstrip("/")
+                token_set.add(suffix)
+                if "/" in suffix:
+                    parts = suffix.split("/", 2)
+                    if parts[0] in ("public", "sign", "authenticated") and len(parts) == 3:
+                        token_set.add(parts[2])
+        return
+    if isinstance(val, dict):
+        for v in val.values():
+            _collect_asset_tokens(v, token_set, max_tokens=max_tokens)
+            if len(token_set) >= max_tokens:
+                return
+    elif isinstance(val, (list, tuple)):
+        for v in val:
+            _collect_asset_tokens(v, token_set, max_tokens=max_tokens)
+            if len(token_set) >= max_tokens:
+                return
+
+
+def _canonical_row_bytes(row: Dict[str, Any]) -> bytes:
+    return json.dumps(row, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
+
+
+def _compute_streaming_doc_digest(doc: Dict[str, Any]) -> str:
+    section_digests: Dict[str, str] = {}
+    tables = doc.get("tables") or {}
+    ref_tables = doc.get("reference_tables") or {}
+    storage = doc.get("storage") or {}
+
+    for fq, rows in tables.items():
+        if not rows:
+            continue
+        h = hashlib.sha256()
+        for r in rows:
+            h.update(_canonical_row_bytes(r))
+            h.update(b"\n")
+        section_digests[f"table:{fq}"] = h.hexdigest()
+
+    for rfq, rows in ref_tables.items():
+        if not rows:
+            continue
+        h = hashlib.sha256()
+        for r in rows:
+            h.update(_canonical_row_bytes(r))
+            h.update(b"\n")
+        section_digests[f"ref:{rfq}"] = h.hexdigest()
+
+    storage_digests = {
+        "buckets": [b.get("id") for b in (storage.get("buckets") or [])],
+        "objects": [(o.get("bucket_id"), o.get("name"), o.get("sha256")) for o in (storage.get("objects") or [])],
+        "local_assets": [(a.get("rel_path"), a.get("sha256")) for a in (storage.get("local_assets") or [])],
+    }
+    section_digests["storage"] = hashlib.sha256(
+        json.dumps(storage_digests, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
+    ).hexdigest()
+
+    return hashlib.sha256(
+        json.dumps(section_digests, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
+    ).hexdigest()
+
+
 def _canonical_payload_hash(tables_payload: Dict[str, Any], ref_payload: Dict[str, Any], storage_payload: Dict[str, Any]) -> str:
     envelope = {
         "tables": tables_payload,
@@ -420,6 +516,157 @@ def _discover_tenant_tables(
     ]
 
     return topo, scope_kind, hop_depth, reference_fqs
+
+
+def _stream_storage_assets_to_gz(
+    gz_f,
+    buckets: List[Dict[str, Any]],
+    obj_rows: List[Dict[str, Any]],
+    institute_id: str,
+    exported_entity_ids: Set[str],
+    asset_tokens: Set[str],
+    include_all_storage: bool = False,
+) -> Dict[str, Any]:
+    """
+    Stream matching Supabase Storage objects and /app/assets files directly into gz_f
+    one object at a time (<20 MB peak RAM regardless of archive size).
+    """
+    sb_url = os.environ.get("SUPABASE_URL", "http://kong:8000").rstrip("/")
+    service_key = os.environ.get("SUPABASE_SERVICE_ROLE_KEY", os.environ.get("SERVICE_ROLE_KEY", ""))
+    headers = {"Authorization": f"Bearer {service_key}", "apikey": service_key} if service_key else {}
+
+    gz_f.write('{"buckets":')
+    gz_f.write(json.dumps(buckets, separators=(",", ":"), ensure_ascii=False))
+    gz_f.write(',"objects":[')
+
+    obj_digests: List[Tuple[str, str, str]] = []
+    local_digests: List[Tuple[str, str]] = []
+    total_storage_bytes = 0
+    first_obj = True
+
+    with httpx.Client(timeout=30.0) as client:
+        for obj in obj_rows:
+            bucket_id = str(obj.get("bucket_id") or "")
+            name = str(obj.get("name") or "")
+            if not bucket_id or not name:
+                continue
+
+            is_match = include_all_storage
+            if not is_match:
+                bn = os.path.basename(name)
+                if institute_id in name:
+                    is_match = True
+                elif obj.get("owner") and str(obj["owner"]) in exported_entity_ids:
+                    is_match = True
+                elif obj.get("owner_id") and str(obj["owner_id"]) in exported_entity_ids:
+                    is_match = True
+                elif name in asset_tokens or f"{bucket_id}/{name}" in asset_tokens or (bn and bn in asset_tokens):
+                    is_match = True
+                else:
+                    first_seg = name.split("/", 1)[0].split(".", 1)[0]
+                    if first_seg.startswith("group_"):
+                        first_seg = first_seg[6:]
+                    if first_seg in exported_entity_ids:
+                        is_match = True
+
+            if not is_match:
+                continue
+
+            raw_bytes: Optional[bytes] = None
+            if headers:
+                try:
+                    encoded_name = quote(name, safe="/")
+                    resp = client.get(f"{sb_url}/storage/v1/object/{bucket_id}/{encoded_name}", headers=headers)
+                    if resp.status_code == 200:
+                        raw_bytes = resp.content
+                except Exception:
+                    pass
+            if raw_bytes is None and minio_client.s3:
+                try:
+                    s3_obj = minio_client.s3.get_object(Bucket=bucket_id, Key=name)
+                    raw_bytes = s3_obj["Body"].read()
+                except Exception:
+                    pass
+
+            if raw_bytes is not None:
+                sha = hashlib.sha256(raw_bytes).hexdigest()
+                sz = len(raw_bytes)
+                item = {
+                    "id": obj.get("id"),
+                    "bucket_id": bucket_id,
+                    "name": name,
+                    "metadata": _json_safe_value(obj.get("metadata") or {}),
+                    "size_bytes": sz,
+                    "sha256": sha,
+                    "data_b64": base64.b64encode(raw_bytes).decode("ascii"),
+                }
+                del raw_bytes
+                if not first_obj:
+                    gz_f.write(",")
+                first_obj = False
+                gz_f.write(json.dumps(item, separators=(",", ":"), ensure_ascii=False))
+                del item
+                obj_digests.append((bucket_id, name, sha))
+                total_storage_bytes += sz
+
+    gz_f.write('],"local_assets":[')
+    first_asset = True
+
+    if os.path.isdir(ASSETS_ROOT_DIR):
+        for root, dirs, files in os.walk(ASSETS_ROOT_DIR):
+            dirs[:] = [d for d in dirs if d != "backups"]
+            for fn in files:
+                full_p = os.path.join(root, fn)
+                rel_p = os.path.relpath(full_p, ASSETS_ROOT_DIR).replace("\\", "/")
+                is_asset_match = (
+                    include_all_storage
+                    or (institute_id in rel_p)
+                    or (rel_p in asset_tokens)
+                    or (fn in asset_tokens)
+                )
+                if not is_asset_match:
+                    stem = fn.split(".", 1)[0]
+                    if stem in exported_entity_ids:
+                        is_asset_match = True
+                if not is_asset_match:
+                    continue
+                try:
+                    with open(full_p, "rb") as f:
+                        fbytes = f.read()
+                    sha = hashlib.sha256(fbytes).hexdigest()
+                    sz = len(fbytes)
+                    item = {
+                        "rel_path": rel_p,
+                        "size_bytes": sz,
+                        "sha256": sha,
+                        "data_b64": base64.b64encode(fbytes).decode("ascii"),
+                    }
+                    del fbytes
+                    if not first_asset:
+                        gz_f.write(",")
+                    first_asset = False
+                    gz_f.write(json.dumps(item, separators=(",", ":"), ensure_ascii=False))
+                    del item
+                    local_digests.append((rel_p, sha))
+                    total_storage_bytes += sz
+                except Exception:
+                    pass
+
+    total_files = len(obj_digests) + len(local_digests)
+    gz_f.write(f'],"total_files":{total_files},"total_bytes":{total_storage_bytes}}}')
+
+    return {
+        "buckets_count": len(buckets),
+        "objects_count": len(obj_digests),
+        "local_assets_count": len(local_digests),
+        "total_files": total_files,
+        "total_bytes": total_storage_bytes,
+        "storage_digests": {
+            "buckets": [b.get("id") for b in buckets],
+            "objects": obj_digests,
+            "local_assets": local_digests,
+        },
+    }
 
 
 def _export_storage_assets_sync(
@@ -663,6 +910,54 @@ def _restore_storage_assets_sync(storage_doc: Dict[str, Any]) -> Dict[str, Any]:
     }
 
 
+def _upload_backup_file_to_storage(institute_id: str, file_name: str, file_path: str) -> Optional[str]:
+    """Stream archive file directly from disk to Supabase Storage / S3 without buffering full archive in RAM."""
+    backup_bucket = os.environ.get("SUPABASE_BACKUP_BUCKET", "institute-backups")
+    object_key = f"backups/{institute_id}/{file_name}"
+    try:
+        supabase_url = os.environ.get("SUPABASE_URL", "http://kong:8000").rstrip("/")
+        service_key = os.environ.get("SUPABASE_SERVICE_ROLE_KEY", os.environ.get("SERVICE_ROLE_KEY", ""))
+        if service_key:
+            headers = {
+                "Authorization": f"Bearer {service_key}",
+                "apikey": service_key,
+                "Content-Type": "application/octet-stream",
+                "x-upsert": "true",
+            }
+            with httpx.Client(timeout=120.0) as client:
+                client.post(
+                    f"{supabase_url}/storage/v1/bucket",
+                    headers={"Authorization": f"Bearer {service_key}", "apikey": service_key},
+                    json={"id": backup_bucket, "name": backup_bucket, "public": False},
+                )
+                res = client.post(
+                    f"{supabase_url}/storage/v1/object/{backup_bucket}/{object_key}",
+                    headers=headers,
+                    content=_iter_file_chunks(file_path),
+                )
+                if res.status_code in (200, 201):
+                    return object_key
+    except Exception as e:
+        print(f"[Backup] Supabase storage upload warning: {e}")
+
+    if minio_client.s3:
+        try:
+            try:
+                minio_client.s3.head_bucket(Bucket=minio_client.bucket_name)
+            except Exception:
+                minio_client.s3.create_bucket(Bucket=minio_client.bucket_name)
+            minio_client.s3.upload_file(
+                file_path,
+                minio_client.bucket_name,
+                object_key,
+                ExtraArgs={"ContentType": "application/octet-stream"},
+            )
+            return object_key
+        except Exception as e:
+            print(f"[Backup] S3 fallback upload warning: {e}")
+    return None
+
+
 def _upload_backup_to_storage(institute_id: str, file_name: str, data: bytes) -> Optional[str]:
     """Store archive files in Supabase Storage (keeping MinIO dedicated strictly to LiveKit Egress)."""
     backup_bucket = os.environ.get("SUPABASE_BACKUP_BUCKET", "institute-backups")
@@ -809,6 +1104,16 @@ def create_institute_backup_sync(
     include_db = content_mode in ("full_bundle", "database_only")
     include_docs = content_mode in ("full_bundle", "documents_only")
 
+    now_dt = _now_utc()
+    now_iso = now_dt.isoformat()
+    ts_slug = now_dt.strftime("%Y%m%d_%H%M%S")
+    mode_tag = "DOC" if content_mode == "documents_only" else ("DB" if content_mode == "database_only" else "FULL")
+
+    institute_dir = os.path.join(BACKUP_ROOT_DIR, str(institute_id))
+    os.makedirs(institute_dir, exist_ok=True)
+    tmp_gz_path = os.path.join(institute_dir, f".tmp_{secrets.token_hex(6)}.edubkp.json.gz")
+    disk_path: Optional[str] = None
+
     conn = psycopg2.connect(settings.DATABASE_URL, connect_timeout=20)
     try:
         conn.set_session(readonly=True, isolation_level=psycopg2.extensions.ISOLATION_LEVEL_REPEATABLE_READ)
@@ -820,127 +1125,178 @@ def create_institute_backup_sync(
             institute_name = institute_row.get("name") or "Institute"
             institute_code = institute_row.get("institute_code") or institute_row.get("code") or institute_id[:8]
 
+            safe_code = "".join(ch if ch.isalnum() or ch in ("-", "_") else "_" for ch in str(institute_code)).strip("_") or "INST"
+            backup_code = f"BKP-{mode_tag}-{safe_code}-{ts_slug}-{secrets.token_hex(3).upper()}"
+
             meta = _get_schema_metadata(cur)
             topo_fqs, scope_kind, hop_depth, reference_fqs = _discover_tenant_tables(meta, include_sections=include_sections)
 
-            tables_payload: Dict[str, List[Dict[str, Any]]] = {}
-            reference_payload: Dict[str, List[Dict[str, Any]]] = {}
+            needed_parent_cols: Set[Tuple[str, str]] = {("public.profiles", "id")}
+            for fks_list in meta["fks_by_child"].values():
+                for fk in fks_list:
+                    needed_parent_cols.add((fk["parent_fq"], fk["parent_col"]))
+
             schema_columns: Dict[str, List[Dict[str, Any]]] = {}
             row_counts: Dict[str, int] = {}
             ref_counts: Dict[str, int] = {}
+            section_digests: Dict[str, str] = {}
             exported_values: Dict[Tuple[str, str], Set[str]] = defaultdict(set)
             all_entity_ids: Set[str] = {str(institute_id)}
-            url_corpus: List[str] = []
+            asset_tokens: Set[str] = set()
 
-            def _record_exported_keys(fq_name: str, rows: List[Dict[str, Any]]):
-                for r in rows:
-                    for col_name, val in r.items():
-                        if val is not None and not isinstance(val, (dict, list, bytes, bytearray, memoryview)):
-                            sval = str(val)
+            def _record_row_keys(fq_name: str, row_dict: Dict[str, Any]):
+                for col_name, val in row_dict.items():
+                    if val is None:
+                        continue
+                    if not isinstance(val, (dict, list, bytes, bytearray, memoryview)):
+                        sval = str(val)
+                        if (fq_name, col_name) in needed_parent_cols:
                             exported_values[(fq_name, col_name)].add(sval)
-                            if col_name in ("id", "user_id", "group_id", "owner_id", "created_by") and len(sval) >= 32:
-                                all_entity_ids.add(sval)
-                            if "/" in sval or ".pdf" in sval or ".png" in sval or ".jpg" in sval or ".jpeg" in sval or ".csv" in sval:
-                                url_corpus.append(sval)
-                        elif isinstance(val, (dict, list)) and val:
-                            serialized = json.dumps(val, ensure_ascii=False)
-                            if "/" in serialized or "." in serialized:
-                                url_corpus.append(serialized)
+                        if col_name in ("id", "user_id", "group_id", "owner_id", "created_by") and len(sval) >= 32:
+                            all_entity_ids.add(sval)
+                        _collect_asset_tokens(sval, asset_tokens)
+                    elif isinstance(val, (dict, list)) and val:
+                        _collect_asset_tokens(val, asset_tokens)
 
-            # Even in documents_only mode, fetch entity IDs & URL references quickly so tenant files match accurately
-            for fq in topo_fqs:
-                kind = scope_kind[fq]
-                tbl = fq.split(".", 1)[1]
-                schema_columns[fq] = [
-                    {
-                        "name": c["column_name"],
-                        "data_type": c["data_type"],
-                        "udt_name": c["udt_name"],
-                        "is_nullable": c.get("is_nullable"),
-                        "is_generated": c.get("is_generated"),
-                    }
-                    for c in meta["columns_by_table"].get(fq, [])
-                ]
-                if kind == "root_institute":
-                    cur.execute(
-                        pg_sql.SQL("SELECT * FROM {}.{} WHERE id = %s::uuid;").format(
-                            pg_sql.Identifier("public"), pg_sql.Identifier(tbl)
-                        ),
-                        (institute_id,),
-                    )
-                    rows = [_json_safe_value(dict(r)) for r in cur.fetchall()]
-                    if include_db:
-                        tables_payload[fq] = rows
-                        row_counts[fq] = len(rows)
-                    _record_exported_keys(fq, rows)
-                elif kind == "direct_institute_id":
-                    sid_udt = next(
-                        (c["udt_name"] for c in meta["columns_by_table"].get(fq, []) if c["column_name"] == "institute_id"),
-                        "uuid",
-                    )
-                    pred = "institute_id = %s::uuid" if sid_udt == "uuid" else "institute_id = %s::text"
-                    cur.execute(
-                        pg_sql.SQL("SELECT * FROM {}.{} WHERE " + pred + ";").format(
-                            pg_sql.Identifier("public"), pg_sql.Identifier(tbl)
-                        ),
-                        (institute_id,),
-                    )
-                    rows = [_json_safe_value(dict(r)) for r in cur.fetchall()]
-                    if include_db:
-                        tables_payload[fq] = rows
-                        row_counts[fq] = len(rows)
-                    _record_exported_keys(fq, rows)
+            with gzip.open(tmp_gz_path, "wt", encoding="utf-8", compresslevel=6) as gz_f:
+                gz_f.write('{"tables":{')
+                first_table_written = False
 
-            # Export multi-hop FK children in BFS wave order (2..8)
-            max_hop = max(hop_depth.values()) if hop_depth else 1
-            for wave in range(2, max_hop + 1):
-                wave_fqs = [fq for fq in topo_fqs if scope_kind[fq] == "fk_child" and hop_depth.get(fq) == wave]
-                for fq in wave_fqs:
+                def _write_table_header(fq_name: str) -> None:
+                    nonlocal first_table_written
+                    if first_table_written:
+                        gz_f.write(",")
+                    first_table_written = True
+                    gz_f.write(json.dumps(fq_name))
+                    gz_f.write(":[")
+
+                for fq in topo_fqs:
+                    kind = scope_kind[fq]
                     tbl = fq.split(".", 1)[1]
-                    fks = [
-                        fk
-                        for fk in meta["fks_by_child"].get(fq, [])
-                        if fk["parent_fq"] in scope_kind and fk["parent_fq"] != fq
+                    schema_columns[fq] = [
+                        {
+                            "name": c["column_name"],
+                            "data_type": c["data_type"],
+                            "udt_name": c["udt_name"],
+                            "is_nullable": c.get("is_nullable"),
+                            "is_generated": c.get("is_generated"),
+                        }
+                        for c in meta["columns_by_table"].get(fq, [])
                     ]
-                    collected_rows: List[Dict[str, Any]] = []
-                    seen_row_sigs = set()
-                    for fk in fks:
-                        parent_vals = list(exported_values.get((fk["parent_fq"], fk["parent_col"]), ()))
-                        if not parent_vals:
-                            continue
-                        child_cols = {c["column_name"]: c["udt_name"] for c in meta["columns_by_table"].get(fq, [])}
-                        udt = child_cols.get(fk["child_col"], "text")
-                        if udt == "uuid":
-                            cast_arr = "%s::uuid[]"
-                        elif udt in ("int4", "int8", "int2"):
-                            cast_arr = f"%s::{udt}[]"
-                        else:
-                            cast_arr = "%s::text[]"
-                        q = pg_sql.SQL("SELECT * FROM {}.{} WHERE {} = ANY(" + cast_arr + ");").format(
-                            pg_sql.Identifier("public"),
-                            pg_sql.Identifier(tbl),
-                            pg_sql.Identifier(fk["child_col"]),
-                        )
-                        cur.execute(q, (parent_vals,))
-                        for r in cur.fetchall():
-                            safe = _json_safe_value(dict(r))
-                            sig = json.dumps(safe, sort_keys=True, separators=(",", ":"))
-                            if sig not in seen_row_sigs:
-                                seen_row_sigs.add(sig)
-                                collected_rows.append(safe)
-                    if include_db:
-                        tables_payload[fq] = collected_rows
-                        row_counts[fq] = len(collected_rows)
-                    _record_exported_keys(fq, collected_rows)
+                    if kind not in ("root_institute", "direct_institute_id"):
+                        continue
 
-            full_table_order: List[str] = []
-            if include_db:
-                institute_user_ids = sorted(exported_values.get(("public.profiles", "id"), set()))
-                auth_table_order: List[str] = []
-                if institute_user_ids:
-                    for auth_tbl, filter_col in (("users", "id"), ("identities", "user_id")):
-                        fq_auth = f"auth.{auth_tbl}"
-                        if fq_auth in meta["columns_by_table"]:
+                    if kind == "root_institute":
+                        sql_q = pg_sql.SQL("SELECT * FROM {}.{} WHERE id = %s::uuid;").format(
+                            pg_sql.Identifier("public"), pg_sql.Identifier(tbl)
+                        )
+                    else:
+                        sid_udt = next(
+                            (c["udt_name"] for c in meta["columns_by_table"].get(fq, []) if c["column_name"] == "institute_id"),
+                            "uuid",
+                        )
+                        pred = "institute_id = %s::uuid" if sid_udt == "uuid" else "institute_id = %s::text"
+                        sql_q = pg_sql.SQL("SELECT * FROM {}.{} WHERE " + pred + ";").format(
+                            pg_sql.Identifier("public"), pg_sql.Identifier(tbl)
+                        )
+
+                    if include_db:
+                        _write_table_header(fq)
+                    row_hasher = hashlib.sha256()
+                    cnt = 0
+                    first_row = True
+                    cur_name = f"bkp_{secrets.token_hex(4)}"
+                    with conn.cursor(name=cur_name, cursor_factory=RealDictCursor) as stream_cur:
+                        stream_cur.itersize = 10 if "versions" in tbl else 50
+                        stream_cur.execute(sql_q, (institute_id,))
+                        for raw_r in stream_cur:
+                            safe = _json_safe_value(dict(raw_r))
+                            _record_row_keys(fq, safe)
+                            if include_db:
+                                if not first_row:
+                                    gz_f.write(",")
+                                first_row = False
+                                gz_f.write(json.dumps(safe, separators=(",", ":"), ensure_ascii=False))
+                                row_hasher.update(_canonical_row_bytes(safe))
+                                row_hasher.update(b"\n")
+                            cnt += 1
+                    if include_db:
+                        gz_f.write("]")
+                        row_counts[fq] = cnt
+                        if cnt > 0:
+                            section_digests[f"table:{fq}"] = row_hasher.hexdigest()
+
+                max_hop = max(hop_depth.values()) if hop_depth else 1
+                for wave in range(2, max_hop + 1):
+                    wave_fqs = [fq for fq in topo_fqs if scope_kind[fq] == "fk_child" and hop_depth.get(fq) == wave]
+                    for fq in wave_fqs:
+                        tbl = fq.split(".", 1)[1]
+                        fks = [
+                            fk
+                            for fk in meta["fks_by_child"].get(fq, [])
+                            if fk["parent_fq"] in scope_kind and fk["parent_fq"] != fq
+                        ]
+                        if include_db:
+                            _write_table_header(fq)
+                        row_hasher = hashlib.sha256()
+                        cnt = 0
+                        first_row = True
+                        seen_row_digests: Set[bytes] = set()
+
+                        for fk in fks:
+                            parent_vals = list(exported_values.get((fk["parent_fq"], fk["parent_col"]), ()))
+                            if not parent_vals:
+                                continue
+                            child_cols = {c["column_name"]: c["udt_name"] for c in meta["columns_by_table"].get(fq, [])}
+                            udt = child_cols.get(fk["child_col"], "text")
+                            if udt == "uuid":
+                                cast_arr = "%s::uuid[]"
+                            elif udt in ("int4", "int8", "int2"):
+                                cast_arr = f"%s::{udt}[]"
+                            else:
+                                cast_arr = "%s::text[]"
+                            q = pg_sql.SQL("SELECT * FROM {}.{} WHERE {} = ANY(" + cast_arr + ");").format(
+                                pg_sql.Identifier("public"),
+                                pg_sql.Identifier(tbl),
+                                pg_sql.Identifier(fk["child_col"]),
+                            )
+                            for offset in range(0, len(parent_vals), 500):
+                                chunk_vals = parent_vals[offset:offset + 500]
+                                cur_name = f"bkp_{secrets.token_hex(4)}"
+                                with conn.cursor(name=cur_name, cursor_factory=RealDictCursor) as stream_cur:
+                                    stream_cur.itersize = 10 if "versions" in tbl else 50
+                                    stream_cur.execute(q, (chunk_vals,))
+                                    for raw_r in stream_cur:
+                                        safe = _json_safe_value(dict(raw_r))
+                                        canon_b = _canonical_row_bytes(safe)
+                                        dedup_digest = hashlib.blake2b(canon_b, digest_size=16).digest()
+                                        if dedup_digest in seen_row_digests:
+                                            continue
+                                        seen_row_digests.add(dedup_digest)
+                                        _record_row_keys(fq, safe)
+                                        if include_db:
+                                            if not first_row:
+                                                gz_f.write(",")
+                                            first_row = False
+                                            gz_f.write(json.dumps(safe, separators=(",", ":"), ensure_ascii=False))
+                                            row_hasher.update(canon_b)
+                                            row_hasher.update(b"\n")
+                                        cnt += 1
+                        if include_db:
+                            gz_f.write("]")
+                            row_counts[fq] = cnt
+                            if cnt > 0:
+                                section_digests[f"table:{fq}"] = row_hasher.hexdigest()
+
+                full_table_order: List[str] = []
+                if include_db:
+                    institute_user_ids = sorted(exported_values.get(("public.profiles", "id"), set()))
+                    auth_table_order: List[str] = []
+                    if institute_user_ids:
+                        for auth_tbl, filter_col in (("users", "id"), ("identities", "user_id")):
+                            fq_auth = f"auth.{auth_tbl}"
+                            if fq_auth not in meta["columns_by_table"]:
+                                continue
                             schema_columns[fq_auth] = [
                                 {
                                     "name": c["column_name"],
@@ -951,104 +1307,178 @@ def create_institute_backup_sync(
                                 }
                                 for c in meta["columns_by_table"][fq_auth]
                             ]
-                            cur.execute(
-                                pg_sql.SQL("SELECT * FROM auth.{} WHERE {} = ANY(%s::uuid[]);").format(
-                                    pg_sql.Identifier(auth_tbl), pg_sql.Identifier(filter_col)
-                                ),
-                                (institute_user_ids,),
-                            )
-                            arows = [_json_safe_value(dict(r)) for r in cur.fetchall()]
-                            tables_payload[fq_auth] = arows
-                            row_counts[fq_auth] = len(arows)
+                            _write_table_header(fq_auth)
+                            row_hasher = hashlib.sha256()
+                            cnt = 0
+                            first_row = True
+                            cur_name = f"bkp_{secrets.token_hex(4)}"
+                            with conn.cursor(name=cur_name, cursor_factory=RealDictCursor) as stream_cur:
+                                stream_cur.itersize = 50
+                                stream_cur.execute(
+                                    pg_sql.SQL("SELECT * FROM auth.{} WHERE {} = ANY(%s::uuid[]);").format(
+                                        pg_sql.Identifier(auth_tbl), pg_sql.Identifier(filter_col)
+                                    ),
+                                    (institute_user_ids,),
+                                )
+                                for raw_r in stream_cur:
+                                    safe = _json_safe_value(dict(raw_r))
+                                    if not first_row:
+                                        gz_f.write(",")
+                                    first_row = False
+                                    gz_f.write(json.dumps(safe, separators=(",", ":"), ensure_ascii=False))
+                                    row_hasher.update(_canonical_row_bytes(safe))
+                                    row_hasher.update(b"\n")
+                                    cnt += 1
+                            gz_f.write("]")
+                            row_counts[fq_auth] = cnt
+                            if cnt > 0:
+                                section_digests[f"table:{fq_auth}"] = row_hasher.hexdigest()
                             auth_table_order.append(fq_auth)
-                full_table_order = auth_table_order + topo_fqs
+                    full_table_order = auth_table_order + topo_fqs
 
-                # Shared reference/catalog tables for seamless fresh-server migrations
-                for rfq in reference_fqs:
-                    rtbl = rfq.split(".", 1)[1]
-                    schema_columns[rfq] = [
-                        {
-                            "name": c["column_name"],
-                            "data_type": c["data_type"],
-                            "udt_name": c["udt_name"],
-                            "is_nullable": c.get("is_nullable"),
-                            "is_generated": c.get("is_generated"),
-                        }
-                        for c in meta["columns_by_table"].get(rfq, [])
-                    ]
-                    cur.execute(pg_sql.SQL("SELECT * FROM public.{};").format(pg_sql.Identifier(rtbl)))
-                    rrows = [_json_safe_value(dict(r)) for r in cur.fetchall()]
-                    if rrows:
-                        reference_payload[rfq] = rrows
-                        ref_counts[rfq] = len(rrows)
+                gz_f.write('},"reference_tables":{')
+                if include_db:
+                    first_ref_written = False
+                    for rfq in reference_fqs:
+                        rtbl = rfq.split(".", 1)[1]
+                        schema_columns[rfq] = [
+                            {
+                                "name": c["column_name"],
+                                "data_type": c["data_type"],
+                                "udt_name": c["udt_name"],
+                                "is_nullable": c.get("is_nullable"),
+                                "is_generated": c.get("is_generated"),
+                            }
+                            for c in meta["columns_by_table"].get(rfq, [])
+                        ]
+                        row_hasher = hashlib.sha256()
+                        cnt = 0
+                        cur_name = f"bkp_{secrets.token_hex(4)}"
+                        with conn.cursor(name=cur_name, cursor_factory=RealDictCursor) as stream_cur:
+                            stream_cur.itersize = 100
+                            stream_cur.execute(pg_sql.SQL("SELECT * FROM public.{};").format(pg_sql.Identifier(rtbl)))
+                            for raw_r in stream_cur:
+                                safe = _json_safe_value(dict(raw_r))
+                                if cnt == 0:
+                                    if first_ref_written:
+                                        gz_f.write(",")
+                                    first_ref_written = True
+                                    gz_f.write(json.dumps(rfq))
+                                    gz_f.write(":[")
+                                else:
+                                    gz_f.write(",")
+                                gz_f.write(json.dumps(safe, separators=(",", ":"), ensure_ascii=False))
+                                row_hasher.update(_canonical_row_bytes(safe))
+                                row_hasher.update(b"\n")
+                                cnt += 1
+                        if cnt > 0:
+                            gz_f.write("]")
+                            ref_counts[rfq] = cnt
+                            section_digests[f"ref:{rfq}"] = row_hasher.hexdigest()
 
-            storage_payload: Dict[str, Any] = {"buckets": [], "objects": [], "local_assets": [], "total_files": 0, "total_bytes": 0}
-            if include_docs:
-                storage_payload = _export_storage_assets_sync(
-                    cur=cur,
-                    institute_id=institute_id,
-                    exported_entity_ids=all_entity_ids,
-                    exported_url_blobs=url_corpus,
-                    include_all_storage=include_all_storage,
-                )
+                storage_buckets: List[Dict[str, Any]] = []
+                storage_obj_rows: List[Dict[str, Any]] = []
+                if include_docs:
+                    try:
+                        cur.execute("SELECT id, name, public, file_size_limit, allowed_mime_types FROM storage.buckets ORDER BY name;")
+                        storage_buckets = [_json_safe_value(dict(b)) for b in cur.fetchall()]
+                    except Exception:
+                        storage_buckets = []
+                    try:
+                        cur.execute(
+                            """
+                            SELECT id::text AS id, bucket_id, name, owner::text AS owner, owner_id::text AS owner_id,
+                                   metadata, created_at, updated_at
+                            FROM storage.objects
+                            WHERE name NOT LIKE 'backups/%'
+                            ORDER BY bucket_id, name;
+                            """
+                        )
+                        storage_obj_rows = [dict(r) for r in cur.fetchall()]
+                    except Exception:
+                        storage_obj_rows = []
 
-            non_empty_tables = sum(1 for cnt in row_counts.values() if cnt > 0) + sum(1 for cnt in ref_counts.values() if cnt > 0)
-            total_rows = sum(row_counts.values()) + sum(ref_counts.values())
-            payload_sha256 = _canonical_payload_hash(tables_payload, reference_payload, storage_payload)
+                conn.close()
+                conn = None
 
-            now_iso = _now_utc().isoformat()
-            safe_code = "".join(ch if ch.isalnum() or ch in ("-", "_") else "_" for ch in str(institute_code)).strip("_") or "INST"
-            ts_slug = _now_utc().strftime("%Y%m%d_%H%M%S")
-            mode_tag = "DOC" if content_mode == "documents_only" else ("DB" if content_mode == "database_only" else "FULL")
-            backup_code = f"BKP-{mode_tag}-{safe_code}-{ts_slug}-{secrets.token_hex(3).upper()}"
+                gz_f.write('},"storage":')
+                if include_docs:
+                    storage_summary = _stream_storage_assets_to_gz(
+                        gz_f=gz_f,
+                        buckets=storage_buckets,
+                        obj_rows=storage_obj_rows,
+                        institute_id=institute_id,
+                        exported_entity_ids=all_entity_ids,
+                        asset_tokens=asset_tokens,
+                        include_all_storage=include_all_storage,
+                    )
+                else:
+                    gz_f.write('{"buckets":[],"objects":[],"local_assets":[],"total_files":0,"total_bytes":0}')
+                    storage_summary = {
+                        "buckets_count": 0,
+                        "objects_count": 0,
+                        "local_assets_count": 0,
+                        "total_files": 0,
+                        "total_bytes": 0,
+                        "storage_digests": {"buckets": [], "objects": [], "local_assets": []},
+                    }
 
-            combined_counts = {**{k: v for k, v in row_counts.items() if v > 0}, **{k: v for k, v in ref_counts.items() if v > 0}}
+                section_digests["storage"] = hashlib.sha256(
+                    json.dumps(storage_summary["storage_digests"], sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
+                ).hexdigest()
+                payload_sha256 = hashlib.sha256(
+                    json.dumps(section_digests, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
+                ).hexdigest()
 
-            manifest = {
-                "format": FORMAT_NAME,
-                "format_version": FORMAT_VERSION,
-                "backup_code": backup_code,
-                "institute_id": str(institute_id),
-                "institute_name": institute_name,
-                "institute_code": institute_code,
-                "backup_type": backup_type,
-                "content_mode": content_mode,
-                "scope": scope,
-                "include_sections": include_sections,
-                "includes_database": include_db,
-                "includes_documents": include_docs,
-                "created_at": now_iso,
-                "created_by": str(created_by) if created_by else None,
-                "total_tables_scanned": len(full_table_order) + len(reference_fqs) if include_db else 0,
-                "non_empty_tables": non_empty_tables,
-                "total_rows": total_rows,
-                "reference_tables_count": len(ref_counts),
-                "storage_objects_count": len(storage_payload.get("objects") or []),
-                "local_assets_count": len(storage_payload.get("local_assets") or []),
-                "storage_total_files": storage_payload.get("total_files") or 0,
-                "storage_total_bytes": storage_payload.get("total_bytes") or 0,
-                "tables_sha256": payload_sha256,
-                "is_encrypted": bool(encrypt and CRYPTO_OK),
-                "table_row_counts": combined_counts,
-            }
+                non_empty_tables = sum(1 for cnt in row_counts.values() if cnt > 0) + sum(1 for cnt in ref_counts.values() if cnt > 0)
+                total_rows = sum(row_counts.values()) + sum(ref_counts.values())
+                combined_counts = {**{k: v for k, v in row_counts.items() if v > 0}, **{k: v for k, v in ref_counts.items() if v > 0}}
 
-            archive_doc = {
-                "manifest": manifest,
-                "table_order": full_table_order,
-                "hop_depth": hop_depth,
-                "reference_tables": reference_payload,
-                "schema_columns": schema_columns,
-                "tables": tables_payload,
-                "storage": storage_payload,
-            }
-            raw_json_bytes = json.dumps(archive_doc, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
-            gz_bytes = gzip.compress(raw_json_bytes, compresslevel=6)
+                manifest = {
+                    "format": FORMAT_NAME,
+                    "format_version": FORMAT_VERSION,
+                    "payload_hash_algo": "streaming_section_sha256_v1",
+                    "backup_code": backup_code,
+                    "institute_id": str(institute_id),
+                    "institute_name": institute_name,
+                    "institute_code": institute_code,
+                    "backup_type": backup_type,
+                    "content_mode": content_mode,
+                    "scope": scope,
+                    "include_sections": include_sections,
+                    "includes_database": include_db,
+                    "includes_documents": include_docs,
+                    "created_at": now_iso,
+                    "created_by": str(created_by) if created_by else None,
+                    "total_tables_scanned": len(full_table_order) + len(reference_fqs) if include_db else 0,
+                    "non_empty_tables": non_empty_tables,
+                    "total_rows": total_rows,
+                    "reference_tables_count": len(ref_counts),
+                    "storage_objects_count": storage_summary["objects_count"],
+                    "local_assets_count": storage_summary["local_assets_count"],
+                    "storage_total_files": storage_summary["total_files"],
+                    "storage_total_bytes": storage_summary["total_bytes"],
+                    "tables_sha256": payload_sha256,
+                    "is_encrypted": bool(encrypt and CRYPTO_OK),
+                    "table_row_counts": combined_counts,
+                }
+
+                gz_f.write(',"table_order":')
+                gz_f.write(json.dumps(full_table_order, separators=(",", ":"), ensure_ascii=False))
+                gz_f.write(',"hop_depth":')
+                gz_f.write(json.dumps(hop_depth, separators=(",", ":"), ensure_ascii=False))
+                gz_f.write(',"schema_columns":')
+                gz_f.write(json.dumps(schema_columns, separators=(",", ":"), ensure_ascii=False))
+                gz_f.write(',"manifest":')
+                gz_f.write(json.dumps(manifest, separators=(",", ":"), ensure_ascii=False))
+                gz_f.write("}")
 
             if encrypt and CRYPTO_OK:
                 eff_pass = (passphrase or "").strip() or _default_vault_passphrase()
                 salt = secrets.token_bytes(16)
                 fernet = Fernet(_derive_fernet_key(eff_pass, salt))
-                token_str = fernet.encrypt(gz_bytes).decode("ascii")
+                with open(tmp_gz_path, "rb") as gz_in:
+                    token_str = fernet.encrypt(gz_in.read()).decode("ascii")
                 enc_envelope = {
                     "kdf": "pbkdf2_sha256",
                     "iterations": 200000,
@@ -1056,29 +1486,39 @@ def create_institute_backup_sync(
                     "manifest": manifest,
                     "ciphertext": token_str,
                 }
-                final_bytes = ENC_MAGIC + json.dumps(enc_envelope, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
                 ext = "edubkp.enc"
+                file_name = f"{backup_code}.{ext}"
+                disk_path = os.path.join(institute_dir, file_name)
+                with open(disk_path, "wb") as enc_out:
+                    enc_out.write(ENC_MAGIC + json.dumps(enc_envelope, separators=(",", ":"), ensure_ascii=False).encode("utf-8"))
+                try:
+                    os.remove(tmp_gz_path)
+                except Exception:
+                    pass
             else:
-                final_bytes = gz_bytes
                 ext = "edubkp.json.gz"
+                file_name = f"{backup_code}.{ext}"
+                disk_path = os.path.join(institute_dir, file_name)
+                os.replace(tmp_gz_path, disk_path)
 
-            file_name = f"{backup_code}.{ext}"
-            file_sha256 = hashlib.sha256(final_bytes).hexdigest()
-            size_bytes = len(final_bytes)
+            file_sha256, size_bytes = _file_sha256_and_size(disk_path)
+    except Exception:
+        try:
+            if os.path.isfile(tmp_gz_path):
+                os.remove(tmp_gz_path)
+        except Exception:
+            pass
+        raise
     finally:
-        conn.close()
-
-    institute_dir = os.path.join(BACKUP_ROOT_DIR, str(institute_id))
-    os.makedirs(institute_dir, exist_ok=True)
-    disk_path: Optional[str] = None
-    if destination_mode in ("server", "both", "local", "cloud"):
-        disk_path = os.path.join(institute_dir, file_name)
-        with open(disk_path, "wb") as f:
-            f.write(final_bytes)
+        if conn is not None:
+            try:
+                conn.close()
+            except Exception:
+                pass
 
     minio_key: Optional[str] = None
     if destination_mode in ("cloud", "both"):
-        minio_key = _upload_backup_to_storage(str(institute_id), file_name, final_bytes)
+        minio_key = _upload_backup_file_to_storage(str(institute_id), file_name, disk_path)
 
     rw_conn = psycopg2.connect(settings.DATABASE_URL, connect_timeout=10)
     try:
@@ -1124,7 +1564,9 @@ def create_institute_backup_sync(
     finally:
         rw_conn.close()
 
-    saved_record["archive_bytes"] = final_bytes
+    if size_bytes <= 8 * 1024 * 1024 and disk_path and os.path.isfile(disk_path):
+        with open(disk_path, "rb") as rf:
+            saved_record["archive_bytes"] = rf.read()
     return saved_record
 
 
@@ -1145,6 +1587,9 @@ def _verify_archive_integrity(doc: Dict[str, Any]) -> bool:
     expected_sha = str(manifest.get("tables_sha256") or "")
     if not expected_sha:
         return True
+    if manifest.get("payload_hash_algo") == "streaming_section_sha256_v1":
+        actual_stream = _compute_streaming_doc_digest(doc)
+        return hmac.compare_digest(actual_stream, expected_sha)
     tables = doc.get("tables") or {}
     ref_tables = doc.get("reference_tables") or {}
     storage = doc.get("storage") or {}
@@ -1696,28 +2141,43 @@ def _prune_institute_backups_sync(institute_id: str, retention_count: int, reten
 
 
 def run_due_scheduled_backups_sync() -> int:
+    """Atomically claim due schedules (30m crash lease) before creating backups so worker failures never crash-loop."""
     conn = psycopg2.connect(settings.DATABASE_URL, connect_timeout=10)
     try:
+        conn.autocommit = False
         with conn.cursor(cursor_factory=RealDictCursor) as cur:
             cur.execute(
                 """
-                SELECT *
-                FROM public.institute_backup_schedules
-                WHERE is_enabled = TRUE
-                  AND (next_run_at IS NULL OR next_run_at <= NOW())
-                ORDER BY COALESCE(next_run_at, created_at) ASC
-                LIMIT 10;
+                WITH due AS (
+                    SELECT id
+                    FROM public.institute_backup_schedules
+                    WHERE is_enabled = TRUE
+                      AND (next_run_at IS NULL OR next_run_at <= NOW())
+                    ORDER BY COALESCE(next_run_at, created_at) ASC
+                    LIMIT 10
+                    FOR UPDATE SKIP LOCKED
+                )
+                UPDATE public.institute_backup_schedules s
+                SET last_status = 'running',
+                    last_run_at = NOW(),
+                    next_run_at = NOW() + INTERVAL '30 minutes',
+                    updated_at = NOW()
+                FROM due
+                WHERE s.id = due.id
+                RETURNING s.*;
                 """
             )
             due_list = [dict(r) for r in cur.fetchall()]
+            conn.commit()
     finally:
         conn.close()
 
     processed = 0
     for sched in due_list:
         sid = str(sched["institute_id"])
+        freq = sched.get("frequency") or "daily"
         nxt = compute_next_run_at(
-            sched.get("frequency") or "daily",
+            freq,
             int(sched.get("run_hour_utc") or 2),
             int(sched.get("run_minute_utc") or 0),
         )
@@ -1732,7 +2192,7 @@ def run_due_scheduled_backups_sync() -> int:
                 include_sections=sections if isinstance(sections, list) else ["all"],
                 content_mode="full_bundle",
                 encrypt=bool(sched.get("encrypt_backups")),
-                notes=f"Scheduled {sched.get('frequency', 'daily')} full DB + documents snapshot",
+                notes=f"Scheduled {freq} full DB + documents snapshot",
             )
             _prune_institute_backups_sync(sid, int(sched.get("retention_count") or 10), int(sched.get("retention_days") or 30))
             uconn = psycopg2.connect(settings.DATABASE_URL, connect_timeout=10)
@@ -1751,12 +2211,13 @@ def run_due_scheduled_backups_sync() -> int:
             processed += 1
         except Exception as e:
             print(f"[BackupScheduler] Failed scheduled backup for {sid}: {e}", flush=True)
+            retry_at = nxt if freq == "hourly" else max(nxt, _now_utc() + timedelta(hours=1))
             try:
                 uconn = psycopg2.connect(settings.DATABASE_URL, connect_timeout=10)
                 with uconn.cursor() as ucur:
                     ucur.execute(
                         "UPDATE public.institute_backup_schedules SET last_run_at = NOW(), next_run_at = %s, last_status = %s, updated_at = NOW() WHERE id = %s::uuid;",
-                        (nxt, f"failed: {str(e)[:120]}", str(sched["id"])),
+                        (retry_at, f"failed: {str(e)[:120]}", str(sched["id"])),
                     )
                     uconn.commit()
                 uconn.close()
@@ -1767,6 +2228,7 @@ def run_due_scheduled_backups_sync() -> int:
 
 async def start_backup_scheduler(interval_seconds: int = 60):
     print("[BackupScheduler] Institute backup scheduler started.", flush=True)
+    await asyncio.sleep(min(max(interval_seconds, 5), 45))
     while True:
         try:
             await asyncio.to_thread(run_due_scheduled_backups_sync)

@@ -51,6 +51,33 @@ def get_redis():
     return _redis_client
 
 
+def get_pubsub_redis():
+    """Return a dedicated async Redis client for long-lived Pub/Sub subscriptions (no socket_timeout)."""
+    try:
+        redis_url = os.getenv("REDIS_URL", "redis://127.0.0.1:6379")
+        if "localhost" in redis_url:
+            redis_url = redis_url.replace("localhost", "127.0.0.1")
+        ssl_params = {}
+        if redis_url.startswith("rediss://"):
+            ssl_params["ssl_cert_reqs"] = None
+        redis_pass = os.getenv("REDIS_PASSWORD", "")
+        if redis_pass and "@" not in redis_url:
+            if redis_url.startswith("redis://"):
+                redis_url = redis_url.replace("redis://", f"redis://:{redis_pass}@")
+            elif redis_url.startswith("rediss://"):
+                redis_url = redis_url.replace("rediss://", f"rediss://:{redis_pass}@")
+        return redis.from_url(
+            redis_url,
+            decode_responses=True,
+            socket_timeout=None,
+            socket_connect_timeout=3.0,
+            health_check_interval=30,
+            **ssl_params,
+        )
+    except Exception:
+        return None
+
+
 def cache_key(institute_id: str, resource: str, resource_id: str = "") -> str:
     """Generate institute-scoped cache key."""
     return f"{institute_id}:{resource}:{resource_id}"

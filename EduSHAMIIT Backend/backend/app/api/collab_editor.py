@@ -1751,12 +1751,14 @@ class DocumentCollabRoom:
             self._sub_task = asyncio.create_task(self._redis_subscribe_loop())
 
     async def _redis_subscribe_loop(self):
+        rc = None
+        pubsub = None
         try:
-            from app.cache.redis_client import get_redis
-            rc = get_redis()
+            from app.cache.redis_client import get_pubsub_redis
+            rc = get_pubsub_redis()
             if not rc:
                 return
-            pubsub = rc.pubsub()
+            pubsub = rc.pubsub(ignore_subscribe_messages=True)
             await pubsub.subscribe(f"collab:channel:{self.doc_id}")
             async for item in pubsub.listen():
                 if item.get("type") == "message":
@@ -1804,6 +1806,17 @@ class DocumentCollabRoom:
             raise
         except Exception as e:
             logger.warning(f"Redis collab listener stopped: {e}")
+        finally:
+            try:
+                if pubsub is not None:
+                    await pubsub.aclose()
+            except Exception:
+                pass
+            try:
+                if rc is not None:
+                    await rc.aclose()
+            except Exception:
+                pass
 
     def get_next_color(self) -> str:
         color = COLLAB_COLORS[self.color_idx % len(COLLAB_COLORS)]

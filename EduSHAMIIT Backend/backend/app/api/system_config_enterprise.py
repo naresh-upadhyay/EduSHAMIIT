@@ -1,5 +1,5 @@
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, UploadFile, File, Form
-from fastapi.responses import Response
+from fastapi.responses import FileResponse, Response
 from pydantic import BaseModel
 from typing import Any, Dict, List, Optional
 from datetime import datetime, timedelta, timezone
@@ -1256,21 +1256,26 @@ async def download_institute_backup(
     if not rows:
         raise HTTPException(status_code=404, detail="Backup archive not found for this institution")
     rec = rows[0]
+    fname = rec.get("file_name") or f"backup_{backup_id}.edubkp.json.gz"
+    media_type = "application/octet-stream" if fname.endswith(".enc") else "application/gzip"
+    dl_headers = {
+        "Content-Disposition": f'attachment; filename="{fname}"',
+        "X-Backup-SHA256": str(rec.get("checksum_sha256") or ""),
+    }
+    file_path = rec.get("file_path")
+    if file_path and os.path.isfile(file_path):
+        await asyncio.to_thread(_write_cfg_audit, user, "BACKUP_DOWNLOADED", backup_id, target_sid, {"file_name": fname})
+        return FileResponse(path=file_path, media_type=media_type, filename=fname, headers=dl_headers)
     try:
         raw_bytes = await asyncio.to_thread(load_backup_bytes_for_record, rec)
     except FileNotFoundError as e:
         raise HTTPException(status_code=404, detail=str(e))
 
-    fname = rec.get("file_name") or f"backup_{backup_id}.edubkp.json.gz"
-    media_type = "application/octet-stream" if fname.endswith(".enc") else "application/gzip"
     await asyncio.to_thread(_write_cfg_audit, user, "BACKUP_DOWNLOADED", backup_id, target_sid, {"file_name": fname})
     return Response(
         content=raw_bytes,
         media_type=media_type,
-        headers={
-            "Content-Disposition": f'attachment; filename="{fname}"',
-            "X-Backup-SHA256": str(rec.get("checksum_sha256") or ""),
-        },
+        headers=dl_headers,
     )
 
 

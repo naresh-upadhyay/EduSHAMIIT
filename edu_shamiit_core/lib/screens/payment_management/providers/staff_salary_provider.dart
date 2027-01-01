@@ -291,18 +291,6 @@ class StaffSalaryNotifier extends StateNotifier<StaffSalaryState> {
     }
   }
 
-  void _prefetchOtherTabsInBackground() {
-    if (state.salaryStructures.isEmpty) {
-      loadSalaryStructures();
-    }
-    if (state.payslipsList.isEmpty) {
-      loadPayslips();
-    }
-    if (state.advancesList.isEmpty) {
-      loadAdvances();
-    }
-  }
-
   Future<void> loadMetadata() async {
     final meta = await _service.getStaffSalaryMetadata();
     final rawDepts = meta['departments'] as List<String>? ?? [];

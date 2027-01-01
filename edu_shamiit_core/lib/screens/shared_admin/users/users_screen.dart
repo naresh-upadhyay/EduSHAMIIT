@@ -4240,20 +4240,8 @@ class _AdminUsersScreenState extends ConsumerState<AdminUsersScreen> {
       context: context,
       barrierDismissible: false,
       builder: (context) {
-        String? cachedMgrInstId = selectedInstituteId;
-        Future<Map<String, dynamic>> managersFuture = ApiService().get(
-          '/auth/users/managers${selectedInstituteId != null ? '?institute_id=$selectedInstituteId' : ''}',
-          useCache: false,
-        );
         return StatefulBuilder(
           builder: (context, setStateBuilder) {
-            if (cachedMgrInstId != selectedInstituteId) {
-              cachedMgrInstId = selectedInstituteId;
-              managersFuture = ApiService().get(
-                '/auth/users/managers${selectedInstituteId != null ? '?institute_id=$selectedInstituteId' : ''}',
-                useCache: false,
-              );
-            }
             final isDark = Theme.of(context).brightness == Brightness.dark;
             final selectedInstituteObj = _institutes.firstWhere(
               (s) => s['id']?.toString() == selectedInstituteId,
@@ -4841,20 +4829,8 @@ class _AdminUsersScreenState extends ConsumerState<AdminUsersScreen> {
       context: context,
       barrierDismissible: false,
       builder: (context) {
-        String? cachedMgrInstId = selectedInstituteId;
-        Future<Map<String, dynamic>> managersFuture = ApiService().get(
-          '/auth/users/managers${selectedInstituteId != null ? '?institute_id=$selectedInstituteId' : ''}',
-          useCache: false,
-        );
         return StatefulBuilder(
           builder: (context, setStateBuilder) {
-            if (cachedMgrInstId != selectedInstituteId) {
-              cachedMgrInstId = selectedInstituteId;
-              managersFuture = ApiService().get(
-                '/auth/users/managers${selectedInstituteId != null ? '?institute_id=$selectedInstituteId' : ''}',
-                useCache: false,
-              );
-            }
             final showInstituteSelect = hasCrossInst &&
                 !ApiService.isPlatformMode &&
                 selectedRole != 'super_admin' &&
