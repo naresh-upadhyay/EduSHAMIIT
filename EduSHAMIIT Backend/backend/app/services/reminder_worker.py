@@ -486,14 +486,18 @@ async def run_reminder_cycle_once() -> Dict[str, int]:
     return results
 
 
-async def start_reminder_worker(interval_seconds: int = 60) -> None:
+async def start_reminder_worker(interval_seconds: int = 120) -> None:
+    from app.services.db_pool import try_acquire_worker_leader
+    if not try_acquire_worker_leader("edushamiit_reminder_worker"):
+        return
+
     async def _loop() -> None:
-        await asyncio.sleep(30)
+        await asyncio.sleep(45)
         while True:
             try:
                 await run_reminder_cycle_once()
             except Exception as exc:
                 logger.warning("[ReminderWorker] Tick failed: %s", exc)
-            await asyncio.sleep(interval_seconds)
+            await asyncio.sleep(max(30, int(interval_seconds or 120)))
 
     asyncio.create_task(_loop())

@@ -13,6 +13,8 @@ from __future__ import annotations
 
 import json
 import logging
+import os
+import time as _time
 import uuid
 from typing import Any, Callable, Dict, Iterable, List, Optional
 
@@ -23,6 +25,25 @@ from app.config import settings
 from app.services.db_pool import call_sp, call_sp_tx
 
 logger = logging.getLogger(__name__)
+_PLAT_ID_CACHE: Dict[str, tuple] = {}
+
+
+async def invalidate_platform_identity_cache(user_id: Optional[str] = None) -> None:
+    if user_id:
+        for k in [k for k in list(_PLAT_ID_CACHE) if k.startswith(f"{user_id}|")]:
+            _PLAT_ID_CACHE.pop(k, None)
+        try:
+            from app.cache.redis_client import invalidate_prefix
+            await invalidate_prefix(f"plat_auth:{user_id}:")
+        except Exception:
+            pass
+    else:
+        _PLAT_ID_CACHE.clear()
+        try:
+            from app.cache.redis_client import invalidate_prefix
+            await invalidate_prefix("plat_auth:")
+        except Exception:
+            pass
 
 
 def _is_valid_uuid(val: Optional[str]) -> bool:
@@ -69,6 +90,34 @@ async def get_platform_user(request: Request) -> Dict[str, Any]:
 
     if not _is_valid_uuid(user_id):
         raise HTTPException(status_code=401, detail="Invalid user identifier")
+
+    if payload.get("mfa_pending") is True:
+        raise HTTPException(status_code=403, detail="MFA verification required before accessing platform APIs")
+
+    req_host_hdr = (request.headers.get("host") or "").split(":")[0].lower().strip()
+    id_cache_key = f"{user_id}|{token_jti or 'none'}|{req_host_hdr}"
+    has_overrides = bool(getattr(getattr(request, "app", None), "dependency_overrides", None))
+    if os.environ.get("TESTING") != "1" and not has_overrides:
+        local_hit = _PLAT_ID_CACHE.get(id_cache_key)
+        if local_hit and (_time.monotonic() - local_hit[0]) < 8.0:
+            ident_copy = dict(local_hit[1])
+            ident_copy["correlation_id"] = request.headers.get("X-Correlation-Id") or str(uuid.uuid4())
+            request.state._platform_user = ident_copy
+            return ident_copy
+        try:
+            from app.cache.redis_client import get_json_key
+            rc_key = f"plat_auth:{user_id}:{token_jti or 'none'}:{req_host_hdr or 'loc'}"
+            rc_hit = await get_json_key(rc_key)
+            if isinstance(rc_hit, dict) and rc_hit.get("is_platform_user"):
+                if len(_PLAT_ID_CACHE) >= 512:
+                    _PLAT_ID_CACHE.clear()
+                _PLAT_ID_CACHE[id_cache_key] = (_time.monotonic(), rc_hit)
+                ident_copy = dict(rc_hit)
+                ident_copy["correlation_id"] = request.headers.get("X-Correlation-Id") or str(uuid.uuid4())
+                request.state._platform_user = ident_copy
+                return ident_copy
+        except Exception:
+            pass
 
     is_central_rs256 = bool(
         str(payload.get("iss") or "").rstrip("/").endswith("/api/identity")
@@ -250,6 +299,17 @@ async def get_platform_user(request: Request) -> Dict[str, Any]:
             identity["scoped_institute_ids"] = [str(r["id"]) for r in (inst_rows or []) if r.get("id")]
         except Exception:
             identity["scoped_institute_ids"] = []
+
+    if os.environ.get("TESTING") != "1" and not has_overrides:
+        if len(_PLAT_ID_CACHE) >= 512:
+            _PLAT_ID_CACHE.clear()
+        _PLAT_ID_CACHE[id_cache_key] = (_time.monotonic(), dict(identity))
+        try:
+            from app.cache.redis_client import set_json_key
+            rc_key = f"plat_auth:{user_id}:{token_jti or 'none'}:{req_host_hdr or 'loc'}"
+            await set_json_key(rc_key, identity, ttl=20)
+        except Exception:
+            pass
 
     request.state._platform_user = identity
     return identity

@@ -763,9 +763,9 @@ async def start_message_queue_workers():
                     notify_worker_wakeup()
             except Exception as e:
                 logger.warning(f"[MQ Scheduler] Loop error: {e}")
-            await asyncio.sleep(10)
+            await asyncio.sleep(20)
 
-    async def worker_loop(worker_id: str):
+    async def worker_loop(worker_id: str, idle_timeout: float = 15.0):
         ev = get_wakeup_event()
         await asyncio.sleep(3)
         while True:
@@ -778,12 +778,12 @@ async def start_message_queue_workers():
                 logger.warning(f"[MQ Worker {worker_id}] Loop error: {e}")
 
             try:
-                await asyncio.wait_for(ev.wait(), timeout=5.0)
+                await asyncio.wait_for(ev.wait(), timeout=idle_timeout)
                 ev.clear()
             except asyncio.TimeoutError:
                 pass
 
     asyncio.create_task(scheduler_loop())
-    asyncio.create_task(worker_loop("mq-worker-primary"))
-    asyncio.create_task(worker_loop("mq-worker-secondary"))
+    asyncio.create_task(worker_loop("mq-worker-primary", 15.0))
+    asyncio.create_task(worker_loop("mq-worker-secondary", 25.0))
     logger.info("[Message Queue] Background scheduler and workers started.")

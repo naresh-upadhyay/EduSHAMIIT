@@ -34,7 +34,9 @@ class WorkFilterMetadata {
 /// and Lookup-backed Boards/Work Types/Priorities/Statuses/Categories from DB tables.
 class WorkFilterHelper {
   static WorkFilterMetadata? _cachedMetadata;
+  static DateTime? _cachedMetadataAt;
   static Future<WorkFilterMetadata>? _inFlightMetadataFuture;
+  static const Duration _metadataCacheTtl = Duration(seconds: 120);
   static List<String>? _cachedTeams;
   static List<WorkAcademicClassModel>? _cachedClasses;
   static List<String>? _cachedRoles;
@@ -54,6 +56,7 @@ class WorkFilterHelper {
   /// Clears in-memory caches to force live re-fetch from database
   static void clearCache() {
     _cachedMetadata = null;
+    _cachedMetadataAt = null;
     _inFlightMetadataFuture = null;
     _cachedTeams = null;
     _cachedClasses = null;
@@ -66,7 +69,10 @@ class WorkFilterHelper {
   /// Loads and caches assignable users, classes, teams, roles, boards, and lookups in a single deduped batch.
   static Future<WorkFilterMetadata> loadMetadata(WorkApiService api, {bool forceRefresh = false}) async {
     _ensureBusListener();
-    if (!forceRefresh && _cachedMetadata != null) {
+    final isFresh = _cachedMetadata != null &&
+        _cachedMetadataAt != null &&
+        DateTime.now().difference(_cachedMetadataAt!) < _metadataCacheTtl;
+    if (!forceRefresh && isFresh) {
       return _cachedMetadata!;
     }
     if (!forceRefresh && _inFlightMetadataFuture != null) {
@@ -76,6 +82,7 @@ class WorkFilterHelper {
     _inFlightMetadataFuture = _fetchMetadataInternal(api, forceRefresh: forceRefresh);
     final result = await _inFlightMetadataFuture!;
     _cachedMetadata = result;
+    _cachedMetadataAt = DateTime.now();
     _inFlightMetadataFuture = null;
     return result;
   }

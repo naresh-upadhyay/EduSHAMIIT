@@ -318,6 +318,7 @@ class MessagingNotifier extends StateNotifier<MessagingState> {
   final ApiService _apiService;
   Set<String> _pinnedConversationIds = {};
   Set<String> _mutedConversationIds = {};
+  DateTime? _lastBlockedFetchAt;
 
   MessagingNotifier(this._apiService) : super(MessagingState());
 
@@ -935,9 +936,15 @@ class MessagingNotifier extends StateNotifier<MessagingState> {
     }
   }
 
-  Future<void> fetchBlockedUsers() async {
+  Future<void> fetchBlockedUsers({bool force = false}) async {
+    if (!force &&
+        _lastBlockedFetchAt != null &&
+        DateTime.now().difference(_lastBlockedFetchAt!).inSeconds < 60) {
+      return;
+    }
     try {
-      final response = await _apiService.get('/users/blocked');
+      _lastBlockedFetchAt = DateTime.now();
+      final response = await _apiService.get('/users/blocked', useCache: !force);
       final data = response.containsKey('data') ? response['data'] : response;
       final List<dynamic> blocked = data is List
           ? data.map((e) => e is Map ? (e['user_id'] ?? e['id'] ?? '').toString() : e.toString()).where((s) => s.isNotEmpty).toList()
@@ -949,7 +956,7 @@ class MessagingNotifier extends StateNotifier<MessagingState> {
   Future<bool> blockUser(String userId) async {
     try {
       await _apiService.post('/users/$userId/block', {});
-      await fetchBlockedUsers();
+      await fetchBlockedUsers(force: true);
       return true;
     } catch (e) {
       return false;
@@ -959,7 +966,7 @@ class MessagingNotifier extends StateNotifier<MessagingState> {
   Future<bool> unblockUser(String userId) async {
     try {
       await _apiService.post('/users/$userId/unblock', {});
-      await fetchBlockedUsers();
+      await fetchBlockedUsers(force: true);
       return true;
     } catch (e) {
       return false;

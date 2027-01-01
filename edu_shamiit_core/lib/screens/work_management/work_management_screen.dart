@@ -21,7 +21,6 @@ import 'widgets/drawers/work_item_detail_drawer.dart';
 import 'widgets/dialogs/create_edit_work_item_dialog.dart';
 import 'widgets/dialogs/create_sprint_dialog.dart';
 import 'services/work_api_service.dart';
-import 'utils/work_filter_helper.dart';
 
 class WorkManagementScreen extends ConsumerStatefulWidget {
   final int initialTabIndex;
@@ -194,30 +193,29 @@ class _WorkManagementScreenState extends ConsumerState<WorkManagementScreen> {
   }
 
   void _refreshTabOnSwitch(int tabIndex) {
-    WorkApiService.instance.invalidateCache();
-    WorkFilterHelper.clearCache();
+    // Keep WorkFilterHelper metadata cache warm across tab switches (invalidated only on explicit refresh or CRUD/lookup changes).
     switch (tabIndex) {
       case 0: // Board
         if (_boardKey.currentState != null) {
           _boardKey.currentState!.reloadCurrent();
         } else {
-          ref.read(workBoardProvider.notifier).loadBoard(forceRefresh: true);
+          ref.read(workBoardProvider.notifier).loadBoard();
         }
         break;
       case 1: // List
         final currentBoardId = ref.read(workListProvider).boardId;
         ref
             .read(workListProvider.notifier)
-            .loadPagedItems(boardId: currentBoardId, forceRefresh: true);
+            .loadPagedItems(boardId: currentBoardId);
         break;
       case 2: // Backlog
-        ref.read(workBacklogProvider.notifier).loadBacklog(forceRefresh: true);
+        ref.read(workBacklogProvider.notifier).loadBacklog();
         break;
       case 3: // Sprints
         ref
             .read(workSprintDashboardProvider.notifier)
-            .loadSprintDashboard(forceRefresh: true);
-        ref.read(allSprintsProvider.notifier).loadSprints(forceRefresh: true);
+            .loadSprintDashboard();
+        ref.read(allSprintsProvider.notifier).loadSprints();
         break;
       case 4: // Team
         final allSprints = ref.read(allSprintsProvider).sprints;

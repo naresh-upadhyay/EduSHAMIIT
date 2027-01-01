@@ -93,9 +93,15 @@ async def lifespan(app: FastAPI):
 
         try:
             from app.services.reminder_worker import start_reminder_worker
-            await start_reminder_worker(60)
+            await start_reminder_worker(120)
         except Exception as e:
             print(f"[ReminderWorker] Startup skipped: {e}", flush=True)
+
+        try:
+            from app.services.notification_hub import start_notification_pg_notify_listener
+            start_notification_pg_notify_listener()
+        except Exception as e:
+            print(f"[NotificationPGNotify] Startup skipped: {e}", flush=True)
 
         async def _archive_scheduler():
             while True:

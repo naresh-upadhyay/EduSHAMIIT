@@ -1250,6 +1250,7 @@ def render_collaborative_document_html(
     }}
 
     async function pollCollabFallback() {{
+      if (document.visibilityState === 'hidden') return;
       if (ws && ws.readyState === WebSocket.OPEN) return;
       try {{
         const sep = AUTH_QS ? '&' : '?';
@@ -1279,7 +1280,7 @@ def render_collaborative_document_html(
         }}
       }} catch (_) {{}}
     }}
-    setInterval(pollCollabFallback, 2500);
+    setInterval(pollCollabFallback, 8000);
 
     function updateUsers(users) {{
       const avatars = document.getElementById('collab-avatars');

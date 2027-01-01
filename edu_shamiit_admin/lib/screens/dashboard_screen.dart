@@ -78,19 +78,19 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
     _fetchAdminAlerts();
     unawaited(RealtimeEventService.instance.ensureConnected());
     _realtimeNotifSub =
-        RealtimeEventService.instance.onPrefix('notification.').listen((_) {
-      if (mounted) _fetchAdminAlerts();
+        RealtimeEventService.instance.onPrefix('notification.').listen((ev) {
+      if (mounted) _handleAdminRealtimeNotification(ev);
     });
     _visibilitySub =
         PageVisibilityService.instance.onVisibilityChanged.listen((visible) {
       if (mounted &&
           visible &&
           !RealtimeEventService.instance.isConnected &&
-          DateTime.now().difference(_lastAlertsFetchAt).inSeconds >= 60) {
+          DateTime.now().difference(_lastAlertsFetchAt).inSeconds >= 300) {
         _fetchAdminAlerts();
       }
     });
-    _alertsTimer = Timer.periodic(const Duration(seconds: 180), (_) {
+    _alertsTimer = Timer.periodic(const Duration(seconds: 600), (_) {
       if (!mounted ||
           RealtimeEventService.instance.isConnected ||
           !PageVisibilityService.instance.isVisible) {
@@ -108,6 +108,88 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
       if (mounted) setState(() {});
     });
     _loadSidebarPreferences();
+  }
+
+  void _handleAdminRealtimeNotification(Map<String, dynamic> event) {
+    final evType = (event['type'] ?? '').toString().toLowerCase();
+    final rawPayload = event['payload'];
+    final data = rawPayload is Map
+        ? Map<String, dynamic>.from(rawPayload)
+        : Map<String, dynamic>.from(event);
+
+    if (evType == 'notification.updated') {
+      final nid = (data['id'] ?? '').toString();
+      if (nid.isEmpty) return;
+      final markRead = data['is_read'] == true;
+      setState(() {
+        bool decremented = false;
+        _recentAlerts = [
+          for (final a in _recentAlerts)
+            if (a.id == nid)
+              () {
+                if (markRead && !a.isRead) decremented = true;
+                return TopBarAlertItem(
+                  id: a.id,
+                  title: a.title,
+                  subtitle: a.subtitle,
+                  severity: a.severity,
+                  timeLabel: a.timeLabel,
+                  isRead: markRead ? true : a.isRead,
+                  route: a.route,
+                  actionUrl: a.actionUrl,
+                  referenceType: a.referenceType,
+                  referenceId: a.referenceId,
+                  category: a.category,
+                  metadata: a.metadata,
+                );
+              }()
+            else
+              a,
+        ];
+        if (decremented) {
+          _unreadAlertsCount = (_unreadAlertsCount - 1).clamp(0, 999999);
+        }
+      });
+      return;
+    }
+
+    final title = (data['title'] ?? '').toString().trim();
+    if (title.isEmpty) {
+      if (DateTime.now().difference(_lastAlertsFetchAt).inSeconds >= 30) {
+        _fetchAdminAlerts();
+      }
+      return;
+    }
+
+    final nid = (data['id'] ?? '').toString().trim();
+    if (nid.isNotEmpty && _recentAlerts.any((a) => a.id == nid)) {
+      return;
+    }
+
+    final metaRaw = data['metadata'];
+    final pushed = TopBarAlertItem(
+      id: nid,
+      title: title,
+      subtitle: (data['message'] ?? data['body'] ?? '').toString(),
+      severity: (data['priority'] ?? data['severity'] ?? 'info').toString(),
+      timeLabel: data['created_at'] != null
+          ? DateFormatter.formatDateTime(data['created_at'], fallback: 'Just now')
+          : 'Just now',
+      isRead: data['is_read'] == true,
+      route: '/admin/alerts-notifications',
+      actionUrl: data['action_url']?.toString(),
+      referenceType: data['reference_type']?.toString(),
+      referenceId: data['reference_id']?.toString(),
+      category: data['category']?.toString(),
+      metadata: metaRaw is Map ? Map<String, dynamic>.from(metaRaw) : null,
+    );
+
+    setState(() {
+      _recentAlerts = [pushed, ..._recentAlerts].take(8).toList();
+      if (!pushed.isRead) {
+        _unreadAlertsCount = _unreadAlertsCount + 1;
+      }
+    });
   }
 
   Future<void> _loadSidebarPreferences() async {

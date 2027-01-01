@@ -264,11 +264,10 @@ class _StudentShellScaffoldState extends ConsumerState<StudentShellScaffold> {
       unawaited(RealtimeEventService.instance.ensureConnected());
       _realtimeNotifSub?.cancel();
       _realtimeNotifSub =
-          RealtimeEventService.instance.onPrefix('notification.').listen((_) {
+          RealtimeEventService.instance.onPrefix('notification.').listen((ev) {
         if (!mounted) return;
         try {
-          _lastAlertsFetchAt = DateTime.now();
-          ref.read(notificationsProvider.notifier).fetchNotifications();
+          ref.read(notificationsProvider.notifier).applyRealtimeEvent(ev);
         } catch (_) {}
       });
       _visibilitySub?.cancel();
@@ -277,7 +276,7 @@ class _StudentShellScaffoldState extends ConsumerState<StudentShellScaffold> {
         if (!mounted ||
             !visible ||
             RealtimeEventService.instance.isConnected ||
-            DateTime.now().difference(_lastAlertsFetchAt).inSeconds < 60) {
+            DateTime.now().difference(_lastAlertsFetchAt).inSeconds < 300) {
           return;
         }
         try {
@@ -286,7 +285,7 @@ class _StudentShellScaffoldState extends ConsumerState<StudentShellScaffold> {
         } catch (_) {}
       });
       _alertsTimer?.cancel();
-      _alertsTimer = Timer.periodic(const Duration(seconds: 180), (_) {
+      _alertsTimer = Timer.periodic(const Duration(seconds: 600), (_) {
         if (!mounted ||
             RealtimeEventService.instance.isConnected ||
             !PageVisibilityService.instance.isVisible) {

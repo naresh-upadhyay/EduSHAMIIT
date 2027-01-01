@@ -1,5 +1,7 @@
 import asyncio
 import base64
+import ctypes
+import gc
 import gzip
 import hashlib
 import hmac
@@ -145,6 +147,19 @@ SECTION_PREFIX_RULES: Dict[str, Tuple[str, ...]] = {
         "document",
     ),
 }
+
+
+def _release_process_memory() -> None:
+    """Promptly return freed heap arenas to Linux kernel after large streaming backups/restores."""
+    try:
+        gc.collect()
+    except Exception:
+        pass
+    try:
+        libc = ctypes.CDLL("libc.so.6")
+        libc.malloc_trim(0)
+    except Exception:
+        pass
 
 
 def _now_utc() -> datetime:
@@ -1567,6 +1582,7 @@ def create_institute_backup_sync(
     if size_bytes <= 8 * 1024 * 1024 and disk_path and os.path.isfile(disk_path):
         with open(disk_path, "rb") as rf:
             saved_record["archive_bytes"] = rf.read()
+    _release_process_memory()
     return saved_record
 
 

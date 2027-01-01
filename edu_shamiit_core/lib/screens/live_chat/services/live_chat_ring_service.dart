@@ -186,7 +186,7 @@ class LiveChatRingService {
     if (!_initialized) return;
     _openWs(token);
     _pollTimer?.cancel();
-    _pollTimer = Timer.periodic(const Duration(seconds: 30), (_) {
+    _pollTimer = Timer.periodic(const Duration(seconds: 60), (_) {
       if (_initialized &&
           _wsSub == null &&
           PageVisibilityService.instance.isVisible) {
@@ -223,12 +223,22 @@ class LiveChatRingService {
             }
           } catch (_) {}
         },
-        onError: (_) {
+        onError: (err) {
           _wsSub = null;
+          final msg = err.toString().toLowerCase();
+          if (msg.contains('403') || msg.contains('401') || msg.contains('forbidden')) {
+            dispose();
+            return;
+          }
           _scheduleReconnect();
         },
         onDone: () {
           _wsSub = null;
+          final cc = _inboxWs?.closeCode;
+          if (cc == 4401 || cc == 4403 || cc == 1008) {
+            dispose();
+            return;
+          }
           _scheduleReconnect();
         },
         cancelOnError: false,
@@ -242,7 +252,7 @@ class LiveChatRingService {
   void _scheduleReconnect() {
     if (!_initialized) return;
     _reconnectTimer?.cancel();
-    _reconnectTimer = Timer(const Duration(seconds: 6), () async {
+    _reconnectTimer = Timer(const Duration(seconds: 15), () async {
       if (!_initialized) return;
       final prefs = await SharedPreferences.getInstance();
       final token = prefs.getString('platform_auth_token') ??

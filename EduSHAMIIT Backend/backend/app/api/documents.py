@@ -882,7 +882,13 @@ async def _save_room_to_database(room, user: dict) -> dict:
     file_path = os.path.join(os.getcwd(), storage_path)
     os.makedirs(os.path.dirname(file_path), exist_ok=True)
 
-    file_size, checksum = save_sheets_to_disk(file_path, ft or "DOCX", room.data, doc.get("title") or "Document")
+    file_size, checksum = await asyncio.to_thread(
+        save_sheets_to_disk,
+        file_path,
+        ft or "DOCX",
+        room.data,
+        doc.get("title") or "Document",
+    )
 
     safe_name = doc.get("file_name") or f"{doc.get('title')}.{ext}"
     raw_user_id = user.get("id")
@@ -894,28 +900,43 @@ async def _save_room_to_database(room, user: dict) -> dict:
     user_name = user.get("full_name") or user.get("name") or "User"
 
     version_file_url = f"/api/documents/{doc_id}/download"
-    try:
-        global _SUPABASE_STORAGE_DISABLED_UNTIL
-        if _sys_time.time() >= _SUPABASE_STORAGE_DISABLED_UNTIL and settings.SUPABASE_URL and settings.SUPABASE_SERVICE_ROLE_KEY:
-            sb_path = f"documents/{institute_id}/{user_id}/{doc_id}_v{new_ver}_{version_id[:8]}.{ext}"
-            sb_url = f"{settings.SUPABASE_URL.rstrip('/')}/storage/v1/object/{sb_path}"
-            with open(file_path, "rb") as _vf:
-                _vbytes = _vf.read()
-            async with httpx.AsyncClient(timeout=3.0) as _cli:
-                _up = await _cli.post(
-                    sb_url,
-                    headers={
-                        "apikey": settings.SUPABASE_SERVICE_ROLE_KEY,
-                        "Authorization": f"Bearer {settings.SUPABASE_SERVICE_ROLE_KEY}",
-                        "Content-Type": doc.get("mime_type") or "application/octet-stream",
-                        "x-upsert": "true",
-                    },
-                    content=_vbytes,
-                )
-                if _up.status_code in (200, 201):
-                    version_file_url = f"{get_public_supabase_url(settings.SUPABASE_URL.rstrip('/'))}/storage/v1/object/public/{sb_path}"
-    except Exception:
-        pass
+    saved_mime = doc.get("mime_type") or "application/octet-stream"
+
+    global _SUPABASE_STORAGE_DISABLED_UNTIL
+    if (
+        os.environ.get("TESTING") != "1"
+        and _sys_time.time() >= _SUPABASE_STORAGE_DISABLED_UNTIL
+        and settings.SUPABASE_URL
+        and settings.SUPABASE_SERVICE_ROLE_KEY
+    ):
+        sb_path = f"documents/{institute_id}/{user_id}/{doc_id}_v{new_ver}_{version_id[:8]}.{ext}"
+        sb_url = f"{settings.SUPABASE_URL.rstrip('/')}/storage/v1/object/{sb_path}"
+
+        async def _bg_mirror_version() -> None:
+            try:
+                def _read_bytes() -> bytes:
+                    with open(file_path, "rb") as _vf:
+                        return _vf.read()
+
+                _vbytes = await asyncio.to_thread(_read_bytes)
+                async with httpx.AsyncClient(timeout=5.0) as _cli:
+                    await _cli.post(
+                        sb_url,
+                        headers={
+                            "apikey": settings.SUPABASE_SERVICE_ROLE_KEY,
+                            "Authorization": f"Bearer {settings.SUPABASE_SERVICE_ROLE_KEY}",
+                            "Content-Type": saved_mime,
+                            "x-upsert": "true",
+                        },
+                        content=_vbytes,
+                    )
+            except Exception:
+                pass
+
+        try:
+            asyncio.create_task(_bg_mirror_version())
+        except Exception:
+            pass
 
     saved_content = room.data.get("content") if isinstance(room.data, dict) else None
     await call_sp(
@@ -928,7 +949,7 @@ async def _save_room_to_database(room, user: dict) -> dict:
             version_file_url,
             safe_name,
             file_size,
-            doc.get("mime_type") or "application/octet-stream",
+            saved_mime,
             storage_path,
             checksum,
             f"Collaborative edit saved by {user_name}",
@@ -937,13 +958,18 @@ async def _save_room_to_database(room, user: dict) -> dict:
         ),
     )
 
-    await log_document_activity(
-        institute_id=institute_id,
-        document_id=doc_id,
-        user_id=user_id,
-        action="edit_collaborative",
-        action_details={"version": new_ver, "saved_by": user_name},
-    )
+    try:
+        asyncio.create_task(
+            log_document_activity(
+                institute_id=institute_id,
+                document_id=doc_id,
+                user_id=user_id,
+                action="edit_collaborative",
+                action_details={"version": new_ver, "saved_by": user_name},
+            )
+        )
+    except Exception:
+        pass
 
     room.doc_metadata["version_number"] = new_ver
     room.doc_metadata["storage_path"] = storage_path
@@ -952,6 +978,16 @@ async def _save_room_to_database(room, user: dict) -> dict:
     room.file_path = file_path
     room.dirty = False
     return {"success": True, "version_number": version_display, "version": new_ver, "file_size": file_size}
+
+
+_DOC_ACCESS_CACHE: Dict[str, Tuple[float, Tuple[Optional[dict], Optional[dict], bool, str, str]]] = {}
+
+
+def _doc_access_cache_key(doc_id: str, extracted_token: Optional[str], allow_public_share: bool) -> Optional[str]:
+    if not extracted_token:
+        return None
+    tok_sig = hashlib.sha256(extracted_token.encode("utf-8", errors="ignore")).hexdigest()[:24]
+    return f"{doc_id}|{tok_sig}|{1 if allow_public_share else 0}"
 
 
 async def resolve_document_user_and_access(
@@ -968,6 +1004,32 @@ async def resolve_document_user_and_access(
       - 'viewer' (can_edit = False)
       - 'unauthorized', 'forbidden_institute', 'forbidden_no_access', 'not_found' (can_edit = False, access denied)
     """
+    extracted_token = token
+    if not extracted_token and request:
+        extracted_token = request.query_params.get("token") or request.query_params.get("access_token")
+        if not extracted_token:
+            auth_header = request.headers.get("Authorization") or ""
+            if auth_header.startswith("Bearer "):
+                extracted_token = auth_header[7:].strip()
+        if not extracted_token:
+            extracted_token = request.cookies.get("access_token") or request.cookies.get("auth_token")
+
+    has_overrides = bool(request and hasattr(request, "app") and getattr(request.app, "dependency_overrides", None))
+    cache_k = None
+    if os.environ.get("TESTING") != "1" and not has_overrides:
+        cache_k = _doc_access_cache_key(str(doc_id), extracted_token, allow_public_share)
+        if cache_k:
+            hit = _DOC_ACCESS_CACHE.get(cache_k)
+            if hit and (_sys_time.monotonic() - hit[0]) < 8.0:
+                u_cached, d_cached, ce_cached, al_cached, dr_cached = hit[1]
+                return (
+                    dict(u_cached) if u_cached else None,
+                    dict(d_cached) if d_cached else None,
+                    ce_cached,
+                    al_cached,
+                    dr_cached,
+                )
+
     user = None
     if request:
         try:
@@ -978,16 +1040,6 @@ async def resolve_document_user_and_access(
                 user = await get_current_user_optional(request)
         except Exception:
             user = None
-
-    extracted_token = token
-    if not extracted_token and request:
-        extracted_token = request.query_params.get("token") or request.query_params.get("access_token")
-        if not extracted_token:
-            auth_header = request.headers.get("Authorization") or ""
-            if auth_header.startswith("Bearer "):
-                extracted_token = auth_header[7:].strip()
-        if not extracted_token:
-            extracted_token = request.cookies.get("access_token") or request.cookies.get("auth_token")
 
     if not user and extracted_token:
         try:
@@ -1102,12 +1154,18 @@ async def resolve_document_user_and_access(
     if acc and acc.get("can_access"):
         perm_level = (acc.get("permission_level") or "Viewer").lower()
         if acc.get("is_owner"):
-            return (user, doc, True, "owner", "")
-        if perm_level in ("manager", "editor", "edit", "write"):
-            return (user, doc, True, "editor", "")
-        if perm_level in ("commenter", "comment"):
-            return (user, doc, False, "commenter", "")
-        return (user, doc, False, "viewer", "")
+            res_tuple = (user, doc, True, "owner", "")
+        elif perm_level in ("manager", "editor", "edit", "write"):
+            res_tuple = (user, doc, True, "editor", "")
+        elif perm_level in ("commenter", "comment"):
+            res_tuple = (user, doc, False, "commenter", "")
+        else:
+            res_tuple = (user, doc, False, "viewer", "")
+        if cache_k:
+            if len(_DOC_ACCESS_CACHE) >= 512:
+                _DOC_ACCESS_CACHE.clear()
+            _DOC_ACCESS_CACHE[cache_k] = (_sys_time.monotonic(), res_tuple)
+        return res_tuple
 
     return (user, doc, False, "forbidden_no_access", "You do not have permission to access this document. Please request access from the document owner.")
 
@@ -2817,9 +2875,14 @@ async def get_document_detail(
     except Exception as e:
         logger.warning(f"Failed to update document recent activity: {e}")
 
-    # Fetch versions
+    # Fetch version metadata without loading multi-MB content_snapshot blobs
     v_sql = """
-        SELECT v.*, p.full_name AS uploader_name
+        SELECT v.id, v.document_id, v.version_number, v.file_url, v.file_name,
+               v.file_size, v.mime_type, v.storage_path, v.checksum, v.change_summary,
+               v.uploaded_by_id, v.created_at, v.storage_driver, v.storage_profile_id,
+               v.storage_bucket, v.remote_key,
+               (COALESCE(LENGTH(v.content_snapshot), 0) > 0) AS has_snapshot,
+               p.full_name AS uploader_name
         FROM document_versions v
         LEFT JOIN profiles p ON p.id = v.uploaded_by_id
         WHERE v.document_id = %s::uuid
@@ -3362,7 +3425,12 @@ async def list_versions(
     await _require_document_access(institute_id, doc_id, user["id"], min_rank=1)
 
     sql = """
-        SELECT v.*, p.full_name AS uploader_name
+        SELECT v.id, v.document_id, v.version_number, v.file_url, v.file_name,
+               v.file_size, v.mime_type, v.storage_path, v.checksum, v.change_summary,
+               v.uploaded_by_id, v.created_at, v.storage_driver, v.storage_profile_id,
+               v.storage_bucket, v.remote_key,
+               (COALESCE(LENGTH(v.content_snapshot), 0) > 0) AS has_snapshot,
+               p.full_name AS uploader_name
         FROM document_versions v
         LEFT JOIN profiles p ON p.id = v.uploaded_by_id
         WHERE v.document_id = %s::uuid

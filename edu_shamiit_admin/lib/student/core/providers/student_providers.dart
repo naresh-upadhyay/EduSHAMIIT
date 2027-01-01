@@ -1050,7 +1050,61 @@ class NotificationsNotifier extends StateNotifier<NotificationsState> {
     }
   }
 
-  /// Force-refresh ignoring cache (for realtime updates).
+  /// Apply an incoming WebSocket `notification.created` / `notification.updated` event without DB polling.
+  void applyRealtimeEvent(Map<String, dynamic> event) {
+    final evType = (event['type'] ?? '').toString().toLowerCase();
+    final rawPayload = event['payload'];
+    final data = rawPayload is Map
+        ? Map<String, dynamic>.from(rawPayload)
+        : Map<String, dynamic>.from(event);
+
+    if (evType == 'notification.updated') {
+      final nid = (data['id'] ?? '').toString();
+      if (nid.isEmpty) return;
+      final markRead = data['is_read'] == true;
+      final updated = state.notifications.map((n) {
+        if (n.id == nid) {
+          return NotificationItem(
+            id: n.id,
+            title: n.title,
+            message: n.message,
+            type: n.type,
+            referenceId: n.referenceId,
+            referenceType: n.referenceType,
+            actionUrl: n.actionUrl,
+            category: n.category,
+            metadata: n.metadata,
+            createdAt: n.createdAt,
+            isRead: markRead ? true : n.isRead,
+          );
+        }
+        return n;
+      }).toList();
+      state = state.copyWith(
+        notifications: updated,
+        unreadCount: updated.where((n) => !n.isRead).length,
+      );
+      return;
+    }
+
+    final title = (data['title'] ?? '').toString().trim();
+    if (title.isEmpty) {
+      forceRefresh();
+      return;
+    }
+    final nid = (data['id'] ?? '').toString().trim();
+    if (nid.isNotEmpty && state.notifications.any((n) => n.id == nid)) {
+      return;
+    }
+    final item = NotificationItem.fromJson(data);
+    final updated = [item, ...state.notifications];
+    state = state.copyWith(
+      notifications: updated,
+      unreadCount: updated.where((n) => !n.isRead).length,
+    );
+  }
+
+  /// Force-refresh ignoring cache (fallback sync).
   Future<void> forceRefresh() async {
     try {
       final response =
