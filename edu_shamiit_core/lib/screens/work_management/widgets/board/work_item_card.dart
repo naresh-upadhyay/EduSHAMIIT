@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../../../../utils/date_formatter.dart';
 import '../../models/work_models.dart';
+import '../../utils/work_filter_helper.dart';
 
 class WorkItemCard extends StatelessWidget {
   final WorkItemModel item;
@@ -204,32 +205,7 @@ class WorkItemCard extends StatelessWidget {
                 Builder(
                   builder: (context) {
                     final statusUpper = item.status.trim().toUpperCase();
-                    final isDone = statusUpper == 'COMPLETED' ||
-                        statusUpper == 'RESOLVED' ||
-                        statusUpper == 'DONE' ||
-                        statusUpper == 'CLOSED';
-                    final hasDueDate = (item.dueDate != null &&
-                            item.dueDate!.trim().isNotEmpty) ||
-                        (item.dueDateFmt != null &&
-                            item.dueDateFmt!.trim().isNotEmpty);
-                    bool effectiveOverdue = false;
-                    if (!isDone && hasDueDate) {
-                      final parsedDue = item.dueDate != null &&
-                              item.dueDate!.trim().isNotEmpty
-                          ? DateFormatter.parse(item.dueDate,
-                              preserveMidnightDate: true)
-                          : null;
-                      if (parsedDue != null) {
-                        final nowWall = DateFormatter.wallNowInConfig();
-                        final todayCal = DateTime.utc(
-                            nowWall.year, nowWall.month, nowWall.day);
-                        final dueCal = DateTime.utc(
-                            parsedDue.year, parsedDue.month, parsedDue.day);
-                        effectiveOverdue = dueCal.isBefore(todayCal);
-                      } else {
-                        effectiveOverdue = item.isOverdue;
-                      }
-                    }
+                    final effectiveOverdue = WorkFilterHelper.isItemOverdue(item);
                     final formattedDue =
                         (item.dueDate != null && item.dueDate!.trim().isNotEmpty)
                             ? DateFormatter.formatShortDate(item.dueDate!,

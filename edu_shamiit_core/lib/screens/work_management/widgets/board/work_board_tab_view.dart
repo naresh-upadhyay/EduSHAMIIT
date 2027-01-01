@@ -1514,7 +1514,13 @@ class WorkBoardTabViewState extends ConsumerState<WorkBoardTabView> {
         final droppedItem = details.data;
         if (_selectedGroupBy == 'Priority') {
           final oldVal = droppedItem.priority;
-          if (oldVal.toUpperCase() != status.toUpperCase()) {
+          final normOld = oldVal.trim().toUpperCase() == 'URGENT'
+              ? 'CRITICAL'
+              : oldVal.trim().toUpperCase();
+          final normTarget = status.trim().toUpperCase() == 'URGENT'
+              ? 'CRITICAL'
+              : status.trim().toUpperCase();
+          if (normOld != normTarget) {
             notifier.updateItemPriority(droppedItem.id, status);
             ScaffoldMessenger.of(context).hideCurrentSnackBar();
             ScaffoldMessenger.of(context).showSnackBar(

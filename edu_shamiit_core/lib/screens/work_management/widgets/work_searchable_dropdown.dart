@@ -393,16 +393,20 @@ class _SearchableDropdownMenuContentState
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  Text(
-                    '${filtered.length} of ${widget.items.length} ${widget.label.toLowerCase()}s',
-                    style: TextStyle(
-                        fontSize: 10,
-                        fontWeight: FontWeight.w500,
-                        color: secondaryTextColor),
+                  Flexible(
+                    child: Text(
+                      '${filtered.length} of ${widget.items.length} ${widget.label.toLowerCase()}s',
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                          fontSize: 10,
+                          fontWeight: FontWeight.w500,
+                          color: secondaryTextColor),
+                    ),
                   ),
                   if (widget.currentValue != null &&
                       widget.currentValue!.toLowerCase() != 'all' &&
-                      !widget.currentValue!.toLowerCase().startsWith('all '))
+                      !widget.currentValue!.toLowerCase().startsWith('all ')) ...[
+                    const SizedBox(width: 6),
                     InkWell(
                       onTap: () {
                         final allOption = widget.items.firstWhere(
@@ -424,6 +428,7 @@ class _SearchableDropdownMenuContentState
                         ),
                       ),
                     ),
+                  ],
                 ],
               ),
             ),

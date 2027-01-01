@@ -4,6 +4,7 @@ import 'package:edu_shamiit_core/services/api_service.dart';
 import 'package:edu_shamiit_core/widgets/dropdowns/dropdowns.dart';
 import 'package:flutter/material.dart';
 import '../../../services/lookup_event_bus.dart';
+import '../../../utils/date_formatter.dart';
 import '../models/work_models.dart';
 import '../services/work_api_service.dart';
 import '../widgets/work_searchable_dropdown.dart';
@@ -459,36 +460,57 @@ class WorkFilterHelper {
     return authUserData;
   }
 
-  /// True when [item] is past its due date (calendar day) and not completed/resolved/closed.
+  /// True when [status] represents a resolved, in-review, completed, closed, or cancelled state.
+  static bool isClosedStatus(String? status) {
+    final s = (status ?? '').trim().toUpperCase().replaceAll(' ', '_');
+    return const {
+      'COMPLETED',
+      'RESOLVED',
+      'DONE',
+      'CLOSED',
+      'IN_REVIEW',
+      'REVIEW',
+      'CANCELLED',
+      'TESTING',
+      'QA',
+      'CODE_REVIEW',
+    }.contains(s);
+  }
+
+  /// True when [item] is past its due date (calendar day) and not resolved/completed/closed.
   static bool isItemOverdue(WorkItemModel item) {
-    final s = item.status.trim().toUpperCase();
-    if (s == 'COMPLETED' || s == 'RESOLVED' || s == 'DONE' || s == 'CLOSED') {
+    if (isClosedStatus(item.status)) {
       return false;
     }
     if (item.dueDate != null && item.dueDate!.trim().isNotEmpty) {
-      final parsed = DateTime.tryParse(item.dueDate!.trim());
+      final parsed = DateFormatter.parse(
+        item.dueDate!.trim(),
+        preserveMidnightDate: true,
+      );
       if (parsed != null) {
-        final now = DateTime.now();
-        final today = DateTime(now.year, now.month, now.day);
-        final due = DateTime(parsed.year, parsed.month, parsed.day);
+        final nowWall = DateFormatter.wallNowInConfig();
+        final today = DateTime.utc(nowWall.year, nowWall.month, nowWall.day);
+        final due = DateTime.utc(parsed.year, parsed.month, parsed.day);
         return due.isBefore(today);
       }
     }
     return item.isOverdue;
   }
 
-  /// True when [item] is due within the next 7 calendar days and not completed/resolved/closed.
+  /// True when [item] is due within the next 7 calendar days and not resolved/completed/closed.
   static bool isItemDueThisWeek(WorkItemModel item) {
-    final s = item.status.trim().toUpperCase();
-    if (s == 'COMPLETED' || s == 'RESOLVED' || s == 'DONE' || s == 'CLOSED') {
+    if (isClosedStatus(item.status)) {
       return false;
     }
     if (item.dueDate == null || item.dueDate!.trim().isEmpty) return false;
-    final parsed = DateTime.tryParse(item.dueDate!.trim());
+    final parsed = DateFormatter.parse(
+      item.dueDate!.trim(),
+      preserveMidnightDate: true,
+    );
     if (parsed == null) return false;
-    final now = DateTime.now();
-    final today = DateTime(now.year, now.month, now.day);
-    final due = DateTime(parsed.year, parsed.month, parsed.day);
+    final nowWall = DateFormatter.wallNowInConfig();
+    final today = DateTime.utc(nowWall.year, nowWall.month, nowWall.day);
+    final due = DateTime.utc(parsed.year, parsed.month, parsed.day);
     return !due.isBefore(today) && !due.isAfter(today.add(const Duration(days: 7)));
   }
 

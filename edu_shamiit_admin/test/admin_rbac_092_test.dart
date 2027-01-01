@@ -313,5 +313,121 @@ void main() {
       expect(find.text('FEES & CAMPUS LIFE'), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
+
+    test('LMS Course Catalog & Content Studio RBAC isolation', () {
+      final catalogOnly = PermissionState.fromJson({
+        'role_name': 'lms_catalog_user',
+        'is_system_root': false,
+        'allowed_keys': ['lms.screen.home.view', 'lms.screen.home.read'],
+        'screens': ['lms.screen.home'],
+        'routes': ['/admin/lms'],
+      });
+      expect(catalogOnly.canAccessRoute('/admin/lms'), isTrue);
+      expect(catalogOnly.canAccessRoute('/admin/lms/studio'), isFalse);
+
+      final studioOnly = PermissionState.fromJson({
+        'role_name': 'lms_studio_user',
+        'is_system_root': false,
+        'allowed_keys': ['lms.screen.studio.view', 'lms.screen.studio.read'],
+        'screens': ['lms.screen.studio'],
+        'routes': ['/admin/lms/studio'],
+      });
+      expect(studioOnly.canAccessRoute('/admin/lms/studio'), isTrue);
+      expect(studioOnly.canAccessRoute('/admin/lms'), isFalse);
+
+      final catalogIds = buildAdminSearchCatalog()
+          .where((e) => e.permission == null || catalogOnly.hasPermission(e.permission!))
+          .map((e) => e.id)
+          .toSet();
+      expect(catalogIds.contains('adm_lms'), isTrue);
+      expect(catalogIds.contains('adm_lms_studio'), isFalse);
+
+      final studioIds = buildAdminSearchCatalog()
+          .where((e) => e.permission == null || studioOnly.hasPermission(e.permission!))
+          .map((e) => e.id)
+          .toSet();
+      expect(studioIds.contains('adm_lms_studio'), isTrue);
+      expect(studioIds.contains('adm_lms'), isFalse);
+    });
+
+    testWidgets(
+        'AdminDashboardScreen shows Course Catalog & Content Studio under LMS Management and never selects two modules at once',
+        (tester) async {
+      tester.view.physicalSize = const Size(1440, 960);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(() {
+        tester.view.resetPhysicalSize();
+        tester.view.resetDevicePixelRatio();
+      });
+
+      final rootPerm = PermissionState.fromJson({
+        'role_name': 'super_admin',
+        'role_code': 'SUPER_ADMIN',
+        'is_system_root': true,
+        'portal_access': 'ADMIN',
+        'allowed_keys': const <String>[],
+        'denied_keys': const <String>[],
+      });
+
+      final router = GoRouter(
+        initialLocation: '/admin/live-classes',
+        routes: [
+          ShellRoute(
+            builder: (_, __, child) => AdminDashboardScreen(child: child),
+            routes: [
+              GoRoute(
+                path: '/admin/live-classes',
+                builder: (_, __) => const Scaffold(body: Text('LiveClassesBody')),
+              ),
+              GoRoute(
+                path: '/admin/lms',
+                builder: (_, __) => const Scaffold(body: Text('LmsCatalogBody')),
+              ),
+              GoRoute(
+                path: '/admin/lms/studio',
+                builder: (_, __) => const Scaffold(body: Text('LmsStudioBody')),
+              ),
+            ],
+          ),
+        ],
+      );
+      addTearDown(router.dispose);
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            authProvider.overrideWith((ref) => _FakeAdminAuthNotifier(ref)),
+            roleProvider.overrideWith((_) => RoleNotifier()..setRole(UserRole.superAdmin)),
+            permissionProvider.overrideWith((_) => _FixedPermissionNotifier(rootPerm)),
+          ],
+          child: MaterialApp.router(
+            routerConfig: router,
+            theme: getStudentTheme(brightness: Brightness.light),
+          ),
+        ),
+      );
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 250));
+
+      // Click LMS Management from Live Class Management -> expands LMS Management, switches cleanly
+      await tester.tap(find.text('LMS Management').first);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 250));
+
+      expect(find.text('LmsCatalogBody'), findsOneWidget);
+      expect(find.text('Course Catalog'), findsOneWidget);
+      expect(find.text('Content Studio'), findsOneWidget);
+
+      // Navigate to Content Studio tab -> switches route cleanly
+      await tester.tap(find.text('Content Studio'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 250));
+      expect(find.text('LmsStudioBody'), findsOneWidget);
+
+      // Live Class Management must NOT be selected while on LMS Management / Studio
+      final liveClassText = tester.widget<Text>(find.text('Live Class Management').first);
+      expect(liveClassText.style?.fontWeight, FontWeight.w500);
+      expect(tester.takeException(), isNull);
+    });
   });
 }

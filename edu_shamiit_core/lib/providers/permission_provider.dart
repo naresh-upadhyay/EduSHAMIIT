@@ -518,6 +518,29 @@ class PermissionState {
     if (clean.isEmpty || clean == '/') return true;
     final norm = clean.endsWith('/') && clean.length > 1 ? clean.substring(0, clean.length - 1) : clean;
 
+    // Enforce dedicated screen permissions for LMS Studio vs LMS Course Catalog
+    // so users with only Course Catalog access cannot inherit Studio via `/admin/lms/` prefix.
+    if (norm == '/admin/lms/studio' ||
+        norm == '/admin/lms/content-health' ||
+        norm == '/admin/lms/content-library' ||
+        norm == '/admin/lms/question-bank' ||
+        norm == '/admin/lms/paper-builder' ||
+        norm == '/admin/lms/assignments' ||
+        norm == '/admin/lms/enrolments' ||
+        norm == '/admin/lms/discussions') {
+      return canViewScreen('lms.screen.studio.view') ||
+          routes.contains('/admin/lms/studio');
+    }
+    if (norm == '/admin/lms/reports' || norm.startsWith('/admin/lms/reports/')) {
+      return canViewScreen('lms.screen.reports.view') ||
+          canViewScreen('lms.screen.studio.view') ||
+          routes.contains('/admin/lms/reports');
+    }
+    if (norm == '/admin/lms') {
+      return routes.contains('/admin/lms') ||
+          canViewScreen('lms.screen.home.view');
+    }
+
     if (routes.contains(norm)) return true;
 
     final pathSegs = norm.split('/').where((s) => s.isNotEmpty).toList();

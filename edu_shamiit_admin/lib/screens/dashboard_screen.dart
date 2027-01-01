@@ -45,6 +45,7 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
   bool _isRolesExpanded = false;
   bool _isAttendanceExpanded = false;
   bool _isLiveClassExpanded = false;
+  bool _isLmsExpanded = false;
   bool _isVisitorsExpanded = false;
   bool _isInventoryExpanded = false;
   bool _isCampusExpanded = false;
@@ -909,6 +910,7 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
     '/admin/roles': ['Roles', 'Role Hierarchy', 'Assign Permissions', 'Drafted Permissions', 'User Overrides'],
     '/admin/attendance': ['Daily Attendance', 'Staff Attendance', 'Leave & Permissions', 'Students Leave', 'Corrections', 'Bulk Operations', 'Attendance Insights', 'Settings'],
     '/admin/live-classes': ['Join & Conduct', 'Recordings', 'White Board'],
+    '/admin/lms': ['Course Catalog', 'Content Studio'],
     '/admin/exams': ['Scheduled Exams', 'Question Bank', 'Paper Builder'],
     '/admin/results-assessment': ['Evaluation', 'Gradebook', 'Moderation & Approval', 'Results & Reports', 'Publish Results', 'Revaluation / Appeal', 'Analysis & Insights', 'Settings', 'Reports & Templates'],
     '/admin/leaderboard-xp': ['Overview', 'Leaderboard', 'Competitions', 'Goals & OKRs', 'Achievements', 'Rewards', 'Analytics', 'Settings'],
@@ -1002,6 +1004,8 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
         routePath.startsWith('/attendance');
     final isLiveClassRoute = routePath.startsWith('/admin/live-classes') ||
         routePath.startsWith('/live-classes');
+    final isLmsRoute = routePath.startsWith('/admin/lms') ||
+        routePath.startsWith('/lms');
     final isVisitorsRoute = routePath.startsWith('/admin/visitors') ||
         routePath.startsWith('/visitors');
     final isInventoryRoute = routePath.startsWith('/admin/inventory') ||
@@ -1064,6 +1068,8 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
         _expandOnlySection('attendance');
       } else if (isLiveClassRoute) {
         _expandOnlySection('live_classes');
+      } else if (isLmsRoute) {
+        _expandOnlySection('lms');
       } else if (isVisitorsRoute) {
         _expandOnlySection('visitors');
       } else if (isInventoryRoute) {
@@ -1151,6 +1157,10 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
       }
 
       if (perm.isLoaded) {
+        if (item.route == '/admin/lms') {
+          return perm.canAccessRoute('/admin/lms') ||
+              perm.canAccessRoute('/admin/lms/studio');
+        }
         return perm.canAccessRoute(item.route);
       }
 
@@ -2113,6 +2123,8 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
             return _buildExpandableAttendanceTile(isDark, showLabels, location, isDrawer);
           case 'Live Class Management':
             return _buildExpandableLiveClassTile(isDark, showLabels, location, isDrawer);
+          case 'LMS Management':
+            return _buildExpandableLmsTile(isDark, showLabels, location, isDrawer);
           case 'Visitors Management':
             return _buildExpandableVisitorsTile(isDark, showLabels, location, isDrawer);
           case 'Inventory Management':
@@ -2668,6 +2680,7 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
         _isRolesExpanded ||
         _isAttendanceExpanded ||
         _isLiveClassExpanded ||
+        _isLmsExpanded ||
         _isVisitorsExpanded ||
         _isInventoryExpanded ||
         _isCampusExpanded ||
@@ -2694,6 +2707,7 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
     _isRolesExpanded = true;
     _isAttendanceExpanded = true;
     _isLiveClassExpanded = true;
+    _isLmsExpanded = true;
     _isVisitorsExpanded = true;
     _isInventoryExpanded = true;
     _isCampusExpanded = true;
@@ -2720,6 +2734,7 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
     _isRolesExpanded = false;
     _isAttendanceExpanded = false;
     _isLiveClassExpanded = false;
+    _isLmsExpanded = false;
     _isVisitorsExpanded = false;
     _isInventoryExpanded = false;
     _isCampusExpanded = false;
@@ -2769,6 +2784,9 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
         break;
       case 'live_classes':
         _isLiveClassExpanded = true;
+        break;
+      case 'lms':
+        _isLmsExpanded = true;
         break;
       case 'visitors':
         _isVisitorsExpanded = true;
@@ -2845,6 +2863,9 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
           break;
         case 'live_classes':
           isCurrentlyOpen = _isLiveClassExpanded;
+          break;
+        case 'lms':
+          isCurrentlyOpen = _isLmsExpanded;
           break;
         case 'visitors':
           isCurrentlyOpen = _isVisitorsExpanded;
@@ -3344,17 +3365,9 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
 
   Widget _buildExpandableHrTile(
       bool isDark, bool showLabels, String location, bool isDrawer) {
-    final currentUrl = kIsWeb ? getAdminWindowHref(location) : location;
-    final isHrRoute = location.startsWith('/admin/hr') ||
-        currentUrl.contains('/admin/hr') ||
-        location.startsWith('/hr') ||
-        currentUrl.contains('/hr');
-
-    var cleanPath = Uri.tryParse(location)?.path ?? location;
-    if ((cleanPath.isEmpty || cleanPath == '/') && kIsWeb) {
-      final webPath = Uri.tryParse(getAdminWindowHref(location))?.path;
-      if (webPath != null && webPath.isNotEmpty) cleanPath = webPath;
-    }
+    final cleanPath = Uri.tryParse(location)?.path ?? location.split('?').first;
+    final isHrRoute =
+        cleanPath.startsWith('/admin/hr') || cleanPath.startsWith('/hr');
 
     final String activeHrSub;
     if (cleanPath.startsWith('/admin/hr/recruitment') ||
@@ -3426,10 +3439,9 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
   Widget _buildExpandableClassesTile(
       bool isDark, bool showLabels, String location, bool isDrawer) {
     final currentUrl = kIsWeb ? getAdminWindowHref(location) : location;
-    final isClassesRoute = location.startsWith('/admin/classes') ||
-        currentUrl.contains('/admin/classes') ||
-        location.startsWith('/classes') ||
-        currentUrl.contains('/classes');
+    final routePath = Uri.tryParse(location)?.path ?? location.split('?').first;
+    final isClassesRoute = routePath.startsWith('/admin/classes') ||
+        routePath.startsWith('/classes');
     final activeTab =
         _resolveActiveTabIndex('/admin/classes', location, currentUrl);
 
@@ -3479,26 +3491,21 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
   Widget _buildExpandableWorkTile(
       bool isDark, bool showLabels, String location, bool isDrawer) {
     final currentUrl = kIsWeb ? getAdminWindowHref(location) : location;
-    final isWorkRoute = location.startsWith('/admin/work') ||
-        currentUrl.contains('/admin/work') ||
-        location.startsWith('/work') ||
-        currentUrl.contains('/work');
+    final routePath = Uri.tryParse(location)?.path ?? location.split('?').first;
+    final isWorkRoute =
+        routePath.startsWith('/admin/work') || routePath.startsWith('/work');
     int activeTab =
         _resolveActiveTabIndex('/admin/work', location, currentUrl);
-    if (location.startsWith('/admin/work/list') ||
-        currentUrl.contains('/admin/work/list')) {
+    if (routePath.startsWith('/admin/work/list')) {
       activeTab = 1;
     }
-    if (location.startsWith('/admin/work/backlog') ||
-        currentUrl.contains('/admin/work/backlog')) {
+    if (routePath.startsWith('/admin/work/backlog')) {
       activeTab = 2;
     }
-    if (location.startsWith('/admin/work/sprints') ||
-        currentUrl.contains('/admin/work/sprints')) {
+    if (routePath.startsWith('/admin/work/sprints')) {
       activeTab = 3;
     }
-    if (location.startsWith('/admin/work/team') ||
-        currentUrl.contains('/admin/work/team')) {
+    if (routePath.startsWith('/admin/work/team')) {
       activeTab = 4;
     }
 
@@ -3552,10 +3559,9 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
   Widget _buildExpandableLibraryTile(
       bool isDark, bool showLabels, String location, bool isDrawer) {
     final currentUrl = kIsWeb ? getAdminWindowHref(location) : location;
-    final isLibraryRoute = location.startsWith('/admin/library') ||
-        currentUrl.contains('/admin/library') ||
-        location.startsWith('/library') ||
-        currentUrl.contains('/library');
+    final routePath = Uri.tryParse(location)?.path ?? location.split('?').first;
+    final isLibraryRoute = routePath.startsWith('/admin/library') ||
+        routePath.startsWith('/library');
     final activeTab =
         _resolveActiveTabIndex('/admin/library', location, currentUrl);
 
@@ -3607,13 +3613,12 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
   Widget _buildExpandableHostelTile(
       bool isDark, bool showLabels, String location, bool isDrawer) {
     final currentUrl = kIsWeb ? getAdminWindowHref(location) : location;
-    final isHostelRoute = location.startsWith('/admin/hostel') ||
-        currentUrl.contains('/admin/hostel') ||
-        location.startsWith('/hostel') ||
-        currentUrl.contains('/hostel');
+    final routePath = Uri.tryParse(location)?.path ?? location.split('?').first;
+    final isHostelRoute = routePath.startsWith('/admin/hostel') ||
+        routePath.startsWith('/hostel');
     int activeTab =
         _resolveActiveTabIndex('/admin/hostel', location, currentUrl);
-    if (location.endsWith('/rooms') || currentUrl.endsWith('/rooms')) {
+    if (routePath.endsWith('/rooms')) {
       activeTab = 1;
     }
 
@@ -3674,8 +3679,7 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
       bool isDark, bool showLabels, String location, bool isDrawer) {
     final currentUrl = kIsWeb ? getAdminWindowHref(location) : location;
     final routePath = Uri.tryParse(location)?.path ?? location.split('?').first;
-    final isRolesRoute = routePath.startsWith('/admin/roles') ||
-        currentUrl.contains('/admin/roles');
+    final isRolesRoute = routePath.startsWith('/admin/roles');
     final activeTab =
         _resolveActiveTabIndex('/admin/roles', location, currentUrl);
 
@@ -3839,21 +3843,17 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
   Widget _buildExpandableLiveClassTile(
       bool isDark, bool showLabels, String location, bool isDrawer) {
     final currentUrl = kIsWeb ? getAdminWindowHref(location) : location;
-    final isLiveClassRoute = location.startsWith('/admin/live-classes') ||
-        currentUrl.contains('/admin/live-classes') ||
-        location.startsWith('/live-classes') ||
-        currentUrl.contains('/live-classes');
+    final routePath = Uri.tryParse(location)?.path ?? location.split('?').first;
+    final isLiveClassRoute = routePath.startsWith('/admin/live-classes') ||
+        routePath.startsWith('/live-classes');
     int activeTab =
         _resolveActiveTabIndex('/admin/live-classes', location, currentUrl);
-    if (location.endsWith('/white-board') ||
-        currentUrl.endsWith('/white-board') ||
-        location.endsWith('/whiteboard') ||
-        currentUrl.endsWith('/whiteboard')) {
+    if (routePath.endsWith('/white-board') ||
+        routePath.endsWith('/whiteboard')) {
       activeTab = 2;
-    } else if (location.endsWith('/recordings') ||
-        currentUrl.endsWith('/recordings')) {
+    } else if (routePath.endsWith('/recordings')) {
       activeTab = 1;
-    } else if (location.endsWith('/join') || currentUrl.endsWith('/join')) {
+    } else if (routePath.endsWith('/join')) {
       activeTab = 0;
     }
 
@@ -3918,16 +3918,93 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
     );
   }
 
+  Widget _buildExpandableLmsTile(
+      bool isDark, bool showLabels, String location, bool isDrawer) {
+    final routePath = Uri.tryParse(location)?.path ?? location.split('?').first;
+    final isLmsRoute =
+        routePath.startsWith('/admin/lms') || routePath.startsWith('/lms');
+    final isStudioRoute = routePath.startsWith('/admin/lms/studio') ||
+        routePath.startsWith('/admin/lms/content-') ||
+        routePath.startsWith('/admin/lms/question-bank') ||
+        routePath.startsWith('/admin/lms/paper-builder') ||
+        routePath.startsWith('/admin/lms/assignments') ||
+        routePath.startsWith('/admin/lms/enrolments') ||
+        routePath.startsWith('/admin/lms/discussions') ||
+        routePath.startsWith('/admin/lms/reports');
+    final isCatalogActive = isLmsRoute && !isStudioRoute;
+
+    final perm = ref.watch(permissionProvider);
+    final canCatalog = !perm.isLoaded || perm.canAccessRoute('/admin/lms');
+    final canStudio =
+        !perm.isLoaded || perm.canAccessRoute('/admin/lms/studio');
+    final defaultRoute =
+        (!canCatalog && canStudio) ? '/admin/lms/studio' : '/admin/lms';
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        _buildSidebarTile(
+          item: _NavItem(
+            icon: Icons.auto_stories_rounded,
+            label: 'LMS Management',
+            route: defaultRoute,
+            section: NavSection.academicsLearning,
+          ),
+          isSelected: isLmsRoute && !_isLmsExpanded,
+          isDark: isDark,
+          showLabels: showLabels,
+          onTap: () {
+            if (isLmsRoute) {
+              _toggleSection('lms');
+            } else {
+              if (isDrawer) Navigator.of(context).pop();
+              _expandOnlySection('lms');
+              context.go(defaultRoute);
+            }
+          },
+          trailing: showLabels
+              ? _buildChevronTrailing(
+                  isExpanded: _isLmsExpanded,
+                  isRouteActive: isLmsRoute,
+                  isDark: isDark,
+                  onToggle: () => _toggleSection('lms'),
+                )
+              : null,
+        ),
+        if (_isExpandedOrMatched(_isLmsExpanded, '/admin/lms') && showLabels) ...[
+          if (canCatalog)
+            _buildSubTileDirect(
+              'Course Catalog',
+              '/admin/lms',
+              isCatalogActive,
+              isDark,
+              isDrawer,
+              'lms',
+              '/admin/lms',
+            ),
+          if (canStudio)
+            _buildSubTileDirect(
+              'Content Studio',
+              '/admin/lms/studio',
+              isStudioRoute,
+              isDark,
+              isDrawer,
+              'lms',
+              '/admin/lms',
+            ),
+        ],
+      ],
+    );
+  }
+
   Widget _buildExpandableExamsTile(
       bool isDark, bool showLabels, String location, bool isDrawer) {
-    final currentUrl = kIsWeb ? getAdminWindowHref(location) : location;
-    final isExamsRoute = location.startsWith('/admin/exams') ||
-        currentUrl.contains('/admin/exams') ||
-        location.startsWith('/exams') ||
-        currentUrl.contains('/exams');
+    final routePath = Uri.tryParse(location)?.path ?? location.split('?').first;
+    final isExamsRoute =
+        routePath.startsWith('/admin/exams') || routePath.startsWith('/exams');
 
-    final isQuestionBank = location.contains('/question-bank');
-    final isPaperBuilder = location.contains('/paper-builder');
+    final isQuestionBank = routePath.contains('/question-bank');
+    final isPaperBuilder = routePath.contains('/paper-builder');
     final isScheduled = isExamsRoute && !isQuestionBank && !isPaperBuilder;
 
     return Column(
@@ -3975,11 +4052,9 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
 
   Widget _buildExpandableResultsAssessmentTile(
       bool isDark, bool showLabels, String location, bool isDrawer) {
-    final currentUrl = kIsWeb ? getAdminWindowHref(location) : location;
-    final isRaRoute = location.startsWith('/admin/results-assessment') ||
-        currentUrl.contains('/admin/results-assessment') ||
-        location.startsWith('/results-assessment') ||
-        currentUrl.contains('/results-assessment');
+    final routePath = Uri.tryParse(location)?.path ?? location.split('?').first;
+    final isRaRoute = routePath.startsWith('/admin/results-assessment') ||
+        routePath.startsWith('/results-assessment');
 
     int activeTab = 0;
     if (isRaRoute) {
@@ -4120,11 +4195,9 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
 
   Widget _buildExpandableLeaderboardXpTile(
       bool isDark, bool showLabels, String location, bool isDrawer) {
-    final currentUrl = kIsWeb ? getAdminWindowHref(location) : location;
-    final isXpRoute = location.startsWith('/admin/leaderboard-xp') ||
-        currentUrl.contains('/admin/leaderboard-xp') ||
-        location.startsWith('/leaderboard-xp') ||
-        currentUrl.contains('/leaderboard-xp');
+    final routePath = Uri.tryParse(location)?.path ?? location.split('?').first;
+    final isXpRoute = routePath.startsWith('/admin/leaderboard-xp') ||
+        routePath.startsWith('/leaderboard-xp');
 
     int activeTab = 0;
     if (isXpRoute) {
@@ -4268,7 +4341,10 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
 
   Widget _buildSubTileDirect(String label, String directRoute, bool isSelected,
       bool isDark, bool isDrawer,
-      [String? sectionKey]) {
+      [String? sectionKey, String? baseRouteFilter]) {
+    if (baseRouteFilter != null && !_shouldShowSubTile(baseRouteFilter, label)) {
+      return const SizedBox.shrink();
+    }
     final perm = ref.watch(permissionProvider);
     if (perm.isLoaded && !perm.canAccessRoute(directRoute)) {
       return const SizedBox.shrink();
@@ -4276,19 +4352,17 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
     final primaryColor = Theme.of(context).primaryColor;
     return Container(
       margin: const EdgeInsets.only(left: 20, bottom: 2),
-      child: Material(
-        color: Colors.transparent,
-        child: InkWell(
-          onTap: () {
-            if (isDrawer) Navigator.of(context).pop();
-            if (sectionKey != null) {
-              setState(() => _expandOnlySection(sectionKey));
-            }
-            context.go(directRoute);
-            setState(() {});
-          },
-          borderRadius: BorderRadius.circular(6),
-          child: Container(
+      child: ShamiitRouteLink(
+        route: directRoute,
+        onTapOverride: () {
+          if (isDrawer) Navigator.of(context).pop();
+          if (sectionKey != null) {
+            setState(() => _expandOnlySection(sectionKey));
+          }
+          context.go(directRoute);
+          setState(() {});
+        },
+        child: Container(
             padding: const EdgeInsets.symmetric(vertical: 6.5, horizontal: 10),
             decoration: BoxDecoration(
               color: isSelected
@@ -4332,7 +4406,6 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
                 ),
               ],
             ),
-          ),
         ),
       ),
     );
@@ -4341,10 +4414,9 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
   Widget _buildExpandableCampusTile(
       bool isDark, bool showLabels, String location, bool isDrawer) {
     final currentUrl = kIsWeb ? getAdminWindowHref(location) : location;
-    final isCampusRoute = location.startsWith('/admin/campus') ||
-        currentUrl.contains('/admin/campus') ||
-        location.startsWith('/campus') ||
-        currentUrl.contains('/campus');
+    final routePath = Uri.tryParse(location)?.path ?? location.split('?').first;
+    final isCampusRoute = routePath.startsWith('/admin/campus') ||
+        routePath.startsWith('/campus');
 
     const campusRoutes = [
       '/admin/campus/buildings-rooms',
@@ -4368,10 +4440,8 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
     ];
 
     int activeTab = -1;
-    final pathToCheck = location.isNotEmpty ? location : currentUrl;
     for (int i = 0; i < campusRoutes.length; i++) {
-      if (pathToCheck.contains(campusRoutes[i]) ||
-          currentUrl.contains(campusRoutes[i])) {
+      if (routePath.contains(campusRoutes[i])) {
         activeTab = i;
         break;
       }
@@ -4430,10 +4500,9 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
   Widget _buildExpandableInventoryTile(
       bool isDark, bool showLabels, String location, bool isDrawer) {
     final currentUrl = kIsWeb ? getAdminWindowHref(location) : location;
-    final isInventoryRoute = location.startsWith('/admin/inventory') ||
-        currentUrl.contains('/admin/inventory') ||
-        location.startsWith('/inventory') ||
-        currentUrl.contains('/inventory');
+    final routePath = Uri.tryParse(location)?.path ?? location.split('?').first;
+    final isInventoryRoute = routePath.startsWith('/admin/inventory') ||
+        routePath.startsWith('/inventory');
     final activeTab =
         _resolveActiveTabIndex('/admin/inventory', location, currentUrl);
 
@@ -4509,10 +4578,9 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
   Widget _buildExpandableVisitorsTile(
       bool isDark, bool showLabels, String location, bool isDrawer) {
     final currentUrl = kIsWeb ? getAdminWindowHref(location) : location;
-    final isVisitorsRoute = location.startsWith('/admin/visitors') ||
-        currentUrl.contains('/admin/visitors') ||
-        location.startsWith('/visitors') ||
-        currentUrl.contains('/visitors');
+    final routePath = Uri.tryParse(location)?.path ?? location.split('?').first;
+    final isVisitorsRoute = routePath.startsWith('/admin/visitors') ||
+        routePath.startsWith('/visitors');
     final activeTab =
         _resolveActiveTabIndex('/admin/visitors', location, currentUrl);
 
@@ -4562,12 +4630,10 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
   Widget _buildExpandableAnnouncementsTile(
       bool isDark, bool showLabels, String location, bool isDrawer) {
     final currentUrl = kIsWeb ? getAdminWindowHref(location) : location;
-    final isAnnouncementsRoute = location.startsWith('/admin/announcements') ||
-        currentUrl.contains('/admin/announcements') ||
-        location.startsWith('/admin/notices') ||
-        currentUrl.contains('/admin/notices') ||
-        location.startsWith('/notices') ||
-        currentUrl.contains('/notices');
+    final routePath = Uri.tryParse(location)?.path ?? location.split('?').first;
+    final isAnnouncementsRoute = routePath.startsWith('/admin/announcements') ||
+        routePath.startsWith('/admin/notices') ||
+        routePath.startsWith('/notices');
     final activeTab =
         _resolveActiveTabIndex('/admin/announcements', location, currentUrl);
 
@@ -4692,8 +4758,8 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
   Widget _buildExpandableLiveChatTile(
       bool isDark, bool showLabels, String location, bool isDrawer) {
     final currentUrl = kIsWeb ? getAdminWindowHref(location) : location;
-    final isLiveChatRoute = location.startsWith('/admin/live-chat') ||
-        currentUrl.contains('/admin/live-chat');
+    final routePath = Uri.tryParse(location)?.path ?? location.split('?').first;
+    final isLiveChatRoute = routePath.startsWith('/admin/live-chat');
     final activeTab =
         _resolveActiveTabIndex('/admin/live-chat', location, currentUrl);
 
@@ -4761,8 +4827,8 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
   Widget _buildExpandableContactManagementTile(
       bool isDark, bool showLabels, String location, bool isDrawer) {
     final currentUrl = kIsWeb ? getAdminWindowHref(location) : location;
-    final isContactRoute = location.startsWith('/admin/contact-queries') ||
-        currentUrl.contains('/admin/contact-queries');
+    final routePath = Uri.tryParse(location)?.path ?? location.split('?').first;
+    final isContactRoute = routePath.startsWith('/admin/contact-queries');
     final activeTab =
         _resolveActiveTabIndex('/admin/contact-queries', location, currentUrl);
 
@@ -4824,8 +4890,8 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
   Widget _buildExpandableSystemConfigTile(
       bool isDark, bool showLabels, String location, bool isDrawer) {
     final currentUrl = kIsWeb ? getAdminWindowHref(location) : location;
-    final isSystemConfigRoute = location.startsWith('/admin/config') ||
-        currentUrl.contains('/admin/config');
+    final routePath = Uri.tryParse(location)?.path ?? location.split('?').first;
+    final isSystemConfigRoute = routePath.startsWith('/admin/config');
     final activeTab =
         _resolveActiveTabIndex('/admin/config', location, currentUrl);
 

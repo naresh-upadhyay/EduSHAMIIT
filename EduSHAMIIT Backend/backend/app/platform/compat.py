@@ -1209,39 +1209,96 @@ async def compat_work_boards(actor: dict = Depends(require_platform_permission("
     return {"success": True, "boards": items, "data": items}
 
 
-@router.get("/v1-work/boards/{board_id}/kanban")
-async def compat_work_kanban(
-    board_id: str,
-    sprint_id: Optional[str] = Query(None),
-    search: Optional[str] = Query(None),
-    actor: dict = Depends(require_platform_permission("platform.work.screen.main.tab.board.view", "platform.work.screen.main.view", "platform.work.read")),
-):
-    pid, is_root = actor_partner_scope(actor)
-    res = await call_sp(
-        "fn_platform_compat_work_items",
-        "%s::UUID, %s::UUID, %s, %s, %s, %s, %s::INT, %s::INT, %s::UUID, %s::BOOLEAN",
-        (_safe_uuid(board_id), _safe_uuid(sprint_id), search, None, None, None, 200, 0, pid, is_root),
-    ) or {}
-    items = res.get("items") or []
-    col_defs = [
-        ("NEW", "New", "#64748B"),
-        ("ACTIVE", "Active", "#2563EB"),
-        ("RESOLVED", "Resolved", "#10B981"),
-        ("COMPLETED", "Completed", "#8B5CF6"),
-        ("BLOCKED", "Blocked", "#EF4444"),
-    ]
-    buckets: Dict[str, List[Any]] = {k: [] for k, _, _ in col_defs}
-    for it in items:
-        st = str(it.get("status") or "NEW").strip().upper()
-        if st == "TODO":
-            st = "NEW"
-        elif st in ("IN_PROGRESS", "IN PROGRESS"):
-            st = "ACTIVE"
-        elif st in ("REVIEW", "IN_REVIEW"):
-            st = "RESOLVED"
-        elif st == "DONE":
-            st = "COMPLETED"
-        buckets.setdefault(st, []).append(it)
+def _build_compat_kanban_columns(
+    items: List[Any],
+    group_by: Optional[str] = "Status",
+    view: Optional[str] = "All",
+    sprint_id: Optional[str] = None,
+) -> tuple[List[Dict[str, Any]], List[Any]]:
+    """Partition partner/platform work items into Kanban columns by Status, Work Type, or Priority."""
+    filtered_items = list(items or [])
+    if str(sprint_id or "").strip().lower() == "backlog":
+        filtered_items = [it for it in filtered_items if not it.get("sprint_id")]
+
+    v = str(view or "All").strip().lower()
+    if v in ("bugs only", "bug", "bugs") or ("bug" in v and "story" not in v):
+        filtered_items = [
+            it for it in filtered_items
+            if str(it.get("work_type") or it.get("item_type") or "").strip().upper() in ("BUG", "ISSUE", "INCIDENT")
+        ]
+    elif v == "task & story":
+        filtered_items = [
+            it for it in filtered_items
+            if str(it.get("work_type") or it.get("item_type") or "TASK").strip().upper()
+            in ("TASK", "STORY", "BUG", "ISSUE", "INCIDENT", "IMPROVEMENT")
+        ]
+
+    g = str(group_by or "Status").strip().lower()
+    if "type" in g:
+        col_defs: List[tuple[str, str, str]] = [
+            ("STORY", "Story", "#8B5CF6"),
+            ("TASK", "Task", "#3B82F6"),
+            ("BUG", "Bug", "#EF4444"),
+            ("EPIC", "Epic", "#EC4899"),
+        ]
+        known_keys = {k for k, _, _ in col_defs}
+        buckets: Dict[str, List[Any]] = {k: [] for k, _, _ in col_defs}
+        for it in filtered_items:
+            wt = str(it.get("work_type") or it.get("item_type") or "TASK").strip().upper()
+            if wt in ("FEATURE",):
+                wt = "STORY"
+            elif wt in ("ISSUE", "INCIDENT"):
+                wt = "BUG"
+            elif wt in ("IMPROVEMENT", "SUBTASK", ""):
+                wt = "TASK"
+            if wt not in known_keys:
+                col_defs.append((wt, wt.replace("_", " ").title(), "#10B981"))
+                known_keys.add(wt)
+                buckets[wt] = []
+            buckets[wt].append(it)
+    elif "priority" in g:
+        col_defs = [
+            ("CRITICAL", "Critical / Urgent", "#EF4444"),
+            ("HIGH", "High", "#F59E0B"),
+            ("MEDIUM", "Medium", "#3B82F6"),
+            ("LOW", "Low", "#10B981"),
+        ]
+        buckets = {k: [] for k, _, _ in col_defs}
+        for it in filtered_items:
+            pr = str(it.get("priority") or "MEDIUM").strip().upper()
+            if pr in ("URGENT", "P0", "CRITICAL"):
+                pr = "CRITICAL"
+            elif pr in ("HIGH", "P1"):
+                pr = "HIGH"
+            elif pr in ("LOW", "P3"):
+                pr = "LOW"
+            else:
+                pr = "MEDIUM"
+            buckets[pr].append(it)
+    else:
+        col_defs = [
+            ("NEW", "New", "#64748B"),
+            ("ACTIVE", "Active", "#2563EB"),
+            ("RESOLVED", "Resolved", "#10B981"),
+            ("COMPLETED", "Completed", "#8B5CF6"),
+        ]
+        buckets = {k: [] for k, _, _ in col_defs}
+        for it in filtered_items:
+            st = str(it.get("status") or "NEW").strip().upper().replace(" ", "_")
+            if st in ("TODO", "BACKLOG", "OPEN", "PLANNED", "NOT_STARTED"):
+                st = "NEW"
+            elif st in ("IN_PROGRESS", "WORKING", "DOING"):
+                st = "ACTIVE"
+            elif st in ("REVIEW", "IN_REVIEW", "TESTING", "QA", "CODE_REVIEW"):
+                st = "RESOLVED"
+            elif st in ("DONE", "CLOSED"):
+                st = "COMPLETED"
+            elif st == "BLOCKED":
+                if "BLOCKED" not in buckets:
+                    col_defs.append(("BLOCKED", "Blocked", "#EF4444"))
+                    buckets["BLOCKED"] = []
+            buckets.setdefault(st, []).append(it)
+
     columns = [
         {
             "status_key": key,
@@ -1252,7 +1309,38 @@ async def compat_work_kanban(
         }
         for key, title, color in col_defs
     ]
-    return {"success": True, "columns": columns, "items": items}
+    return columns, filtered_items
+
+
+@router.get("/v1-work/boards/{board_id}/kanban")
+async def compat_work_kanban(
+    board_id: str,
+    sprint_id: Optional[str] = Query(None),
+    view: Optional[str] = Query("All"),
+    group_by: Optional[str] = Query("Status"),
+    search: Optional[str] = Query(None),
+    actor: dict = Depends(require_platform_permission("platform.work.screen.main.tab.board.view", "platform.work.screen.main.view", "platform.work.read")),
+):
+    pid, is_root = actor_partner_scope(actor)
+    res = await call_sp(
+        "fn_platform_compat_work_items",
+        "%s::UUID, %s::UUID, %s, %s, %s, %s, %s::INT, %s::INT, %s::UUID, %s::BOOLEAN",
+        (_safe_uuid(board_id), _safe_uuid(sprint_id), search, None, None, None, 500, 0, pid, is_root),
+    ) or {}
+    items = res.get("items") or []
+    columns, filtered_items = _build_compat_kanban_columns(
+        items,
+        group_by=group_by,
+        view=view,
+        sprint_id=sprint_id,
+    )
+    return {
+        "success": True,
+        "board_id": board_id,
+        "group_by": group_by or "Status",
+        "columns": columns,
+        "items": filtered_items,
+    }
 
 
 @router.post("/v1-work/boards/{board_id}/reorder")

@@ -127,6 +127,11 @@ class WorkBoardNotifier extends StateNotifier<WorkBoardState> {
       );
       if (!mounted) return;
       state = WorkBoardState(isLoading: false, columns: cols, boardId: _lastBoardId);
+      _ref?.read(workOverviewProvider.notifier).loadOverview(
+            boardId: _lastBoardId == 'all' ? null : _lastBoardId,
+            sprintId: _lastSprintId,
+            forceRefresh: true,
+          );
     } catch (_) {
       if (mounted) {
         state = state.copyWith(isLoading: false);
@@ -135,7 +140,14 @@ class WorkBoardNotifier extends StateNotifier<WorkBoardState> {
   }
 
   bool _statusMatchesNormalized(String a, String b) {
-    return a.replaceAll('_', ' ').trim().toUpperCase() == b.replaceAll('_', ' ').trim().toUpperCase();
+    final na = a.replaceAll('_', ' ').trim().toUpperCase();
+    final nb = b.replaceAll('_', ' ').trim().toUpperCase();
+    if (na == nb) return true;
+    if ((na == 'URGENT' || na == 'CRITICAL') &&
+        (nb == 'URGENT' || nb == 'CRITICAL')) {
+      return true;
+    }
+    return false;
   }
 
   Future<bool> transitionStatus(String itemId, String newStatus, {String? notes}) async {
@@ -185,6 +197,11 @@ class WorkBoardNotifier extends StateNotifier<WorkBoardState> {
       _ref?.read(workSprintDashboardProvider.notifier).loadSprintDashboard(quiet: true, forceRefresh: true);
       _ref?.read(workListProvider.notifier).loadPagedItems(forceRefresh: true);
       _ref?.read(workBacklogProvider.notifier).loadBacklog(forceRefresh: true);
+      _ref?.read(workOverviewProvider.notifier).loadOverview(
+            boardId: _lastBoardId == 'all' ? null : _lastBoardId,
+            sprintId: _lastSprintId,
+            forceRefresh: true,
+          );
     }
     return success;
   }
@@ -245,6 +262,11 @@ class WorkBoardNotifier extends StateNotifier<WorkBoardState> {
       _ref?.read(workSprintDashboardProvider.notifier).loadSprintDashboard(quiet: true, forceRefresh: true);
       _ref?.read(workListProvider.notifier).loadPagedItems(forceRefresh: true);
       _ref?.read(workBacklogProvider.notifier).loadBacklog(forceRefresh: true);
+      _ref?.read(workOverviewProvider.notifier).loadOverview(
+            boardId: _lastBoardId == 'all' ? null : _lastBoardId,
+            sprintId: _lastSprintId,
+            forceRefresh: true,
+          );
     }
     return success;
   }
@@ -281,12 +303,16 @@ class WorkOverviewNotifier extends StateNotifier<Map<String, dynamic>> {
   final WorkApiService _api = WorkApiService.instance;
 
   WorkOverviewNotifier() : super({}) {
-    loadOverview();
+    loadOverview(forceRefresh: true);
   }
 
-  Future<void> loadOverview({String? boardId, String? sprintId}) async {
+  Future<void> loadOverview({String? boardId, String? sprintId, bool forceRefresh = true}) async {
     try {
-      final res = await _api.getOverview(boardId: boardId, sprintId: sprintId);
+      final res = await _api.getOverview(
+        boardId: boardId,
+        sprintId: sprintId,
+        forceRefresh: forceRefresh,
+      );
       if (!mounted) return;
       state = res;
     } catch (_) {}
@@ -520,8 +546,24 @@ class WorkListNotifier extends StateNotifier<WorkListState> {
     }
     if (!mounted) return allSuccess;
     final remaining = state.items.where((i) => !itemIds.contains(i.id)).toList();
-    state = state.copyWith(items: remaining, totalCount: remaining.length);
+    state = state.copyWith(
+      items: remaining,
+      totalCount: remaining.length,
+      kpis: {
+        'total': remaining.length,
+        'new': remaining.where((i) => i.status.toUpperCase() == 'NEW' || i.status.toUpperCase() == 'TODO').length,
+        'active': remaining.where((i) => i.status.toUpperCase() == 'ACTIVE' || i.status.toUpperCase() == 'IN_PROGRESS').length,
+        'resolved': remaining.where((i) => i.status.toUpperCase() == 'RESOLVED' || i.status.toUpperCase() == 'IN_REVIEW').length,
+        'completed': remaining.where((i) => i.status.toUpperCase() == 'COMPLETED' || i.status.toUpperCase() == 'DONE').length,
+        'overdue': remaining.where(WorkFilterHelper.isItemOverdue).length,
+      },
+    );
     if (mounted) {
+      _ref?.read(workOverviewProvider.notifier).loadOverview(
+            boardId: state.boardId,
+            sprintId: state.sprintId,
+            forceRefresh: true,
+          );
       _ref?.read(workSprintDashboardProvider.notifier).loadSprintDashboard(forceRefresh: true);
       _ref?.read(allSprintsProvider.notifier).loadSprints(forceRefresh: true);
       _ref?.read(workBacklogProvider.notifier).loadBacklog(forceRefresh: true);

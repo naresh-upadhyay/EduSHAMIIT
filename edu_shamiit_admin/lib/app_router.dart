@@ -87,6 +87,7 @@ String _resolveHomeRoute(Ref ref) {
       '/admin/inventory',
       '/admin/campus',
       '/admin/lms',
+      '/admin/lms/studio',
       '/admin/exams',
       '/admin/results-assessment',
       '/admin/leaderboard-xp',
