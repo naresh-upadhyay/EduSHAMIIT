@@ -1179,7 +1179,7 @@ async def get_device_jobs(
         with pooled_connection() as conn:
             with conn.cursor(cursor_factory=RealDictCursor) as cur:
                 cur.execute(
-                    """
+                    r"""
                     WITH candidate AS (
                         SELECT id
                         FROM public.sms_gateway_messages

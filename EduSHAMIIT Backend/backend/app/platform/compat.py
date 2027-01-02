@@ -12,6 +12,7 @@ exclusively PostgreSQL `fn_platform_*` stored procedures.
 
 from __future__ import annotations
 
+import asyncio
 import json
 import os
 import uuid

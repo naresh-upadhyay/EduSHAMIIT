@@ -80,7 +80,8 @@ class MockWorkBacklogNotifier extends WorkBacklogNotifier {
       {String? boardId,
       String? epicId,
       String? search,
-      bool forceRefresh = false}) async {}
+      bool forceRefresh = false,
+      bool clearEpic = false}) async {}
 }
 
 class MockWorkListNotifier extends WorkListNotifier {

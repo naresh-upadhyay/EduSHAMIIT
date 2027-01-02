@@ -50,7 +50,7 @@ class MockWorkBacklogNotifier extends WorkBacklogNotifier {
   }
 
   @override
-  Future<void> loadBacklog({String? boardId, String? epicId, String? search, bool forceRefresh = false}) async {}
+  Future<void> loadBacklog({String? boardId, String? epicId, String? search, bool forceRefresh = false, bool clearEpic = false}) async {}
 }
 
 void main() {
