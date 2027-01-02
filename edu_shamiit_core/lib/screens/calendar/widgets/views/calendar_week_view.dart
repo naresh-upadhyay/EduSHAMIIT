@@ -73,7 +73,6 @@ class _CalendarWeekViewWidgetState extends ConsumerState<CalendarWeekViewWidget>
     final onEventTap = widget.onEventTap;
     final onSlotTap = widget.onSlotTap;
     final currentUser = ref.watch(authProvider).userData;
-    final currentUserId = currentUser?['id']?.toString();
     final weekDays = _getWeekDays(selectedDate);
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;

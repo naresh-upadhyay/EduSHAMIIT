@@ -23,7 +23,6 @@ class CalendarDayView extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final currentUser = ref.watch(authProvider).userData;
-    final currentUserId = currentUser?['id']?.toString();
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
     final primaryColor = theme.primaryColor;

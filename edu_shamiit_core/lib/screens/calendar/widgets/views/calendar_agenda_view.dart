@@ -23,7 +23,6 @@ class CalendarAgendaView extends ConsumerWidget {
     final isDark = theme.brightness == Brightness.dark;
     final primaryColor = theme.primaryColor;
     final currentUser = ref.watch(authProvider).userData;
-    final currentUserId = currentUser?['id']?.toString();
     final now = DateFormatter.wallNowInConfig();
 
     if (schedules.isEmpty) {
