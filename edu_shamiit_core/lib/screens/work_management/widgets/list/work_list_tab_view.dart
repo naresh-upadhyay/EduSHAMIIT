@@ -358,6 +358,8 @@ class _WorkListTabViewState extends ConsumerState<WorkListTabView> {
             item,
             currentUserId: currentUserId,
             currentUserName: currentUserName,
+            authUserData: authUserData,
+            includeChildren: true,
           )) {
             return false;
           }

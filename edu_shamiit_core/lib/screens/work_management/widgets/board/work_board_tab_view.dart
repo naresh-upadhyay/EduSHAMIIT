@@ -1368,6 +1368,8 @@ class WorkBoardTabViewState extends ConsumerState<WorkBoardTabView> {
                       item,
                       currentUserId: currentUserId,
                       currentUserName: currentUserName,
+                      authUserData: authUserData,
+                      includeChildren: true,
                     )) {
                       return false;
                     }
@@ -1426,12 +1428,14 @@ class WorkBoardTabViewState extends ConsumerState<WorkBoardTabView> {
                           item,
                           currentUserId: currentUserId,
                           currentUserName: currentUserName,
+                          authUserData: authUserData,
                           includeChildren: true,
                         ) ||
                         WorkFilterHelper.isCreatedByCurrentUser(
                           item,
                           currentUserId: currentUserId,
                           currentUserName: currentUserName,
+                          authUserData: authUserData,
                           includeChildren: true,
                         );
                     if (!isMine) return false;
@@ -1441,6 +1445,7 @@ class WorkBoardTabViewState extends ConsumerState<WorkBoardTabView> {
                     item,
                     currentUserId: currentUserId,
                     currentUserName: currentUserName,
+                    authUserData: authUserData,
                   )) {
                     return false;
                   }
@@ -1451,12 +1456,14 @@ class WorkBoardTabViewState extends ConsumerState<WorkBoardTabView> {
                           item,
                           currentUserId: currentUserId,
                           currentUserName: currentUserName,
+                          authUserData: authUserData,
                           includeChildren: true,
                         ) ||
                         WorkFilterHelper.isCreatedByCurrentUser(
                           item,
                           currentUserId: currentUserId,
                           currentUserName: currentUserName,
+                          authUserData: authUserData,
                           includeChildren: true,
                         );
                     if (!isMine) return false;

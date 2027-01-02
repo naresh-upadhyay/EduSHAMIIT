@@ -141,6 +141,75 @@ def _matches_rule(
     return False
 
 
+def _resolve_actor_identity_tokens(
+    actor_id: Optional[str] = None,
+    actor_ids: Optional[List[Any]] = None,
+    actor_email: Optional[str] = None,
+) -> Tuple[Set[str], str]:
+    id_set: Set[str] = set()
+    for raw in ([actor_id] + list(actor_ids or [])):
+        s = str(raw or "").strip().lower()
+        if s and s not in ("none", "null"):
+            id_set.add(s)
+    email_l = str(actor_email or "").strip().lower()
+    return id_set, email_l
+
+
+def _matches_actor_schedule(
+    item: Dict[str, Any],
+    id_set: Set[str],
+    email_l: str,
+) -> Tuple[bool, str]:
+    if not id_set and not email_l:
+        return False, "pending"
+    org_candidates = {
+        str(item.get("organizer_id") or "").strip().lower(),
+        str(item.get("organizer_master_user_id") or "").strip().lower(),
+        str(item.get("organizer_auth_user_id") or "").strip().lower(),
+        str(item.get("created_by") or "").strip().lower(),
+    } - {"", "none", "null"}
+    org_email = str(item.get("organizer_email") or "").strip().lower()
+    is_org = bool(id_set & org_candidates) or (bool(email_l) and org_email == email_l)
+
+    t_uids = {
+        str(x).strip().lower()
+        for x in (item.get("target_user_ids") or [])
+        if str(x or "").strip()
+    }
+    in_targets = bool(id_set & t_uids)
+
+    matched_rsvp: Optional[str] = None
+    is_part = False
+    for p in (item.get("participants") or []):
+        if not isinstance(p, dict):
+            continue
+        p_ids = {
+            str(p.get("user_id") or "").strip().lower(),
+            str(p.get("master_user_id") or "").strip().lower(),
+            str(p.get("auth_user_id") or "").strip().lower(),
+        } - {"", "none", "null"}
+        p_email = str(p.get("email") or "").strip().lower()
+        if (id_set & p_ids) or (email_l and p_email == email_l):
+            is_part = True
+            matched_rsvp = str(p.get("rsvp_status") or p.get("status") or "pending").strip().lower() or "pending"
+            break
+
+    if not matched_rsvp:
+        for r in (item.get("rsvps") or []):
+            if not isinstance(r, dict):
+                continue
+            r_uid = str(r.get("user_id") or "").strip().lower()
+            if r_uid and r_uid in id_set:
+                is_part = True
+                matched_rsvp = str(r.get("rsvp_status") or r.get("status") or "pending").strip().lower() or "pending"
+                break
+
+    if not matched_rsvp and is_org:
+        matched_rsvp = "accepted"
+
+    return (is_org or is_part or in_targets), (matched_rsvp or "pending")
+
+
 def expand_platform_schedules(
     rows: List[Dict[str, Any]],
     *,
@@ -152,6 +221,8 @@ def expand_platform_schedules(
     category: Optional[str] = None,
     assigned_to_me: bool = False,
     actor_id: Optional[str] = None,
+    actor_ids: Optional[List[Any]] = None,
+    actor_email: Optional[str] = None,
 ) -> List[Dict[str, Any]]:
     now_utc = datetime.now(timezone.utc)
     req_start = _parse_iso_dt(start_date) or (now_utc - timedelta(days=30))
@@ -348,7 +419,7 @@ def expand_platform_schedules(
     p_stat = (status or "").strip().lower()
     p_type = (schedule_type or "").strip().lower()
     p_cat = (category or "").strip().lower()
-    act_str = str(actor_id or "").strip().lower()
+    id_set, email_l = _resolve_actor_identity_tokens(actor_id=actor_id, actor_ids=actor_ids, actor_email=actor_email)
 
     for item in unique_map.values():
         if p_prio and p_prio != "all":
@@ -367,12 +438,9 @@ def expand_platform_schedules(
             st_l = str(item.get("schedule_type") or "").lower()
             if p_cat not in cat_l and p_cat not in st_l:
                 continue
-        if assigned_to_me and act_str:
-            parts = item.get("participants") or []
-            t_uids = [str(x).lower() for x in (item.get("target_user_ids") or [])]
-            is_org = str(item.get("organizer_id") or "").lower() == act_str
-            is_part = any(str(p.get("user_id") or "").lower() == act_str for p in parts if isinstance(p, dict))
-            if not (is_org or is_part or act_str in t_uids):
+        if assigned_to_me and (id_set or email_l):
+            matched, _ = _matches_actor_schedule(item, id_set, email_l)
+            if not matched:
                 continue
         filtered.append(item)
 
@@ -427,6 +495,8 @@ def compute_expanded_summary(
     base_summary: Dict[str, Any],
     expanded_items: List[Dict[str, Any]],
     actor_id: Optional[str] = None,
+    actor_ids: Optional[List[Any]] = None,
+    actor_email: Optional[str] = None,
 ) -> Dict[str, Any]:
     out = dict(base_summary or {})
     now_utc = datetime.now(timezone.utc)
@@ -435,18 +505,24 @@ def compute_expanded_summary(
     today_d = now_local.date()
     monday_d = today_d - timedelta(days=today_d.weekday())
     sunday_d = monday_d + timedelta(days=6)
+    today_start_utc = datetime.combine(today_d, datetime.min.time(), tzinfo=local_tz).astimezone(timezone.utc)
 
     today_cnt = 0
     week_cnt = 0
-    assigned_cnt = 0
     upcoming: List[Dict[str, Any]] = []
     cat_counts: Dict[str, int] = {}
-    act_str = str(actor_id or "").strip().lower()
+    id_set, email_l = _resolve_actor_identity_tokens(actor_id=actor_id, actor_ids=actor_ids, actor_email=actor_email)
+
+    assigned_by_id: Dict[str, Dict[str, Any]] = {}
+    for row in (out.get("assigned_to_me") or []):
+        if isinstance(row, dict) and row.get("id"):
+            assigned_by_id[str(row["id"])] = dict(row)
 
     for it in expanded_items:
-        if str(it.get("status") or "").lower() == "cancelled":
+        if str(it.get("status") or "").lower() in ("cancelled", "declined"):
             continue
         st = _parse_iso_dt(it.get("start_time"))
+        et = _parse_iso_dt(it.get("end_time")) or st
         if not st:
             continue
         st_local = st.astimezone(local_tz).date()
@@ -466,19 +542,49 @@ def compute_expanded_summary(
                 "color": it.get("color"),
                 "location_name": it.get("location_name"),
             })
-        if act_str:
-            parts = it.get("participants") or []
-            t_uids = [str(x).lower() for x in (it.get("target_user_ids") or [])]
-            is_org = str(it.get("organizer_id") or "").lower() == act_str
-            is_part = any(str(p.get("user_id") or "").lower() == act_str for p in parts if isinstance(p, dict))
-            if is_org or is_part or act_str in t_uids:
-                assigned_cnt += 1
+        if id_set or email_l:
+            matched, my_rsvp = _matches_actor_schedule(it, id_set, email_l)
+            is_active_or_pending = (et >= today_start_utc) or (
+                et >= (now_utc - timedelta(days=30)) and my_rsvp in ("pending", "awaiting", "invited", "tentative")
+            )
+            if matched and is_active_or_pending and it.get("id"):
+                sid = str(it["id"])
+                if sid not in assigned_by_id:
+                    assigned_by_id[sid] = {
+                        "id": sid,
+                        "title": it.get("title"),
+                        "description": it.get("description"),
+                        "schedule_type": it.get("schedule_type"),
+                        "category": it.get("category"),
+                        "color": it.get("color"),
+                        "priority": it.get("priority"),
+                        "status": it.get("status"),
+                        "start_time": it.get("start_time"),
+                        "end_time": it.get("end_time"),
+                        "location_name": it.get("location_name"),
+                        "room": it.get("room"),
+                        "organizer_id": it.get("organizer_id"),
+                        "assigner_name": it.get("organizer_name") or "Organizer",
+                        "rsvp_status": my_rsvp,
+                        "participants": it.get("participants") or [],
+                        "target_user_ids": it.get("target_user_ids") or [],
+                    }
+
+    merged_assigned = sorted(
+        assigned_by_id.values(),
+        key=lambda x: str(x.get("start_time") or ""),
+    )[:25]
 
     out["today_count"] = today_cnt
     out["week_count"] = week_cnt
     out["total_this_week"] = week_cnt
-    if act_str:
-        out["assigned_to_me_count"] = assigned_cnt
+    if id_set or email_l:
+        out["assigned_to_me"] = merged_assigned
+        out["assigned_to_me_count"] = len(merged_assigned)
+        out["pending_invitations"] = [
+            x for x in merged_assigned
+            if str(x.get("rsvp_status") or "pending").lower() in ("pending", "awaiting", "invited")
+        ]
     out["upcoming_schedules"] = upcoming
     out["category_breakdown"] = [{"name": k, "count": v} for k, v in sorted(cat_counts.items(), key=lambda kv: -kv[1])]
     return out

@@ -136,6 +136,7 @@ class CalendarNotifier extends StateNotifier<CalendarState> {
 
   final ApiService _api = ApiService();
   List<ScheduleModel> _rawSchedules = [];
+  Future<void>? _loadAllInFlight;
 
   /// Build current view range & filter query params for /schedules and /calendar/bootstrap
   Map<String, dynamic> _buildScheduleQueryParams() {
@@ -193,7 +194,20 @@ class CalendarNotifier extends StateNotifier<CalendarState> {
   }
 
   /// Initial full sync using 1-call /calendar/bootstrap (with 5-call fallback)
-  Future<void> loadAll() async {
+  Future<void> loadAll({bool force = false}) {
+    if (!force && _loadAllInFlight != null) {
+      return _loadAllInFlight!;
+    }
+    final fut = _loadAllInternal();
+    _loadAllInFlight = fut.whenComplete(() {
+      if (identical(_loadAllInFlight, fut)) {
+        _loadAllInFlight = null;
+      }
+    });
+    return _loadAllInFlight!;
+  }
+
+  Future<void> _loadAllInternal() async {
     _api.clearCache();
     _rawSchedules = [];
     state = state.copyWith(isLoading: true, error: null, rawSchedules: [], schedules: []);
@@ -293,7 +307,12 @@ class CalendarNotifier extends StateNotifier<CalendarState> {
         if (!match) return false;
       }
 
-      // 6. Header Filter Pills:
+      // 6. Header Filter Pills & Assigned-to-Me Filter:
+      if (state.onlyAssignedToMe &&
+          ApiService.platformUser != null &&
+          !s.isAssignedToUser(ApiService.platformUser)) {
+        return false;
+      }
       if (state.activeFilterPills.isEmpty) return false;
 
       // Enforce activeFilterPills state if calendarId is mapped

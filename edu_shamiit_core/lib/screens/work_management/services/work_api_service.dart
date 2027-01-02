@@ -232,21 +232,30 @@ class WorkApiService {
   }
 
   // 8. Update Work Item
-  Future<bool> updateItem(String itemId, Map<String, dynamic> data) async {
+  Future<Map<String, dynamic>> updateItemDetailed(
+      String itemId, Map<String, dynamic> data) async {
     try {
       lastXpDisbursement = null;
       final res = await _api.patch('/v1/work/items/$itemId', data);
       if (res['xp_disbursement'] is Map) {
         lastXpDisbursement = Map<String, dynamic>.from(res['xp_disbursement'] as Map);
       }
-      if (res['success'] == true) {
+      if (res['success'] == true || res['id'] != null) {
         invalidateCache();
-        return true;
+        return {'success': true, ...res};
       }
-      return false;
-    } catch (_) {
-      return false;
+      return {
+        'success': false,
+        'error': res['error']?.toString() ?? res['detail']?.toString() ?? 'Failed to update work item',
+      };
+    } catch (e) {
+      return {'success': false, 'error': e.toString()};
     }
+  }
+
+  Future<bool> updateItem(String itemId, Map<String, dynamic> data) async {
+    final res = await updateItemDetailed(itemId, data);
+    return res['success'] == true;
   }
 
   // 9. Delete Work Item
@@ -334,7 +343,7 @@ class WorkApiService {
   }
 
   // 11b. Backlog Reorder
-  Future<bool> reorderBacklogItem({
+  Future<Map<String, dynamic>> reorderBacklogItemDetailed({
     required String itemId,
     required double newRank,
     String? newParentId,
@@ -350,12 +359,28 @@ class WorkApiService {
       final res = await _api.post('/v1/work/backlog/reorder', payload);
       if (res['success'] == true) {
         invalidateCache();
-        return true;
+        return {'success': true, ...res};
       }
-      return false;
-    } catch (_) {
-      return false;
+      return {
+        'success': false,
+        'error': res['error']?.toString() ?? res['detail']?.toString() ?? 'Failed to reorder work item',
+      };
+    } catch (e) {
+      return {'success': false, 'error': e.toString()};
     }
+  }
+
+  Future<bool> reorderBacklogItem({
+    required String itemId,
+    required double newRank,
+    String? newParentId,
+  }) async {
+    final res = await reorderBacklogItemDetailed(
+      itemId: itemId,
+      newRank: newRank,
+      newParentId: newParentId,
+    );
+    return res['success'] == true;
   }
 
   /// Batch reorder backlog items in exact priority order without clearing parent_id.
@@ -1457,19 +1482,28 @@ class WorkApiService {
     }
   }
 
-  Future<bool> updateLinkRelationship(String sourceId, String targetId, String newLinkType) async {
+  Future<Map<String, dynamic>> updateLinkRelationshipDetailed(
+      String sourceId, String targetId, String newLinkType) async {
     try {
       final res = await _api.put('/v1/work/items/$sourceId/links/$targetId', {
         'link_type': newLinkType,
       });
       if (res['success'] == true) {
         invalidateCache();
-        return true;
+        return {'success': true, ...res};
       }
-      return false;
-    } catch (_) {
-      return false;
+      return {
+        'success': false,
+        'error': res['error']?.toString() ?? res['detail']?.toString() ?? 'Failed to update link relationship',
+      };
+    } catch (e) {
+      return {'success': false, 'error': e.toString()};
     }
+  }
+
+  Future<bool> updateLinkRelationship(String sourceId, String targetId, String newLinkType) async {
+    final res = await updateLinkRelationshipDetailed(sourceId, targetId, newLinkType);
+    return res['success'] == true;
   }
 
   Future<Map<String, dynamic>> addAttachment(

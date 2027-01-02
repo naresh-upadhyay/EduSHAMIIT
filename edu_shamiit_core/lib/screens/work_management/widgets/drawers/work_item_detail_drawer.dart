@@ -13,7 +13,9 @@ import '../../../../widgets/dropdowns/dropdowns.dart';
 import '../../models/work_models.dart';
 import '../../providers/work_management_provider.dart';
 import '../../utils/work_filter_helper.dart';
+import '../../utils/work_hierarchy_helper.dart';
 import '../dialogs/create_edit_work_item_dialog.dart';
+import '../dialogs/work_assignment_rules_dialog.dart';
 
 import 'package:edu_shamiit_core/services/system_lookup_service.dart';
 class WorkItemDetailDrawer extends ConsumerStatefulWidget {
@@ -1416,19 +1418,31 @@ class _WorkItemDetailDrawerState extends ConsumerState<WorkItemDetailDrawer>
 
             if (!fetchedOnce) {
               fetchedOnce = true;
-              ref
-                  .read(workApiServiceProvider)
-                  .getItemsPaged(pageSize: 100)
-                  .then((res) {
-                if (ctx.mounted) {
-                  final list = (res['items'] as List<WorkItemModel>? ?? [])
-                      .where((w) => w.id != item.id)
-                      .toList();
-                  setDlgState(() {
-                    candidateItems = list;
-                    isLoadingCandidates = false;
-                  });
-                }
+              final api = ref.read(workApiServiceProvider);
+              Future.wait([
+                api.getItemsPaged(pageSize: 500),
+                api.getBacklogTree(pageSize: 500),
+              ]).then((results) {
+                if (!ctx.mounted) return;
+                final pagedRes = results[0];
+                final backlogRes = results[1];
+                final paged =
+                    (pagedRes['items'] as List<WorkItemModel>? ?? []);
+                final epics =
+                    (backlogRes['epics'] as List<BacklogEpicModel>? ?? [])
+                        .map((e) => e.toWorkItem())
+                        .toList();
+                final stories =
+                    (backlogRes['items'] as List<WorkItemModel>? ?? []);
+                final flat = WorkHierarchyHelper.flattenDeduplicated([
+                  ...epics,
+                  ...stories,
+                  ...paged,
+                ]);
+                setDlgState(() {
+                  candidateItems = flat;
+                  isLoadingCandidates = false;
+                });
               }).catchError((_) {
                 if (ctx.mounted) {
                   setDlgState(() => isLoadingCandidates = false);
@@ -1436,13 +1450,48 @@ class _WorkItemDetailDrawerState extends ConsumerState<WorkItemDetailDrawer>
               });
             }
 
+            final existingChildIds = item.children.map((c) => c.id).toSet();
+            final blockedReason = WorkHierarchyHelper.blockedReasonForLinkType(
+              item,
+              linkType,
+              allItems: candidateItems,
+            );
+            final eligibleItems = WorkHierarchyHelper.eligibleLinkCandidates(
+              source: item,
+              linkType: linkType,
+              allItems: candidateItems,
+              excludeIds:
+                  linkType == 'CHILD' ? existingChildIds : const <String>{},
+            );
+
             final q = targetNumCtrl.text.trim().toLowerCase();
-            final filteredCandidates = candidateItems.where((w) {
+            final filteredCandidates = eligibleItems.where((w) {
               if (q.isEmpty) return true;
               return w.itemNumber.toLowerCase().contains(q) ||
                   w.title.toLowerCase().contains(q) ||
+                  w.workType.toLowerCase().contains(q) ||
                   w.id.toLowerCase() == q;
             }).toList();
+
+            final String ruleBannerText;
+            if (blockedReason != null) {
+              ruleBannerText = blockedReason;
+            } else if (linkType == 'CHILD') {
+              final allowed =
+                  WorkHierarchyHelper.allowedChildTypes(item.workType)
+                      .join(', ');
+              ruleBannerText =
+                  'Hierarchy rule: Only unassigned items ($allowed) not already in this item\'s ancestor branch can be attached as children.';
+            } else if (linkType == 'PARENT') {
+              final allowed =
+                  WorkHierarchyHelper.allowedParentTypes(item.workType)
+                      .join(', ');
+              ruleBannerText =
+                  'Hierarchy rule: Select a same-level or upper-level parent ($allowed). Descendants are excluded to keep a cycle-free tree.';
+            } else {
+              ruleBannerText =
+                  'Related links allow ANY work item type (Epic, Story, Task, Bug), even if already assigned to a parent.';
+            }
 
             return AlertDialog(
               backgroundColor: isDark ? const Color(0xFF13182C) : Colors.white,
@@ -1468,10 +1517,11 @@ class _WorkItemDetailDrawerState extends ConsumerState<WorkItemDetailDrawer>
                       ),
                     ),
                   ),
+                  const WorkAssignmentRulesInfoButton(compact: true),
                 ],
               ),
               content: SizedBox(
-                width: math.min(480, MediaQuery.sizeOf(ctx).width - 80),
+                width: math.min(500, MediaQuery.sizeOf(ctx).width - 80),
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -1501,21 +1551,71 @@ class _WorkItemDetailDrawerState extends ConsumerState<WorkItemDetailDrawer>
                       ),
                       items: const [
                         DropdownMenuItem(
-                            value: 'RELATED', child: Text('Related')),
+                            value: 'RELATED',
+                            child: Text('Related (Any Work Type)')),
                         DropdownMenuItem(
-                            value: 'CHILD', child: Text('Child (Subtask)')),
+                            value: 'CHILD', child: Text('Child (Attach Under This)')),
                         DropdownMenuItem(
                             value: 'PARENT',
-                            child: Text('Parent (Story/Epic)')),
+                            child: Text('Parent (Attach Above This)')),
                         DropdownMenuItem(
                             value: 'BLOCKS', child: Text('Blocks')),
                         DropdownMenuItem(
                             value: 'BLOCKED_BY', child: Text('Blocked By')),
                       ],
-                      onChanged: (v) =>
-                          setDlgState(() => linkType = v ?? 'RELATED'),
+                      onChanged: (v) => setDlgState(() {
+                        linkType = v ?? 'RELATED';
+                        targetNumCtrl.clear();
+                        errorMessage = null;
+                      }),
                     ),
-                    const SizedBox(height: 12),
+                    const SizedBox(height: 8),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 10, vertical: 7),
+                      decoration: BoxDecoration(
+                        color: (blockedReason != null
+                                ? const Color(0xFFEF4444)
+                                : const Color(0xFF2563EB))
+                            .withValues(alpha: 0.08),
+                        borderRadius: BorderRadius.circular(8),
+                        border: Border.all(
+                          color: (blockedReason != null
+                                  ? const Color(0xFFEF4444)
+                                  : const Color(0xFF2563EB))
+                              .withValues(alpha: 0.25),
+                        ),
+                      ),
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Icon(
+                            blockedReason != null
+                                ? Icons.block_rounded
+                                : Icons.info_outline_rounded,
+                            size: 14,
+                            color: blockedReason != null
+                                ? const Color(0xFFEF4444)
+                                : const Color(0xFF2563EB),
+                          ),
+                          const SizedBox(width: 7),
+                          Expanded(
+                            child: Text(
+                              ruleBannerText,
+                              style: TextStyle(
+                                fontSize: 11,
+                                color: blockedReason != null
+                                    ? const Color(0xFFDC2626)
+                                    : (isDark
+                                        ? const Color(0xFF93C5FD)
+                                        : const Color(0xFF1E40AF)),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 10),
                     Text(
                       'Search or enter Item Number (e.g. WM-1048)',
                       style: TextStyle(
@@ -1528,12 +1628,15 @@ class _WorkItemDetailDrawerState extends ConsumerState<WorkItemDetailDrawer>
                     const SizedBox(height: 6),
                     TextField(
                       controller: targetNumCtrl,
+                      enabled: blockedReason == null,
                       onChanged: (_) => setDlgState(() => errorMessage = null),
                       style: TextStyle(
                           fontSize: 13,
                           color: isDark ? Colors.white : Colors.black),
                       decoration: InputDecoration(
-                        hintText: 'Type WM-1048 or search by title...',
+                        hintText: blockedReason != null
+                            ? 'Unlink existing parent first...'
+                            : 'Type item code or search by title...',
                         hintStyle: const TextStyle(
                             fontSize: 12, color: Color(0xFF94A3B8)),
                         prefixIcon: const Icon(Icons.search_rounded,
@@ -1566,13 +1669,19 @@ class _WorkItemDetailDrawerState extends ConsumerState<WorkItemDetailDrawer>
                               child: CircularProgressIndicator(
                                   color: Color(0xFF2563EB)))
                           : filteredCandidates.isEmpty
-                              ? const Center(
-                                  child: Text(
-                                    'No matching items found. You can still type an exact number or UUID.',
-                                    textAlign: TextAlign.center,
-                                    style: TextStyle(
-                                        fontSize: 11.5,
-                                        color: Color(0xFF94A3B8)),
+                              ? Center(
+                                  child: Padding(
+                                    padding: const EdgeInsets.all(14),
+                                    child: Text(
+                                      blockedReason ??
+                                          (linkType == 'CHILD'
+                                              ? 'No eligible unassigned lower/same-level items match your filter.'
+                                              : 'No matching items found. You can still type an exact number or UUID.'),
+                                      textAlign: TextAlign.center,
+                                      style: const TextStyle(
+                                          fontSize: 11.5,
+                                          color: Color(0xFF94A3B8)),
+                                    ),
                                   ),
                                 )
                               : ListView.separated(
@@ -1648,6 +1757,28 @@ class _WorkItemDetailDrawerState extends ConsumerState<WorkItemDetailDrawer>
                                                 overflow: TextOverflow.ellipsis,
                                               ),
                                             ),
+                                            if (cand.parentCode != null &&
+                                                cand.parentCode!.isNotEmpty)
+                                              Container(
+                                                margin: const EdgeInsets.only(
+                                                    right: 4),
+                                                padding:
+                                                    const EdgeInsets.symmetric(
+                                                        horizontal: 5,
+                                                        vertical: 1),
+                                                decoration: BoxDecoration(
+                                                  color: const Color(0xFF64748B)
+                                                      .withValues(alpha: 0.14),
+                                                  borderRadius:
+                                                      BorderRadius.circular(4),
+                                                ),
+                                                child: Text(
+                                                  cand.parentCode!,
+                                                  style: const TextStyle(
+                                                      fontSize: 9.5,
+                                                      color: Color(0xFF64748B)),
+                                                ),
+                                              ),
                                             if (isSelected)
                                               const Icon(
                                                   Icons.check_circle_rounded,
@@ -1679,7 +1810,7 @@ class _WorkItemDetailDrawerState extends ConsumerState<WorkItemDetailDrawer>
                   child: const Text('Cancel'),
                 ),
                 ElevatedButton.icon(
-                  onPressed: isLinking
+                  onPressed: (isLinking || blockedReason != null)
                       ? null
                       : () async {
                           final targetRef = targetNumCtrl.text.trim();
@@ -1687,6 +1818,38 @@ class _WorkItemDetailDrawerState extends ConsumerState<WorkItemDetailDrawer>
                             setDlgState(() => errorMessage =
                                 'Please select or enter a work item.');
                             return;
+                          }
+                          final matched = candidateItems.where((w) =>
+                              w.itemNumber.toLowerCase() ==
+                                  targetRef.toLowerCase() ||
+                              w.id == targetRef);
+                          if (matched.isNotEmpty) {
+                            final cand = matched.first;
+                            if (linkType == 'CHILD') {
+                              final msg =
+                                  WorkHierarchyHelper.validateParentAssignment(
+                                parent: item,
+                                child: cand,
+                                allItems: candidateItems,
+                                requireUnassignedChild: true,
+                              );
+                              if (msg != null) {
+                                setDlgState(() => errorMessage = msg);
+                                return;
+                              }
+                            } else if (linkType == 'PARENT') {
+                              final msg =
+                                  WorkHierarchyHelper.validateParentAssignment(
+                                parent: cand,
+                                child: item,
+                                allItems: candidateItems,
+                                requireUnassignedChild: true,
+                              );
+                              if (msg != null) {
+                                setDlgState(() => errorMessage = msg);
+                                return;
+                              }
+                            }
                           }
                           setDlgState(() {
                             isLinking = true;
@@ -1741,9 +1904,19 @@ class _WorkItemDetailDrawerState extends ConsumerState<WorkItemDetailDrawer>
     final titleCtrl = TextEditingController();
     final descCtrl = TextEditingController();
     final estCtrl = TextEditingController(text: '8');
-    String selectedType = 'TASK';
+    final searchExistingCtrl = TextEditingController();
+    final allowedTypes = WorkHierarchyHelper.allowedChildTypes(
+      parentItem.workType,
+      includeAcademic: false,
+    );
+    String selectedType = allowedTypes.isNotEmpty ? allowedTypes.first : 'TASK';
     String selectedPriority = 'MEDIUM';
     String? selectedAssigneeId;
+    bool attachExistingMode = false;
+    bool isLoadingExisting = false;
+    bool fetchedExistingOnce = false;
+    List<WorkItemModel> allItemsCache = [];
+    WorkItemModel? selectedExistingItem;
     bool isSubmitting = false;
     String? errorMsg;
 
@@ -1753,6 +1926,52 @@ class _WorkItemDetailDrawerState extends ConsumerState<WorkItemDetailDrawer>
         return StatefulBuilder(
           builder: (context, setDlgState) {
             final isDark = Theme.of(ctx).brightness == Brightness.dark;
+            if (attachExistingMode && !fetchedExistingOnce) {
+              fetchedExistingOnce = true;
+              isLoadingExisting = true;
+              final api = ref.read(workApiServiceProvider);
+              Future.wait([
+                api.getItemsPaged(pageSize: 500),
+                api.getBacklogTree(pageSize: 500),
+              ]).then((results) {
+                if (!ctx.mounted) return;
+                final paged =
+                    (results[0]['items'] as List<WorkItemModel>? ?? []);
+                final epics =
+                    (results[1]['epics'] as List<BacklogEpicModel>? ?? [])
+                        .map((e) => e.toWorkItem())
+                        .toList();
+                final stories =
+                    (results[1]['items'] as List<WorkItemModel>? ?? []);
+                setDlgState(() {
+                  allItemsCache = WorkHierarchyHelper.flattenDeduplicated([
+                    ...epics,
+                    ...stories,
+                    ...paged,
+                  ]);
+                  isLoadingExisting = false;
+                });
+              }).catchError((_) {
+                if (ctx.mounted) {
+                  setDlgState(() => isLoadingExisting = false);
+                }
+              });
+            }
+
+            final eligibleExisting = attachExistingMode
+                ? WorkHierarchyHelper.eligibleChildCandidates(
+                    parent: parentItem,
+                    allItems: allItemsCache,
+                    excludeAlreadyAssigned: true,
+                  ).where((cand) {
+                    final q = searchExistingCtrl.text.trim().toLowerCase();
+                    if (q.isEmpty) return true;
+                    return cand.itemNumber.toLowerCase().contains(q) ||
+                        cand.title.toLowerCase().contains(q) ||
+                        cand.workType.toLowerCase().contains(q);
+                  }).toList()
+                : const <WorkItemModel>[];
+
             return AlertDialog(
               backgroundColor: isDark ? const Color(0xFF13182C) : Colors.white,
               shape: RoundedRectangleBorder(
@@ -1788,7 +2007,7 @@ class _WorkItemDetailDrawerState extends ConsumerState<WorkItemDetailDrawer>
                           ),
                         ),
                         Text(
-                          'Under ${parentItem.itemNumber} - ${parentItem.title}',
+                          'Under ${parentItem.workType} ${parentItem.itemNumber} - ${parentItem.title}',
                           style: TextStyle(
                             fontSize: 11.5,
                             color: isDark
@@ -1800,241 +2019,500 @@ class _WorkItemDetailDrawerState extends ConsumerState<WorkItemDetailDrawer>
                       ],
                     ),
                   ),
+                  const WorkAssignmentRulesInfoButton(compact: true),
                 ],
               ),
               content: SizedBox(
-                width: math.min(480, MediaQuery.sizeOf(ctx).width - 80),
+                width: math.min(500, MediaQuery.sizeOf(ctx).width - 80),
                 child: SingleChildScrollView(
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text('Title *',
-                          style: TextStyle(
-                              fontSize: 12,
-                              fontWeight: FontWeight.w600,
-                              color: isDark
-                                  ? Colors.white70
-                                  : const Color(0xFF475569))),
-                      const SizedBox(height: 6),
-                      TextField(
-                        controller: titleCtrl,
-                        autofocus: true,
-                        style: TextStyle(
-                            fontSize: 13,
-                            color: isDark ? Colors.white : Colors.black),
-                        decoration: InputDecoration(
-                          hintText: 'e.g. Implement user login API endpoint',
-                          isDense: true,
-                          filled: true,
-                          fillColor: isDark
+                      // Mode switch: Create New vs Attach Existing
+                      Container(
+                        padding: const EdgeInsets.all(3),
+                        decoration: BoxDecoration(
+                          color: isDark
                               ? const Color(0xFF0B0F19)
-                              : const Color(0xFFF8FAFC),
-                          border: OutlineInputBorder(
-                              borderRadius: BorderRadius.circular(8)),
+                              : const Color(0xFFF1F5F9),
+                          borderRadius: BorderRadius.circular(9),
+                        ),
+                        child: Row(
+                          children: [
+                            Expanded(
+                              child: InkWell(
+                                onTap: () => setDlgState(() {
+                                  attachExistingMode = false;
+                                  errorMsg = null;
+                                }),
+                                borderRadius: BorderRadius.circular(7),
+                                child: Container(
+                                  padding:
+                                      const EdgeInsets.symmetric(vertical: 7),
+                                  decoration: BoxDecoration(
+                                    color: !attachExistingMode
+                                        ? const Color(0xFF2563EB)
+                                        : Colors.transparent,
+                                    borderRadius: BorderRadius.circular(7),
+                                  ),
+                                  alignment: Alignment.center,
+                                  child: Text(
+                                    'Create New Child',
+                                    style: TextStyle(
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.w600,
+                                      color: !attachExistingMode
+                                          ? Colors.white
+                                          : (isDark
+                                              ? Colors.white70
+                                              : const Color(0xFF475569)),
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ),
+                            Expanded(
+                              child: InkWell(
+                                onTap: () => setDlgState(() {
+                                  attachExistingMode = true;
+                                  errorMsg = null;
+                                }),
+                                borderRadius: BorderRadius.circular(7),
+                                child: Container(
+                                  padding:
+                                      const EdgeInsets.symmetric(vertical: 7),
+                                  decoration: BoxDecoration(
+                                    color: attachExistingMode
+                                        ? const Color(0xFF2563EB)
+                                        : Colors.transparent,
+                                    borderRadius: BorderRadius.circular(7),
+                                  ),
+                                  alignment: Alignment.center,
+                                  child: Text(
+                                    'Attach Unassigned Item',
+                                    style: TextStyle(
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.w600,
+                                      color: attachExistingMode
+                                          ? Colors.white
+                                          : (isDark
+                                              ? Colors.white70
+                                              : const Color(0xFF475569)),
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ],
                         ),
                       ),
                       const SizedBox(height: 12),
-                      Row(
-                        children: [
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text('Work Type',
-                                    style: TextStyle(
-                                        fontSize: 12,
-                                        fontWeight: FontWeight.w600,
-                                        color: isDark
-                                            ? Colors.white70
-                                            : const Color(0xFF475569))),
-                                const SizedBox(height: 6),
-                                AppSearchableDropdownFormField<
-                                    String>.fromMenuItems(
-                                  initialValue: selectedType,
-                                  isDense: true,
-                                  dropdownColor: isDark
-                                      ? const Color(0xFF13182C)
-                                      : Colors.white,
-                                  decoration: InputDecoration(
-                                    filled: true,
-                                    fillColor: isDark
-                                        ? const Color(0xFF0B0F19)
-                                        : const Color(0xFFF8FAFC),
-                                    border: OutlineInputBorder(
-                                        borderRadius: BorderRadius.circular(8)),
-                                  ),
-                                  items: SystemLookupService.instance.cachedCodes('WORK_TYPE', platformMode: false, fallback: const ['TASK', 'BUG', 'ISSUE'])
-                                      .map((t) => DropdownMenuItem(
-                                          value: t,
-                                          child: Text(t,
-                                              style: const TextStyle(
-                                                  fontSize: 12.5))))
-                                      .toList(),
-                                  onChanged: (v) => setDlgState(
-                                      () => selectedType = v ?? 'TASK'),
-                                ),
-                              ],
+                      if (attachExistingMode) ...[
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 10, vertical: 7),
+                          decoration: BoxDecoration(
+                            color:
+                                const Color(0xFF2563EB).withValues(alpha: 0.08),
+                            borderRadius: BorderRadius.circular(8),
+                          ),
+                          child: Text(
+                            'Showing unassigned ${allowedTypes.join(', ')} items not in ${parentItem.itemNumber}\'s ancestor chain. Already-parented items are excluded.',
+                            style: TextStyle(
+                              fontSize: 11,
+                              color: isDark
+                                  ? const Color(0xFF93C5FD)
+                                  : const Color(0xFF1E40AF),
                             ),
                           ),
-                          const SizedBox(width: 12),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text('Priority',
-                                    style: TextStyle(
-                                        fontSize: 12,
-                                        fontWeight: FontWeight.w600,
-                                        color: isDark
-                                            ? Colors.white70
-                                            : const Color(0xFF475569))),
-                                const SizedBox(height: 6),
-                                AppSearchableDropdownFormField<
-                                    String>.fromMenuItems(
-                                  initialValue: selectedPriority,
-                                  isDense: true,
-                                  dropdownColor: isDark
-                                      ? const Color(0xFF13182C)
-                                      : Colors.white,
-                                  decoration: InputDecoration(
-                                    filled: true,
-                                    fillColor: isDark
-                                        ? const Color(0xFF0B0F19)
-                                        : const Color(0xFFF8FAFC),
-                                    border: OutlineInputBorder(
-                                        borderRadius: BorderRadius.circular(8)),
-                                  ),
-                                  items: SystemLookupService.instance.cachedCodes('WORK_PRIORITY', platformMode: false, fallback: const ['CRITICAL', 'HIGH', 'MEDIUM', 'LOW'])
-                                      .map((p) => DropdownMenuItem(
-                                          value: p,
-                                          child: Text(p,
-                                              style: const TextStyle(
-                                                  fontSize: 12.5))))
-                                      .toList(),
-                                  onChanged: (v) => setDlgState(
-                                      () => selectedPriority = v ?? 'MEDIUM'),
-                                ),
-                              ],
+                        ),
+                        const SizedBox(height: 8),
+                        TextField(
+                          controller: searchExistingCtrl,
+                          onChanged: (_) => setDlgState(() {}),
+                          style: TextStyle(
+                              fontSize: 12.5,
+                              color: isDark ? Colors.white : Colors.black),
+                          decoration: InputDecoration(
+                            hintText: 'Search eligible items by code or title...',
+                            prefixIcon: const Icon(Icons.search_rounded,
+                                size: 17, color: Color(0xFF2563EB)),
+                            isDense: true,
+                            filled: true,
+                            fillColor: isDark
+                                ? const Color(0xFF0B0F19)
+                                : const Color(0xFFF8FAFC),
+                            border: OutlineInputBorder(
+                                borderRadius: BorderRadius.circular(8)),
+                          ),
+                        ),
+                        const SizedBox(height: 8),
+                        Container(
+                          height: 220,
+                          decoration: BoxDecoration(
+                            color: isDark
+                                ? const Color(0xFF0B0F19)
+                                : const Color(0xFFF8FAFC),
+                            borderRadius: BorderRadius.circular(8),
+                            border: Border.all(
+                              color: isDark
+                                  ? const Color(0xFF1F293D)
+                                  : const Color(0xFFE2E8F0),
                             ),
                           ),
-                        ],
-                      ),
-                      const SizedBox(height: 12),
-                      Row(
-                        children: [
-                          SizedBox(
-                            width: 120,
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text('Est. Hours',
-                                    style: TextStyle(
-                                        fontSize: 12,
-                                        fontWeight: FontWeight.w600,
+                          child: isLoadingExisting
+                              ? const Center(
+                                  child: CircularProgressIndicator(
+                                      color: Color(0xFF2563EB)))
+                              : eligibleExisting.isEmpty
+                                  ? const Center(
+                                      child: Padding(
+                                        padding: EdgeInsets.all(14),
+                                        child: Text(
+                                          'No eligible unassigned work items available for this parent.',
+                                          textAlign: TextAlign.center,
+                                          style: TextStyle(
+                                              fontSize: 11.5,
+                                              color: Color(0xFF94A3B8)),
+                                        ),
+                                      ),
+                                    )
+                                  : ListView.separated(
+                                      itemCount: eligibleExisting.length,
+                                      separatorBuilder: (_, __) => Divider(
+                                        height: 1,
                                         color: isDark
-                                            ? Colors.white70
-                                            : const Color(0xFF475569))),
-                                const SizedBox(height: 6),
-                                TextField(
-                                  controller: estCtrl,
-                                  keyboardType:
-                                      const TextInputType.numberWithOptions(
-                                          decimal: true),
-                                  style: TextStyle(
-                                      fontSize: 13,
-                                      color:
-                                          isDark ? Colors.white : Colors.black),
-                                  decoration: InputDecoration(
+                                            ? const Color(0xFF1F293D)
+                                            : const Color(0xFFE2E8F0),
+                                      ),
+                                      itemBuilder: (_, idx) {
+                                        final cand = eligibleExisting[idx];
+                                        final isSelected =
+                                            selectedExistingItem?.id == cand.id;
+                                        final tColor =
+                                            _getTypeColor(cand.workType);
+                                        return InkWell(
+                                          onTap: () => setDlgState(() {
+                                            selectedExistingItem = cand;
+                                            errorMsg = null;
+                                          }),
+                                          child: Container(
+                                            color: isSelected
+                                                ? const Color(0xFF2563EB)
+                                                    .withValues(alpha: 0.16)
+                                                : Colors.transparent,
+                                            padding: const EdgeInsets.symmetric(
+                                                horizontal: 10, vertical: 8),
+                                            child: Row(
+                                              children: [
+                                                Container(
+                                                  padding: const EdgeInsets
+                                                      .symmetric(
+                                                      horizontal: 5,
+                                                      vertical: 2),
+                                                  decoration: BoxDecoration(
+                                                    color: tColor.withValues(
+                                                        alpha: 0.14),
+                                                    borderRadius:
+                                                        BorderRadius.circular(
+                                                            4),
+                                                  ),
+                                                  child: Text(
+                                                    cand.workType,
+                                                    style: TextStyle(
+                                                        fontSize: 9.5,
+                                                        fontWeight:
+                                                            FontWeight.w700,
+                                                        color: tColor),
+                                                  ),
+                                                ),
+                                                const SizedBox(width: 8),
+                                                Text(
+                                                  cand.itemNumber,
+                                                  style: const TextStyle(
+                                                    fontSize: 12,
+                                                    fontWeight: FontWeight.w700,
+                                                    color: Color(0xFF3B82F6),
+                                                  ),
+                                                ),
+                                                const SizedBox(width: 8),
+                                                Expanded(
+                                                  child: Text(
+                                                    cand.title,
+                                                    style: TextStyle(
+                                                      fontSize: 12,
+                                                      color: isDark
+                                                          ? Colors.white
+                                                          : const Color(
+                                                              0xFF0F172A),
+                                                    ),
+                                                    overflow:
+                                                        TextOverflow.ellipsis,
+                                                  ),
+                                                ),
+                                                if (isSelected)
+                                                  const Icon(
+                                                      Icons
+                                                          .check_circle_rounded,
+                                                      size: 16,
+                                                      color:
+                                                          Color(0xFF2563EB)),
+                                              ],
+                                            ),
+                                          ),
+                                        );
+                                      },
+                                    ),
+                        ),
+                      ] else ...[
+                        Text('Title *',
+                            style: TextStyle(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w600,
+                                color: isDark
+                                    ? Colors.white70
+                                    : const Color(0xFF475569))),
+                        const SizedBox(height: 6),
+                        TextField(
+                          controller: titleCtrl,
+                          autofocus: true,
+                          style: TextStyle(
+                              fontSize: 13,
+                              color: isDark ? Colors.white : Colors.black),
+                          decoration: InputDecoration(
+                            hintText: 'e.g. Implement user login API endpoint',
+                            isDense: true,
+                            filled: true,
+                            fillColor: isDark
+                                ? const Color(0xFF0B0F19)
+                                : const Color(0xFFF8FAFC),
+                            border: OutlineInputBorder(
+                                borderRadius: BorderRadius.circular(8)),
+                          ),
+                        ),
+                        const SizedBox(height: 12),
+                        Row(
+                          children: [
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text('Work Type',
+                                      style: TextStyle(
+                                          fontSize: 12,
+                                          fontWeight: FontWeight.w600,
+                                          color: isDark
+                                              ? Colors.white70
+                                              : const Color(0xFF475569))),
+                                  const SizedBox(height: 6),
+                                  AppSearchableDropdownFormField<
+                                      String>.fromMenuItems(
+                                    initialValue:
+                                        allowedTypes.contains(selectedType)
+                                            ? selectedType
+                                            : (allowedTypes.isNotEmpty
+                                                ? allowedTypes.first
+                                                : 'TASK'),
                                     isDense: true,
-                                    filled: true,
-                                    fillColor: isDark
-                                        ? const Color(0xFF0B0F19)
-                                        : const Color(0xFFF8FAFC),
-                                    border: OutlineInputBorder(
-                                        borderRadius: BorderRadius.circular(8)),
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                          const SizedBox(width: 12),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text('Assignee',
-                                    style: TextStyle(
-                                        fontSize: 12,
-                                        fontWeight: FontWeight.w600,
-                                        color: isDark
-                                            ? Colors.white70
-                                            : const Color(0xFF475569))),
-                                const SizedBox(height: 6),
-                                AppSearchableDropdownFormField<
-                                    String?>.fromMenuItems(
-                                  initialValue: selectedAssigneeId,
-                                  isDense: true,
-                                  dropdownColor: isDark
-                                      ? const Color(0xFF13182C)
-                                      : Colors.white,
-                                  decoration: InputDecoration(
-                                    filled: true,
-                                    fillColor: isDark
-                                        ? const Color(0xFF0B0F19)
-                                        : const Color(0xFFF8FAFC),
-                                    border: OutlineInputBorder(
-                                        borderRadius: BorderRadius.circular(8)),
-                                  ),
-                                  items: [
-                                    const DropdownMenuItem<String?>(
-                                        value: null,
-                                        child: Text('Unassigned',
-                                            style: TextStyle(fontSize: 12.5))),
-                                    ..._assignableUsers
-                                        .map((u) => DropdownMenuItem<String?>(
-                                              value: u.id,
-                                              child: Text(
-                                                '${u.fullName} (${u.role})',
+                                    dropdownColor: isDark
+                                        ? const Color(0xFF13182C)
+                                        : Colors.white,
+                                    decoration: InputDecoration(
+                                      filled: true,
+                                      fillColor: isDark
+                                          ? const Color(0xFF0B0F19)
+                                          : const Color(0xFFF8FAFC),
+                                      border: OutlineInputBorder(
+                                          borderRadius:
+                                              BorderRadius.circular(8)),
+                                    ),
+                                    items: allowedTypes
+                                        .map((t) => DropdownMenuItem(
+                                            value: t,
+                                            child: Text(t,
                                                 style: const TextStyle(
-                                                    fontSize: 12.5),
-                                                overflow: TextOverflow.ellipsis,
-                                              ),
-                                            )),
-                                  ],
-                                  onChanged: (v) =>
-                                      setDlgState(() => selectedAssigneeId = v),
-                                ),
-                              ],
+                                                    fontSize: 12.5))))
+                                        .toList(),
+                                    onChanged: (v) => setDlgState(
+                                        () => selectedType = v ?? 'TASK'),
+                                  ),
+                                ],
+                              ),
                             ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 12),
-                      Text('Description',
-                          style: TextStyle(
-                              fontSize: 12,
-                              fontWeight: FontWeight.w600,
-                              color: isDark
-                                  ? Colors.white70
-                                  : const Color(0xFF475569))),
-                      const SizedBox(height: 6),
-                      TextField(
-                        controller: descCtrl,
-                        maxLines: 3,
-                        style: TextStyle(
-                            fontSize: 12.5,
-                            color: isDark ? Colors.white : Colors.black),
-                        decoration: InputDecoration(
-                          hintText: 'Acceptance criteria or details...',
-                          filled: true,
-                          fillColor: isDark
-                              ? const Color(0xFF0B0F19)
-                              : const Color(0xFFF8FAFC),
-                          border: OutlineInputBorder(
-                              borderRadius: BorderRadius.circular(8)),
+                            const SizedBox(width: 12),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text('Priority',
+                                      style: TextStyle(
+                                          fontSize: 12,
+                                          fontWeight: FontWeight.w600,
+                                          color: isDark
+                                              ? Colors.white70
+                                              : const Color(0xFF475569))),
+                                  const SizedBox(height: 6),
+                                  AppSearchableDropdownFormField<
+                                      String>.fromMenuItems(
+                                    initialValue: selectedPriority,
+                                    isDense: true,
+                                    dropdownColor: isDark
+                                        ? const Color(0xFF13182C)
+                                        : Colors.white,
+                                    decoration: InputDecoration(
+                                      filled: true,
+                                      fillColor: isDark
+                                          ? const Color(0xFF0B0F19)
+                                          : const Color(0xFFF8FAFC),
+                                      border: OutlineInputBorder(
+                                          borderRadius:
+                                              BorderRadius.circular(8)),
+                                    ),
+                                    items: SystemLookupService.instance
+                                        .cachedCodes('WORK_PRIORITY',
+                                            platformMode: false,
+                                            fallback: const [
+                                              'CRITICAL',
+                                              'HIGH',
+                                              'MEDIUM',
+                                              'LOW'
+                                            ])
+                                        .map((p) => DropdownMenuItem(
+                                            value: p,
+                                            child: Text(p,
+                                                style: const TextStyle(
+                                                    fontSize: 12.5))))
+                                        .toList(),
+                                    onChanged: (v) => setDlgState(
+                                        () => selectedPriority = v ?? 'MEDIUM'),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
                         ),
-                      ),
+                        const SizedBox(height: 12),
+                        Row(
+                          children: [
+                            SizedBox(
+                              width: 120,
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text('Est. Hours',
+                                      style: TextStyle(
+                                          fontSize: 12,
+                                          fontWeight: FontWeight.w600,
+                                          color: isDark
+                                              ? Colors.white70
+                                              : const Color(0xFF475569))),
+                                  const SizedBox(height: 6),
+                                  TextField(
+                                    controller: estCtrl,
+                                    keyboardType:
+                                        const TextInputType.numberWithOptions(
+                                            decimal: true),
+                                    style: TextStyle(
+                                        fontSize: 13,
+                                        color: isDark
+                                            ? Colors.white
+                                            : Colors.black),
+                                    decoration: InputDecoration(
+                                      isDense: true,
+                                      filled: true,
+                                      fillColor: isDark
+                                          ? const Color(0xFF0B0F19)
+                                          : const Color(0xFFF8FAFC),
+                                      border: OutlineInputBorder(
+                                          borderRadius:
+                                              BorderRadius.circular(8)),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            const SizedBox(width: 12),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text('Assignee',
+                                      style: TextStyle(
+                                          fontSize: 12,
+                                          fontWeight: FontWeight.w600,
+                                          color: isDark
+                                              ? Colors.white70
+                                              : const Color(0xFF475569))),
+                                  const SizedBox(height: 6),
+                                  AppSearchableDropdownFormField<
+                                      String?>.fromMenuItems(
+                                    initialValue: selectedAssigneeId,
+                                    isDense: true,
+                                    dropdownColor: isDark
+                                        ? const Color(0xFF13182C)
+                                        : Colors.white,
+                                    decoration: InputDecoration(
+                                      filled: true,
+                                      fillColor: isDark
+                                          ? const Color(0xFF0B0F19)
+                                          : const Color(0xFFF8FAFC),
+                                      border: OutlineInputBorder(
+                                          borderRadius:
+                                              BorderRadius.circular(8)),
+                                    ),
+                                    items: [
+                                      const DropdownMenuItem<String?>(
+                                          value: null,
+                                          child: Text('Unassigned',
+                                              style:
+                                                  TextStyle(fontSize: 12.5))),
+                                      ..._assignableUsers
+                                          .map((u) => DropdownMenuItem<String?>(
+                                                value: u.id,
+                                                child: Text(
+                                                  '${u.fullName} (${u.role})',
+                                                  style: const TextStyle(
+                                                      fontSize: 12.5),
+                                                  overflow:
+                                                      TextOverflow.ellipsis,
+                                                ),
+                                              )),
+                                    ],
+                                    onChanged: (v) => setDlgState(
+                                        () => selectedAssigneeId = v),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 12),
+                        Text('Description',
+                            style: TextStyle(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w600,
+                                color: isDark
+                                    ? Colors.white70
+                                    : const Color(0xFF475569))),
+                        const SizedBox(height: 6),
+                        TextField(
+                          controller: descCtrl,
+                          maxLines: 3,
+                          style: TextStyle(
+                              fontSize: 12.5,
+                              color: isDark ? Colors.white : Colors.black),
+                          decoration: InputDecoration(
+                            hintText: 'Acceptance criteria or details...',
+                            filled: true,
+                            fillColor: isDark
+                                ? const Color(0xFF0B0F19)
+                                : const Color(0xFFF8FAFC),
+                            border: OutlineInputBorder(
+                                borderRadius: BorderRadius.circular(8)),
+                          ),
+                        ),
+                      ],
                       if (errorMsg != null) ...[
                         const SizedBox(height: 8),
                         Text(errorMsg!,
@@ -2057,10 +2535,56 @@ class _WorkItemDetailDrawerState extends ConsumerState<WorkItemDetailDrawer>
                   onPressed: isSubmitting
                       ? null
                       : () async {
+                          final api = ref.read(workApiServiceProvider);
+                          if (attachExistingMode) {
+                            if (selectedExistingItem == null) {
+                              setDlgState(() => errorMsg =
+                                  'Select an eligible unassigned item to attach');
+                              return;
+                            }
+                            final validationMsg =
+                                WorkHierarchyHelper.validateParentAssignment(
+                              parent: parentItem,
+                              child: selectedExistingItem!,
+                              allItems: allItemsCache,
+                              requireUnassignedChild: true,
+                            );
+                            if (validationMsg != null) {
+                              setDlgState(() => errorMsg = validationMsg);
+                              return;
+                            }
+                            setDlgState(() {
+                              isSubmitting = true;
+                              errorMsg = null;
+                            });
+                            final res = await api.linkWorkItemDetailed(
+                              parentItem.id,
+                              selectedExistingItem!.id,
+                              'CHILD',
+                            );
+                            if (!ctx.mounted) return;
+                            if (res['success'] == true) {
+                              Navigator.pop(ctx, true);
+                            } else {
+                              setDlgState(() {
+                                isSubmitting = false;
+                                errorMsg = res['error']?.toString() ??
+                                    'Failed to attach child item';
+                              });
+                            }
+                            return;
+                          }
+
                           final title = titleCtrl.text.trim();
                           if (title.isEmpty) {
                             setDlgState(
                                 () => errorMsg = 'Please enter a title');
+                            return;
+                          }
+                          if (!WorkHierarchyHelper.canBeChildOf(
+                              parentItem.workType, selectedType)) {
+                            setDlgState(() => errorMsg =
+                                '$selectedType cannot be created as a child of ${parentItem.workType}');
                             return;
                           }
                           setDlgState(() {
@@ -2069,7 +2593,6 @@ class _WorkItemDetailDrawerState extends ConsumerState<WorkItemDetailDrawer>
                           });
                           final estHours =
                               double.tryParse(estCtrl.text.trim()) ?? 8.0;
-                          final api = ref.read(workApiServiceProvider);
                           final res = await api.createWorkItem({
                             'title': title,
                             'description': descCtrl.text.trim(),
@@ -2101,10 +2624,20 @@ class _WorkItemDetailDrawerState extends ConsumerState<WorkItemDetailDrawer>
                           height: 14,
                           child: CircularProgressIndicator(
                               strokeWidth: 2, color: Colors.white))
-                      : const Icon(Icons.add_task_rounded,
-                          size: 16, color: Colors.white),
+                      : Icon(
+                          attachExistingMode
+                              ? Icons.link_rounded
+                              : Icons.add_task_rounded,
+                          size: 16,
+                          color: Colors.white),
                   label: Text(
-                      isSubmitting ? 'Creating...' : 'Create Child Item',
+                      isSubmitting
+                          ? (attachExistingMode
+                              ? 'Attaching...'
+                              : 'Creating...')
+                          : (attachExistingMode
+                              ? 'Attach Child Item'
+                              : 'Create Child Item'),
                       style: const TextStyle(color: Colors.white)),
                   style: ElevatedButton.styleFrom(
                       backgroundColor: const Color(0xFF2563EB)),
@@ -2119,7 +2652,9 @@ class _WorkItemDetailDrawerState extends ConsumerState<WorkItemDetailDrawer>
     if (created == true) {
       await _loadDetail(parentItem.id, notifyParent: true);
       _refreshAllProviders();
-      _showSnack('Child work item created and linked successfully');
+      _showSnack(attachExistingMode
+          ? 'Child work item attached successfully'
+          : 'Child work item created and linked successfully');
     }
   }
 
@@ -2154,14 +2689,17 @@ class _WorkItemDetailDrawerState extends ConsumerState<WorkItemDetailDrawer>
                   const Icon(Icons.sync_alt_rounded,
                       color: Color(0xFF2563EB), size: 22),
                   const SizedBox(width: 10),
-                  Text(
-                    'Update Relationship',
-                    style: TextStyle(
-                      fontSize: 16,
-                      fontWeight: FontWeight.w700,
-                      color: isDark ? Colors.white : const Color(0xFF0F172A),
+                  Expanded(
+                    child: Text(
+                      'Update Relationship',
+                      style: TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w700,
+                        color: isDark ? Colors.white : const Color(0xFF0F172A),
+                      ),
                     ),
                   ),
+                  const WorkAssignmentRulesInfoButton(compact: true),
                 ],
               ),
               content: SizedBox(
@@ -2256,20 +2794,21 @@ class _WorkItemDetailDrawerState extends ConsumerState<WorkItemDetailDrawer>
                             isSaving = true;
                             errorMsg = null;
                           });
-                          final ok = await ref
+                          final res = await ref
                               .read(workApiServiceProvider)
-                              .updateLinkRelationship(
+                              .updateLinkRelationshipDetailed(
                                 sourceItem.id,
                                 targetId,
                                 selectedRelation,
                               );
                           if (!ctx.mounted) return;
-                          if (ok) {
+                          if (res['success'] == true) {
                             Navigator.pop(ctx, true);
                           } else {
                             setDlgState(() {
                               isSaving = false;
-                              errorMsg = 'Failed to update relationship';
+                              errorMsg = res['error']?.toString() ??
+                                  'Failed to update relationship';
                             });
                           }
                         },
@@ -4452,42 +4991,143 @@ class _WorkItemDetailDrawerState extends ConsumerState<WorkItemDetailDrawer>
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Text(
-                'Related Work & Hierarchy',
-                style: TextStyle(
-                  fontSize: 13,
-                  fontWeight: FontWeight.w700,
-                  color: isDark ? Colors.white : const Color(0xFF0F172A),
+          SizedBox(
+            width: double.infinity,
+            child: Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              alignment: WrapAlignment.spaceBetween,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 4,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    Text(
+                      'Related Work & Hierarchy',
+                      style: TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w700,
+                        color: isDark ? Colors.white : const Color(0xFF0F172A),
+                      ),
+                    ),
+                    const WorkAssignmentRulesInfoButton(
+                      label: 'Rules',
+                      compact: true,
+                    ),
+                  ],
                 ),
-              ),
-              OutlinedButton.icon(
-                onPressed: _addLinkDialog,
-                icon: const Icon(Icons.add_link_rounded, size: 14),
-                label: const Text('Add Link', style: TextStyle(fontSize: 11)),
-                style: OutlinedButton.styleFrom(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                  visualDensity: VisualDensity.compact,
+                OutlinedButton.icon(
+                  onPressed: _addLinkDialog,
+                  icon: const Icon(Icons.add_link_rounded, size: 14),
+                  label: const Text('Add Link', style: TextStyle(fontSize: 11)),
+                  style: OutlinedButton.styleFrom(
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                    visualDensity: VisualDensity.compact,
+                  ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
-          const SizedBox(height: 14),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Text(
-                'CHILD WORK ITEMS (${children.length})',
-                style: const TextStyle(
-                    fontSize: 11,
-                    fontWeight: FontWeight.w700,
-                    color: Color(0xFF64748B),
-                    letterSpacing: 0.5),
+          if ((_effectiveItem?.parentId ?? '').isNotEmpty ||
+              (_effectiveItem?.parentCode ?? '').isNotEmpty) ...[
+            const SizedBox(height: 12),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+              decoration: BoxDecoration(
+                color: const Color(0xFF7C3AED).withValues(alpha: 0.08),
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(
+                    color: const Color(0xFF7C3AED).withValues(alpha: 0.25)),
               ),
-              InkWell(
+              child: Row(
+                children: [
+                  const Icon(Icons.account_tree_rounded,
+                      size: 16, color: Color(0xFF7C3AED)),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: InkWell(
+                      onTap: () {
+                        final pid = _effectiveItem?.parentId ?? '';
+                        if (pid.isNotEmpty) _loadDetail(pid, notifyParent: true);
+                      },
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const Text(
+                            'TAGGED PARENT',
+                            style: TextStyle(
+                              fontSize: 9.5,
+                              fontWeight: FontWeight.w700,
+                              color: Color(0xFF7C3AED),
+                              letterSpacing: 0.5,
+                            ),
+                          ),
+                          Text(
+                            '${_effectiveItem?.parentCode ?? 'Parent'}${(_effectiveItem?.parentTitle ?? '').isNotEmpty ? ' • ${_effectiveItem!.parentTitle}' : ''}',
+                            style: TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w600,
+                              color: isDark
+                                  ? Colors.white
+                                  : const Color(0xFF0F172A),
+                            ),
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                  TextButton.icon(
+                    onPressed: () async {
+                      final cur = _effectiveItem;
+                      if (cur == null) return;
+                      final res = await ref
+                          .read(workApiServiceProvider)
+                          .updateItemDetailed(cur.id, {'parent_id': null});
+                      if (!mounted) return;
+                      if (res['success'] == true) {
+                        await _loadDetail(cur.id, notifyParent: true);
+                        _refreshAllProviders();
+                        _showSnack('Unlinked parent work item');
+                      } else {
+                        _showSnack(res['error']?.toString() ??
+                            'Failed to unlink parent');
+                      }
+                    },
+                    icon: const Icon(Icons.link_off_rounded, size: 14),
+                    label:
+                        const Text('Unlink', style: TextStyle(fontSize: 11.5)),
+                    style: TextButton.styleFrom(
+                      foregroundColor: const Color(0xFFDC2626),
+                      padding: const EdgeInsets.symmetric(horizontal: 8),
+                      visualDensity: VisualDensity.compact,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+          const SizedBox(height: 14),
+          SizedBox(
+            width: double.infinity,
+            child: Wrap(
+              spacing: 8,
+              runSpacing: 6,
+              alignment: WrapAlignment.spaceBetween,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                Text(
+                  'CHILD WORK ITEMS (${children.length})',
+                  style: const TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w700,
+                      color: Color(0xFF64748B),
+                      letterSpacing: 0.5),
+                ),
+                InkWell(
                 onTap: () {
                   final item = _effectiveItem;
                   if (item != null) _showAddChildDialog(item);
@@ -4526,7 +5166,8 @@ class _WorkItemDetailDrawerState extends ConsumerState<WorkItemDetailDrawer>
                   ),
                 ),
               ),
-            ],
+              ],
+            ),
           ),
           const SizedBox(height: 8),
           if (children.isEmpty)

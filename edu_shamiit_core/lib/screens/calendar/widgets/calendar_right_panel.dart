@@ -577,49 +577,64 @@ class CalendarRightPanelWidget extends ConsumerWidget {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
     final primaryColor = theme.primaryColor;
+    final authUser = ref.watch(authProvider).userData;
+    final platformUser = ApiService.platformUser;
     final currentUser = ApiService.isPlatformMode
-        ? (ApiService.platformUser ?? ref.watch(authProvider).userData)
-        : ref.watch(authProvider).userData;
-    final currentUserId = currentUser?['id']?.toString().trim().toLowerCase();
-    final currentUserEmail = currentUser?['email']?.toString().trim().toLowerCase();
+        ? (platformUser ?? authUser)
+        : (authUser ?? platformUser);
 
     final now = DateFormatter.wallNowInConfig();
-    // Filter REAL assigned items from active visible dataset that are IN THE FUTURE from current time
-    final dataset =
-        state.schedules.isNotEmpty ? state.schedules : state.rawSchedules;
-    final assignedSchedules = dataset.where((s) {
-      final isFutureOrCurrent =
-          s.endTime.isAfter(now) || s.startTime.isAfter(now);
-      bool isAssigned = false;
-      if ((currentUserId != null && currentUserId.isNotEmpty) ||
-          (currentUserEmail != null && currentUserEmail.isNotEmpty)) {
-        final isParticipant = s.participants.any((p) {
-          final pUid = p.userId?.toString().trim().toLowerCase();
-          final pMasterUid = p.masterUserId?.toString().trim().toLowerCase();
-          final pEmail = p.email?.toString().trim().toLowerCase();
-          if (currentUserId != null && currentUserId.isNotEmpty) {
-            if (pUid == currentUserId || (pMasterUid != null && pMasterUid == currentUserId)) {
-              return true;
-            }
-          }
-          if (currentUserEmail != null && currentUserEmail.isNotEmpty && pEmail == currentUserEmail) {
-            return true;
-          }
-          return false;
-        });
-        final isOrganizer = (currentUserId != null &&
-            currentUserId.isNotEmpty &&
-            (s.organizerId?.toString().trim().toLowerCase() == currentUserId ||
-                s.createdBy?.toString().trim().toLowerCase() == currentUserId));
-        isAssigned = isParticipant || isOrganizer;
-      } else {
-        isAssigned = s.participants.isNotEmpty;
-      }
-      return isFutureOrCurrent && isAssigned;
-    }).toList();
+    final todayStart = DateTime(now.year, now.month, now.day);
+    final pendingWindowStart = now.subtract(const Duration(days: 30));
 
-    // Sort ascending by start time so the closest upcoming assignment appears first
-    assignedSchedules.sort((a, b) => a.startTime.compareTo(b.startTime));
+    bool hasPendingRsvpForMe(ScheduleModel s) {
+      return s.participants.any((p) {
+        if (!p.matchesUser(currentUser, extraUser: authUser ?? platformUser)) {
+          return false;
+        }
+        final st = p.rsvpStatus.trim().toLowerCase();
+        return st.isEmpty ||
+            st == 'pending' ||
+            st == 'awaiting' ||
+            st == 'invited' ||
+            st == 'tentative';
+      });
+    }
+
+    bool shouldSurfaceInAssigned(ScheduleModel s) {
+      final st = s.status.trim().toLowerCase();
+      if (st == 'cancelled' || st == 'declined') return false;
+      final isFutureOrToday = !s.endTime.isBefore(todayStart) ||
+          s.endTime.isAfter(now) ||
+          s.startTime.isAfter(now);
+      if (isFutureOrToday) return true;
+      return !s.endTime.isBefore(pendingWindowStart) && hasPendingRsvpForMe(s);
+    }
+
+    // Merge rich schedule objects from rawSchedules/schedules with backend summary.assignedToMe
+    final dataset =
+        state.rawSchedules.isNotEmpty ? state.rawSchedules : state.schedules;
+    final mergedById = <String, ScheduleModel>{};
+    for (final s in state.summary.assignedToMe) {
+      final st = s.status.trim().toLowerCase();
+      if (s.id.isNotEmpty && st != 'cancelled' && st != 'declined') {
+        mergedById[s.id] = s;
+      }
+    }
+    for (final s in dataset) {
+      if (!shouldSurfaceInAssigned(s)) continue;
+      if (s.isAssignedToUser(currentUser, extraUser: authUser ?? platformUser)) {
+        mergedById[s.id] = s;
+      }
+    }
+
+    final assignedSchedules = mergedById.values.toList()
+      ..sort((a, b) {
+        final aFuture = a.endTime.isAfter(now) ? 0 : 1;
+        final bFuture = b.endTime.isAfter(now) ? 0 : 1;
+        if (aFuture != bFuture) return aFuture.compareTo(bFuture);
+        return a.startTime.compareTo(b.startTime);
+      });
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -627,41 +642,48 @@ class CalendarRightPanelWidget extends ConsumerWidget {
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            Row(
-              children: [
-                Text(
-                  'Assigned to Me',
-                  style: TextStyle(
-                    fontSize: 15,
-                    fontWeight: FontWeight.w800,
-                    color: isDark ? Colors.white : const Color(0xFF0F172A),
-                  ),
-                ),
-                if (assignedSchedules.isNotEmpty) ...[
-                  const SizedBox(width: 8),
-                  Container(
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
-                    decoration: BoxDecoration(
-                      color: const Color(0xFF10B981).withValues(alpha: 0.15),
-                      borderRadius: BorderRadius.circular(10),
-                      border: Border.all(
-                          color:
-                              const Color(0xFF10B981).withValues(alpha: 0.4)),
-                    ),
+            Flexible(
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Flexible(
                     child: Text(
-                      '${assignedSchedules.length}',
-                      style: const TextStyle(
-                        fontSize: 11,
+                      'Assigned to Me',
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 15,
                         fontWeight: FontWeight.w800,
-                        color: Color(0xFF10B981),
+                        color: isDark ? Colors.white : const Color(0xFF0F172A),
                       ),
                     ),
                   ),
+                  if (assignedSchedules.isNotEmpty) ...[
+                    const SizedBox(width: 8),
+                    Container(
+                      padding:
+                          const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFF10B981).withValues(alpha: 0.15),
+                        borderRadius: BorderRadius.circular(10),
+                        border: Border.all(
+                            color:
+                                const Color(0xFF10B981).withValues(alpha: 0.4)),
+                      ),
+                      child: Text(
+                        '${assignedSchedules.length}',
+                        style: const TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w800,
+                          color: Color(0xFF10B981),
+                        ),
+                      ),
+                    ),
+                  ],
                 ],
-              ],
+              ),
             ),
-            if (assignedSchedules.isNotEmpty)
+            if (assignedSchedules.isNotEmpty) ...[
+              const SizedBox(width: 8),
               InkWell(
                 onTap: () {
                   notifier.toggleFilterPill('assigned_to_me');
@@ -678,6 +700,7 @@ class CalendarRightPanelWidget extends ConsumerWidget {
                   ),
                 ),
               ),
+            ],
           ],
         ),
         const SizedBox(height: 14),

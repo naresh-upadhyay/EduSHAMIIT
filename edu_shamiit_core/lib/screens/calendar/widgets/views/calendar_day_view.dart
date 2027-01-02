@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:edu_shamiit_core/providers/auth_provider.dart';
+import 'package:edu_shamiit_core/services/api_service.dart';
 import '../../models/calendar_models.dart';
 import '../../utils/calendar_layout_engine.dart';
 import '../../../../utils/date_formatter.dart';
@@ -336,11 +337,12 @@ class CalendarDayView extends ConsumerWidget {
                                                         Builder(
                                                           builder: (_) {
                                                             ScheduleParticipantModel? myP;
-                                                            if (currentUserId != null && currentUserId.isNotEmpty) {
-                                                              try {
-                                                                myP = event.participants.firstWhere((p) => p.userId == currentUserId);
-                                                              } catch (_) {}
-                                                            }
+                                                            final curUser = ApiService.platformUser ?? currentUser;
+                                                            try {
+                                                              myP = event.participants.firstWhere(
+                                                                (p) => p.matchesUser(curUser, extraUser: currentUser),
+                                                              );
+                                                            } catch (_) {}
                                                             final pRole = myP != null
                                                                 ? myP.participationRole.toLowerCase()
                                                                 : event.participants.first.participationRole.toLowerCase();

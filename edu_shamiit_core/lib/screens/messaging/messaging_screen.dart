@@ -1413,6 +1413,9 @@ class _ChatCenterPaneState extends ConsumerState<_ChatCenterPane> {
   String? _highlightedMessageId;
   Timer? _highlightTimer;
   int _scrollToReplySeq = 0;
+  DateTime? _replyJumpHoldUntil;
+  bool _userScrolledAwayFromBottom = false;
+  bool _isProgrammaticReplyScroll = false;
   StreamSubscription<Map<String, dynamic>>? _realtimeMsgSub;
   Timer? _pollTimer;
   String? _replyToId;
@@ -1440,210 +1443,245 @@ class _ChatCenterPaneState extends ConsumerState<_ChatCenterPane> {
 
   Future<void> _scrollToRepliedMessage(String targetId) async {
     final reqSeq = ++_scrollToReplySeq;
-    _activateReplyHighlight(targetId);
+    _isProgrammaticReplyScroll = true;
+    _userScrolledAwayFromBottom = true;
+    _replyJumpHoldUntil = DateTime.now().add(const Duration(seconds: 6));
+    // Unfocus any bottom composer TextField, SelectableText, or action InkWell
+    // so Flutter's Focus/ensureVisible mechanism cannot snap the ListView back down.
+    FocusManager.instance.primaryFocus?.unfocus();
 
-    var history = ref.read(messagingProvider).chatHistory;
-    var idx = _findMessageIndexById(history, targetId);
-    int loadedPages = 0;
-    for (int pageTry = 0; pageTry < 20 && idx == -1; pageTry++) {
-      final st = ref.read(messagingProvider);
-      if (!st.hasMoreHistory) break;
-      await ref
-          .read(messagingProvider.notifier)
-          .loadOlderMessages(widget.conversation.id);
-      if (!mounted || reqSeq != _scrollToReplySeq) return;
-      loadedPages++;
-      history = ref.read(messagingProvider).chatHistory;
-      idx = _findMessageIndexById(history, targetId);
-    }
+    try {
+      _activateReplyHighlight(targetId);
 
-    if (idx == -1) {
-      if (mounted && reqSeq == _scrollToReplySeq) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Original replied message is no longer available'),
-            behavior: SnackBarBehavior.floating,
-            duration: Duration(seconds: 2),
-          ),
-        );
+      var history = ref.read(messagingProvider).chatHistory;
+      var idx = _findMessageIndexById(history, targetId);
+      int loadedPages = 0;
+      for (int pageTry = 0; pageTry < 20 && idx == -1; pageTry++) {
+        final st = ref.read(messagingProvider);
+        if (!st.hasMoreHistory) break;
+        await ref
+            .read(messagingProvider.notifier)
+            .loadOlderMessages(widget.conversation.id);
+        if (!mounted || reqSeq != _scrollToReplySeq) return;
+        loadedPages++;
+        history = ref.read(messagingProvider).chatHistory;
+        idx = _findMessageIndexById(history, targetId);
       }
-      return;
-    }
 
-    if (loadedPages > 0) {
-      await WidgetsBinding.instance.endOfFrame;
-      if (!mounted || reqSeq != _scrollToReplySeq) return;
-    }
+      if (idx == -1) {
+        if (mounted && reqSeq == _scrollToReplySeq) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text('Original replied message is no longer available'),
+              behavior: SnackBarBehavior.floating,
+              duration: Duration(seconds: 2),
+            ),
+          );
+        }
+        return;
+      }
 
-    if (!_scrollController.hasClients || history.isEmpty) {
-      return;
-    }
+      if (loadedPages > 0) {
+        await WidgetsBinding.instance.endOfFrame;
+        if (!mounted || reqSeq != _scrollToReplySeq) return;
+      }
 
-    final resolvedId = history[idx].id;
-    _activateReplyHighlight(resolvedId);
+      if (!_scrollController.hasClients || history.isEmpty) {
+        return;
+      }
 
-    bool didInitialJump = false;
-    bool animatedOnceOnReveal = false;
+      final resolvedId = history[idx].id;
+      _activateReplyHighlight(resolvedId);
 
-    for (int attempt = 0; attempt < 40; attempt++) {
+      bool didInitialJump = false;
+      bool animatedOnceOnReveal = false;
+
+      for (int attempt = 0; attempt < 40; attempt++) {
+        if (!mounted ||
+            reqSeq != _scrollToReplySeq ||
+            !_scrollController.hasClients) {
+          return;
+        }
+
+        history = ref.read(messagingProvider).chatHistory;
+        idx = _findMessageIndexById(history, resolvedId);
+        if (idx == -1 || history.isEmpty) return;
+
+        final pos = _scrollController.position;
+        final minExtent = pos.minScrollExtent;
+        final maxExtent = pos.maxScrollExtent;
+        final viewport = pos.viewportDimension > 0 ? pos.viewportDimension : 480.0;
+
+        final mountedCtx = _messageKeys[resolvedId]?.currentContext;
+        if (mountedCtx != null && mountedCtx.mounted) {
+          final ro = mountedCtx.findRenderObject();
+          if (ro != null && ro.attached) {
+            final abstractViewport = RenderAbstractViewport.of(ro);
+            final targetHeight =
+                ro is RenderBox && ro.hasSize ? ro.size.height : 0.0;
+            final alignment = targetHeight >= viewport * 0.65 ? 0.08 : 0.32;
+            final revealed = abstractViewport.getOffsetToReveal(ro, alignment);
+            final desired = revealed.offset.clamp(minExtent, maxExtent);
+            final delta = desired - pos.pixels;
+            if (delta.abs() <= 2.0) {
+              _activateReplyHighlight(resolvedId);
+              return;
+            }
+            if (!animatedOnceOnReveal && delta.abs() <= viewport * 2.0) {
+              animatedOnceOnReveal = true;
+              await _scrollController.animateTo(
+                desired,
+                duration: Duration(milliseconds: delta.abs() < 40 ? 120 : 280),
+                curve: Curves.easeOutCubic,
+              );
+            } else if (delta.abs() > viewport * 1.5) {
+              _scrollController.jumpTo(desired);
+            } else {
+              await _scrollController.animateTo(
+                desired,
+                duration: const Duration(milliseconds: 110),
+                curve: Curves.easeOut,
+              );
+            }
+            await WidgetsBinding.instance.endOfFrame;
+            continue;
+          }
+        }
+
+        if (maxExtent <= minExtent) break;
+        final currentOffset = pos.pixels;
+
+        int? minMounted;
+        int? maxMounted;
+        for (int i = 0; i < history.length; i++) {
+          if (_messageKeys[history[i].id]?.currentContext != null) {
+            minMounted ??= i;
+            maxMounted = i;
+          }
+        }
+
+        double nextOffset;
+        if (!didInitialJump || minMounted == null || maxMounted == null) {
+          didInitialJump = true;
+          final denom = (history.length - 1).clamp(1, 1000000);
+          nextOffset = (maxExtent * (idx / denom)).clamp(minExtent, maxExtent);
+        } else if (idx < minMounted) {
+          final gap = (minMounted - idx).clamp(1, history.length);
+          final estOffset = minMounted > 0
+              ? (currentOffset * (idx / minMounted))
+              : minExtent;
+          final minStep = viewport * 0.55;
+          final maxStep = gap <= 8
+              ? viewport * 0.75
+              : math.max(viewport * 1.25, currentOffset - estOffset);
+          final rawStep = (currentOffset - estOffset).clamp(minStep, maxStep);
+          nextOffset = (currentOffset - rawStep).clamp(minExtent, maxExtent);
+        } else if (idx > maxMounted) {
+          final gap = (idx - maxMounted).clamp(1, history.length);
+          final remTotal =
+              (history.length - 1 - maxMounted).clamp(1, history.length);
+          final estOffset =
+              currentOffset + (maxExtent - currentOffset) * (gap / remTotal);
+          final minStep = viewport * 0.55;
+          final maxStep = gap <= 8
+              ? viewport * 0.75
+              : math.max(viewport * 1.25, estOffset - currentOffset);
+          final rawStep = (estOffset - currentOffset).clamp(minStep, maxStep);
+          nextOffset = (currentOffset + rawStep).clamp(minExtent, maxExtent);
+        } else {
+          final span = (maxMounted - minMounted).clamp(1, history.length);
+          final frac = (idx - minMounted) / span;
+          nextOffset = (currentOffset + (frac - 0.5) * viewport * 0.5)
+              .clamp(minExtent, maxExtent);
+        }
+
+        if ((nextOffset - currentOffset).abs() < 2.0) {
+          if (minMounted != null && idx < minMounted && currentOffset > minExtent) {
+            nextOffset =
+                (currentOffset - viewport * 0.5).clamp(minExtent, maxExtent);
+          } else if (maxMounted != null &&
+              idx > maxMounted &&
+              currentOffset < maxExtent) {
+            nextOffset =
+                (currentOffset + viewport * 0.5).clamp(minExtent, maxExtent);
+          } else {
+            break;
+          }
+        }
+
+        if ((nextOffset - currentOffset).abs() > viewport * 1.2) {
+          _scrollController.jumpTo(nextOffset);
+        } else {
+          await _scrollController.animateTo(
+            nextOffset,
+            duration: const Duration(milliseconds: 110),
+            curve: Curves.easeOut,
+          );
+        }
+        await WidgetsBinding.instance.endOfFrame;
+      }
+
       if (!mounted ||
           reqSeq != _scrollToReplySeq ||
           !_scrollController.hasClients) {
         return;
       }
-
-      history = ref.read(messagingProvider).chatHistory;
-      idx = _findMessageIndexById(history, resolvedId);
-      if (idx == -1 || history.isEmpty) return;
-
-      final pos = _scrollController.position;
-      final minExtent = pos.minScrollExtent;
-      final maxExtent = pos.maxScrollExtent;
-      final viewport = pos.viewportDimension > 0 ? pos.viewportDimension : 480.0;
-
-      final mountedCtx = _messageKeys[resolvedId]?.currentContext;
-      if (mountedCtx != null && mountedCtx.mounted) {
-        final ro = mountedCtx.findRenderObject();
+      final finalCtx = _messageKeys[resolvedId]?.currentContext;
+      if (finalCtx != null && finalCtx.mounted) {
+        final ro = finalCtx.findRenderObject();
         if (ro != null && ro.attached) {
-          final abstractViewport = RenderAbstractViewport.of(ro);
+          final pos = _scrollController.position;
+          final viewport =
+              pos.viewportDimension > 0 ? pos.viewportDimension : 480.0;
           final targetHeight =
               ro is RenderBox && ro.hasSize ? ro.size.height : 0.0;
           final alignment = targetHeight >= viewport * 0.65 ? 0.08 : 0.32;
-          final revealed = abstractViewport.getOffsetToReveal(ro, alignment);
-          final desired = revealed.offset.clamp(minExtent, maxExtent);
-          final delta = desired - pos.pixels;
-          if (delta.abs() <= 2.0) {
-            _activateReplyHighlight(resolvedId);
-            return;
-          }
-          if (!animatedOnceOnReveal && delta.abs() <= viewport * 2.0) {
-            animatedOnceOnReveal = true;
+          final revealed =
+              RenderAbstractViewport.of(ro).getOffsetToReveal(ro, alignment);
+          final desired =
+              revealed.offset.clamp(pos.minScrollExtent, pos.maxScrollExtent);
+          if ((desired - pos.pixels).abs() > 2.0) {
             await _scrollController.animateTo(
               desired,
-              duration: Duration(milliseconds: delta.abs() < 40 ? 120 : 280),
+              duration: const Duration(milliseconds: 180),
               curve: Curves.easeOutCubic,
             );
-          } else if (delta.abs() > viewport * 1.5) {
-            _scrollController.jumpTo(desired);
-          } else {
-            await _scrollController.animateTo(
-              desired,
-              duration: const Duration(milliseconds: 110),
-              curve: Curves.easeOut,
-            );
           }
-          await WidgetsBinding.instance.endOfFrame;
-          continue;
         }
+        _activateReplyHighlight(resolvedId);
       }
-
-      if (maxExtent <= minExtent) break;
-      final currentOffset = pos.pixels;
-
-      int? minMounted;
-      int? maxMounted;
-      for (int i = 0; i < history.length; i++) {
-        if (_messageKeys[history[i].id]?.currentContext != null) {
-          minMounted ??= i;
-          maxMounted = i;
-        }
+    } finally {
+      if (reqSeq == _scrollToReplySeq) {
+        _isProgrammaticReplyScroll = false;
+        _replyJumpHoldUntil = DateTime.now().add(const Duration(seconds: 4));
       }
-
-      double nextOffset;
-      if (!didInitialJump || minMounted == null || maxMounted == null) {
-        didInitialJump = true;
-        final denom = (history.length - 1).clamp(1, 1000000);
-        nextOffset = (maxExtent * (idx / denom)).clamp(minExtent, maxExtent);
-      } else if (idx < minMounted) {
-        final gap = (minMounted - idx).clamp(1, history.length);
-        final estOffset = minMounted > 0
-            ? (currentOffset * (idx / minMounted))
-            : minExtent;
-        final minStep = viewport * 0.55;
-        final maxStep = gap <= 8
-            ? viewport * 0.75
-            : math.max(viewport * 1.25, currentOffset - estOffset);
-        final rawStep = (currentOffset - estOffset).clamp(minStep, maxStep);
-        nextOffset = (currentOffset - rawStep).clamp(minExtent, maxExtent);
-      } else if (idx > maxMounted) {
-        final gap = (idx - maxMounted).clamp(1, history.length);
-        final remTotal =
-            (history.length - 1 - maxMounted).clamp(1, history.length);
-        final estOffset =
-            currentOffset + (maxExtent - currentOffset) * (gap / remTotal);
-        final minStep = viewport * 0.55;
-        final maxStep = gap <= 8
-            ? viewport * 0.75
-            : math.max(viewport * 1.25, estOffset - currentOffset);
-        final rawStep = (estOffset - currentOffset).clamp(minStep, maxStep);
-        nextOffset = (currentOffset + rawStep).clamp(minExtent, maxExtent);
-      } else {
-        final span = (maxMounted - minMounted).clamp(1, history.length);
-        final frac = (idx - minMounted) / span;
-        nextOffset = (currentOffset + (frac - 0.5) * viewport * 0.5)
-            .clamp(minExtent, maxExtent);
-      }
-
-      if ((nextOffset - currentOffset).abs() < 2.0) {
-        if (minMounted != null && idx < minMounted && currentOffset > minExtent) {
-          nextOffset =
-              (currentOffset - viewport * 0.5).clamp(minExtent, maxExtent);
-        } else if (maxMounted != null &&
-            idx > maxMounted &&
-            currentOffset < maxExtent) {
-          nextOffset =
-              (currentOffset + viewport * 0.5).clamp(minExtent, maxExtent);
-        } else {
-          break;
-        }
-      }
-
-      if ((nextOffset - currentOffset).abs() > viewport * 1.2) {
-        _scrollController.jumpTo(nextOffset);
-      } else {
-        await _scrollController.animateTo(
-          nextOffset,
-          duration: const Duration(milliseconds: 110),
-          curve: Curves.easeOut,
-        );
-      }
-      await WidgetsBinding.instance.endOfFrame;
     }
+  }
 
-    if (!mounted ||
-        reqSeq != _scrollToReplySeq ||
-        !_scrollController.hasClients) {
-      return;
+  void _onTimelineScroll() {
+    if (_isProgrammaticReplyScroll || !_scrollController.hasClients) return;
+    final pos = _scrollController.position;
+    final distFromBottom = pos.maxScrollExtent - pos.pixels;
+    if (distFromBottom > 120.0) {
+      _userScrolledAwayFromBottom = true;
+    } else if (distFromBottom <= 36.0) {
+      _userScrolledAwayFromBottom = false;
     }
-    final finalCtx = _messageKeys[resolvedId]?.currentContext;
-    if (finalCtx != null && finalCtx.mounted) {
-      final ro = finalCtx.findRenderObject();
-      if (ro != null && ro.attached) {
-        final pos = _scrollController.position;
-        final viewport =
-            pos.viewportDimension > 0 ? pos.viewportDimension : 480.0;
-        final targetHeight =
-            ro is RenderBox && ro.hasSize ? ro.size.height : 0.0;
-        final alignment = targetHeight >= viewport * 0.65 ? 0.08 : 0.32;
-        final revealed =
-            RenderAbstractViewport.of(ro).getOffsetToReveal(ro, alignment);
-        final desired =
-            revealed.offset.clamp(pos.minScrollExtent, pos.maxScrollExtent);
-        if ((desired - pos.pixels).abs() > 2.0) {
-          await _scrollController.animateTo(
-            desired,
-            duration: const Duration(milliseconds: 180),
-            curve: Curves.easeOutCubic,
-          );
-        }
-      }
-      _activateReplyHighlight(resolvedId);
+  }
+
+  bool _shouldAutoScrollToBottom() {
+    if (_isProgrammaticReplyScroll || _userScrolledAwayFromBottom) return false;
+    final holdUntil = _replyJumpHoldUntil;
+    if (holdUntil != null && DateTime.now().isBefore(holdUntil)) {
+      return false;
     }
+    return true;
   }
 
   @override
   void initState() {
     super.initState();
+    _scrollController.addListener(_onTimelineScroll);
     _initChat();
   }
 
@@ -1652,6 +1690,9 @@ class _ChatCenterPaneState extends ConsumerState<_ChatCenterPane> {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.conversation.id != widget.conversation.id) {
       _scrollToReplySeq++;
+      _isProgrammaticReplyScroll = false;
+      _userScrolledAwayFromBottom = false;
+      _replyJumpHoldUntil = null;
       _messageKeys.clear();
       _highlightedMessageId = null;
       _cleanupTimers();
@@ -1667,10 +1708,20 @@ class _ChatCenterPaneState extends ConsumerState<_ChatCenterPane> {
   }
 
   void _initChat() {
+    final initSeq = _scrollToReplySeq;
+    _isProgrammaticReplyScroll = false;
+    _userScrolledAwayFromBottom = false;
+    _replyJumpHoldUntil = null;
     Future.microtask(() async {
+      if (!mounted) return;
       await ref
           .read(messagingProvider.notifier)
           .fetchChatHistory(widget.conversation.id);
+      if (!mounted ||
+          initSeq != _scrollToReplySeq ||
+          _userScrolledAwayFromBottom) {
+        return;
+      }
       _scrollToBottom();
     });
     _setupRealtime();
@@ -1704,11 +1755,18 @@ class _ChatCenterPaneState extends ConsumerState<_ChatCenterPane> {
       if (evChatId == null ||
           evChatId.isEmpty ||
           evChatId == widget.conversation.id) {
+        final shouldAutoScroll = _shouldAutoScrollToBottom() &&
+            (!_scrollController.hasClients ||
+                (_scrollController.position.maxScrollExtent -
+                        _scrollController.position.pixels) <=
+                    140.0);
         ref.read(messagingProvider.notifier).fetchChatHistory(
               widget.conversation.id,
               refreshConversations: true,
             );
-        _scrollToBottom();
+        if (shouldAutoScroll) {
+          _scrollToBottom();
+        }
       }
     });
   }
@@ -1730,21 +1788,38 @@ class _ChatCenterPaneState extends ConsumerState<_ChatCenterPane> {
     return datePart;
   }
 
-  void _scrollToBottom() {
+  void _scrollToBottom({bool force = false}) {
+    if (!force && !_shouldAutoScrollToBottom()) {
+      return;
+    }
+    if (force) {
+      _scrollToReplySeq++;
+      _isProgrammaticReplyScroll = false;
+      _userScrolledAwayFromBottom = false;
+      _replyJumpHoldUntil = null;
+    }
+    final seqAtSchedule = _scrollToReplySeq;
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (_scrollController.hasClients) {
-        _scrollController.animateTo(
-          _scrollController.position.maxScrollExtent,
-          duration: const Duration(milliseconds: 250),
-          curve: Curves.easeOut,
-        );
+      if (!mounted || !_scrollController.hasClients) return;
+      if (!force &&
+          (seqAtSchedule != _scrollToReplySeq ||
+              !_shouldAutoScrollToBottom())) {
+        return;
       }
+      final maxExt = _scrollController.position.maxScrollExtent;
+      if ((maxExt - _scrollController.position.pixels).abs() <= 2.0) return;
+      _scrollController.animateTo(
+        maxExt,
+        duration: const Duration(milliseconds: 250),
+        curve: Curves.easeOut,
+      );
     });
   }
 
   @override
   void dispose() {
     _cleanupTimers();
+    _scrollController.removeListener(_onTimelineScroll);
     _msgController.dispose();
     _scrollController.dispose();
     super.dispose();
@@ -2061,7 +2136,7 @@ class _ChatCenterPaneState extends ConsumerState<_ChatCenterPane> {
     if (mounted) {
       setState(() => _isUploadingAttachments = false);
     }
-    _scrollToBottom();
+    _scrollToBottom(force: true);
   }
 
   Future<void> _startCall({required bool isVideo}) async {
@@ -2567,7 +2642,7 @@ class _ChatCenterPaneState extends ConsumerState<_ChatCenterPane> {
 
           // 2. TIMELINE & MESSAGES
           Expanded(
-            child: SelectionArea(
+            child: SelectionContainer.disabled(
               child: ListView(
                 controller: _scrollController,
                 padding:
@@ -3675,6 +3750,7 @@ class _ChatCenterPaneState extends ConsumerState<_ChatCenterPane> {
                     const SizedBox(width: 8),
                     // Quick Reply Action
                     InkWell(
+                      canRequestFocus: false,
                       onTap: () {
                         setState(() {
                           _replyToId = msg.id;
@@ -3793,6 +3869,7 @@ class _ChatCenterPaneState extends ConsumerState<_ChatCenterPane> {
     final snippet = original?.content ?? 'Replied message';
 
     return InkWell(
+      canRequestFocus: false,
       onTap: () => _scrollToRepliedMessage(replyToId),
       borderRadius: BorderRadius.circular(6),
       child: Container(

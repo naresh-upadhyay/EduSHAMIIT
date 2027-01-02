@@ -58,7 +58,7 @@ class _StaticEduCalendarNotifier extends CalendarNotifier {
   }
 
   @override
-  Future<void> loadAll() async {}
+  Future<void> loadAll({bool force = false}) async {}
 
   @override
   Future<void> fetchSchedules() async {}

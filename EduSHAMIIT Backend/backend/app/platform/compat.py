@@ -1268,11 +1268,61 @@ async def compat_work_boards(actor: dict = Depends(require_platform_permission("
     return {"success": True, "boards": items, "data": items}
 
 
+def _compat_actor_identity_kwargs(actor: Optional[Dict[str, Any]]) -> Dict[str, Any]:
+    a = actor or {}
+    ids = [
+        _safe_uuid(a.get("id")),
+        _safe_uuid(a.get("auth_user_id")),
+        _safe_uuid(a.get("master_user_id")),
+        _safe_uuid(a.get("platform_user_id")),
+        _safe_uuid(a.get("user_id")),
+    ]
+    clean_ids = [x for x in dict.fromkeys(ids) if x]
+    return {
+        "actor_id": _safe_uuid(a.get("id")),
+        "actor_ids": clean_ids,
+        "actor_email": str(a.get("email") or "").strip().lower() or None,
+    }
+
+
+def _matches_compat_work_assignee(
+    item: Dict[str, Any],
+    id_set: set[str],
+    email_l: str,
+    *,
+    include_children: bool = True,
+) -> bool:
+    def _match_list(assignees: Any) -> bool:
+        for a in (assignees or []):
+            if not isinstance(a, dict):
+                continue
+            cand = {
+                str(a.get("user_id") or "").strip().lower(),
+                str(a.get("id") or "").strip().lower(),
+                str(a.get("platform_user_id") or "").strip().lower(),
+                str(a.get("master_user_id") or "").strip().lower(),
+                str(a.get("auth_user_id") or "").strip().lower(),
+            } - {"", "none", "null"}
+            a_email = str(a.get("email") or "").strip().lower()
+            if (id_set & cand) or (email_l and a_email == email_l):
+                return True
+        return False
+
+    if _match_list(item.get("assignees")):
+        return True
+    if include_children:
+        for ch in (item.get("children") or []):
+            if isinstance(ch, dict) and _matches_compat_work_assignee(ch, id_set, email_l, include_children=True):
+                return True
+    return False
+
+
 def _build_compat_kanban_columns(
     items: List[Any],
     group_by: Optional[str] = "Status",
     view: Optional[str] = "All",
     sprint_id: Optional[str] = None,
+    actor: Optional[Dict[str, Any]] = None,
 ) -> tuple[List[Dict[str, Any]], List[Any]]:
     """Partition partner/platform work items into Kanban columns by Status, Work Type, or Priority."""
     filtered_items = list(items or [])
@@ -1291,6 +1341,18 @@ def _build_compat_kanban_columns(
             if str(it.get("work_type") or it.get("item_type") or "TASK").strip().upper()
             in ("TASK", "STORY", "BUG", "ISSUE", "INCIDENT", "IMPROVEMENT")
         ]
+    elif v in ("my tasks only", "assigned to me", "assigned_to_me"):
+        ik = _compat_actor_identity_kwargs(actor)
+        id_set = {str(x).lower() for x in (ik.get("actor_ids") or [])}
+        email_l = str(ik.get("actor_email") or "").lower()
+        if id_set or email_l:
+            filtered_items = [
+                it for it in filtered_items
+                if isinstance(it, dict) and (
+                    _matches_compat_work_assignee(it, id_set, email_l)
+                    or str(it.get("reporter_id") or "").strip().lower() in id_set
+                )
+            ]
 
     g = str(group_by or "Status").strip().lower()
     if "type" in g:
@@ -1392,6 +1454,7 @@ async def compat_work_kanban(
         group_by=group_by,
         view=view,
         sprint_id=sprint_id,
+        actor=actor,
     )
     return {
         "success": True,
@@ -1425,6 +1488,8 @@ async def compat_work_items(
     work_type: Optional[str] = Query(None),
     type: Optional[str] = Query(None),
     priority: Optional[str] = Query(None),
+    assignee_id: Optional[str] = Query(None),
+    assigned_to_me: bool = Query(False),
     limit: Optional[int] = Query(None),
     page: int = Query(1, ge=1),
     page_size: int = Query(50, ge=1, le=500),
@@ -1437,17 +1502,31 @@ async def compat_work_items(
     eff_type = work_type or (None if str(type or "").lower() == "all" else type)
     eff_status = None if str(status or "").lower() == "all" else status
     eff_prio = None if str(priority or "").lower() == "all" else priority
+    clean_assignee = _safe_uuid(assignee_id)
+    needs_actor_filter = bool(assigned_to_me or clean_assignee)
     res = await call_sp(
         "fn_platform_compat_work_items",
         "%s::UUID, %s::UUID, %s, %s, %s, %s, %s::INT, %s::INT, %s::UUID, %s::BOOLEAN",
-        (_safe_uuid(board_id), _safe_uuid(sprint_id), search, eff_status, eff_type, eff_prio, eff_limit, eff_offset, pid, is_root),
+        (_safe_uuid(board_id), _safe_uuid(sprint_id), search, eff_status, eff_type, eff_prio, 500 if needs_actor_filter else eff_limit, 0 if needs_actor_filter else eff_offset, pid, is_root),
     ) or {}
     items = res.get("items") or []
+    total = res.get("total", len(items))
+    if needs_actor_filter:
+        if assigned_to_me:
+            ik = _compat_actor_identity_kwargs(actor)
+            id_set = {str(x).lower() for x in (ik.get("actor_ids") or [])}
+            email_l = str(ik.get("actor_email") or "").lower()
+            items = [it for it in items if isinstance(it, dict) and _matches_compat_work_assignee(it, id_set, email_l)]
+        elif clean_assignee:
+            id_set = {clean_assignee.lower()}
+            items = [it for it in items if isinstance(it, dict) and _matches_compat_work_assignee(it, id_set, "")]
+        total = len(items)
+        items = items[eff_offset:eff_offset + eff_limit]
     return {
         "success": True,
         "items": items,
-        "total": res.get("total", len(items)),
-        "kpis": {"total": res.get("total", len(items)), "open": len(items)},
+        "total": total,
+        "kpis": res.get("kpis") or {"total": total, "open": len(items)},
     }
 
 
@@ -1516,7 +1595,10 @@ async def compat_work_upsert(
 
     res = await call_sp("fn_platform_compat_work_upsert_item", "%s::UUID, %s::JSONB, %s::UUID, %s::UUID, %s::BOOLEAN", (_safe_uuid(item_id), json.dumps(clean_payload), actor["id"], pid, is_root)) or {}
     if not res.get("success", True):
-        raise HTTPException(status_code=404, detail=res.get("error") or "Work item not found")
+        raise HTTPException(
+            status_code=400 if res.get("code") == "INVALID_HIERARCHY" else 404,
+            detail=res.get("error") or "Work item not found",
+        )
     saved_id = res.get("id") or item_id
 
     if saved_id and isinstance(checklists_payload, list):
@@ -1612,11 +1694,16 @@ async def compat_work_backlog_reorder(payload: dict, actor: dict = Depends(requi
         patch: Dict[str, Any] = {"rank": payload.get("new_rank")}
         if payload.get("new_parent_id") is not None:
             patch["parent_id"] = payload.get("new_parent_id")
-        await call_sp(
+        res = await call_sp(
             "fn_platform_compat_work_upsert_item",
             "%s::UUID, %s::JSONB, %s::UUID, %s::UUID, %s::BOOLEAN",
             (item_id, json.dumps(patch), actor["id"], pid, is_root),
-        )
+        ) or {}
+        if res.get("success") is False:
+            raise HTTPException(
+                status_code=400,
+                detail=res.get("error") or "Invalid hierarchy or reorder operation",
+            )
     return {"success": True}
 
 
@@ -1634,11 +1721,16 @@ async def compat_work_backlog_reorder_batch(payload: dict, actor: dict = Depends
         patch: Dict[str, Any] = {"rank": entry.get("new_rank") if entry.get("new_rank") is not None else entry.get("rank", idx * 100)}
         if entry.get("new_parent_id") is not None:
             patch["parent_id"] = entry.get("new_parent_id")
-        await call_sp(
+        res = await call_sp(
             "fn_platform_compat_work_upsert_item",
             "%s::UUID, %s::JSONB, %s::UUID, %s::UUID, %s::BOOLEAN",
             (item_id, json.dumps(patch), actor["id"], pid, is_root),
-        )
+        ) or {}
+        if res.get("success") is False:
+            raise HTTPException(
+                status_code=400,
+                detail=res.get("error") or "Invalid hierarchy in batch reorder",
+            )
         updated += 1
     return {"success": True, "updated": updated}
 
@@ -1957,6 +2049,7 @@ async def compat_cal_schedules(
             cid_list.append(single_cid)
     cids = cid_list or None
     rows = await call_sp("fn_platform_compat_cal_list_schedules", "%s::TIMESTAMPTZ, %s::TIMESTAMPTZ, %s::UUID[], %s, %s::UUID, %s::BOOLEAN", (start_date, end_date, cids, search, pid, is_root)) or []
+    ik = _compat_actor_identity_kwargs(actor)
     expanded = expand_platform_schedules(
         rows,
         start_date=start_date,
@@ -1966,7 +2059,7 @@ async def compat_cal_schedules(
         schedule_type=schedule_type,
         category=category,
         assigned_to_me=assigned_to_me,
-        actor_id=actor.get("id"),
+        **ik,
     )
     return {"success": True, "data": expanded[:limit]}
 
@@ -2249,6 +2342,7 @@ async def compat_cal_schedule_history(schedule_id: str, actor: dict = Depends(re
 async def compat_cal_summary(actor: dict = Depends(require_platform_permission("platform.calendar.screen.main.view", "platform.calendar.screen.main.read"))):
     pid, is_root = actor_partner_scope(actor)
     actor_uid = _safe_uuid(actor.get("id"))
+    ik = _compat_actor_identity_kwargs(actor)
     base_sum = await call_sp("fn_platform_compat_cal_summary", "%s::UUID, %s::BOOLEAN, %s::UUID", (pid, is_root, actor_uid)) or {}
     now_utc = datetime.now(timezone.utc)
     monday = (now_utc - timedelta(days=now_utc.weekday() + 1)).isoformat()
@@ -2258,8 +2352,56 @@ async def compat_cal_summary(actor: dict = Depends(require_platform_permission("
         "%s::TIMESTAMPTZ, %s::TIMESTAMPTZ, %s::UUID[], %s, %s::UUID, %s::BOOLEAN",
         (monday, end_w, None, None, pid, is_root),
     ) or []
-    expanded = expand_platform_schedules(rows, start_date=monday, end_date=end_w, actor_id=actor_uid)
-    return {"success": True, "data": compute_expanded_summary(base_sum, expanded, actor_id=actor_uid)}
+    expanded = expand_platform_schedules(rows, start_date=monday, end_date=end_w, **ik)
+    return {"success": True, "data": compute_expanded_summary(base_sum, expanded, **ik)}
+
+
+@router.get("/calendar/bootstrap")
+async def compat_cal_bootstrap(
+    start_date: Optional[str] = Query(None),
+    end_date: Optional[str] = Query(None),
+    calendar_id: Optional[str] = Query(None),
+    calendar_ids: Optional[str] = Query(None),
+    search: Optional[str] = Query(None),
+    priority: Optional[str] = Query(None),
+    status: Optional[str] = Query(None),
+    schedule_type: Optional[str] = Query(None),
+    category: Optional[str] = Query(None),
+    assigned_to_me: bool = Query(False),
+    limit: int = Query(500, ge=1, le=2000),
+    actor: dict = Depends(require_platform_permission("platform.calendar.screen.main.view", "platform.calendar.screen.main.read")),
+):
+    cals_r, cats_r, sched_r, sum_r, res_r = await asyncio.gather(
+        compat_cal_list(actor=actor),
+        compat_cal_categories(actor=actor),
+        compat_cal_schedules(
+            start_date=start_date,
+            end_date=end_date,
+            calendar_id=calendar_id,
+            calendar_ids=calendar_ids,
+            search=search,
+            priority=priority,
+            status=status,
+            schedule_type=schedule_type,
+            category=category,
+            assigned_to_me=assigned_to_me,
+            limit=limit,
+            actor=actor,
+        ),
+        compat_cal_summary(actor=actor),
+        compat_cal_resources(actor=actor),
+        return_exceptions=True,
+    )
+    return {
+        "success": True,
+        "data": {
+            "calendars": cals_r.get("data", []) if isinstance(cals_r, dict) else [],
+            "categories": cats_r.get("data", []) if isinstance(cats_r, dict) else [],
+            "schedules": sched_r.get("data", []) if isinstance(sched_r, dict) else [],
+            "summary": sum_r.get("data", {}) if isinstance(sum_r, dict) else {},
+            "resources": res_r.get("data", []) if isinstance(res_r, dict) else [],
+        },
+    }
 
 
 @router.get("/calendar/availability")

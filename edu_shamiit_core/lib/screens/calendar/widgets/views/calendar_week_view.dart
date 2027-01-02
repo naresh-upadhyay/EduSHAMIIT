@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import 'package:edu_shamiit_core/providers/auth_provider.dart';
+import 'package:edu_shamiit_core/services/api_service.dart';
 import '../../models/calendar_models.dart';
 import '../../utils/calendar_layout_engine.dart';
 import '../../../../utils/date_formatter.dart';
@@ -447,7 +448,7 @@ class _CalendarWeekViewWidgetState extends ConsumerState<CalendarWeekViewWidget>
                                               pe.event,
                                               pe.height,
                                               pe.totalLanes,
-                                              currentUserId),
+                                              currentUser),
                                         );
                                       }).toList(),
                                     );
@@ -539,7 +540,7 @@ class _CalendarWeekViewWidgetState extends ConsumerState<CalendarWeekViewWidget>
   }
 
   Widget _buildEventCard(BuildContext context, ScheduleModel event,
-      double height, int totalLanes, String? currentUserId) {
+      double height, int totalLanes, Map<String, dynamic>? currentUser) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final timeSpan =
         '${DateFormatter.formatWallTime(event.startTime)} – ${DateFormatter.formatWallTime(event.endTime)}';
@@ -700,14 +701,12 @@ class _CalendarWeekViewWidgetState extends ConsumerState<CalendarWeekViewWidget>
                                     Builder(
                                       builder: (_) {
                                         ScheduleParticipantModel? myP;
-                                        if (currentUserId != null &&
-                                            currentUserId.isNotEmpty) {
-                                          try {
-                                            myP = event.participants.firstWhere(
-                                                (p) =>
-                                                    p.userId == currentUserId);
-                                          } catch (_) {}
-                                        }
+                                        final curUser = ApiService.platformUser ?? currentUser;
+                                        try {
+                                          myP = event.participants.firstWhere(
+                                            (p) => p.matchesUser(curUser, extraUser: currentUser),
+                                          );
+                                        } catch (_) {}
                                         final pRole = myP != null
                                             ? myP.participationRole
                                                 .toLowerCase()

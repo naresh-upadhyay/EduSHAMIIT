@@ -57,36 +57,29 @@ class _EventDetailDialogState extends ConsumerState<EventDetailDialog> {
 
   Map<String, dynamic>? _resolveCurrentUser({bool watch = false}) {
     final authUser = watch ? ref.watch(authProvider).userData : ref.read(authProvider).userData;
-    return authUser ?? ApiService.platformUser;
+    return ApiService.isPlatformMode ? (ApiService.platformUser ?? authUser) : (authUser ?? ApiService.platformUser);
+  }
+
+  Map<String, dynamic>? _resolveExtraUser({bool watch = false}) {
+    final authUser = watch ? ref.watch(authProvider).userData : ref.read(authProvider).userData;
+    return ApiService.isPlatformMode ? authUser : ApiService.platformUser;
   }
 
   bool _matchesParticipantUser(
     ScheduleParticipantModel p,
-    String? currentUserId,
-    String? currentUserEmail,
-  ) {
-    final pUid = p.userId?.toString().trim().toLowerCase();
-    final pMasterUid = p.masterUserId?.toString().trim().toLowerCase();
-    final pEmail = p.email?.toString().trim().toLowerCase();
-    if (currentUserId != null && currentUserId.isNotEmpty) {
-      if (pUid == currentUserId || (pMasterUid != null && pMasterUid == currentUserId)) {
-        return true;
-      }
-    }
-    if (currentUserEmail != null && currentUserEmail.isNotEmpty && pEmail == currentUserEmail) {
-      return true;
-    }
-    return false;
+    Map<String, dynamic>? user, {
+    Map<String, dynamic>? extraUser,
+  }) {
+    return p.matchesUser(user, extraUser: extraUser);
   }
 
   void _resolveMyRSVP() {
     final user = _resolveCurrentUser();
-    final currentUserId = user?['id']?.toString().trim().toLowerCase();
-    final currentUserEmail = user?['email']?.toString().trim().toLowerCase();
-    if ((currentUserId != null && currentUserId.isNotEmpty) ||
-        (currentUserEmail != null && currentUserEmail.isNotEmpty)) {
+    final extra = _resolveExtraUser();
+    final ident = ScheduleModel.extractUserIdentity(user, extraUser: extra);
+    if (ident.ids.isNotEmpty || ident.email.isNotEmpty) {
       for (final p in _participants) {
-        if (_matchesParticipantUser(p, currentUserId, currentUserEmail)) {
+        if (_matchesParticipantUser(p, user, extraUser: extra)) {
           _myRSVPStatus = (p.rsvpStatus.isNotEmpty) ? p.rsvpStatus.toLowerCase() : 'pending';
           break;
         }
@@ -169,19 +162,20 @@ class _EventDetailDialogState extends ConsumerState<EventDetailDialog> {
 
   void _applyLocalRSVPAndSubmit(String status, String? declineReason) {
     final u = _resolveCurrentUser();
-    final currentUserId = u?['id']?.toString().trim().toLowerCase();
-    final currentUserEmail = u?['email']?.toString().trim().toLowerCase();
+    final extra = _resolveExtraUser();
+    final ident = ScheduleModel.extractUserIdentity(u, extraUser: extra);
+    final primaryUid = u?['id']?.toString().trim() ?? (ident.ids.isNotEmpty ? ident.ids.first : null);
     setState(() {
       _myRSVPStatus = status;
-      if ((currentUserId != null && currentUserId.isNotEmpty) ||
-          (currentUserEmail != null && currentUserEmail.isNotEmpty)) {
-        final idx = _participants.indexWhere((p) => _matchesParticipantUser(p, currentUserId, currentUserEmail));
+      if (ident.ids.isNotEmpty || ident.email.isNotEmpty) {
+        final idx = _participants.indexWhere((p) => _matchesParticipantUser(p, u, extraUser: extra));
         if (idx != -1) {
           final cur = _participants[idx];
           _participants[idx] = ScheduleParticipantModel(
             id: cur.id,
             userId: cur.userId,
             masterUserId: cur.masterUserId,
+            authUserId: cur.authUserId,
             fullName: cur.fullName,
             role: cur.role,
             targetRole: cur.targetRole,
@@ -202,7 +196,7 @@ class _EventDetailDialogState extends ConsumerState<EventDetailDialog> {
         } else {
           _participants.add(ScheduleParticipantModel(
             id: 'temp_${DateTime.now().millisecondsSinceEpoch}',
-            userId: currentUserId,
+            userId: primaryUid,
             fullName: u?['full_name']?.toString() ?? 'You',
             role: u?['role']?.toString() ?? 'Staff',
             email: u?['email']?.toString(),
@@ -424,19 +418,19 @@ class _EventDetailDialogState extends ConsumerState<EventDetailDialog> {
     );
 
     final s = liveSchedule;
-    final user = ref.watch(authProvider).userData ?? ApiService.platformUser;
-    final currentUserId = user?['id']?.toString();
-    final normUserId = currentUserId?.trim().toLowerCase();
+    final user = _resolveCurrentUser(watch: true);
+    final extra = _resolveExtraUser(watch: true);
+    final ident = ScheduleModel.extractUserIdentity(user, extraUser: extra);
     final userRole = user?['role']?.toString().toLowerCase() ?? '';
 
     // Participant permission check
     ScheduleParticipantModel? myParticipant;
-    if (normUserId != null && normUserId.isNotEmpty) {
+    if (ident.ids.isNotEmpty || ident.email.isNotEmpty) {
       try {
         myParticipant = _participants.firstWhere(
-          (p) => p.userId?.toString().trim().toLowerCase() == normUserId,
+          (p) => _matchesParticipantUser(p, user, extraUser: extra),
           orElse: () => s.participants.firstWhere(
-            (p) => p.userId?.toString().trim().toLowerCase() == normUserId,
+            (p) => _matchesParticipantUser(p, user, extraUser: extra),
           ),
         );
       } catch (_) {}
@@ -445,8 +439,12 @@ class _EventDetailDialogState extends ConsumerState<EventDetailDialog> {
     final pPerm = myParticipant?.permission.toLowerCase() ?? 'can_view';
     final hasWritePerm = pPerm == 'read_write' || pPerm == 'can_edit' || pPerm == 'can_manage';
 
-    final isActualCreator = (s.organizerId != null && s.organizerId!.trim().toLowerCase() == normUserId) ||
-        (s.createdBy != null && s.createdBy!.trim().toLowerCase() == normUserId);
+    final isActualCreator = [
+      s.organizerId,
+      s.organizerMasterUserId,
+      s.organizerAuthUserId,
+      s.createdBy,
+    ].any((id) => id != null && ident.ids.contains(id.trim().toLowerCase()));
 
     final isAdminOrOwner = userRole == 'super_admin' ||
         userRole == 'admin' ||
@@ -464,8 +462,8 @@ class _EventDetailDialogState extends ConsumerState<EventDetailDialog> {
 
     // Is current user an attendee / participant of this schedule?
     final isAttendee = myParticipant != null ||
-        _participants.any((p) => p.userId?.toString().trim().toLowerCase() == normUserId) ||
-        s.participants.any((p) => p.userId?.toString().trim().toLowerCase() == normUserId);
+        _participants.any((p) => _matchesParticipantUser(p, user, extraUser: extra)) ||
+        s.participants.any((p) => _matchesParticipantUser(p, user, extraUser: extra));
 
     // Show RSVP if user is an attendee, OR if user is not the actual creator (and event is not a pure holiday)
     final showRSVP = isAttendee || (!isActualCreator && s.scheduleType.toLowerCase() != 'holiday');
@@ -1344,19 +1342,18 @@ class _EventDetailDialogState extends ConsumerState<EventDetailDialog> {
   Widget _buildAttendanceRoleBanner(BuildContext context, ScheduleModel s) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final currentUser = _resolveCurrentUser(watch: true);
-    final currentUserId = currentUser?['id']?.toString().trim().toLowerCase();
-    final currentUserEmail = currentUser?['email']?.toString().trim().toLowerCase();
+    final extra = _resolveExtraUser(watch: true);
+    final ident = ScheduleModel.extractUserIdentity(currentUser, extraUser: extra);
     final isMobile = MediaQuery.sizeOf(context).width < 600;
     final double ts = (MediaQuery.sizeOf(context).width / 700).clamp(0.78, 1.0);
 
     ScheduleParticipantModel? myParticipant;
-    if ((currentUserId != null && currentUserId.isNotEmpty) ||
-        (currentUserEmail != null && currentUserEmail.isNotEmpty)) {
+    if (ident.ids.isNotEmpty || ident.email.isNotEmpty) {
       try {
         myParticipant = _participants.firstWhere(
-          (p) => _matchesParticipantUser(p, currentUserId, currentUserEmail),
+          (p) => _matchesParticipantUser(p, currentUser, extraUser: extra),
           orElse: () => s.participants.firstWhere(
-            (p) => _matchesParticipantUser(p, currentUserId, currentUserEmail),
+            (p) => _matchesParticipantUser(p, currentUser, extraUser: extra),
           ),
         );
       } catch (_) {}

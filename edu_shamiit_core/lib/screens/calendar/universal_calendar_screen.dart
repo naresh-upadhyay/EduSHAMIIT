@@ -34,6 +34,17 @@ class _UniversalCalendarScreenState extends ConsumerState<UniversalCalendarScree
   final GlobalKey<ScaffoldState> _scaffoldKey = GlobalKey<ScaffoldState>();
   String? _lastDeepLinkedEventId;
 
+  String? _readDeepLinkEventId() {
+    try {
+      final qp = GoRouterState.of(context).uri.queryParameters;
+      return (qp['event_id'] ?? qp['schedule_id'])?.trim();
+    } catch (_) {
+      return (Uri.base.queryParameters['event_id'] ??
+              Uri.base.queryParameters['schedule_id'])
+          ?.trim();
+    }
+  }
+
   @override
   void initState() {
     super.initState();
@@ -47,9 +58,14 @@ class _UniversalCalendarScreenState extends ConsumerState<UniversalCalendarScree
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) _checkDeepLinkedEvent();
-    });
+    final eventId = _readDeepLinkEventId();
+    if (eventId != null &&
+        eventId.isNotEmpty &&
+        eventId != _lastDeepLinkedEventId) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _checkDeepLinkedEvent();
+      });
+    }
   }
 
   Future<void> _checkDeepLinkedEvent() async {

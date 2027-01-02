@@ -1063,15 +1063,23 @@ async def get_schedules(
         conditions.append("s.status = %s")
         params.append(status)
 
-    # User personalized filters
+    # User personalized filters (multi-ID alias + email + target_user_ids aware)
     if assigned_to_me:
+        user_email = str(user.get("email") or "").strip().lower()
         conditions.append("""
             (
-                s.id IN (
+                s.organizer_id = ANY(public.fn_resolve_work_user_aliases(%s::uuid))
+                OR s.created_by = ANY(public.fn_resolve_work_user_aliases(%s::uuid))
+                OR EXISTS (
+                    SELECT 1 FROM jsonb_array_elements_text(COALESCE(s.target_user_ids, '[]'::jsonb)) t_uid
+                    WHERE public.fn_safe_uuid(t_uid) = ANY(public.fn_resolve_work_user_aliases(%s::uuid))
+                )
+                OR s.id IN (
                     SELECT sp.schedule_id 
                     FROM public.schedule_participants sp
                     LEFT JOIN public.profiles prof ON prof.id = %s
-                    WHERE sp.user_id = %s 
+                    WHERE sp.user_id = ANY(public.fn_resolve_work_user_aliases(%s::uuid))
+                       OR (%s <> '' AND LOWER(COALESCE(sp.email, '')) = %s)
                        OR (sp.user_id IS NULL AND sp.target_role IS NOT NULL AND sp.target_role ILIKE %s)
                        OR (sp.user_id IS NULL AND sp.target_class IS NOT NULL AND prof.class IS NOT NULL AND (
                            sp.target_class ILIKE prof.class
@@ -1084,10 +1092,10 @@ async def get_schedules(
                 )
             )
         """)
-        params.extend([user_id, user_id, f"%{role}%"])
+        params.extend([user_id, user_id, user_id, user_id, user_id, user_email, user_email, f"%{role}%"])
 
     if created_by_me:
-        conditions.append("s.created_by = %s")
+        conditions.append("s.created_by = ANY(public.fn_resolve_work_user_aliases(%s::uuid))")
         params.append(user_id)
 
     # Search keyword
@@ -1100,16 +1108,22 @@ async def get_schedules(
 
     is_admin = (role or "").lower() in ("super_admin", "admin", "principal", "director")
     if not is_admin:
+        user_email = str(user.get("email") or "").strip().lower()
         conditions.append("""
             (
                 s.visibility = 'institution_wide'
-                OR s.created_by = %s
-                OR s.organizer_id = %s
+                OR s.created_by = ANY(public.fn_resolve_work_user_aliases(%s::uuid))
+                OR s.organizer_id = ANY(public.fn_resolve_work_user_aliases(%s::uuid))
+                OR EXISTS (
+                    SELECT 1 FROM jsonb_array_elements_text(COALESCE(s.target_user_ids, '[]'::jsonb)) t_uid
+                    WHERE public.fn_safe_uuid(t_uid) = ANY(public.fn_resolve_work_user_aliases(%s::uuid))
+                )
                 OR s.id IN (
                     SELECT sp.schedule_id 
                     FROM public.schedule_participants sp
                     LEFT JOIN public.profiles prof ON prof.id = %s
-                    WHERE sp.user_id = %s 
+                    WHERE sp.user_id = ANY(public.fn_resolve_work_user_aliases(%s::uuid))
+                       OR (%s <> '' AND LOWER(COALESCE(sp.email, '')) = %s)
                        OR (sp.user_id IS NULL AND sp.target_role IS NOT NULL AND sp.target_role ILIKE %s)
                        OR (sp.user_id IS NULL AND sp.target_class IS NOT NULL AND prof.class IS NOT NULL AND (
                            sp.target_class ILIKE prof.class
@@ -1136,7 +1150,7 @@ async def get_schedules(
                 )
             )
         """)
-        params.extend([user_id, user_id, user_id, user_id, f"%{role}%", user_id])
+        params.extend([user_id, user_id, user_id, user_id, user_id, user_email, user_email, f"%{role}%", user_id])
 
     where_clause = " AND ".join(conditions)
     sql = f"""

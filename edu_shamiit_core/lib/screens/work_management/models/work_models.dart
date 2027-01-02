@@ -236,8 +236,10 @@ class WorkItemModel {
       attachmentsCount: (json['attachments_count'] as num?)?.toInt() ?? atList.length,
       children: childrenList,
       dependencies: depList,
-      parentId: json['parent_id']?.toString(),
-      parentCode: json['parent_code']?.toString(),
+      parentId: (json['parent_id']?.toString().trim().isNotEmpty == true)
+          ? json['parent_id']!.toString().trim()
+          : null,
+      parentCode: json['parent_code']?.toString() ?? json['parent_number']?.toString(),
       parentTitle: json['parent_title']?.toString(),
       labels: lbls,
       checklists: clList,
@@ -285,6 +287,7 @@ class WorkItemModel {
     List<WorkAssigneeModel>? assignees,
     List<WorkChecklistModel>? checklists,
     List<WorkItemModel>? children,
+    List<WorkDependencyModel>? dependencies,
     String? teamId,
     String? teamName,
     bool clearTeam = false,
@@ -308,6 +311,7 @@ class WorkItemModel {
     String? parentId,
     String? parentCode,
     String? parentTitle,
+    bool clearParent = false,
   }) {
     return WorkItemModel(
       id: id,
@@ -344,10 +348,10 @@ class WorkItemModel {
       commentsCount: commentsCount,
       attachmentsCount: attachmentsCount,
       children: children ?? this.children,
-      dependencies: dependencies,
-      parentId: parentId ?? this.parentId,
-      parentCode: parentCode ?? this.parentCode,
-      parentTitle: parentTitle ?? this.parentTitle,
+      dependencies: dependencies ?? this.dependencies,
+      parentId: clearParent ? null : (parentId ?? this.parentId),
+      parentCode: clearParent ? null : (parentCode ?? this.parentCode),
+      parentTitle: clearParent ? null : (parentTitle ?? this.parentTitle),
       labels: labels,
       checklists: checklists ?? this.checklists,
       attachments: attachments,
@@ -772,6 +776,9 @@ class SprintActionItemModel {
 class WorkAssigneeModel {
   final String id;
   final String userId;
+  final String? platformUserId;
+  final String? masterUserId;
+  final String? authUserId;
   final String fullName;
   final String role;
   final String? email;
@@ -785,6 +792,9 @@ class WorkAssigneeModel {
   const WorkAssigneeModel({
     required this.id,
     required this.userId,
+    this.platformUserId,
+    this.masterUserId,
+    this.authUserId,
     required this.fullName,
     this.role = 'staff',
     this.email,
@@ -800,6 +810,9 @@ class WorkAssigneeModel {
     return WorkAssigneeModel(
       id: json['id']?.toString() ?? json['user_id']?.toString() ?? '',
       userId: json['user_id']?.toString() ?? json['id']?.toString() ?? '',
+      platformUserId: json['platform_user_id']?.toString(),
+      masterUserId: json['master_user_id']?.toString(),
+      authUserId: json['auth_user_id']?.toString(),
       fullName: json['full_name']?.toString() ?? 'Team Member',
       role: json['role']?.toString() ?? 'staff',
       email: json['email']?.toString(),
@@ -816,6 +829,9 @@ class WorkAssigneeModel {
     return {
       'id': id,
       'user_id': userId,
+      if (platformUserId != null) 'platform_user_id': platformUserId,
+      if (masterUserId != null) 'master_user_id': masterUserId,
+      if (authUserId != null) 'auth_user_id': authUserId,
       'full_name': fullName,
       'role': role,
       'email': email,
@@ -1126,6 +1142,7 @@ class BacklogEpicModel {
   final String priority;
   final String category;
   final String? teamName;
+  final String? parentId;
   final double estimatedHours;
   final double storyPoints;
   final String? startDate;
@@ -1142,6 +1159,7 @@ class BacklogEpicModel {
     this.priority = 'MEDIUM',
     this.category = 'General',
     this.teamName,
+    this.parentId,
     this.estimatedHours = 0.0,
     this.storyPoints = 0.0,
     this.startDate,
@@ -1151,6 +1169,7 @@ class BacklogEpicModel {
   });
 
   factory BacklogEpicModel.fromJson(Map<String, dynamic> json) {
+    final rawPid = json['parent_id']?.toString().trim();
     return BacklogEpicModel(
       id: json['id']?.toString() ?? '',
       itemNumber: json['item_number']?.toString() ?? json['epic_number']?.toString() ?? '',
@@ -1160,6 +1179,7 @@ class BacklogEpicModel {
       priority: json['priority']?.toString() ?? 'MEDIUM',
       category: json['category']?.toString() ?? 'General',
       teamName: json['team_name']?.toString(),
+      parentId: (rawPid != null && rawPid.isNotEmpty) ? rawPid : null,
       estimatedHours: (json['estimated_hours'] as num?)?.toDouble() ?? 0.0,
       storyPoints: (json['story_points'] as num?)?.toDouble() ?? 0.0,
       startDate: json['start_date']?.toString(),
@@ -1218,6 +1238,7 @@ class BacklogEpicModel {
       priority: priority,
       category: category,
       teamName: teamName,
+      parentId: parentId,
       estimatedHours: estimatedHours,
       storyPoints: storyPoints,
       startDate: startDate,

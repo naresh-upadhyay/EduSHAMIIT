@@ -1088,6 +1088,8 @@ async def get_work_item_detail(
         rows = await exec_sql("SELECT public.sp_get_work_item_detail(%s::UUID) AS result;", (clean_item_id,))
         if rows and rows[0].get("result"):
             detail = rows[0]["result"]
+            if isinstance(detail, dict) and detail.get("success") is False:
+                raise HTTPException(status_code=400, detail=detail.get("error") or "Invalid work item update")
             if not detail or not detail.get("id"):
                 raise HTTPException(status_code=404, detail="Work item not found")
             t_rows = await exec_sql("SELECT team_id, team_name FROM public.work_items WHERE id = %s::UUID LIMIT 1;", (detail["id"],))
@@ -1171,6 +1173,8 @@ async def create_work_item(
             )
         )
         res = rows[0]["result"] if rows else {"success": True}
+        if isinstance(res, dict) and res.get("success") is False:
+            raise HTTPException(status_code=400, detail=res.get("error") or "Invalid work item hierarchy or payload")
         if res and isinstance(res, dict) and (res.get("id") or res.get("item_id")):
             new_id = res.get("id") or res.get("item_id")
             res["id"] = str(new_id)
@@ -1374,6 +1378,8 @@ async def update_work_item(
             )
         if rows and rows[0].get("result"):
             detail = rows[0]["result"]
+            if isinstance(detail, dict) and detail.get("success") is False:
+                raise HTTPException(status_code=400, detail=detail.get("error") or "Invalid work item update")
             if not is_academic_eval and isinstance(detail, dict):
                 detail["subject_id"] = None
                 detail["subject_name"] = None
@@ -1442,6 +1448,8 @@ async def update_work_item(
                 fetch=False
             )
         return {"success": True, "item_id": item_id}
+    except HTTPException:
+        raise
     except Exception as e:
         logger.error(f"[Update Work Item Error]: {e}", exc_info=True)
         raise HTTPException(status_code=500, detail=str(e))
@@ -1491,8 +1499,13 @@ async def link_work_items(
             (sid, clean_source_id, target_ref, payload.link_type, uid)
         )
         if rows and rows[0].get("result"):
-            return rows[0]["result"]
+            res = rows[0]["result"]
+            if isinstance(res, dict) and res.get("success") is False:
+                raise HTTPException(status_code=400, detail=res.get("error") or "Invalid work item link")
+            return res
         return {"success": True}
+    except HTTPException:
+        raise
     except Exception as e:
         logger.error(f"[Link Work Items Error]: {e}", exc_info=True)
         raise HTTPException(status_code=500, detail=str(e))
@@ -1544,8 +1557,13 @@ async def update_work_item_link_endpoint(
             (sid, clean_source_id, clean_target_id, payload.link_type, uid)
         )
         if rows and rows[0].get("result"):
-            return rows[0]["result"]
+            res = rows[0]["result"]
+            if isinstance(res, dict) and res.get("success") is False:
+                raise HTTPException(status_code=400, detail=res.get("error") or "Invalid work item link update")
+            return res
         return {"success": True}
+    except HTTPException:
+        raise
     except Exception as e:
         logger.error(f"[Update Link Relationship Error]: {e}", exc_info=True)
         raise HTTPException(status_code=500, detail=str(e))
@@ -1812,7 +1830,7 @@ async def get_backlog_tree(
     type: Optional[str] = Query("All"),
     assignee_id: Optional[str] = Query(None),
     page: int = Query(1, ge=1),
-    page_size: int = Query(10, ge=1, le=100),
+    page_size: int = Query(10, ge=1, le=500),
     institute_id: Optional[str] = Query(None),
     current_user: Optional[Dict[str, Any]] = Depends(get_current_user)
 ):
@@ -1884,7 +1902,22 @@ async def reorder_backlog_item(
             if p_rows:
                 clean_parent_id = str(p_rows[0]["id"])
     try:
+        if not clean_item_id:
+            raise HTTPException(status_code=404, detail="Work item not found")
         if payload.new_parent_id is not None:
+            if str(payload.new_parent_id).strip() and not clean_parent_id:
+                raise HTTPException(status_code=404, detail="Target parent work item not found")
+            if clean_parent_id:
+                v_rows = await exec_sql(
+                    "SELECT public.fn_validate_work_item_parent(%s::UUID, %s::UUID, %s::UUID, NULL, FALSE) AS res;",
+                    (sid, clean_item_id, clean_parent_id),
+                )
+                vres = (v_rows[0].get("res") or {}) if v_rows else {}
+                if isinstance(vres, dict) and vres.get("valid") is False:
+                    raise HTTPException(
+                        status_code=400,
+                        detail=vres.get("error") or "Invalid parent-child hierarchy",
+                    )
             await exec_sql(
                 "UPDATE public.work_items SET rank = %s, parent_id = %s::UUID, updated_at = NOW() WHERE id = %s::UUID AND institute_id = %s::UUID;",
                 (payload.new_rank, clean_parent_id, clean_item_id, sid),
@@ -1897,6 +1930,8 @@ async def reorder_backlog_item(
                 fetch=False
             )
         return {"success": True, "item_id": payload.item_id, "rank": payload.new_rank}
+    except HTTPException:
+        raise
     except Exception as e:
         logger.error(f"[Backlog Reorder Error]: {e}")
         raise HTTPException(status_code=500, detail=str(e))
@@ -2129,7 +2164,7 @@ async def get_sprint_dashboard(
     team: Optional[str] = Query("All Teams"),
     search: Optional[str] = Query(None),
     page: int = Query(1, ge=1),
-    page_size: int = Query(10, ge=1, le=100),
+    page_size: int = Query(10, ge=1, le=500),
     institute_id: Optional[str] = Query(None),
     current_user: Optional[Dict[str, Any]] = Depends(get_current_user)
 ):

@@ -158,9 +158,13 @@ class ScheduleModel {
   final String? virtualMeetingProvider;
   final String? recurringParentId;
   final String? organizerId;
+  final String? organizerMasterUserId;
+  final String? organizerAuthUserId;
+  final String? organizerEmail;
   final String? organizerName;
   final String? organizerAvatar;
   final String? createdBy;
+  final List<String> targetUserIds;
   final String visibility;
   final bool isRecurring;
   final RecurrenceRuleModel? recurrenceRule;
@@ -214,9 +218,13 @@ class ScheduleModel {
     this.virtualMeetingProvider,
     this.recurringParentId,
     this.organizerId,
+    this.organizerMasterUserId,
+    this.organizerAuthUserId,
+    this.organizerEmail,
     this.organizerName,
     this.organizerAvatar,
     this.createdBy,
+    this.targetUserIds = const [],
     this.visibility = 'shared',
     this.isRecurring = false,
     this.recurrenceRule,
@@ -398,9 +406,17 @@ class ScheduleModel {
       virtualMeetingProvider: json['virtual_meeting_provider']?.toString(),
       recurringParentId: json['recurring_parent_id']?.toString(),
       organizerId: json['organizer_id']?.toString(),
+      organizerMasterUserId: json['organizer_master_user_id']?.toString(),
+      organizerAuthUserId: json['organizer_auth_user_id']?.toString(),
+      organizerEmail: json['organizer_email']?.toString(),
       organizerName: json['organizer_name']?.toString(),
       organizerAvatar: json['organizer_avatar']?.toString(),
       createdBy: json['created_by']?.toString(),
+      targetUserIds: (json['target_user_ids'] as List?)
+              ?.map((e) => e.toString().trim())
+              .where((e) => e.isNotEmpty)
+              .toList() ??
+          const [],
       visibility: json['visibility']?.toString() ?? 'shared',
       isRecurring: json['is_recurring'] == true || recRule != null,
       recurrenceRule: recRule,
@@ -453,9 +469,13 @@ class ScheduleModel {
     String? virtualMeetingProvider,
     String? recurringParentId,
     String? organizerId,
+    String? organizerMasterUserId,
+    String? organizerAuthUserId,
+    String? organizerEmail,
     String? organizerName,
     String? organizerAvatar,
     String? createdBy,
+    List<String>? targetUserIds,
     String? visibility,
     bool? isRecurring,
     RecurrenceRuleModel? recurrenceRule,
@@ -506,9 +526,13 @@ class ScheduleModel {
       virtualMeetingProvider: virtualMeetingProvider ?? this.virtualMeetingProvider,
       recurringParentId: recurringParentId ?? this.recurringParentId,
       organizerId: organizerId ?? this.organizerId,
+      organizerMasterUserId: organizerMasterUserId ?? this.organizerMasterUserId,
+      organizerAuthUserId: organizerAuthUserId ?? this.organizerAuthUserId,
+      organizerEmail: organizerEmail ?? this.organizerEmail,
       organizerName: organizerName ?? this.organizerName,
       organizerAvatar: organizerAvatar ?? this.organizerAvatar,
       createdBy: createdBy ?? this.createdBy,
+      targetUserIds: targetUserIds ?? this.targetUserIds,
       visibility: visibility ?? this.visibility,
       isRecurring: isRecurring ?? this.isRecurring,
       recurrenceRule: recurrenceRule ?? this.recurrenceRule,
@@ -530,6 +554,73 @@ class ScheduleModel {
       targetClasses: targetClasses ?? this.targetClasses,
       targetClassSections: targetClassSections ?? this.targetClassSections,
     );
+  }
+
+  /// Extracts all lowercase identity IDs, email, and name for multi-ID matching.
+  static ({Set<String> ids, String email, String name}) extractUserIdentity(
+    Map<String, dynamic>? user, {
+    Map<String, dynamic>? extraUser,
+  }) {
+    final ids = <String>{};
+    String email = '';
+    String name = '';
+    for (final src in [user, extraUser]) {
+      if (src == null) continue;
+      for (final key in const [
+        'id',
+        'user_id',
+        'auth_user_id',
+        'master_user_id',
+        'platform_user_id',
+      ]) {
+        final v = src[key]?.toString().trim().toLowerCase() ?? '';
+        if (v.isNotEmpty && v != 'null' && v != 'none') ids.add(v);
+      }
+      if (email.isEmpty) {
+        final em = src['email']?.toString().trim().toLowerCase() ?? '';
+        if (em.isNotEmpty) email = em;
+      }
+      if (name.isEmpty) {
+        final nm = (src['full_name'] ?? src['name'])?.toString().trim().toLowerCase() ?? '';
+        if (nm.isNotEmpty) name = nm;
+      }
+    }
+    return (ids: ids, email: email, name: name);
+  }
+
+  /// Returns true if this schedule is assigned to / organized by / targeting [user].
+  bool isAssignedToUser(
+    Map<String, dynamic>? user, {
+    Map<String, dynamic>? extraUser,
+    bool includeVisibilityAll = false,
+  }) {
+    final ident = extractUserIdentity(user, extraUser: extraUser);
+    if (ident.ids.isEmpty && ident.email.isEmpty) {
+      return participants.isNotEmpty;
+    }
+    for (final orgId in [
+      organizerId,
+      organizerMasterUserId,
+      organizerAuthUserId,
+      createdBy,
+    ]) {
+      final norm = orgId?.trim().toLowerCase() ?? '';
+      if (norm.isNotEmpty && ident.ids.contains(norm)) return true;
+    }
+    if (ident.email.isNotEmpty &&
+        (organizerEmail?.trim().toLowerCase() ?? '') == ident.email) {
+      return true;
+    }
+    if (targetUserIds.any((tid) => ident.ids.contains(tid.trim().toLowerCase()))) {
+      return true;
+    }
+    if (participants.any((p) => p.matchesUser(user, extraUser: extraUser))) {
+      return true;
+    }
+    if (includeVisibilityAll && visibility == 'institution_wide') {
+      return true;
+    }
+    return false;
   }
 }
 
@@ -595,6 +686,7 @@ class ScheduleParticipantModel {
   final String id;
   final String? userId;
   final String? masterUserId;
+  final String? authUserId;
   final String? fullName;
   final String? role;
   final String? targetRole;
@@ -616,6 +708,7 @@ class ScheduleParticipantModel {
     required this.id,
     this.userId,
     this.masterUserId,
+    this.authUserId,
     this.fullName,
     this.role,
     this.targetRole,
@@ -639,6 +732,7 @@ class ScheduleParticipantModel {
       id: json['id']?.toString() ?? '',
       userId: json['user_id']?.toString(),
       masterUserId: json['master_user_id']?.toString(),
+      authUserId: json['auth_user_id']?.toString(),
       fullName: json['full_name']?.toString() ?? json['user_name']?.toString() ?? json['name']?.toString(),
       role: json['role']?.toString(),
       targetRole: json['target_role']?.toString(),
@@ -656,6 +750,27 @@ class ScheduleParticipantModel {
       rsvpStatus: (json['rsvp_status'] ?? json['status'])?.toString() ?? 'pending',
       declineReason: json['decline_reason']?.toString(),
     );
+  }
+
+  bool matchesUser(
+    Map<String, dynamic>? user, {
+    Map<String, dynamic>? extraUser,
+  }) {
+    final ident = ScheduleModel.extractUserIdentity(user, extraUser: extraUser);
+    for (final pid in [userId, masterUserId, authUserId]) {
+      final norm = pid?.trim().toLowerCase() ?? '';
+      if (norm.isNotEmpty && ident.ids.contains(norm)) return true;
+    }
+    final pEmail = email?.trim().toLowerCase() ?? '';
+    if (ident.email.isNotEmpty && pEmail == ident.email) return true;
+    final pName = fullName?.trim().toLowerCase() ?? '';
+    if (ident.ids.isEmpty &&
+        ident.name.isNotEmpty &&
+        pName.isNotEmpty &&
+        pName == ident.name) {
+      return true;
+    }
+    return false;
   }
 }
 

@@ -12,10 +12,12 @@ import '../../models/work_models.dart';
 import '../../providers/work_management_provider.dart';
 import '../../services/work_api_service.dart';
 import '../../utils/work_filter_helper.dart';
+import '../../utils/work_hierarchy_helper.dart';
 import '../work_searchable_dropdown.dart';
 import '../drawers/work_item_detail_drawer.dart';
 import '../dialogs/edit_epic_dialog.dart';
 import '../dialogs/create_edit_work_item_dialog.dart';
+import '../dialogs/work_assignment_rules_dialog.dart';
 
 import 'package:edu_shamiit_core/services/system_lookup_service.dart';
 class WorkBacklogTabView extends ConsumerStatefulWidget {
@@ -249,6 +251,47 @@ class _WorkBacklogTabViewState extends ConsumerState<WorkBacklogTabView> {
 
   Future<void> _handleReparentTask(
       WorkItemModel task, WorkItemModel targetStory) async {
+    final backlogState = ref.read(workBacklogProvider);
+    final allTreeItems = <WorkItemModel>[
+      ...backlogState.epics.map((e) => e.toWorkItem()),
+      ...backlogState.stories,
+    ];
+    final validationError = WorkHierarchyHelper.validateParentAssignment(
+      parent: targetStory,
+      child: task,
+      allItems: allTreeItems,
+      requireUnassignedChild: false,
+    );
+    if (validationError != null) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).hideCurrentSnackBar();
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            backgroundColor: const Color(0xFFDC2626),
+            content: Row(
+              children: [
+                const Icon(Icons.block_rounded,
+                    color: Colors.white, size: 18),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    validationError,
+                    style: const TextStyle(
+                        color: Colors.white,
+                        fontWeight: FontWeight.w600,
+                        fontSize: 13),
+                  ),
+                ),
+              ],
+            ),
+            duration: const Duration(seconds: 4),
+            behavior: SnackBarBehavior.floating,
+          ),
+        );
+      }
+      return;
+    }
+
     // 1. Expand target story so the user immediately sees the moved task in its new home
     if (_collapsedStoryIds.contains(targetStory.itemNumber)) {
       setState(() {
@@ -301,13 +344,14 @@ class _WorkBacklogTabViewState extends ConsumerState<WorkBacklogTabView> {
     }
 
     // 4. Perform optimistic reparenting & DB update via provider
-    final success =
-        await ref.read(workBacklogProvider.notifier).reparentStoryTask(
-              task: task,
-              targetStory: targetStory,
-            );
+    final res = await ref
+        .read(workBacklogProvider.notifier)
+        .reparentStoryTaskDetailed(
+          task: task,
+          targetStory: targetStory,
+        );
 
-    if (!success && mounted) {
+    if (res['success'] != true && mounted) {
       ScaffoldMessenger.of(context).hideCurrentSnackBar();
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
@@ -319,7 +363,8 @@ class _WorkBacklogTabViewState extends ConsumerState<WorkBacklogTabView> {
               const SizedBox(width: 8),
               Expanded(
                 child: Text(
-                  'Failed to move ${task.itemNumber} to ${targetStory.itemNumber}. Changes reverted.',
+                  res['error']?.toString() ??
+                      'Failed to move ${task.itemNumber} to ${targetStory.itemNumber}. Changes reverted.',
                   style: const TextStyle(
                       color: Colors.white,
                       fontWeight: FontWeight.w600,
@@ -485,17 +530,29 @@ class _WorkBacklogTabViewState extends ConsumerState<WorkBacklogTabView> {
 
   BacklogEpicModel? _getActiveEpic(
       List<BacklogEpicModel> epics, WorkBacklogState state) {
-    if (epics.isEmpty) return state.selectedEpic;
-    if (state.selectedEpic != null &&
-        epics.any((e) =>
-            e.itemNumber == _selectedEpicNumber &&
-            e.itemNumber == state.selectedEpic!.itemNumber)) {
+    final selectedNum = _selectedEpicNumber.trim();
+    final activeId = (state.currentEpicId ?? '').trim();
+    if (selectedNum.isEmpty && activeId.isEmpty && state.selectedEpic == null) {
+      return null;
+    }
+    if (state.selectedEpic != null) {
+      for (final e in epics) {
+        if (e.itemNumber == state.selectedEpic!.itemNumber ||
+            (e.id.isNotEmpty && e.id == state.selectedEpic!.id)) {
+          return e;
+        }
+      }
       return state.selectedEpic!;
     }
-    return epics.firstWhere(
-      (e) => e.itemNumber == _selectedEpicNumber,
-      orElse: () => epics.first,
-    );
+    for (final e in epics) {
+      if ((selectedNum.isNotEmpty && e.itemNumber == selectedNum) ||
+          (activeId.isNotEmpty &&
+              (e.id == activeId ||
+                  e.itemNumber.toUpperCase() == activeId.toUpperCase()))) {
+        return e;
+      }
+    }
+    return null;
   }
 
   Color _typeBadgeColor(BuildContext context, String workType) {
@@ -563,10 +620,14 @@ class _WorkBacklogTabViewState extends ConsumerState<WorkBacklogTabView> {
     if (_assigneeFilter == 'Unassigned') {
       if (item.assignees.isNotEmpty) return false;
     } else if (_assigneeFilter == 'Assigned to Me') {
+      final authUserData = WorkFilterHelper.resolveCurrentUser(
+        ref.read(authProvider).userData,
+      );
       if (!WorkFilterHelper.matchesCurrentUser(
         item,
         currentUserId: currentUserId,
         currentUserName: currentUserName,
+        authUserData: authUserData,
         includeChildren: includeChildren,
       )) {
         return false;
@@ -1829,6 +1890,8 @@ class _WorkBacklogTabViewState extends ConsumerState<WorkBacklogTabView> {
                     overflow: TextOverflow.ellipsis,
                   ),
                 ),
+                const WorkAssignmentRulesInfoButton(compact: true),
+                const SizedBox(width: 6),
                 Tooltip(
                   message: 'Create New Epic',
                   child: InkWell(
@@ -2234,11 +2297,15 @@ class _WorkBacklogTabViewState extends ConsumerState<WorkBacklogTabView> {
       if (_assigneeFilter == 'Unassigned') {
         if (child.assignees.isNotEmpty) return false;
       } else if (_assigneeFilter == 'Assigned to Me') {
-        final authUserData = ref.read(authProvider).userData;
+        final authUserData = WorkFilterHelper.resolveCurrentUser(
+          ref.read(authProvider).userData,
+        );
         if (!WorkFilterHelper.matchesCurrentUser(
           child,
           currentUserId: authUserData?['id']?.toString(),
           currentUserName: authUserData?['full_name']?.toString(),
+          authUserData: authUserData,
+          includeChildren: true,
         )) {
           return false;
         }
@@ -2430,6 +2497,50 @@ class _WorkBacklogTabViewState extends ConsumerState<WorkBacklogTabView> {
                             ),
                           ),
                         ),
+                        if (!isEpicMode && activeEpic != null)
+                          InkWell(
+                            onTap: () {
+                              setState(() {
+                                _selectedEpicNumber = '';
+                                _currentPage = 1;
+                                _selectedItemIds.clear();
+                              });
+                              ref.read(workBacklogProvider.notifier).loadBacklog(
+                                    boardId: _selectedBoard == 'All Boards'
+                                        ? 'all'
+                                        : WorkFilterHelper.resolveBoardId(
+                                            _selectedBoard),
+                                    clearEpic: true,
+                                    forceRefresh: true,
+                                  );
+                            },
+                            borderRadius: BorderRadius.circular(10),
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 8, vertical: 2),
+                              decoration: BoxDecoration(
+                                color: const Color(0xFF64748B)
+                                    .withValues(alpha: 0.12),
+                                borderRadius: BorderRadius.circular(10),
+                              ),
+                              child: const Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Icon(Icons.close_rounded,
+                                      size: 12, color: Color(0xFF475569)),
+                                  SizedBox(width: 3),
+                                  Text(
+                                    'Show All Backlog',
+                                    style: TextStyle(
+                                      fontSize: 10.5,
+                                      fontWeight: FontWeight.w600,
+                                      color: Color(0xFF475569),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
                       ],
                     );
 
@@ -2470,6 +2581,10 @@ class _WorkBacklogTabViewState extends ConsumerState<WorkBacklogTabView> {
                     crossAxisAlignment: WrapCrossAlignment.center,
                     children: [
                       _buildAddWorkItemButton(activeEpic),
+                      const WorkAssignmentRulesInfoButton(
+                        label: 'Rules',
+                        compact: true,
+                      ),
                       OutlinedButton.icon(
                         onPressed: () =>
                             _openReorderBacklogDialog(filteredStories),
@@ -3329,13 +3444,17 @@ class _WorkBacklogTabViewState extends ConsumerState<WorkBacklogTabView> {
       );
     }
 
-    // Gather visible IDs for master checkbox
+    // Gather visible IDs recursively for master checkbox
     final allVisibleIds = <String>{};
-    for (final s in stories) {
-      allVisibleIds.add(s.id);
-      for (final c in s.children) {
-        allVisibleIds.add(c.id);
+    void collectVisibleIds(WorkItemModel node, Set<String> seen) {
+      if (!seen.add(node.id)) return;
+      allVisibleIds.add(node.id);
+      for (final c in node.children) {
+        collectVisibleIds(c, seen);
       }
+    }
+    for (final s in stories) {
+      collectVisibleIds(s, <String>{});
     }
     final isAllSelected = allVisibleIds.isNotEmpty &&
         allVisibleIds.every((id) => _selectedItemIds.contains(id));
@@ -3343,35 +3462,62 @@ class _WorkBacklogTabViewState extends ConsumerState<WorkBacklogTabView> {
         allVisibleIds.any((id) => _selectedItemIds.contains(id)) &&
             !isAllSelected;
 
-    // Flatten visible tree (story -> expanded children -> add_task footer)
+    // Recursively flatten visible tree (parent -> expanded descendants -> add_task footer)
     final isTreeMode = _typeFilter == 'All';
     final flatEntries = <Map<String, dynamic>>[];
-    for (final story in stories) {
+    final allTreeScope = <WorkItemModel>[
+      ...ref.read(workBacklogProvider).epics.map((e) => e.toWorkItem()),
+      ...stories,
+    ];
+
+    void appendSubtree(
+      WorkItemModel node,
+      int depth,
+      Set<String> visited,
+    ) {
       final isExpanded =
-          isTreeMode && !_collapsedStoryIds.contains(story.itemNumber);
-      final children =
-          isTreeMode ? _filterChildren(story) : const <WorkItemModel>[];
-      flatEntries.add({
-        'kind': 'story',
-        'story': story,
-        'children': children,
-        'isExpanded': isExpanded,
-      });
-      if (isExpanded) {
-        for (final child in children) {
-          flatEntries.add({
-            'kind': 'child',
-            'story': story,
-            'child': child,
-          });
-        }
-      }
-      if (isTreeMode && story.workType.toUpperCase() == 'STORY') {
+          isTreeMode && !_collapsedStoryIds.contains(node.itemNumber);
+      final filteredKids =
+          isTreeMode ? _filterChildren(node) : const <WorkItemModel>[];
+      if (depth == 0) {
         flatEntries.add({
-          'kind': 'add_task',
-          'story': story,
+          'kind': 'story',
+          'story': node,
+          'children': filteredKids,
+          'isExpanded': isExpanded,
+          'depth': 0,
         });
       }
+      if (isExpanded) {
+        for (final child in filteredKids) {
+          if (visited.contains(child.id)) continue;
+          final grandKids = _filterChildren(child);
+          final isChildExpanded =
+              !_collapsedStoryIds.contains(child.itemNumber);
+          flatEntries.add({
+            'kind': 'child',
+            'story': node,
+            'child': child,
+            'children': grandKids,
+            'isExpanded': isChildExpanded,
+            'depth': depth + 1,
+          });
+          if (grandKids.isNotEmpty && isChildExpanded) {
+            appendSubtree(child, depth + 1, {...visited, child.id});
+          }
+        }
+      }
+      if (depth == 0 && isTreeMode && node.workType.toUpperCase() == 'STORY') {
+        flatEntries.add({
+          'kind': 'add_task',
+          'story': node,
+          'depth': depth + 1,
+        });
+      }
+    }
+
+    for (final story in stories) {
+      appendSubtree(story, 0, {story.id});
     }
 
     return ResizableFlexTable(
@@ -3446,10 +3592,11 @@ class _WorkBacklogTabViewState extends ConsumerState<WorkBacklogTabView> {
           );
         }
         final child = entry['child'] as WorkItemModel;
+        final childDepth = (entry['depth'] as int?) ?? 1;
         final isChildSelected = _selectedItemIds.contains(child.id);
         return Center(
           child: Padding(
-            padding: const EdgeInsets.only(left: 10),
+            padding: EdgeInsets.only(left: 10.0 + ((childDepth - 1).clamp(0, 5) * 14.0)),
             child: SizedBox(
               width: 22,
               height: 22,
@@ -3543,11 +3690,20 @@ class _WorkBacklogTabViewState extends ConsumerState<WorkBacklogTabView> {
           return DragTarget<WorkItemModel>(
             onWillAcceptWithDetails: (details) {
               final dragged = details.data;
-              return dragged.parentId != story.id &&
-                  dragged.parentId != story.itemNumber &&
-                  dragged.id != story.id &&
-                  dragged.itemNumber.toUpperCase() !=
-                      story.itemNumber.toUpperCase();
+              if (dragged.parentId == story.id ||
+                  dragged.parentId == story.itemNumber ||
+                  dragged.id == story.id ||
+                  dragged.itemNumber.toUpperCase() ==
+                      story.itemNumber.toUpperCase()) {
+                return false;
+              }
+              return WorkHierarchyHelper.validateParentAssignment(
+                    parent: story,
+                    child: dragged,
+                    allItems: allTreeScope,
+                    requireUnassignedChild: false,
+                  ) ==
+                  null;
             },
             onAcceptWithDetails: (details) {
               _handleReparentTask(details.data, story);
@@ -3634,11 +3790,20 @@ class _WorkBacklogTabViewState extends ConsumerState<WorkBacklogTabView> {
           return DragTarget<WorkItemModel>(
             onWillAcceptWithDetails: (details) {
               final dragged = details.data;
-              return dragged.parentId != story.id &&
-                  dragged.parentId != story.itemNumber &&
-                  dragged.id != story.id &&
-                  dragged.itemNumber.toUpperCase() !=
-                      story.itemNumber.toUpperCase();
+              if (dragged.parentId == story.id ||
+                  dragged.parentId == story.itemNumber ||
+                  dragged.id == story.id ||
+                  dragged.itemNumber.toUpperCase() ==
+                      story.itemNumber.toUpperCase()) {
+                return false;
+              }
+              return WorkHierarchyHelper.validateParentAssignment(
+                    parent: story,
+                    child: dragged,
+                    allItems: allTreeScope,
+                    requireUnassignedChild: false,
+                  ) ==
+                  null;
             },
             onAcceptWithDetails: (details) {
               _handleReparentTask(details.data, story);
@@ -3737,12 +3902,21 @@ class _WorkBacklogTabViewState extends ConsumerState<WorkBacklogTabView> {
         return DragTarget<WorkItemModel>(
           onWillAcceptWithDetails: (details) {
             final dragged = details.data;
-            return dragged.parentId != story.id &&
-                dragged.parentId != story.itemNumber &&
-                dragged.id != story.id &&
-                dragged.id != child.id &&
-                dragged.itemNumber.toUpperCase() !=
-                    story.itemNumber.toUpperCase();
+            if (dragged.parentId == story.id ||
+                dragged.parentId == story.itemNumber ||
+                dragged.id == story.id ||
+                dragged.id == child.id ||
+                dragged.itemNumber.toUpperCase() ==
+                    story.itemNumber.toUpperCase()) {
+              return false;
+            }
+            return WorkHierarchyHelper.validateParentAssignment(
+                  parent: story,
+                  child: dragged,
+                  allItems: allTreeScope,
+                  requireUnassignedChild: false,
+                ) ==
+                null;
           },
           onAcceptWithDetails: (details) {
             _handleReparentTask(details.data, story);
@@ -3981,16 +4155,39 @@ class _WorkBacklogTabViewState extends ConsumerState<WorkBacklogTabView> {
         }
 
         final child = entry['child'] as WorkItemModel;
+        final childDepth = (entry['depth'] as int?) ?? 1;
+        final grandKids =
+            (entry['children'] as List<WorkItemModel>?) ?? const <WorkItemModel>[];
+        final isChildExpanded = (entry['isExpanded'] as bool?) ?? true;
         final childTypeUpper = child.workType.toUpperCase();
         final childTypeColor = _typeBadgeColor(context, childTypeUpper);
         return [
           Row(
             children: [
-              const SizedBox(width: 6),
+              SizedBox(width: 6.0 + ((childDepth - 1).clamp(0, 5) * 14.0)),
+              if (grandKids.isNotEmpty)
+                InkWell(
+                  onTap: () {
+                    setState(() {
+                      if (isChildExpanded) {
+                        _collapsedStoryIds.add(child.itemNumber);
+                      } else {
+                        _collapsedStoryIds.remove(child.itemNumber);
+                      }
+                    });
+                  },
+                  child: Icon(
+                    isChildExpanded
+                        ? Icons.keyboard_arrow_down_rounded
+                        : Icons.keyboard_arrow_right_rounded,
+                    size: 16,
+                    color: const Color(0xFF64748B),
+                  ),
+                ),
               MouseRegion(
                 cursor: SystemMouseCursors.grab,
                 child: Tooltip(
-                  message: 'Drag to tag to another story',
+                  message: 'Drag to tag under an eligible parent',
                   child: Icon(
                     Icons.drag_indicator,
                     size: 14,

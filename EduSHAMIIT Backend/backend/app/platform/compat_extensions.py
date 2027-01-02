@@ -618,34 +618,38 @@ async def compat_work_add_link(source_id: str, payload: dict, actor: dict = Depe
         raise HTTPException(status_code=400, detail="Cannot link a work item to itself")
     await _ensure_work_item_owner(actor, sid)
     await _ensure_work_item_owner(actor, tid)
+    pid, is_root = actor_partner_scope(actor)
     ltype = str(payload.get("link_type") or "relates_to").strip().lower()
-    row = await exec_one(
-        """
-        INSERT INTO public.platform_work_item_links (source_item_id, target_item_id, link_type, notes, created_by)
-        VALUES (%s::uuid, %s::uuid, %s, %s, %s::uuid)
-        ON CONFLICT (source_item_id, target_item_id, link_type) DO UPDATE SET notes = EXCLUDED.notes, updated_at = NOW()
-        RETURNING id::text AS id, source_item_id::text, target_item_id::text, link_type, notes;
-        """,
-        (sid, tid, ltype, payload.get("notes"), actor["id"]),
+    actor_id = _safe_uuid((actor or {}).get("id")) if isinstance(actor, dict) else None
+    res = await exec_one(
+        "SELECT public.fn_platform_compat_work_link_manage(%s, %s::uuid, %s::uuid, %s, %s, %s::uuid, %s::uuid, %s::boolean) AS res;",
+        ("add", sid, tid, ltype, payload.get("notes"), actor_id, pid, is_root),
     )
-    await _sync_work_link_parent(sid, tid, ltype)
-    return {"success": True, "data": row}
+    out = (res or {}).get("res") if isinstance(res, dict) else None
+    if isinstance(out, dict) and out.get("success") is False:
+        raise HTTPException(status_code=400, detail=out.get("error") or "Invalid link operation")
+    return {"success": True, "data": (out or {}).get("data") if isinstance(out, dict) else (out or {})}
 
 
 @router.put("/v1-work/items/{source_id}/links/{target_id}")
 async def compat_work_update_link(source_id: str, target_id: str, payload: dict, actor: dict = Depends(require_platform_permission("platform.work.screen.main.update"))):
     sid = _require_uuid(source_id, "source_id")
     tid = await _resolve_work_item_ref_id(target_id, actor, "target_id")
+    if sid == tid:
+        raise HTTPException(status_code=400, detail="Cannot link a work item to itself")
     await _ensure_work_item_owner(actor, sid)
     await _ensure_work_item_owner(actor, tid)
+    pid, is_root = actor_partner_scope(actor)
     norm_type = str(payload.get("link_type") or "").strip().lower() or None
-    row = await exec_one(
-        "UPDATE public.platform_work_item_links SET link_type = COALESCE(NULLIF(TRIM(%s), ''), link_type), notes = COALESCE(%s, notes), updated_at = NOW() WHERE source_item_id = %s::uuid AND target_item_id = %s::uuid RETURNING id::text AS id, link_type, notes;",
-        (norm_type, payload.get("notes"), sid, tid),
+    actor_id = _safe_uuid((actor or {}).get("id")) if isinstance(actor, dict) else None
+    res = await exec_one(
+        "SELECT public.fn_platform_compat_work_link_manage(%s, %s::uuid, %s::uuid, %s, %s, %s::uuid, %s::uuid, %s::boolean) AS res;",
+        ("update", sid, tid, norm_type, payload.get("notes"), actor_id, pid, is_root),
     )
-    if norm_type:
-        await _sync_work_link_parent(sid, tid, norm_type)
-    return {"success": True, "data": row or {}}
+    out = (res or {}).get("res") if isinstance(res, dict) else None
+    if isinstance(out, dict) and out.get("success") is False:
+        raise HTTPException(status_code=400, detail=out.get("error") or "Invalid link update")
+    return {"success": True, "data": (out or {}).get("data") if isinstance(out, dict) else (out or {})}
 
 
 @router.delete("/v1-work/items/{source_id}/links/{target_id}")
@@ -654,16 +658,15 @@ async def compat_work_delete_link(source_id: str, target_id: str, actor: dict = 
     tid = await _resolve_work_item_ref_id(target_id, actor, "target_id")
     await _ensure_work_item_owner(actor, sid)
     await _ensure_work_item_owner(actor, tid)
-    await exec_sql(
-        "DELETE FROM public.platform_work_item_links WHERE source_item_id = %s::uuid AND target_item_id = %s::uuid;",
-        (sid, tid),
-        fetch=False,
+    pid, is_root = actor_partner_scope(actor)
+    actor_id = _safe_uuid((actor or {}).get("id")) if isinstance(actor, dict) else None
+    res = await exec_one(
+        "SELECT public.fn_platform_compat_work_link_manage(%s, %s::uuid, %s::uuid, %s, %s, %s::uuid, %s::uuid, %s::boolean) AS res;",
+        ("delete", sid, tid, None, None, actor_id, pid, is_root),
     )
-    await exec_sql(
-        "UPDATE public.platform_work_items SET parent_id = NULL, updated_at = NOW() WHERE id = %s::uuid AND parent_id = %s::uuid;",
-        (tid, sid),
-        fetch=False,
-    )
+    out = (res or {}).get("res") if isinstance(res, dict) else None
+    if isinstance(out, dict) and out.get("success") is False:
+        raise HTTPException(status_code=400, detail=out.get("error") or "Failed to unlink work items")
     return {"success": True}
 
 

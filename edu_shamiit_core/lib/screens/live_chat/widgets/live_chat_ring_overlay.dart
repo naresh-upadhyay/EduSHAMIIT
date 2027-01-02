@@ -25,6 +25,31 @@ class LiveChatRingOverlay extends StatefulWidget {
 class _LiveChatRingOverlayState extends State<LiveChatRingOverlay> with SingleTickerProviderStateMixin {
   late final AnimationController _pulseController;
   final Set<String> _acceptingIds = <String>{};
+  ValueListenable<List<LiveChatRingAlert>>? _boundListenable;
+
+  ValueListenable<List<LiveChatRingAlert>> get _effectiveListenable =>
+      widget.alertsListenable ?? LiveChatRingService.instance.activeRings;
+
+  void _syncPulseAnimation() {
+    final hasAlerts = (_boundListenable?.value.isNotEmpty ?? false);
+    if (hasAlerts) {
+      if (!_pulseController.isAnimating) {
+        _pulseController.repeat(reverse: true);
+      }
+    } else if (_pulseController.isAnimating || _pulseController.value != 0.0) {
+      _pulseController.stop();
+      _pulseController.value = 0.0;
+    }
+  }
+
+  void _bindListenable() {
+    final next = _effectiveListenable;
+    if (_boundListenable == next) return;
+    _boundListenable?.removeListener(_syncPulseAnimation);
+    _boundListenable = next;
+    _boundListenable!.addListener(_syncPulseAnimation);
+    _syncPulseAnimation();
+  }
 
   @override
   void initState() {
@@ -32,11 +57,19 @@ class _LiveChatRingOverlayState extends State<LiveChatRingOverlay> with SingleTi
     _pulseController = AnimationController(
       vsync: this,
       duration: const Duration(milliseconds: 900),
-    )..repeat(reverse: true);
+    );
+    _bindListenable();
+  }
+
+  @override
+  void didUpdateWidget(covariant LiveChatRingOverlay oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    _bindListenable();
   }
 
   @override
   void dispose() {
+    _boundListenable?.removeListener(_syncPulseAnimation);
     _pulseController.dispose();
     super.dispose();
   }

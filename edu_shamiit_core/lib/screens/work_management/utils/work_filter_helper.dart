@@ -461,10 +461,47 @@ class WorkFilterHelper {
 
   /// Resolves the effective signed-in user record across both Tenant and Platform modes.
   static Map<String, dynamic>? resolveCurrentUser(Map<String, dynamic>? authUserData) {
-    if (ApiService.isPlatformMode && ApiService.platformUser != null) {
-      return ApiService.platformUser;
+    final plat = ApiService.platformUser;
+    if (ApiService.isPlatformMode && plat != null) {
+      if (authUserData == null) return plat;
+      return {...authUserData, ...plat};
     }
-    return authUserData;
+    if (authUserData != null && plat != null) {
+      return {...plat, ...authUserData};
+    }
+    return authUserData ?? plat;
+  }
+
+  static Set<String> _collectUserIds({
+    String? currentUserId,
+    Map<String, dynamic>? authUserData,
+  }) {
+    final ids = <String>{};
+    void addId(dynamic raw) {
+      final s = (raw ?? '').toString().trim().toLowerCase();
+      if (s.isNotEmpty && s != 'null' && s != 'none') ids.add(s);
+    }
+
+    addId(currentUserId);
+    for (final src in [authUserData, ApiService.platformUser]) {
+      if (src == null) continue;
+      for (final k in const [
+        'id',
+        'user_id',
+        'auth_user_id',
+        'master_user_id',
+        'platform_user_id',
+      ]) {
+        addId(src[k]);
+      }
+    }
+    return ids;
+  }
+
+  static String _collectUserEmail({Map<String, dynamic>? authUserData}) {
+    final e1 = ApiService.platformUser?['email']?.toString().trim().toLowerCase() ?? '';
+    if (e1.isNotEmpty) return e1;
+    return authUserData?['email']?.toString().trim().toLowerCase() ?? '';
   }
 
   /// True when [status] represents a resolved, in-review, completed, closed, or cancelled state.
@@ -526,12 +563,19 @@ class WorkFilterHelper {
     WorkItemModel item, {
     String? currentUserId,
     String? currentUserName,
+    Map<String, dynamic>? authUserData,
     bool includeChildren = false,
   }) {
-    final uid = (currentUserId ?? '').trim().toLowerCase();
-    final uname = (currentUserName ?? '').trim().toLowerCase();
+    final idSet = _collectUserIds(currentUserId: currentUserId, authUserData: authUserData);
+    final uname = (currentUserName ??
+            authUserData?['full_name']?.toString() ??
+            ApiService.platformUser?['full_name']?.toString() ??
+            '')
+        .trim()
+        .toLowerCase();
     bool check(WorkItemModel w) {
-      if (uid.isNotEmpty && (w.reporterId ?? '').trim().toLowerCase() == uid) {
+      final repId = (w.reporterId ?? '').trim().toLowerCase();
+      if (repId.isNotEmpty && idSet.contains(repId)) {
         return true;
       }
       if (uname.isNotEmpty &&
@@ -551,29 +595,62 @@ class WorkFilterHelper {
     WorkItemModel item, {
     String? currentUserId,
     String? currentUserName,
+    Map<String, dynamic>? authUserData,
     bool includeChildren = false,
   }) {
-    final uid = (currentUserId ?? '').trim().toLowerCase();
-    final uname = (currentUserName ?? '').trim().toLowerCase();
+    final idSet = _collectUserIds(currentUserId: currentUserId, authUserData: authUserData);
+    final emailL = _collectUserEmail(authUserData: authUserData);
+    final uname = (currentUserName ??
+            authUserData?['full_name']?.toString() ??
+            ApiService.platformUser?['full_name']?.toString() ??
+            '')
+        .trim()
+        .toLowerCase();
 
     bool checkAssignees(List<WorkAssigneeModel> list) {
       if (list.isEmpty) return false;
-      if (uid.isNotEmpty &&
-          list.any((a) => a.userId.trim().toLowerCase() == uid || a.id.trim().toLowerCase() == uid)) {
+      if (idSet.isNotEmpty &&
+          list.any((a) => [
+                a.userId,
+                a.id,
+                a.platformUserId,
+                a.masterUserId,
+                a.authUserId,
+              ].any((v) {
+                final s = (v ?? '').trim().toLowerCase();
+                return s.isNotEmpty && idSet.contains(s);
+              }))) {
+        return true;
+      }
+      if (emailL.isNotEmpty &&
+          list.any((a) => (a.email ?? '').trim().toLowerCase() == emailL)) {
         return true;
       }
       if (uname.isNotEmpty &&
-          list.any((a) => a.fullName.trim().toLowerCase() == uname || a.fullName.trim().toLowerCase().contains(uname))) {
+          list.any((a) {
+            final fn = a.fullName.trim().toLowerCase();
+            return fn == uname || fn.contains(uname);
+          })) {
         return true;
       }
-      if (uid.isEmpty && uname.isEmpty) {
-        return list.any((a) => a.fullName.toLowerCase().contains('king') || a.fullName.toLowerCase().contains('doe'));
+      if (idSet.isEmpty && uname.isEmpty && emailL.isEmpty) {
+        return list.any((a) =>
+            a.fullName.toLowerCase().contains('king') ||
+            a.fullName.toLowerCase().contains('doe'));
       }
       return false;
     }
 
     if (checkAssignees(item.assignees)) return true;
-    if (includeChildren && item.children.any((c) => checkAssignees(c.assignees))) return true;
+    if (includeChildren && item.children.any((c) => matchesCurrentUser(
+          c,
+          currentUserId: currentUserId,
+          currentUserName: currentUserName,
+          authUserData: authUserData,
+          includeChildren: true,
+        ))) {
+      return true;
+    }
     return false;
   }
 

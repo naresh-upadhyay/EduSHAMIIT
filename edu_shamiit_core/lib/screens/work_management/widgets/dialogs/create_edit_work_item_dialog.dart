@@ -8,6 +8,8 @@ import '../../models/work_models.dart';
 import '../../providers/work_management_provider.dart';
 import '../../services/work_api_service.dart';
 import '../../utils/work_filter_helper.dart';
+import '../../utils/work_hierarchy_helper.dart';
+import 'work_assignment_rules_dialog.dart';
 
 import 'package:edu_shamiit_core/services/system_lookup_service.dart';
 class CreateEditWorkItemDialog extends ConsumerStatefulWidget {
@@ -113,6 +115,7 @@ class _CreateEditWorkItemDialogState
   List<WorkSprintModel> _availableSprints = [];
   List<BacklogEpicModel> _availableEpics = [];
   List<WorkItemModel> _availableStories = [];
+  List<WorkItemModel> _allWorkItems = [];
   String? _selectedBoardId;
   String? _selectedSprintId;
   String? _selectedParentId;
@@ -351,7 +354,8 @@ class _CreateEditWorkItemDialogState
       final academicOptionsFuture = api.getAcademicOptions();
       final sprintsFuture = api.getSprints(boardId: activeBoard);
       final backlogFuture =
-          api.getBacklogTree(boardId: activeBoard, pageSize: 100);
+          api.getBacklogTree(boardId: activeBoard, pageSize: 200);
+      final allItemsFuture = api.getItemsPaged(pageSize: 500);
       final deptsFuture = api.getDepartments();
       final detailFuture = widget.existingItem != null
           ? api.getItemDetail(widget.existingItem!.id)
@@ -367,6 +371,7 @@ class _CreateEditWorkItemDialogState
         deptsFuture,
         detailFuture,
         xpDefaultsFuture,
+        allItemsFuture,
       ]);
       final meta = results[0] as WorkFilterMetadata;
       final users = results[1] as List<WorkAssigneeModel>;
@@ -376,6 +381,9 @@ class _CreateEditWorkItemDialogState
       final depts = results[5] as List<String>;
       final freshDetail = results[6] as WorkItemModel?;
       final loadedXpDefaults = results[7] as Map<String, int>;
+      final pagedData = results[8] as Map<String, dynamic>;
+      final pagedItems =
+          (pagedData['items'] as List<WorkItemModel>?) ?? const [];
       _workTypeXpDefaults = loadedXpDefaults;
       if (widget.existingItem == null && !_xpEditedManually) {
         _xpRewardController.text = '${_defaultXpForType(_workType)}';
@@ -561,8 +569,14 @@ class _CreateEditWorkItemDialogState
 
           _availableSprints = sprints;
           _availableEpics = epics;
-          _availableStories =
-              items.where((i) => i.workType.toUpperCase() == 'STORY').toList();
+          _allWorkItems = WorkHierarchyHelper.flattenDeduplicated([
+            ...epics.map((e) => e.toWorkItem()),
+            ...items,
+            ...pagedItems,
+          ]);
+          _availableStories = _allWorkItems
+              .where((i) => i.workType.toUpperCase() == 'STORY')
+              .toList();
           if (widget.existingItem != null &&
               _checklistDrafts.isEmpty &&
               freshDetail != null &&
@@ -578,8 +592,8 @@ class _CreateEditWorkItemDialogState
             }
           }
 
-          // Auto-default Parent Epic if creating a STORY
-          if (_workType == 'STORY') {
+          // Auto-default Parent Epic only when CREATING a STORY while an Epic is actively selected
+          if (widget.existingItem == null && _workType == 'STORY') {
             final activeEpic = ref.read(workBacklogProvider).selectedEpic;
             if (_selectedParentId == null && activeEpic != null) {
               final match = epics.firstWhere(
@@ -601,10 +615,6 @@ class _CreateEditWorkItemDialogState
                   break;
                 }
               }
-            } else if (_selectedParentId == null && epics.isNotEmpty) {
-              _selectedParentId = epics.first.id.isNotEmpty
-                  ? epics.first.id
-                  : epics.first.itemNumber;
             }
           }
         });
@@ -820,7 +830,9 @@ class _CreateEditWorkItemDialogState
 
     final Map<String, dynamic> result;
     if (isEdit) {
-      final success = await api.updateItem(widget.existingItem!.id, payload);
+      final updateRes =
+          await api.updateItemDetailed(widget.existingItem!.id, payload);
+      final success = updateRes['success'] == true;
       if (success) {
         final itemId = widget.existingItem!.id;
         for (final delId in _removedChecklistIds) {
@@ -845,6 +857,7 @@ class _CreateEditWorkItemDialogState
       }
       result = {
         'success': success,
+        if (updateRes['error'] != null) 'error': updateRes['error'],
         'item_number': widget.existingItem!.itemNumber,
         if (api.lastXpDisbursement != null) 'xp_disbursement': api.lastXpDisbursement,
       };
@@ -893,11 +906,15 @@ class _CreateEditWorkItemDialogState
     } else {
       if (mounted) {
         setState(() => _isSubmitting = false);
+        final errText = result['error']?.toString();
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
+          SnackBar(
             content: Text(
-                'Failed to save work item. Please verify fields and try again.'),
-            backgroundColor: Color(0xFFEF4444),
+              (errText != null && errText.isNotEmpty)
+                  ? errText
+                  : 'Failed to save work item. Please verify fields and try again.',
+            ),
+            backgroundColor: const Color(0xFFEF4444),
           ),
         );
       }
@@ -1160,7 +1177,24 @@ class _CreateEditWorkItemDialogState
             return InkWell(
               onTap: () => setState(() {
                 _workType = type;
-                if (type == 'STORY' && _selectedParentId == null) {
+                // Clear selected parent if it is no longer valid under the new work type
+                if (_selectedParentId != null && _selectedParentId!.isNotEmpty) {
+                  final eligible = WorkHierarchyHelper.eligibleParentCandidates(
+                    childType: type,
+                    childId: widget.existingItem?.id,
+                    allItems: _allWorkItems,
+                  );
+                  final stillValid = eligible.any((c) =>
+                      c.id == _selectedParentId ||
+                      c.itemNumber.toUpperCase() ==
+                          _selectedParentId!.toUpperCase());
+                  if (!stillValid) {
+                    _selectedParentId = null;
+                  }
+                }
+                if (widget.existingItem == null &&
+                    type == 'STORY' &&
+                    _selectedParentId == null) {
                   final activeEpic = ref.read(workBacklogProvider).selectedEpic;
                   if (activeEpic != null) {
                     final match = _availableEpics.firstWhere(
@@ -1173,10 +1207,6 @@ class _CreateEditWorkItemDialogState
                     );
                     _selectedParentId =
                         match.id.isNotEmpty ? match.id : match.itemNumber;
-                  } else if (_availableEpics.isNotEmpty) {
-                    _selectedParentId = _availableEpics.first.id.isNotEmpty
-                        ? _availableEpics.first.id
-                        : _availableEpics.first.itemNumber;
                   }
                 }
                 if (_isAcademicEvaluationType(type)) {
@@ -3202,32 +3232,29 @@ class _CreateEditWorkItemDialogState
   }
 
   Widget _buildParentDropdown(bool isDark) {
-    final preferEpicFirst = _workType == 'STORY';
+    final eligibleParents = WorkHierarchyHelper.eligibleParentCandidates(
+      childType: _workType,
+      childId: widget.existingItem?.id,
+      allItems: _allWorkItems.isNotEmpty
+          ? _allWorkItems
+          : [
+              ..._availableEpics.map((e) => e.toWorkItem()),
+              ..._availableStories,
+            ],
+    )..sort((a, b) {
+        final cmp = WorkHierarchyHelper.tierOf(a.workType)
+            .compareTo(WorkHierarchyHelper.tierOf(b.workType));
+        if (cmp != 0) return cmp;
+        return a.itemNumber.compareTo(b.itemNumber);
+      });
+
     final List<Map<String, String?>> parentOptions = [
       {'id': null, 'itemNumber': null, 'label': 'None (Top Level)'},
-      if (preferEpicFirst) ...[
-        ..._availableEpics.map((e) => {
-              'id': e.id.isNotEmpty ? e.id : e.itemNumber,
-              'itemNumber': e.itemNumber,
-              'label': '[EPIC] ${e.itemNumber}: ${e.title}'
-            }),
-        ..._availableStories.map((s) => {
-              'id': s.id.isNotEmpty ? s.id : s.itemNumber,
-              'itemNumber': s.itemNumber,
-              'label': '${s.itemNumber}: ${s.title}'
-            }),
-      ] else ...[
-        ..._availableStories.map((s) => {
-              'id': s.id.isNotEmpty ? s.id : s.itemNumber,
-              'itemNumber': s.itemNumber,
-              'label': '${s.itemNumber}: ${s.title}'
-            }),
-        ..._availableEpics.map((e) => {
-              'id': e.id.isNotEmpty ? e.id : e.itemNumber,
-              'itemNumber': e.itemNumber,
-              'label': '[EPIC] ${e.itemNumber}: ${e.title}'
-            }),
-      ],
+      ...eligibleParents.map((p) => {
+            'id': p.id.isNotEmpty ? p.id : p.itemNumber,
+            'itemNumber': p.itemNumber,
+            'label': '[${p.workType}] ${p.itemNumber}: ${p.title}',
+          }),
     ];
 
     String? effectiveValue;
@@ -3244,7 +3271,8 @@ class _CreateEditWorkItemDialogState
     }
 
     if (effectiveValue == null &&
-        preferEpicFirst &&
+        widget.existingItem == null &&
+        _workType == 'STORY' &&
         _availableEpics.isNotEmpty) {
       final activeEpic = ref.read(workBacklogProvider).selectedEpic;
       if (activeEpic != null) {
@@ -3261,10 +3289,21 @@ class _CreateEditWorkItemDialogState
       _selectedParentId = effectiveValue;
     }
 
+    final allowedParentTypes =
+        WorkHierarchyHelper.allowedParentTypes(_workType).join(', ');
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        _buildLabel('Parent Epic / Work Item', isDark),
+        Wrap(
+          spacing: 6,
+          runSpacing: 4,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+            _buildLabel('Parent Epic / Work Item', isDark),
+            const WorkAssignmentRulesInfoButton(compact: true),
+          ],
+        ),
         const SizedBox(height: 6),
         Container(
           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
@@ -3293,6 +3332,14 @@ class _CreateEditWorkItemDialogState
               }).toList(),
               onChanged: (v) => setState(() => _selectedParentId = v),
             ),
+          ),
+        ),
+        const SizedBox(height: 4),
+        Text(
+          'Allowed parent types for $_workType: $allowedParentTypes (cycle-free tree)',
+          style: TextStyle(
+            fontSize: 10.5,
+            color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
           ),
         ),
       ],

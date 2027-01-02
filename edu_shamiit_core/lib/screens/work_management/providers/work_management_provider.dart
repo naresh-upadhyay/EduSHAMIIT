@@ -4,6 +4,7 @@ import '../models/work_models.dart';
 import '../services/work_api_service.dart';
 import '../utils/work_sprint_date_helper.dart';
 import '../utils/work_filter_helper.dart';
+import '../utils/work_hierarchy_helper.dart';
 
 // API Service Provider
 final workApiServiceProvider = Provider<WorkApiService>((ref) => WorkApiService.instance);
@@ -849,10 +850,24 @@ class WorkBacklogNotifier extends StateNotifier<WorkBacklogState> {
     return success;
   }
 
-  Future<bool> reparentStoryTask({
+  Future<Map<String, dynamic>> reparentStoryTaskDetailed({
     required WorkItemModel task,
     required WorkItemModel targetStory,
   }) async {
+    final allTreeItems = <WorkItemModel>[
+      ...state.epics.map((e) => e.toWorkItem()),
+      ...state.stories,
+    ];
+    final validationError = WorkHierarchyHelper.validateParentAssignment(
+      parent: targetStory,
+      child: task,
+      allItems: allTreeItems,
+      requireUnassignedChild: false,
+    );
+    if (validationError != null) {
+      return {'success': false, 'error': validationError};
+    }
+
     final previousStories = state.stories;
 
     final updatedTask = task.copyWith(
@@ -861,30 +876,27 @@ class WorkBacklogNotifier extends StateNotifier<WorkBacklogState> {
       parentTitle: targetStory.title,
     );
 
-    final updatedStories = state.stories.map((story) {
-      final isTarget = story.id == targetStory.id ||
-          story.itemNumber.toUpperCase() == targetStory.itemNumber.toUpperCase();
-      final isSource = story.children.any((c) =>
-          c.id == task.id ||
-          c.itemNumber.toUpperCase() == task.itemNumber.toUpperCase());
-
+    WorkItemModel replaceRecursive(WorkItemModel node) {
+      final isTarget = node.id == targetStory.id ||
+          node.itemNumber.toUpperCase() == targetStory.itemNumber.toUpperCase();
+      final filteredChildren = node.children
+          .where((c) =>
+              c.id != task.id &&
+              c.itemNumber.toUpperCase() != task.itemNumber.toUpperCase())
+          .map(replaceRecursive)
+          .toList();
       if (isTarget) {
-        final newChildren = List<WorkItemModel>.from(story.children)
-          ..removeWhere((c) =>
-              c.id == task.id ||
-              c.itemNumber.toUpperCase() == task.itemNumber.toUpperCase())
-          ..add(updatedTask);
-        return story.copyWith(children: newChildren);
-      } else if (isSource) {
-        final newChildren = story.children
-            .where((c) =>
-                c.id != task.id &&
-                c.itemNumber.toUpperCase() != task.itemNumber.toUpperCase())
-            .toList();
-        return story.copyWith(children: newChildren);
+        filteredChildren.add(updatedTask);
       }
-      return story;
-    }).toList();
+      return node.copyWith(children: filteredChildren);
+    }
+
+    final updatedStories = state.stories
+        .where((s) =>
+            !(s.id == task.id ||
+                s.itemNumber.toUpperCase() == task.itemNumber.toUpperCase()))
+        .map(replaceRecursive)
+        .toList();
 
     state = state.copyWith(stories: updatedStories);
 
@@ -893,29 +905,40 @@ class WorkBacklogNotifier extends StateNotifier<WorkBacklogState> {
           ? (targetStory.children.last.rank + 10.0)
           : (task.rank > 0 ? task.rank : 1000.0);
 
-      final success = await _api.reorderBacklogItem(
+      final res = await _api.reorderBacklogItemDetailed(
         itemId: task.id.isNotEmpty ? task.id : task.itemNumber,
         newRank: targetRank,
         newParentId: targetStory.id.isNotEmpty ? targetStory.id : targetStory.itemNumber,
       );
 
-      if (!mounted) return success;
+      if (!mounted) return res;
 
-      if (!success) {
+      if (res['success'] != true) {
         state = state.copyWith(stories: previousStories);
-        return false;
+        return res;
       }
+      await loadBacklog(forceRefresh: true);
       if (mounted) {
         _ref?.read(workSprintDashboardProvider.notifier).loadSprintDashboard(forceRefresh: true);
         _ref?.read(workBoardProvider.notifier).loadBoard(forceRefresh: true);
         _ref?.read(workListProvider.notifier).loadPagedItems(forceRefresh: true);
       }
-      _ref?.read(workListProvider.notifier).loadPagedItems(forceRefresh: true);
-      return true;
-    } catch (_) {
+      return {'success': true};
+    } catch (e) {
       state = state.copyWith(stories: previousStories);
-      return false;
+      return {'success': false, 'error': e.toString()};
     }
+  }
+
+  Future<bool> reparentStoryTask({
+    required WorkItemModel task,
+    required WorkItemModel targetStory,
+  }) async {
+    final res = await reparentStoryTaskDetailed(
+      task: task,
+      targetStory: targetStory,
+    );
+    return res['success'] == true;
   }
 }
 
