@@ -63,15 +63,20 @@ class _WorkBacklogTabViewState extends ConsumerState<WorkBacklogTabView> {
     final effectiveCategory =
         category ?? (_categoryFilter != 'All' ? _categoryFilter : null);
 
-    // If creating a STORY and parentId is not specified, default to the currently active/selected epic
+    // Attach selected Epic as default parent when creating any non-Epic item inside an Epic context
     String? effectiveParentId = parentId;
-    if (effectiveParentId == null && effectiveType.toUpperCase() == 'STORY') {
+    if (effectiveParentId == null && effectiveType.toUpperCase() != 'EPIC') {
       final backlogState = ref.read(workBacklogProvider);
-      final epics = _getEpics(backlogState);
-      final activeEpic = _getActiveEpic(epics, backlogState);
-      if (activeEpic != null) {
-        effectiveParentId =
-            activeEpic.id.isNotEmpty ? activeEpic.id : activeEpic.itemNumber;
+      if (backlogState.currentEpicId != null && backlogState.currentEpicId!.isNotEmpty) {
+        effectiveParentId = backlogState.currentEpicId;
+      } else {
+        final epics = _getEpics(backlogState);
+        final activeEpic = _getActiveEpic(epics, backlogState);
+        if (activeEpic != null &&
+            (_selectedEpicNumber.isEmpty || activeEpic.itemNumber == _selectedEpicNumber)) {
+          effectiveParentId =
+              activeEpic.id.isNotEmpty ? activeEpic.id : activeEpic.itemNumber;
+        }
       }
     }
 
@@ -364,9 +369,13 @@ class _WorkBacklogTabViewState extends ConsumerState<WorkBacklogTabView> {
   int get _activeFiltersCount =>
       _extraFiltersCount +
       (_keywordFilter.trim().isNotEmpty ? 1 : 0) +
-      (_typeFilter != 'All' ? 1 : 0);
+      (_typeFilter != 'All' ? 1 : 0) +
+      ((ref.read(workBacklogProvider).currentEpicId ?? '').isNotEmpty ? 1 : 0);
 
   void _clearAllFilters() {
+    final hadEpicFilter =
+        (ref.read(workBacklogProvider).currentEpicId ?? '').isNotEmpty ||
+        _selectedEpicNumber.isNotEmpty;
     setState(() {
       _keywordFilter = '';
       _searchController.clear();
@@ -381,14 +390,24 @@ class _WorkBacklogTabViewState extends ConsumerState<WorkBacklogTabView> {
       _classFilter = 'All';
       _sectionFilter = 'All';
       _tagFilter = 'All';
+      _selectedEpicNumber = '';
       _currentPage = 1;
     });
+    if (hadEpicFilter) {
+      ref.read(workBacklogProvider.notifier).loadBacklog(
+            boardId: _selectedBoard == 'All Boards'
+                ? 'all'
+                : WorkFilterHelper.resolveBoardId(_selectedBoard),
+            clearEpic: true,
+            forceRefresh: true,
+          );
+    }
   }
 
   bool _isEpicsSidebarOpen = true;
   int _currentPage = 1;
   int _pageSize = 10;
-  String _selectedEpicNumber = 'EP-001';
+  String _selectedEpicNumber = '';
   final Set<String> _collapsedStoryIds = {};
   final Set<String> _selectedItemIds = {};
   WorkItemModel? _activeDrawerItem;
@@ -1278,6 +1297,23 @@ class _WorkBacklogTabViewState extends ConsumerState<WorkBacklogTabView> {
             color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
           ),
         ),
+        if ((ref.read(workBacklogProvider).currentEpicId ?? '').isNotEmpty)
+          _buildActiveFilterChip(
+              'Epic: ${ref.read(workBacklogProvider).selectedEpic?.itemNumber ?? (_selectedEpicNumber.isNotEmpty ? _selectedEpicNumber : ref.read(workBacklogProvider).currentEpicId!)}',
+              () {
+                setState(() {
+                  _selectedEpicNumber = '';
+                  _currentPage = 1;
+                });
+                ref.read(workBacklogProvider.notifier).loadBacklog(
+                      boardId: _selectedBoard == 'All Boards'
+                          ? 'all'
+                          : WorkFilterHelper.resolveBoardId(_selectedBoard),
+                      clearEpic: true,
+                      forceRefresh: true,
+                    );
+              },
+              isDark),
         if (_keywordFilter.isNotEmpty)
           _buildActiveFilterChip('Keyword: "$_keywordFilter"', () {
             _searchController.clear();
@@ -1547,10 +1583,24 @@ class _WorkBacklogTabViewState extends ConsumerState<WorkBacklogTabView> {
         icon: Icons.layers_outlined,
         color: Theme.of(context).colorScheme.primary,
         isSelected: _typeFilter == 'All',
-        onTap: () => setState(() {
-          _typeFilter = 'All';
-          _currentPage = 1;
-        }),
+        onTap: () {
+          final hadEpic =
+              (ref.read(workBacklogProvider).currentEpicId ?? '').isNotEmpty;
+          setState(() {
+            _typeFilter = 'All';
+            _selectedEpicNumber = '';
+            _currentPage = 1;
+          });
+          if (hadEpic) {
+            ref.read(workBacklogProvider.notifier).loadBacklog(
+                  boardId: _selectedBoard == 'All Boards'
+                      ? 'all'
+                      : WorkFilterHelper.resolveBoardId(_selectedBoard),
+                  clearEpic: true,
+                  forceRefresh: true,
+                );
+          }
+        },
         isDark: isDark,
       ),
       _buildKpiCard(
@@ -1857,24 +1907,44 @@ class _WorkBacklogTabViewState extends ConsumerState<WorkBacklogTabView> {
               final epic = epics[idx];
               final num = epic.itemNumber;
               final title = epic.title;
-              final isSelected = num == _selectedEpicNumber;
+              final activeEpicId = ref.read(workBacklogProvider).currentEpicId;
+              final isSelected =
+                  (activeEpicId != null &&
+                      (epic.id == activeEpicId ||
+                          num.toUpperCase() == activeEpicId.toUpperCase())) ||
+                  (_selectedEpicNumber.isNotEmpty && num == _selectedEpicNumber);
               final count = epic.count;
 
               return InkWell(
                 onTap: () {
-                  setState(() {
-                    _selectedEpicNumber = num;
-                    _currentPage = 1;
-                    _selectedItemIds.clear();
-                  });
-                  ref.read(workBacklogProvider.notifier).selectEpic(epic);
-                  ref.read(workBacklogProvider.notifier).loadBacklog(
-                        boardId: _selectedBoard == 'All Boards'
-                            ? 'all'
-                            : WorkFilterHelper.resolveBoardId(_selectedBoard),
-                        epicId: epic.id.isNotEmpty ? epic.id : num,
-                        forceRefresh: true,
-                      );
+                  if (isSelected) {
+                    setState(() {
+                      _selectedEpicNumber = '';
+                      _currentPage = 1;
+                      _selectedItemIds.clear();
+                    });
+                    ref.read(workBacklogProvider.notifier).loadBacklog(
+                          boardId: _selectedBoard == 'All Boards'
+                              ? 'all'
+                              : WorkFilterHelper.resolveBoardId(_selectedBoard),
+                          clearEpic: true,
+                          forceRefresh: true,
+                        );
+                  } else {
+                    setState(() {
+                      _selectedEpicNumber = num;
+                      _currentPage = 1;
+                      _selectedItemIds.clear();
+                    });
+                    ref.read(workBacklogProvider.notifier).selectEpic(epic);
+                    ref.read(workBacklogProvider.notifier).loadBacklog(
+                          boardId: _selectedBoard == 'All Boards'
+                              ? 'all'
+                              : WorkFilterHelper.resolveBoardId(_selectedBoard),
+                          epicId: epic.id.isNotEmpty ? epic.id : num,
+                          forceRefresh: true,
+                        );
+                  }
                 },
                 child: Container(
                   color: isSelected

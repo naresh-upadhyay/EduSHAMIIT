@@ -327,11 +327,99 @@ class CalendarFilterBarWidget extends ConsumerWidget {
                       ),
                     ),
                   ),
+                  if (state.selectedCategory != 'All' ||
+                      state.selectedPriority != 'All' ||
+                      state.selectedStatus != 'All' ||
+                      state.onlyAssignedToMe ||
+                      state.searchQuery.isNotEmpty) ...[
+                    const SizedBox(width: 10),
+                    if (state.selectedCategory != 'All')
+                      _buildActiveCalFilterChip(
+                        context,
+                        label: 'Type: ${state.selectedCategory}',
+                        color: primaryColor,
+                        isDark: isDark,
+                        onRemove: () => notifier.setCategoryFilter('All'),
+                      ),
+                    if (state.selectedPriority != 'All')
+                      _buildActiveCalFilterChip(
+                        context,
+                        label: 'Priority: ${state.selectedPriority}',
+                        color: const Color(0xFFF59E0B),
+                        isDark: isDark,
+                        onRemove: () => notifier.setPriorityFilter('All'),
+                      ),
+                    if (state.selectedStatus != 'All')
+                      _buildActiveCalFilterChip(
+                        context,
+                        label: 'Status: ${state.selectedStatus}',
+                        color: const Color(0xFF10B981),
+                        isDark: isDark,
+                        onRemove: () => notifier.setStatusFilter('All'),
+                      ),
+                    if (state.onlyAssignedToMe)
+                      _buildActiveCalFilterChip(
+                        context,
+                        label: 'Assigned to Me',
+                        color: const Color(0xFF8B5CF6),
+                        isDark: isDark,
+                        onRemove: () => notifier.toggleAssignedToMe(),
+                      ),
+                    TextButton(
+                      onPressed: () => notifier.clearAllFilters(),
+                      style: TextButton.styleFrom(
+                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                        minimumSize: Size.zero,
+                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                      ),
+                      child: const Text(
+                        'Clear all',
+                        style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: Color(0xFFEF4444)),
+                      ),
+                    ),
+                  ],
                 ],
               ),
             ),
           );
         },
+      ),
+    );
+  }
+
+  Widget _buildActiveCalFilterChip(
+    BuildContext context, {
+    required String label,
+    required Color color,
+    required bool isDark,
+    required VoidCallback onRemove,
+  }) {
+    return Container(
+      margin: const EdgeInsets.only(right: 6),
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: isDark ? 0.18 : 0.1),
+        borderRadius: BorderRadius.circular(999),
+        border: Border.all(color: color.withValues(alpha: 0.45)),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(
+            label,
+            style: TextStyle(
+              fontSize: 11,
+              fontWeight: FontWeight.w700,
+              color: isDark ? Color.lerp(color, Colors.white, 0.4)! : color,
+            ),
+          ),
+          const SizedBox(width: 4),
+          InkWell(
+            onTap: onRemove,
+            borderRadius: BorderRadius.circular(999),
+            child: Icon(Icons.close_rounded, size: 13, color: isDark ? Colors.white70 : color),
+          ),
+        ],
       ),
     );
   }

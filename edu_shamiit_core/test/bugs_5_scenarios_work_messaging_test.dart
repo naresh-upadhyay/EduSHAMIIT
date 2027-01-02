@@ -105,6 +105,7 @@ class _MockWorkBacklogNotifier extends WorkBacklogNotifier {
     String? epicId,
     String? search,
     bool forceRefresh = false,
+    bool clearEpic = false,
   }) async {}
 }
 

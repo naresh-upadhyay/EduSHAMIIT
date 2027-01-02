@@ -184,6 +184,24 @@ async def lifespan(app: FastAPI):
                 next_run = (now_ist + timedelta(days=1)).replace(hour=0, minute=5, second=0, microsecond=0)
                 await asyncio.sleep(max(60.0, (next_run - now_ist).total_seconds()))
 
+        async def _announcements_lifecycle_scheduler():
+            await asyncio.sleep(10)
+            while True:
+                try:
+                    from app.services.db_pool import call_sp
+                    res = await call_sp("fn_platform_sync_announcement_lifecycle", "", ()) or {}
+                    if isinstance(res, dict) and (res.get("published_count", 0) > 0 or res.get("expired_count", 0) > 0):
+                        print(f"[AnnouncementsLifecycle] Synced: {res}", flush=True)
+                    if isinstance(res, dict) and res.get("changed_public"):
+                        try:
+                            from app.services.seo_ssr_service import invalidate_seo_ssr_cache
+                            await invalidate_seo_ssr_cache()
+                        except Exception:
+                            pass
+                except Exception as e:
+                    print(f"[AnnouncementsLifecycle] Scheduler error: {e}", flush=True)
+                await asyncio.sleep(30)
+
         if os.environ.get("TESTING") != "1":
             asyncio.create_task(_archive_scheduler())
             asyncio.create_task(_optimization_scheduler())
@@ -191,6 +209,7 @@ async def lifespan(app: FastAPI):
             asyncio.create_task(_fee_invoices_cron_scheduler())
             asyncio.create_task(_subscription_metering_dunning_scheduler())
             asyncio.create_task(_documents_expiry_nightly_scheduler())
+            asyncio.create_task(_announcements_lifecycle_scheduler())
     else:
         print("[Lifespan] Standby worker: singleton background schedulers handled by leader worker.", flush=True)
     _log_flusher_task = None

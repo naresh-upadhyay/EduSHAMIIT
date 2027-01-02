@@ -3728,6 +3728,25 @@ class _CreateEditScheduleDialogState extends State<CreateEditScheduleDialog>
                   visualDensity: VisualDensity.compact,
                   contentPadding:
                       const EdgeInsets.symmetric(horizontal: 8, vertical: 0),
+                  onTap: () {
+                    setState(() {
+                      final uid = u['id']?.toString();
+                      if (uid == null) return;
+                      if (isAdded) {
+                        _manualIndividualUsers
+                            .removeWhere((m) => m['user_id'] == uid);
+                      } else {
+                        _manualIndividualUsers.add({
+                          'user_id': uid,
+                          'name': u['full_name'] ?? 'User',
+                          'role': u['role'] ?? 'Member',
+                          'email': u['email'],
+                          'participation_role': 'required',
+                          'permission': 'can_view',
+                        });
+                      }
+                    });
+                  },
                   leading: CircleAvatar(
                     radius: 12,
                     backgroundColor: primaryColor.withValues(alpha: 0.1),

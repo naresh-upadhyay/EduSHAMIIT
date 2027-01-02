@@ -320,58 +320,74 @@ class CalendarHeaderWidget extends ConsumerWidget {
                     const SizedBox(width: 12),
 
                     // Filters Button
-                    SizedBox(
-                      height: isMobile ? 30 : 38,
-                      child: isMobile
-                          ? IconButton(
-                              onPressed: () => _showFilterDialog(context, ref),
-                              icon: Icon(
-                                Icons.filter_list_rounded,
-                                size: 18,
-                                color: state.selectedCategory != 'All' || state.selectedPriority != 'All'
-                                    ? (isDark ? Color.lerp(primaryColor, Colors.white, 0.4)! : primaryColor)
-                                    : (isDark ? const Color(0xFFCBD5E1) : const Color(0xFF475569)),
-                              ),
-                              style: IconButton.styleFrom(
-                                padding: EdgeInsets.zero,
-                                backgroundColor: isDark ? const Color(0xFF0F172A) : Colors.white,
-                                shape: RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.circular(8),
-                                  side: BorderSide(
-                                    color: state.selectedCategory != 'All' || state.selectedPriority != 'All'
-                                        ? primaryColor
-                                        : (isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
+                    Builder(
+                      builder: (context) {
+                        final activeFilterCount =
+                            (state.selectedCategory != 'All' ? 1 : 0) +
+                            (state.selectedPriority != 'All' ? 1 : 0) +
+                            (state.selectedStatus != 'All' ? 1 : 0) +
+                            (state.onlyAssignedToMe ? 1 : 0);
+                        final hasFilters = activeFilterCount > 0;
+                        return SizedBox(
+                          height: isMobile ? 30 : 38,
+                          child: isMobile
+                              ? IconButton(
+                                  onPressed: () => _showFilterDialog(context, ref),
+                                  icon: Icon(
+                                    Icons.filter_list_rounded,
+                                    size: 18,
+                                    color: hasFilters
+                                        ? (isDark ? Color.lerp(primaryColor, Colors.white, 0.4)! : primaryColor)
+                                        : (isDark ? const Color(0xFFCBD5E1) : const Color(0xFF475569)),
+                                  ),
+                                  style: IconButton.styleFrom(
+                                    padding: EdgeInsets.zero,
+                                    backgroundColor: isDark ? const Color(0xFF0F172A) : Colors.white,
+                                    shape: RoundedRectangleBorder(
+                                      borderRadius: BorderRadius.circular(8),
+                                      side: BorderSide(
+                                        color: hasFilters
+                                            ? primaryColor
+                                            : (isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
+                                      ),
+                                    ),
+                                  ),
+                                  tooltip: hasFilters ? 'Filters ($activeFilterCount active)' : 'Filters',
+                                )
+                              : OutlinedButton.icon(
+                                  onPressed: () => _showFilterDialog(context, ref),
+                                  icon: Icon(
+                                    Icons.filter_list_rounded,
+                                    size: 16,
+                                    color: hasFilters
+                                        ? (isDark ? Color.lerp(primaryColor, Colors.white, 0.4)! : primaryColor)
+                                        : (isDark ? const Color(0xFFCBD5E1) : const Color(0xFF475569)),
+                                  ),
+                                  label: Text(
+                                    hasFilters ? 'Filters ($activeFilterCount)' : 'Filters',
+                                    style: TextStyle(
+                                      fontSize: 13,
+                                      fontWeight: FontWeight.w600,
+                                      color: hasFilters
+                                          ? (isDark ? Color.lerp(primaryColor, Colors.white, 0.4)! : primaryColor)
+                                          : (isDark ? Colors.white : const Color(0xFF0F172A)),
+                                    ),
+                                  ),
+                                  style: OutlinedButton.styleFrom(
+                                    padding: const EdgeInsets.symmetric(horizontal: 14),
+                                    side: BorderSide(
+                                      color: hasFilters
+                                          ? primaryColor
+                                          : (isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
+                                    ),
+                                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                                    backgroundColor: hasFilters
+                                        ? primaryColor.withValues(alpha: isDark ? 0.16 : 0.08)
+                                        : (isDark ? const Color(0xFF0F172A) : Colors.white),
                                   ),
                                 ),
-                              ),
-                              tooltip: 'Filters',
-                            )
-                          : OutlinedButton.icon(
-                              onPressed: () => _showFilterDialog(context, ref),
-                              icon: Icon(Icons.filter_list_rounded, size: 16, color: isDark ? const Color(0xFFCBD5E1) : const Color(0xFF475569)),
-                              label: Text(
-                                state.selectedCategory != 'All' || state.selectedPriority != 'All' || state.selectedStatus != 'All'
-                                    ? 'Filters (Active)'
-                                    : 'Filters',
-                                style: TextStyle(
-                                  fontSize: 13,
-                                  fontWeight: FontWeight.w600,
-                                  color: state.selectedCategory != 'All' || state.selectedPriority != 'All'
-                                      ? (isDark ? Color.lerp(primaryColor, Colors.white, 0.4)! : primaryColor)
-                                      : (isDark ? Colors.white : const Color(0xFF0F172A)),
-                                ),
-                              ),
-                              style: OutlinedButton.styleFrom(
-                                padding: const EdgeInsets.symmetric(horizontal: 14),
-                                side: BorderSide(
-                                  color: state.selectedCategory != 'All' || state.selectedPriority != 'All'
-                                      ? primaryColor
-                                      : (isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
-                                ),
-                                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-                                backgroundColor: isDark ? const Color(0xFF0F172A) : Colors.white,
-                              ),
-                            ),
+                        );
+                      },
                     ),
                   ],
                 ),
@@ -540,7 +556,6 @@ class CalendarHeaderWidget extends ConsumerWidget {
   }
 
   void _showFilterDialog(BuildContext context, WidgetRef ref) {
-    final state = ref.read(calendarProvider);
     final notifier = ref.read(calendarProvider.notifier);
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
@@ -549,209 +564,253 @@ class CalendarHeaderWidget extends ConsumerWidget {
     showDialog(
       context: context,
       builder: (ctx) {
-        return AlertDialog(
-          backgroundColor: isDark ? const Color(0xFF1E293B) : Colors.white,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(12),
-            side: BorderSide(color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
-          ),
-          title: Row(
-            children: [
-              Icon(Icons.filter_list_rounded, color: primaryColor),
-              const SizedBox(width: 8),
-              Text(
-                'Calendar Filters',
-                style: TextStyle(fontWeight: FontWeight.w800, color: isDark ? Colors.white : const Color(0xFF0F172A)),
+        return Consumer(
+          builder: (context, ref, _) {
+            final state = ref.watch(calendarProvider);
+            return AlertDialog(
+              backgroundColor: isDark ? const Color(0xFF1E293B) : Colors.white,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(14),
+                side: BorderSide(color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
               ),
-            ],
-          ),
-          content: SingleChildScrollView(
-            child: Consumer(
-              builder: (context, ref, _) {
-                return ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 320),
+              title: Row(
+                children: [
+                  Icon(Icons.filter_list_rounded, color: primaryColor),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      'Calendar Filters',
+                      style: TextStyle(fontWeight: FontWeight.w800, color: isDark ? Colors.white : const Color(0xFF0F172A)),
+                    ),
+                  ),
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                    decoration: BoxDecoration(
+                      color: primaryColor.withValues(alpha: 0.12),
+                      borderRadius: BorderRadius.circular(999),
+                    ),
+                    child: Text(
+                      '${state.schedules.length} shown',
+                      style: TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w700,
+                        color: isDark ? Color.lerp(primaryColor, Colors.white, 0.35)! : primaryColor,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              content: SingleChildScrollView(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 360),
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                    Text(
-                      'Schedule Category',
-                      style: TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: isDark ? Colors.white : const Color(0xFF0F172A)),
-                    ),
-                    const SizedBox(height: 8),
-                    Builder(
-                      builder: (context) {
-                        final Map<String, String> catMap = {'All': 'All Categories'};
-                        for (final cat in state.scheduleCategories) {
-                          final name = cat['name']?.toString() ?? '';
-                          final label = cat['label']?.toString() ?? name;
-                          if (name.isNotEmpty && !catMap.containsKey(name)) {
-                            catMap[name] = label;
+                      SwitchListTile.adaptive(
+                        contentPadding: EdgeInsets.zero,
+                        dense: true,
+                        value: state.onlyAssignedToMe,
+                        activeColor: primaryColor,
+                        title: Text(
+                          'Only Assigned to Me',
+                          style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: isDark ? Colors.white : const Color(0xFF0F172A)),
+                        ),
+                        subtitle: Text(
+                          'Show only schedules where I am invited or organizer',
+                          style: TextStyle(fontSize: 11, color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B)),
+                        ),
+                        onChanged: (_) => notifier.toggleAssignedToMe(),
+                      ),
+                      const Divider(height: 16),
+                      Text(
+                        'Schedule Category',
+                        style: TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: isDark ? Colors.white : const Color(0xFF0F172A)),
+                      ),
+                      const SizedBox(height: 8),
+                      Builder(
+                        builder: (context) {
+                          final Map<String, String> catMap = {'All': 'All Categories'};
+                          for (final cat in state.scheduleCategories) {
+                            final name = cat['name']?.toString() ?? '';
+                            final label = cat['label']?.toString() ?? name;
+                            if (name.isNotEmpty && !catMap.keys.any((k) => k.toLowerCase() == name.toLowerCase())) {
+                              catMap[name] = label;
+                            }
                           }
-                        }
-                        final effectiveCategory = catMap.containsKey(state.selectedCategory)
-                            ? state.selectedCategory
-                            : 'All';
-                        return AppSearchableDropdownFormField<String>.fromMenuItems(
-                          key: ValueKey('header_cat_$effectiveCategory'),
-                          initialValue: effectiveCategory,
-                          dropdownColor: isDark ? const Color(0xFF1E293B) : Colors.white,
-                          iconEnabledColor: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
-                          style: TextStyle(color: isDark ? Colors.white : const Color(0xFF0F172A), fontSize: 13),
-                          decoration: InputDecoration(
-                            filled: true,
-                            fillColor: isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC),
-                            border: OutlineInputBorder(
-                              borderRadius: BorderRadius.circular(8),
-                              borderSide: BorderSide(color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
-                            ),
-                            enabledBorder: OutlineInputBorder(
-                              borderRadius: BorderRadius.circular(8),
-                              borderSide: BorderSide(color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
-                            ),
-                            focusedBorder: OutlineInputBorder(
-                              borderRadius: BorderRadius.circular(8),
-                              borderSide: BorderSide(color: primaryColor, width: 1.5),
-                            ),
-                          ),
-                          items: catMap.entries.map((entry) {
-                            return DropdownMenuItem<String>(
-                              value: entry.key,
-                              child: Text(entry.value, style: TextStyle(color: isDark ? Colors.white : const Color(0xFF0F172A))),
-                            );
-                          }).toList(),
-                          onChanged: (val) {
-                            if (val != null) {
-                              notifier.setCategoryFilter(val);
+                          for (final s in state.rawSchedules) {
+                            final rawKey = (s.scheduleType.isNotEmpty && s.scheduleType.toLowerCase() != 'general')
+                                ? s.scheduleType
+                                : s.category;
+                            final clean = rawKey.trim();
+                            if (clean.isNotEmpty && !catMap.keys.any((k) => k.toLowerCase() == clean.toLowerCase())) {
+                              catMap[clean] = clean;
                             }
-                          },
-                        );
-                      },
-                    ),
-                    const SizedBox(height: 16),
+                          }
+                          final matchedKey = catMap.keys.firstWhere(
+                            (k) => k.toLowerCase() == state.selectedCategory.toLowerCase(),
+                            orElse: () => 'All',
+                          );
+                          return AppSearchableDropdownFormField<String>.fromMenuItems(
+                            key: ValueKey('header_cat_$matchedKey'),
+                            initialValue: matchedKey,
+                            dropdownColor: isDark ? const Color(0xFF1E293B) : Colors.white,
+                            iconEnabledColor: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
+                            style: TextStyle(color: isDark ? Colors.white : const Color(0xFF0F172A), fontSize: 13),
+                            decoration: InputDecoration(
+                              filled: true,
+                              fillColor: isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC),
+                              border: OutlineInputBorder(
+                                borderRadius: BorderRadius.circular(8),
+                                borderSide: BorderSide(color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
+                              ),
+                              enabledBorder: OutlineInputBorder(
+                                borderRadius: BorderRadius.circular(8),
+                                borderSide: BorderSide(color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
+                              ),
+                              focusedBorder: OutlineInputBorder(
+                                borderRadius: BorderRadius.circular(8),
+                                borderSide: BorderSide(color: primaryColor, width: 1.5),
+                              ),
+                            ),
+                            items: catMap.entries.map((entry) {
+                              return DropdownMenuItem<String>(
+                                value: entry.key,
+                                child: Text(entry.value, style: TextStyle(color: isDark ? Colors.white : const Color(0xFF0F172A))),
+                              );
+                            }).toList(),
+                            onChanged: (val) {
+                              if (val != null) {
+                                notifier.setCategoryFilter(val);
+                              }
+                            },
+                          );
+                        },
+                      ),
+                      const SizedBox(height: 16),
 
-                    Text(
-                      'Priority Level',
-                      style: TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: isDark ? Colors.white : const Color(0xFF0F172A)),
-                    ),
-                    const SizedBox(height: 8),
-                    Builder(
-                      builder: (context) {
-                        const validPriorities = {'All', 'urgent', 'high', 'normal', 'low'};
-                        final effectivePriority = validPriorities.contains(state.selectedPriority)
-                            ? state.selectedPriority
-                            : 'All';
-                        return AppSearchableDropdownFormField<String>.fromMenuItems(
-                          key: ValueKey('header_priority_$effectivePriority'),
-                          initialValue: effectivePriority,
-                          dropdownColor: isDark ? const Color(0xFF1E293B) : Colors.white,
-                          iconEnabledColor: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
-                          style: TextStyle(color: isDark ? Colors.white : const Color(0xFF0F172A), fontSize: 13),
-                          decoration: InputDecoration(
-                            filled: true,
-                            fillColor: isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC),
-                            border: OutlineInputBorder(
-                              borderRadius: BorderRadius.circular(8),
-                              borderSide: BorderSide(color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
+                      Text(
+                        'Priority Level',
+                        style: TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: isDark ? Colors.white : const Color(0xFF0F172A)),
+                      ),
+                      const SizedBox(height: 8),
+                      Builder(
+                        builder: (context) {
+                          const validPriorities = {'All', 'urgent', 'high', 'medium', 'normal', 'low'};
+                          final rawP = state.selectedPriority.toLowerCase();
+                          final effectivePriority = rawP == 'normal'
+                              ? 'medium'
+                              : (validPriorities.contains(rawP) ? rawP : (state.selectedPriority == 'All' ? 'All' : 'All'));
+                          return AppSearchableDropdownFormField<String>.fromMenuItems(
+                            key: ValueKey('header_priority_$effectivePriority'),
+                            initialValue: effectivePriority,
+                            dropdownColor: isDark ? const Color(0xFF1E293B) : Colors.white,
+                            iconEnabledColor: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
+                            style: TextStyle(color: isDark ? Colors.white : const Color(0xFF0F172A), fontSize: 13),
+                            decoration: InputDecoration(
+                              filled: true,
+                              fillColor: isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC),
+                              border: OutlineInputBorder(
+                                borderRadius: BorderRadius.circular(8),
+                                borderSide: BorderSide(color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
+                              ),
+                              enabledBorder: OutlineInputBorder(
+                                borderRadius: BorderRadius.circular(8),
+                                borderSide: BorderSide(color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
+                              ),
+                              focusedBorder: OutlineInputBorder(
+                                borderRadius: BorderRadius.circular(8),
+                                borderSide: BorderSide(color: primaryColor, width: 1.5),
+                              ),
                             ),
-                            enabledBorder: OutlineInputBorder(
-                              borderRadius: BorderRadius.circular(8),
-                              borderSide: BorderSide(color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
-                            ),
-                            focusedBorder: OutlineInputBorder(
-                              borderRadius: BorderRadius.circular(8),
-                              borderSide: BorderSide(color: primaryColor, width: 1.5),
-                            ),
-                          ),
-                          items: [
-                            DropdownMenuItem(value: 'All', child: Text('All Priorities', style: TextStyle(color: isDark ? Colors.white : const Color(0xFF0F172A)))),
-                            DropdownMenuItem(value: 'urgent', child: Text('Urgent Priority Only', style: TextStyle(color: isDark ? Colors.white : const Color(0xFF0F172A)))),
-                            DropdownMenuItem(value: 'high', child: Text('High Priority Only', style: TextStyle(color: isDark ? Colors.white : const Color(0xFF0F172A)))),
-                            DropdownMenuItem(value: 'normal', child: Text('Normal Priority', style: TextStyle(color: isDark ? Colors.white : const Color(0xFF0F172A)))),
-                            DropdownMenuItem(value: 'low', child: Text('Low Priority', style: TextStyle(color: isDark ? Colors.white : const Color(0xFF0F172A)))),
-                          ],
-                          onChanged: (val) {
-                            if (val != null) {
-                              notifier.setPriorityFilter(val);
-                            }
-                          },
-                        );
-                      },
-                    ),
-                    const SizedBox(height: 16),
+                            items: [
+                              DropdownMenuItem(value: 'All', child: Text('All Priorities', style: TextStyle(color: isDark ? Colors.white : const Color(0xFF0F172A)))),
+                              DropdownMenuItem(value: 'urgent', child: Text('Urgent Priority', style: TextStyle(color: isDark ? Colors.white : const Color(0xFF0F172A)))),
+                              DropdownMenuItem(value: 'high', child: Text('High Priority', style: TextStyle(color: isDark ? Colors.white : const Color(0xFF0F172A)))),
+                              DropdownMenuItem(value: 'medium', child: Text('Medium Priority', style: TextStyle(color: isDark ? Colors.white : const Color(0xFF0F172A)))),
+                              DropdownMenuItem(value: 'low', child: Text('Low Priority', style: TextStyle(color: isDark ? Colors.white : const Color(0xFF0F172A)))),
+                            ],
+                            onChanged: (val) {
+                              if (val != null) {
+                                notifier.setPriorityFilter(val);
+                              }
+                            },
+                          );
+                        },
+                      ),
+                      const SizedBox(height: 16),
 
-                    Text(
-                      'Schedule Status',
-                      style: TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: isDark ? Colors.white : const Color(0xFF0F172A)),
-                    ),
-                    const SizedBox(height: 8),
-                    Builder(
-                      builder: (context) {
-                        const validStatuses = {'All', 'confirmed', 'pending', 'cancelled'};
-                        final effectiveStatus = validStatuses.contains(state.selectedStatus)
-                            ? state.selectedStatus
-                            : 'All';
-                        return AppSearchableDropdownFormField<String>.fromMenuItems(
-                          key: ValueKey('header_status_$effectiveStatus'),
-                          initialValue: effectiveStatus,
-                          dropdownColor: isDark ? const Color(0xFF1E293B) : Colors.white,
-                          iconEnabledColor: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
-                          style: TextStyle(color: isDark ? Colors.white : const Color(0xFF0F172A), fontSize: 13),
-                          decoration: InputDecoration(
-                            filled: true,
-                            fillColor: isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC),
-                            border: OutlineInputBorder(
-                              borderRadius: BorderRadius.circular(8),
-                              borderSide: BorderSide(color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
+                      Text(
+                        'Schedule Status',
+                        style: TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: isDark ? Colors.white : const Color(0xFF0F172A)),
+                      ),
+                      const SizedBox(height: 8),
+                      Builder(
+                        builder: (context) {
+                          const validStatuses = {'All', 'confirmed', 'pending', 'cancelled'};
+                          final rawS = state.selectedStatus.toLowerCase();
+                          final effectiveStatus = validStatuses.contains(rawS)
+                              ? rawS
+                              : (state.selectedStatus == 'All' ? 'All' : 'All');
+                          return AppSearchableDropdownFormField<String>.fromMenuItems(
+                            key: ValueKey('header_status_$effectiveStatus'),
+                            initialValue: effectiveStatus,
+                            dropdownColor: isDark ? const Color(0xFF1E293B) : Colors.white,
+                            iconEnabledColor: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
+                            style: TextStyle(color: isDark ? Colors.white : const Color(0xFF0F172A), fontSize: 13),
+                            decoration: InputDecoration(
+                              filled: true,
+                              fillColor: isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC),
+                              border: OutlineInputBorder(
+                                borderRadius: BorderRadius.circular(8),
+                                borderSide: BorderSide(color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
+                              ),
+                              enabledBorder: OutlineInputBorder(
+                                borderRadius: BorderRadius.circular(8),
+                                borderSide: BorderSide(color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
+                              ),
+                              focusedBorder: OutlineInputBorder(
+                                borderRadius: BorderRadius.circular(8),
+                                borderSide: BorderSide(color: primaryColor, width: 1.5),
+                              ),
                             ),
-                            enabledBorder: OutlineInputBorder(
-                              borderRadius: BorderRadius.circular(8),
-                              borderSide: BorderSide(color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
-                            ),
-                            focusedBorder: OutlineInputBorder(
-                              borderRadius: BorderRadius.circular(8),
-                              borderSide: BorderSide(color: primaryColor, width: 1.5),
-                            ),
-                          ),
-                          items: [
-                            DropdownMenuItem(value: 'All', child: Text('All Statuses', style: TextStyle(color: isDark ? Colors.white : const Color(0xFF0F172A)))),
-                            DropdownMenuItem(value: 'confirmed', child: Text('Confirmed & Approved', style: TextStyle(color: isDark ? Colors.white : const Color(0xFF0F172A)))),
-                            DropdownMenuItem(value: 'pending', child: Text('Pending Approval', style: TextStyle(color: isDark ? Colors.white : const Color(0xFF0F172A)))),
-                            DropdownMenuItem(value: 'cancelled', child: Text('Cancelled', style: TextStyle(color: isDark ? Colors.white : const Color(0xFF0F172A)))),
-                          ],
-                          onChanged: (val) {
-                            if (val != null) {
-                              notifier.setStatusFilter(val);
-                            }
-                          },
-                        );
-                      },
-                    ),
-                  ],
+                            items: [
+                              DropdownMenuItem(value: 'All', child: Text('All Statuses', style: TextStyle(color: isDark ? Colors.white : const Color(0xFF0F172A)))),
+                              DropdownMenuItem(value: 'confirmed', child: Text('Confirmed & Approved', style: TextStyle(color: isDark ? Colors.white : const Color(0xFF0F172A)))),
+                              DropdownMenuItem(value: 'pending', child: Text('Pending Approval', style: TextStyle(color: isDark ? Colors.white : const Color(0xFF0F172A)))),
+                              DropdownMenuItem(value: 'cancelled', child: Text('Cancelled', style: TextStyle(color: isDark ? Colors.white : const Color(0xFF0F172A)))),
+                            ],
+                            onChanged: (val) {
+                              if (val != null) {
+                                notifier.setStatusFilter(val);
+                              }
+                            },
+                          );
+                        },
+                      ),
+                    ],
+                  ),
                 ),
-                );
-              },
-            ),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () {
-                notifier.setCategoryFilter('All');
-                notifier.setPriorityFilter('All');
-                notifier.setStatusFilter('All');
-                Navigator.pop(ctx);
-              },
-              child: Text('Reset Filters', style: TextStyle(color: isDark ? const Color(0xFFCBD5E1) : const Color(0xFF64748B))),
-            ),
-            ElevatedButton(
-              onPressed: () => Navigator.pop(ctx),
-              style: ElevatedButton.styleFrom(
-                backgroundColor: primaryColor,
-                foregroundColor: Colors.white,
               ),
-              child: const Text('Apply', style: TextStyle(fontWeight: FontWeight.bold)),
-            ),
-          ],
+              actions: [
+                TextButton(
+                  onPressed: () {
+                    notifier.clearAllFilters();
+                    Navigator.pop(ctx);
+                  },
+                  child: Text('Reset All', style: TextStyle(color: isDark ? const Color(0xFFCBD5E1) : const Color(0xFF64748B))),
+                ),
+                ElevatedButton(
+                  onPressed: () => Navigator.pop(ctx),
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: primaryColor,
+                    foregroundColor: Colors.white,
+                  ),
+                  child: const Text('Done', style: TextStyle(fontWeight: FontWeight.bold)),
+                ),
+              ],
+            );
+          },
         );
       },
     );

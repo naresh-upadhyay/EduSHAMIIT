@@ -91,6 +91,7 @@ async def get_announcement_stats(
     institute_id: Optional[str] = Query(None),
     user=Depends(require_super_admin_or_director),
 ):
+    await call_sp("fn_platform_sync_announcement_lifecycle", "", ())
     is_cross_inst = is_cross_institution_caller(user)
     target_inst: Optional[str] = None
     if not is_cross_inst:
@@ -120,6 +121,7 @@ async def list_announcements(
     sort_order: Optional[str] = Query("desc"),
     user=Depends(require_super_admin_or_director),
 ):
+    await call_sp("fn_platform_sync_announcement_lifecycle", "", ())
     is_cross_inst = is_cross_institution_caller(user)
     eff_institute: Optional[str] = None
     if not is_cross_inst:

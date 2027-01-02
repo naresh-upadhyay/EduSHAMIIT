@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:math' as math;
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:file_picker/file_picker.dart';
@@ -1429,62 +1430,115 @@ class _ChatCenterPaneState extends ConsumerState<_ChatCenterPane> {
     });
   }
 
+  int _findMessageIndexById(List<MessageItem> history, String targetId) {
+    final exact = history.indexWhere((m) => m.id == targetId);
+    if (exact != -1) return exact;
+    final norm = targetId.trim().toLowerCase();
+    if (norm.isEmpty) return -1;
+    return history.indexWhere((m) => m.id.trim().toLowerCase() == norm);
+  }
+
   Future<void> _scrollToRepliedMessage(String targetId) async {
     final reqSeq = ++_scrollToReplySeq;
     _activateReplyHighlight(targetId);
 
-    final directCtx = _messageKeys[targetId]?.currentContext;
-    if (directCtx != null) {
-      await Scrollable.ensureVisible(
-        directCtx,
-        duration: const Duration(milliseconds: 350),
-        curve: Curves.easeOutCubic,
-        alignment: 0.35,
-      );
-      return;
-    }
-
     var history = ref.read(messagingProvider).chatHistory;
-    var idx = history.indexWhere((m) => m.id == targetId);
-    for (int pageTry = 0; pageTry < 4 && idx == -1; pageTry++) {
+    var idx = _findMessageIndexById(history, targetId);
+    int loadedPages = 0;
+    for (int pageTry = 0; pageTry < 20 && idx == -1; pageTry++) {
       final st = ref.read(messagingProvider);
       if (!st.hasMoreHistory) break;
       await ref
           .read(messagingProvider.notifier)
           .loadOlderMessages(widget.conversation.id);
       if (!mounted || reqSeq != _scrollToReplySeq) return;
+      loadedPages++;
       history = ref.read(messagingProvider).chatHistory;
-      idx = history.indexWhere((m) => m.id == targetId);
+      idx = _findMessageIndexById(history, targetId);
     }
 
-    if (idx == -1 || !_scrollController.hasClients || history.isEmpty) {
+    if (idx == -1) {
+      if (mounted && reqSeq == _scrollToReplySeq) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Original replied message is no longer available'),
+            behavior: SnackBarBehavior.floating,
+            duration: Duration(seconds: 2),
+          ),
+        );
+      }
       return;
     }
 
-    for (int attempt = 0; attempt < 14; attempt++) {
+    if (loadedPages > 0) {
+      await WidgetsBinding.instance.endOfFrame;
+      if (!mounted || reqSeq != _scrollToReplySeq) return;
+    }
+
+    if (!_scrollController.hasClients || history.isEmpty) {
+      return;
+    }
+
+    final resolvedId = history[idx].id;
+    _activateReplyHighlight(resolvedId);
+
+    bool didInitialJump = false;
+    bool animatedOnceOnReveal = false;
+
+    for (int attempt = 0; attempt < 40; attempt++) {
       if (!mounted ||
           reqSeq != _scrollToReplySeq ||
           !_scrollController.hasClients) {
         return;
       }
 
-      final mountedCtx = _messageKeys[targetId]?.currentContext;
-      if (mountedCtx != null) {
-        await Scrollable.ensureVisible(
-          mountedCtx,
-          duration: const Duration(milliseconds: 280),
-          curve: Curves.easeOutCubic,
-          alignment: 0.35,
-        );
-        return;
-      }
+      history = ref.read(messagingProvider).chatHistory;
+      idx = _findMessageIndexById(history, resolvedId);
+      if (idx == -1 || history.isEmpty) return;
 
       final pos = _scrollController.position;
+      final minExtent = pos.minScrollExtent;
       final maxExtent = pos.maxScrollExtent;
-      if (maxExtent <= 0) break;
-
-      final currentOffset = pos.pixels;
       final viewport = pos.viewportDimension > 0 ? pos.viewportDimension : 480.0;
+
+      final mountedCtx = _messageKeys[resolvedId]?.currentContext;
+      if (mountedCtx != null && mountedCtx.mounted) {
+        final ro = mountedCtx.findRenderObject();
+        if (ro != null && ro.attached) {
+          final abstractViewport = RenderAbstractViewport.of(ro);
+          final targetHeight =
+              ro is RenderBox && ro.hasSize ? ro.size.height : 0.0;
+          final alignment = targetHeight >= viewport * 0.65 ? 0.08 : 0.32;
+          final revealed = abstractViewport.getOffsetToReveal(ro, alignment);
+          final desired = revealed.offset.clamp(minExtent, maxExtent);
+          final delta = desired - pos.pixels;
+          if (delta.abs() <= 2.0) {
+            _activateReplyHighlight(resolvedId);
+            return;
+          }
+          if (!animatedOnceOnReveal && delta.abs() <= viewport * 2.0) {
+            animatedOnceOnReveal = true;
+            await _scrollController.animateTo(
+              desired,
+              duration: Duration(milliseconds: delta.abs() < 40 ? 120 : 280),
+              curve: Curves.easeOutCubic,
+            );
+          } else if (delta.abs() > viewport * 1.5) {
+            _scrollController.jumpTo(desired);
+          } else {
+            await _scrollController.animateTo(
+              desired,
+              duration: const Duration(milliseconds: 110),
+              curve: Curves.easeOut,
+            );
+          }
+          await WidgetsBinding.instance.endOfFrame;
+          continue;
+        }
+      }
+
+      if (maxExtent <= minExtent) break;
+      final currentOffset = pos.pixels;
 
       int? minMounted;
       int? maxMounted;
@@ -1496,56 +1550,94 @@ class _ChatCenterPaneState extends ConsumerState<_ChatCenterPane> {
       }
 
       double nextOffset;
-      if (attempt == 0 || minMounted == null || maxMounted == null) {
+      if (!didInitialJump || minMounted == null || maxMounted == null) {
+        didInitialJump = true;
         final denom = (history.length - 1).clamp(1, 1000000);
-        nextOffset = (maxExtent * (idx / denom)).clamp(0.0, maxExtent);
+        nextOffset = (maxExtent * (idx / denom)).clamp(minExtent, maxExtent);
       } else if (idx < minMounted) {
         final gap = (minMounted - idx).clamp(1, history.length);
-        final step = (gap > 6 ? viewport * 1.15 : viewport * 0.72)
-            .clamp(220.0, maxExtent);
-        nextOffset = (currentOffset - step).clamp(0.0, maxExtent);
+        final estOffset = minMounted > 0
+            ? (currentOffset * (idx / minMounted))
+            : minExtent;
+        final minStep = viewport * 0.55;
+        final maxStep = gap <= 8
+            ? viewport * 0.75
+            : math.max(viewport * 1.25, currentOffset - estOffset);
+        final rawStep = (currentOffset - estOffset).clamp(minStep, maxStep);
+        nextOffset = (currentOffset - rawStep).clamp(minExtent, maxExtent);
       } else if (idx > maxMounted) {
         final gap = (idx - maxMounted).clamp(1, history.length);
-        final step = (gap > 6 ? viewport * 1.15 : viewport * 0.72)
-            .clamp(220.0, maxExtent);
-        nextOffset = (currentOffset + step).clamp(0.0, maxExtent);
+        final remTotal =
+            (history.length - 1 - maxMounted).clamp(1, history.length);
+        final estOffset =
+            currentOffset + (maxExtent - currentOffset) * (gap / remTotal);
+        final minStep = viewport * 0.55;
+        final maxStep = gap <= 8
+            ? viewport * 0.75
+            : math.max(viewport * 1.25, estOffset - currentOffset);
+        final rawStep = (estOffset - currentOffset).clamp(minStep, maxStep);
+        nextOffset = (currentOffset + rawStep).clamp(minExtent, maxExtent);
       } else {
-        nextOffset = (currentOffset + viewport * 0.45).clamp(0.0, maxExtent);
+        final span = (maxMounted - minMounted).clamp(1, history.length);
+        final frac = (idx - minMounted) / span;
+        nextOffset = (currentOffset + (frac - 0.5) * viewport * 0.5)
+            .clamp(minExtent, maxExtent);
       }
 
       if ((nextOffset - currentOffset).abs() < 2.0) {
-        if (minMounted != null && idx < minMounted && currentOffset > 0) {
-          nextOffset = (currentOffset - viewport * 0.5).clamp(0.0, maxExtent);
+        if (minMounted != null && idx < minMounted && currentOffset > minExtent) {
+          nextOffset =
+              (currentOffset - viewport * 0.5).clamp(minExtent, maxExtent);
         } else if (maxMounted != null &&
             idx > maxMounted &&
             currentOffset < maxExtent) {
-          nextOffset = (currentOffset + viewport * 0.5).clamp(0.0, maxExtent);
+          nextOffset =
+              (currentOffset + viewport * 0.5).clamp(minExtent, maxExtent);
         } else {
           break;
         }
       }
 
-      if ((nextOffset - currentOffset).abs() > viewport * 1.5) {
+      if ((nextOffset - currentOffset).abs() > viewport * 1.2) {
         _scrollController.jumpTo(nextOffset);
       } else {
         await _scrollController.animateTo(
           nextOffset,
-          duration: const Duration(milliseconds: 140),
+          duration: const Duration(milliseconds: 110),
           curve: Curves.easeOut,
         );
       }
       await WidgetsBinding.instance.endOfFrame;
     }
 
-    if (!mounted || reqSeq != _scrollToReplySeq) return;
-    final finalCtx = _messageKeys[targetId]?.currentContext;
-    if (finalCtx != null) {
-      await Scrollable.ensureVisible(
-        finalCtx,
-        duration: const Duration(milliseconds: 240),
-        curve: Curves.easeOutCubic,
-        alignment: 0.35,
-      );
+    if (!mounted ||
+        reqSeq != _scrollToReplySeq ||
+        !_scrollController.hasClients) {
+      return;
+    }
+    final finalCtx = _messageKeys[resolvedId]?.currentContext;
+    if (finalCtx != null && finalCtx.mounted) {
+      final ro = finalCtx.findRenderObject();
+      if (ro != null && ro.attached) {
+        final pos = _scrollController.position;
+        final viewport =
+            pos.viewportDimension > 0 ? pos.viewportDimension : 480.0;
+        final targetHeight =
+            ro is RenderBox && ro.hasSize ? ro.size.height : 0.0;
+        final alignment = targetHeight >= viewport * 0.65 ? 0.08 : 0.32;
+        final revealed =
+            RenderAbstractViewport.of(ro).getOffsetToReveal(ro, alignment);
+        final desired =
+            revealed.offset.clamp(pos.minScrollExtent, pos.maxScrollExtent);
+        if ((desired - pos.pixels).abs() > 2.0) {
+          await _scrollController.animateTo(
+            desired,
+            duration: const Duration(milliseconds: 180),
+            curve: Curves.easeOutCubic,
+          );
+        }
+      }
+      _activateReplyHighlight(resolvedId);
     }
   }
 
@@ -2533,6 +2625,7 @@ class _ChatCenterPaneState extends ConsumerState<_ChatCenterPane> {
                                 DateTime(prevW.year, prevW.month, prevW.day);
                           })())
                         Center(
+                          key: ValueKey('date_sep_${history[idx].id}'),
                           child: Container(
                             margin: EdgeInsets.only(
                                 top: idx == 0 ? 0 : 12, bottom: 16),
@@ -2556,31 +2649,13 @@ class _ChatCenterPaneState extends ConsumerState<_ChatCenterPane> {
                             ),
                           ),
                         ),
-                      Builder(
-                        builder: (context) {
-                          final msg = history[idx];
-                          final key = _messageKeys.putIfAbsent(
-                              msg.id, () => GlobalKey());
-                          final msgSenderId = msg.senderId.trim().toLowerCase();
-                          final msgEmail = msg.senderEmail?.trim().toLowerCase();
-                          final isMe = msg.isMe == true ||
-                              (currentUserId != null &&
-                                  currentUserId.isNotEmpty &&
-                                  msgSenderId == currentUserId) ||
-                              (currentUserEmail != null &&
-                                  currentUserEmail.isNotEmpty &&
-                                  msgEmail == currentUserEmail);
-                          return KeyedSubtree(
-                            key: key,
-                            child: _buildTimelineMessage(
-                              msg,
-                              isMe,
-                              textPrimary,
-                              textSecondary,
-                              borderColor,
-                            ),
-                          );
-                        },
+                      _buildTimelineMessageEntry(
+                        history[idx],
+                        currentUserId,
+                        currentUserEmail,
+                        textPrimary,
+                        textSecondary,
+                        borderColor,
                       ),
                     ],
                 ],
@@ -3110,6 +3185,36 @@ class _ChatCenterPaneState extends ConsumerState<_ChatCenterPane> {
             ),
           ),
         ],
+      ),
+    );
+  }
+
+  Widget _buildTimelineMessageEntry(
+    MessageItem msg,
+    String? currentUserId,
+    String? currentUserEmail,
+    Color textPrimary,
+    Color textSecondary,
+    Color borderColor,
+  ) {
+    final key = _messageKeys.putIfAbsent(msg.id, () => GlobalKey());
+    final msgSenderId = msg.senderId.trim().toLowerCase();
+    final msgEmail = msg.senderEmail?.trim().toLowerCase();
+    final isMe = msg.isMe == true ||
+        (currentUserId != null &&
+            currentUserId.isNotEmpty &&
+            msgSenderId == currentUserId) ||
+        (currentUserEmail != null &&
+            currentUserEmail.isNotEmpty &&
+            msgEmail == currentUserEmail);
+    return KeyedSubtree(
+      key: key,
+      child: _buildTimelineMessage(
+        msg,
+        isMe,
+        textPrimary,
+        textSecondary,
+        borderColor,
       ),
     );
   }

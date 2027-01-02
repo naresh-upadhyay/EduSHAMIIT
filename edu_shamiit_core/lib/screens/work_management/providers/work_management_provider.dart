@@ -617,6 +617,7 @@ class WorkBacklogState {
     List<BacklogEpicModel>? epics,
     BacklogEpicModel? selectedEpic,
     String? currentEpicId,
+    bool clearEpic = false,
     int? totalCount,
     Map<String, dynamic>? kpis,
     String? boardId,
@@ -625,8 +626,8 @@ class WorkBacklogState {
       isLoading: isLoading ?? this.isLoading,
       stories: stories ?? this.stories,
       epics: epics ?? this.epics,
-      selectedEpic: selectedEpic ?? this.selectedEpic,
-      currentEpicId: currentEpicId ?? this.currentEpicId,
+      selectedEpic: clearEpic ? null : (selectedEpic ?? this.selectedEpic),
+      currentEpicId: clearEpic ? null : (currentEpicId ?? this.currentEpicId),
       totalCount: totalCount ?? this.totalCount,
       kpis: kpis ?? this.kpis,
       boardId: boardId ?? this.boardId,
@@ -652,7 +653,17 @@ class WorkBacklogNotifier extends StateNotifier<WorkBacklogState> {
     );
   }
 
-  Future<void> loadBacklog({String? boardId, String? epicId, String? search, bool forceRefresh = false}) async {
+  void clearSelectedEpic() {
+    state = state.copyWith(clearEpic: true);
+  }
+
+  Future<void> loadBacklog({
+    String? boardId,
+    String? epicId,
+    String? search,
+    bool forceRefresh = false,
+    bool clearEpic = false,
+  }) async {
     final String? effectiveBoardId;
     if (boardId != null) {
       final clean = boardId.trim().toLowerCase();
@@ -664,11 +675,17 @@ class WorkBacklogNotifier extends StateNotifier<WorkBacklogState> {
     } else {
       effectiveBoardId = state.boardId;
     }
-    state = state.copyWith(isLoading: true, currentEpicId: epicId ?? state.currentEpicId, boardId: effectiveBoardId);
+    final String? nextEpicId = clearEpic ? null : (epicId ?? state.currentEpicId);
+    state = state.copyWith(
+      isLoading: true,
+      currentEpicId: nextEpicId,
+      clearEpic: clearEpic,
+      boardId: effectiveBoardId,
+    );
     try {
       final res = await _api.getBacklogTree(
         boardId: effectiveBoardId,
-        epicId: epicId ?? state.currentEpicId,
+        epicId: nextEpicId,
         search: search,
         forceRefresh: forceRefresh,
       );
@@ -677,20 +694,20 @@ class WorkBacklogNotifier extends StateNotifier<WorkBacklogState> {
       final kpis = (res['kpis'] as Map<String, dynamic>?) ?? {};
       final total = (res['total_items'] as num?)?.toInt() ?? items.length;
       BacklogEpicModel? selectedEpic;
-      if (res['selected_epic'] is Map && (res['selected_epic'] as Map).isNotEmpty) {
-        selectedEpic = BacklogEpicModel.fromJson(res['selected_epic'] as Map<String, dynamic>);
-      } else if (epicId != null && epics.isNotEmpty) {
-        selectedEpic = epics.firstWhere(
-          (e) => e.id == epicId || e.itemNumber.toUpperCase() == epicId.toUpperCase(),
-          orElse: () => epics.first,
-        );
-      } else if (state.selectedEpic != null && epics.any((e) => e.id == state.selectedEpic!.id || e.itemNumber == state.selectedEpic!.itemNumber)) {
-        selectedEpic = epics.firstWhere(
-          (e) => e.id == state.selectedEpic!.id || e.itemNumber == state.selectedEpic!.itemNumber,
-          orElse: () => state.selectedEpic!,
-        );
-      } else if (epics.isNotEmpty) {
-        selectedEpic = epics.first;
+      if (!clearEpic) {
+        if (res['selected_epic'] is Map && (res['selected_epic'] as Map).isNotEmpty) {
+          selectedEpic = BacklogEpicModel.fromJson(res['selected_epic'] as Map<String, dynamic>);
+        } else if (nextEpicId != null && epics.isNotEmpty) {
+          selectedEpic = epics.firstWhere(
+            (e) => e.id == nextEpicId || e.itemNumber.toUpperCase() == nextEpicId.toUpperCase(),
+            orElse: () => epics.first,
+          );
+        } else if (state.selectedEpic != null && epics.any((e) => e.id == state.selectedEpic!.id || e.itemNumber == state.selectedEpic!.itemNumber)) {
+          selectedEpic = epics.firstWhere(
+            (e) => e.id == state.selectedEpic!.id || e.itemNumber == state.selectedEpic!.itemNumber,
+            orElse: () => state.selectedEpic!,
+          );
+        }
       }
 
       if (!mounted) return;

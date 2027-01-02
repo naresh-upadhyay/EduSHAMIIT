@@ -809,6 +809,7 @@ async def compat_vault_bulk_action(
 # ============================================================================
 @router.get("/admin-announcements/stats")
 async def compat_announcements_stats(actor: dict = Depends(require_platform_permission("platform.notifications.read"))):
+    await call_sp("fn_platform_sync_announcement_lifecycle", "", ())
     pid, is_root = actor_partner_scope(actor)
     stats = await call_sp("fn_platform_compat_announcements_stats", "%s::UUID, %s::BOOLEAN", (pid, is_root)) or {}
     return {"success": True, "data": stats}
@@ -823,6 +824,7 @@ async def compat_announcements_list(
     page_size: int = Query(10, ge=1, le=200),
     actor: dict = Depends(require_platform_permission("platform.notifications.read")),
 ):
+    await call_sp("fn_platform_sync_announcement_lifecycle", "", ())
     pid, is_root = actor_partner_scope(actor)
     data = await call_sp(
         "fn_platform_list_announcements",
@@ -859,11 +861,11 @@ async def compat_announcements_upsert(
         "internal_staff": "internal_staff",
     }
     scope = scope_map.get(raw_scope, "all_institutes")
-    raw_prio = str(payload.get("priority") or "normal").strip().lower()
-    prio_map = {"low": "low", "normal": "normal", "medium": "normal", "high": "high", "urgent": "urgent", "critical": "urgent"}
-    prio = prio_map.get(raw_prio, "normal")
+    raw_prio = str(payload.get("priority") or "medium").strip().lower()
+    prio_map = {"low": "low", "normal": "medium", "medium": "medium", "high": "high", "urgent": "urgent", "critical": "urgent"}
+    prio = prio_map.get(raw_prio, "medium")
     raw_status = str(payload.get("status") or "published").strip().lower()
-    status = raw_status if raw_status in {"draft", "scheduled", "published", "archived"} else "published"
+    status = raw_status if raw_status in {"draft", "scheduled", "published", "expired", "archived"} else "published"
     pid, _is_root = actor_partner_scope(actor)
     res = await call_sp(
         "fn_platform_upsert_announcement",
@@ -2030,6 +2032,23 @@ async def compat_cal_upsert_schedule(
             }
         status_code = 404 if code == "NOT_FOUND" else 400
         raise HTTPException(status_code=status_code, detail=res.get("error") or "Failed to save schedule")
+    if res.get("success") and res.get("id"):
+        try:
+            from app.services.calendar_email_service import dispatch_schedule_invitation_emails
+            ev_data = res.get("data") if isinstance(res.get("data"), dict) else {"id": str(res["id"]), **payload}
+            is_update = clean_sid is not None
+            if (not is_update) or bool(payload.get("notify_attendees", True)):
+                asyncio.create_task(
+                    dispatch_schedule_invitation_emails(
+                        ev_data,
+                        payload,
+                        partner_id=str(pid) if pid else None,
+                        actor_email=actor.get("email"),
+                        is_update=is_update,
+                    )
+                )
+        except Exception:
+            pass
     return res
 
 

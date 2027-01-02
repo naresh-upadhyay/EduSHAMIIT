@@ -292,7 +292,8 @@ class _AnnouncementsScreenState extends ConsumerState<AnnouncementsScreen> {
         _formAudiences = [];
       }
       _formInstituteId = announcement['institute_id'];
-      _formPriority = announcement['priority'] ?? "Medium";
+      _formPriority = _matchPriorityCase(
+          '${announcement['priority'] ?? 'Medium'}', ["Low", "Medium", "High", "Urgent"]);
       _formStatus = announcement['status'] ?? "Draft";
       _formScheduledAt = scheduled;
       _formExpiresAt = expires;
@@ -1208,10 +1209,33 @@ class _AnnouncementsScreenState extends ConsumerState<AnnouncementsScreen> {
     );
   }
 
+  String _matchPriorityCase(String raw, List<String> opts) {
+    final low = raw.trim().toLowerCase();
+    if (low == 'normal' || low == 'medium') return 'Medium';
+    for (final o in opts) {
+      if (o.toLowerCase() == low) return o;
+    }
+    return raw.trim().isNotEmpty
+        ? '${raw.trim()[0].toUpperCase()}${raw.trim().substring(1).toLowerCase()}'
+        : 'Medium';
+  }
+
   Widget _buildPriorityBadge(String? priority) {
+    final low = (priority ?? 'Medium').trim().toLowerCase();
     Color color = Colors.blue;
-    if (priority == 'High') color = Colors.red;
-    if (priority == 'Medium') color = Colors.orange;
+    String label = 'Medium';
+    if (low == 'high' || low == 'urgent' || low == 'critical') {
+      color = Colors.red;
+      label = low == 'urgent' ? 'Urgent' : (low == 'critical' ? 'Critical' : 'High');
+    } else if (low == 'medium' || low == 'normal') {
+      color = Colors.orange;
+      label = 'Medium';
+    } else if (low == 'low') {
+      color = Colors.blue;
+      label = 'Low';
+    } else if ((priority ?? '').trim().isNotEmpty) {
+      label = priority!.trim();
+    }
 
     return Align(
       alignment: Alignment.centerLeft,
@@ -1222,7 +1246,7 @@ class _AnnouncementsScreenState extends ConsumerState<AnnouncementsScreen> {
           borderRadius: BorderRadius.circular(6),
         ),
         child: Text(
-          priority ?? "Medium",
+          label,
           style: TextStyle(
               color: color, fontSize: 10, fontWeight: FontWeight.bold),
         ),
@@ -1231,18 +1255,25 @@ class _AnnouncementsScreenState extends ConsumerState<AnnouncementsScreen> {
   }
 
   Widget _buildStatusBadge(String? status) {
+    final low = (status ?? 'Draft').trim().toLowerCase();
     Color bg = Colors.grey.withValues(alpha: 0.1);
     Color text = Colors.grey;
+    String label = 'Draft';
 
-    if (status == 'Published') {
+    if (low == 'published') {
       bg = const Color(0xFF10B981).withValues(alpha: 0.1);
       text = const Color(0xFF10B981);
-    } else if (status == 'Scheduled') {
+      label = 'Published';
+    } else if (low == 'scheduled') {
       bg = const Color(0xFF8B5CF6).withValues(alpha: 0.1);
       text = const Color(0xFF8B5CF6);
-    } else if (status == 'Expired') {
+      label = 'Scheduled';
+    } else if (low == 'expired' || low == 'archived') {
       bg = const Color(0xFFEF4444).withValues(alpha: 0.1);
       text = const Color(0xFFEF4444);
+      label = low == 'archived' ? 'Archived' : 'Expired';
+    } else if ((status ?? '').trim().isNotEmpty) {
+      label = status!.trim()[0].toUpperCase() + status.trim().substring(1);
     }
 
     return Align(
@@ -1252,7 +1283,7 @@ class _AnnouncementsScreenState extends ConsumerState<AnnouncementsScreen> {
         decoration:
             BoxDecoration(color: bg, borderRadius: BorderRadius.circular(6)),
         child: Text(
-          status ?? "Draft",
+          label,
           style:
               TextStyle(color: text, fontSize: 10, fontWeight: FontWeight.bold),
         ),

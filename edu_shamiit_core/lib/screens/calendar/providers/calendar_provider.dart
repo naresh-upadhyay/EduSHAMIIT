@@ -188,9 +188,6 @@ class CalendarNotifier extends StateNotifier<CalendarState> {
         state.activeCalendarId != 'All Calendars') {
       queryParams['calendar_id'] = state.activeCalendarId;
     }
-    if (state.searchQuery.isNotEmpty) queryParams['search'] = state.searchQuery;
-    if (state.selectedPriority != 'All') queryParams['priority'] = state.selectedPriority;
-    if (state.selectedStatus != 'All') queryParams['status'] = state.selectedStatus;
     if (state.onlyAssignedToMe) queryParams['assigned_to_me'] = 'true';
     return queryParams;
   }
@@ -263,7 +260,11 @@ class CalendarNotifier extends StateNotifier<CalendarState> {
 
       // 2. Priority Filter
       if (state.selectedPriority != 'All' && state.selectedPriority.isNotEmpty) {
-        if (s.priority.toLowerCase() != state.selectedPriority.toLowerCase()) return false;
+        final targetP = state.selectedPriority.toLowerCase();
+        final schedP = s.priority.toLowerCase();
+        final isMedMatch = (targetP == 'medium' || targetP == 'normal') &&
+            (schedP == 'medium' || schedP == 'normal');
+        if (!isMedMatch && schedP != targetP) return false;
       }
 
       // 3. Status Filter
@@ -274,7 +275,12 @@ class CalendarNotifier extends StateNotifier<CalendarState> {
       // 4. Category Filter
       if (state.selectedCategory != 'All' && state.selectedCategory.isNotEmpty) {
         final cat = state.selectedCategory.toLowerCase();
-        final match = s.category.toLowerCase().contains(cat) || s.scheduleType.toLowerCase().contains(cat);
+        final schedCat = s.category.toLowerCase();
+        final schedType = s.scheduleType.toLowerCase();
+        final match = schedCat == cat ||
+            schedType == cat ||
+            schedCat.contains(cat) ||
+            schedType.contains(cat);
         if (!match) return false;
       }
 
@@ -453,7 +459,6 @@ class CalendarNotifier extends StateNotifier<CalendarState> {
   void setSearchQuery(String query) {
     state = state.copyWith(searchQuery: query);
     state = state.copyWith(schedules: _filterSchedules(_rawSchedules));
-    fetchSchedules();
   }
 
   void setCategoryFilter(String category) {
@@ -464,18 +469,32 @@ class CalendarNotifier extends StateNotifier<CalendarState> {
   void setStatusFilter(String status) {
     state = state.copyWith(selectedStatus: status);
     state = state.copyWith(schedules: _filterSchedules(_rawSchedules));
-    fetchSchedules();
   }
 
   void setPriorityFilter(String priority) {
     state = state.copyWith(selectedPriority: priority);
     state = state.copyWith(schedules: _filterSchedules(_rawSchedules));
-    fetchSchedules();
   }
 
   void toggleAssignedToMe() {
     state = state.copyWith(onlyAssignedToMe: !state.onlyAssignedToMe);
     fetchSchedules();
+  }
+
+  void clearAllFilters() {
+    final hadAssignedFilter = state.onlyAssignedToMe;
+    state = state.copyWith(
+      selectedCategory: 'All',
+      selectedPriority: 'All',
+      selectedStatus: 'All',
+      searchQuery: '',
+      onlyAssignedToMe: false,
+      clearActiveCalendarId: true,
+    );
+    state = state.copyWith(schedules: _filterSchedules(_rawSchedules));
+    if (hadAssignedFilter) {
+      fetchSchedules();
+    }
   }
 
   void toggleRightPanel() {
@@ -605,15 +624,6 @@ class CalendarNotifier extends StateNotifier<CalendarState> {
           state.activeCalendarId != 'all' &&
           state.activeCalendarId != 'All Calendars') {
         queryParams['calendar_id'] = state.activeCalendarId;
-      }
-      if (state.searchQuery.isNotEmpty) {
-        queryParams['search'] = state.searchQuery;
-      }
-      if (state.selectedPriority != 'All') {
-        queryParams['priority'] = state.selectedPriority;
-      }
-      if (state.selectedStatus != 'All') {
-        queryParams['status'] = state.selectedStatus;
       }
       if (state.onlyAssignedToMe) {
         queryParams['assigned_to_me'] = 'true';

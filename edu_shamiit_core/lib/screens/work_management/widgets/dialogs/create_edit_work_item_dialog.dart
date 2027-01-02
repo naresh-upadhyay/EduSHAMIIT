@@ -3202,21 +3202,32 @@ class _CreateEditWorkItemDialogState
   }
 
   Widget _buildParentDropdown(bool isDark) {
-    final showEpicOptions = _workType == 'STORY';
+    final preferEpicFirst = _workType == 'STORY';
     final List<Map<String, String?>> parentOptions = [
       {'id': null, 'itemNumber': null, 'label': 'None (Top Level)'},
-      if (showEpicOptions)
+      if (preferEpicFirst) ...[
         ..._availableEpics.map((e) => {
               'id': e.id.isNotEmpty ? e.id : e.itemNumber,
               'itemNumber': e.itemNumber,
-              'label': '${e.itemNumber}: ${e.title}'
-            })
-      else
+              'label': '[EPIC] ${e.itemNumber}: ${e.title}'
+            }),
         ..._availableStories.map((s) => {
               'id': s.id.isNotEmpty ? s.id : s.itemNumber,
               'itemNumber': s.itemNumber,
               'label': '${s.itemNumber}: ${s.title}'
             }),
+      ] else ...[
+        ..._availableStories.map((s) => {
+              'id': s.id.isNotEmpty ? s.id : s.itemNumber,
+              'itemNumber': s.itemNumber,
+              'label': '${s.itemNumber}: ${s.title}'
+            }),
+        ..._availableEpics.map((e) => {
+              'id': e.id.isNotEmpty ? e.id : e.itemNumber,
+              'itemNumber': e.itemNumber,
+              'label': '[EPIC] ${e.itemNumber}: ${e.title}'
+            }),
+      ],
     ];
 
     String? effectiveValue;
@@ -3233,7 +3244,7 @@ class _CreateEditWorkItemDialogState
     }
 
     if (effectiveValue == null &&
-        showEpicOptions &&
+        preferEpicFirst &&
         _availableEpics.isNotEmpty) {
       final activeEpic = ref.read(workBacklogProvider).selectedEpic;
       if (activeEpic != null) {
@@ -3247,17 +3258,13 @@ class _CreateEditWorkItemDialogState
           }
         }
       }
-      effectiveValue ??=
-          parentOptions.length > 1 ? parentOptions[1]['id'] : null;
       _selectedParentId = effectiveValue;
     }
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        _buildLabel(
-            showEpicOptions ? 'Parent Epic' : 'Parent Story / Work Item',
-            isDark),
+        _buildLabel('Parent Epic / Work Item', isDark),
         const SizedBox(height: 6),
         Container(
           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),

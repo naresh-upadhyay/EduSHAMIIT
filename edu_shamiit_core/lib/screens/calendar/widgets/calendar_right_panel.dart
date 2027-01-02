@@ -268,9 +268,26 @@ class CalendarRightPanelWidget extends ConsumerWidget {
     final isDark = theme.brightness == Brightness.dark;
     final primaryColor = theme.primaryColor;
 
-    // Filter schedule dataset dynamically matched with active visible schedules on the board
-    final dataset =
-        state.schedules.isNotEmpty ? state.schedules : state.rawSchedules;
+    // Compute My Schedule category breakdown from rawSchedules scoped to active calendars ONLY
+    // (never filtered by selectedCategory so sibling categories remain visible & clickable!)
+    final baseList = state.rawSchedules.isNotEmpty ? state.rawSchedules : state.schedules;
+    final dataset = baseList.where((s) {
+      if (state.activeCalendarId != null &&
+          state.activeCalendarId!.isNotEmpty &&
+          state.activeCalendarId != 'all' &&
+          state.activeCalendarId != 'All Calendars' &&
+          s.calendarId != state.activeCalendarId) {
+        return false;
+      }
+      if (state.activeFilterPills.isEmpty) return false;
+      if (s.calendarId.isNotEmpty) {
+        final isKnownCalendar = state.calendars.any((c) => c.id == s.calendarId);
+        if (isKnownCalendar && !state.activeFilterPills.contains(s.calendarId)) {
+          return false;
+        }
+      }
+      return true;
+    }).toList();
     DateTime periodStart;
     DateTime periodEnd;
     String periodLabel;
@@ -472,28 +489,39 @@ class CalendarRightPanelWidget extends ConsumerWidget {
           )
         else
           ...activeCategories.map((cat) {
-            final isSelected = state.selectedCategory == cat['name'];
+            final isSelected = state.selectedCategory.trim().toLowerCase() ==
+                (cat['name'] as String).trim().toLowerCase();
+            final catColor = cat['color'] as Color;
             return Padding(
-              padding: const EdgeInsets.only(bottom: 10),
+              padding: const EdgeInsets.only(bottom: 8),
               child: Material(
-                color: Colors.transparent,
+                color: isSelected
+                    ? catColor.withValues(alpha: isDark ? 0.18 : 0.1)
+                    : Colors.transparent,
+                borderRadius: BorderRadius.circular(8),
                 child: InkWell(
                   onTap: () {
                     final newCat = isSelected ? 'All' : (cat['name'] as String);
                     notifier.setCategoryFilter(newCat);
                   },
                   borderRadius: BorderRadius.circular(8),
-                  hoverColor: (cat['color'] as Color).withValues(alpha: 0.12),
-                  child: Padding(
+                  hoverColor: catColor.withValues(alpha: 0.12),
+                  child: Container(
                     padding:
-                        const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
+                        const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(8),
+                      border: isSelected
+                          ? Border.all(color: catColor.withValues(alpha: 0.5))
+                          : null,
+                    ),
                     child: Row(
                       children: [
                         Container(
                           width: 9,
                           height: 9,
                           decoration: BoxDecoration(
-                            color: cat['color'] as Color,
+                            color: catColor,
                             shape: BoxShape.circle,
                           ),
                         ),
@@ -517,6 +545,10 @@ class CalendarRightPanelWidget extends ConsumerWidget {
                             ),
                           ),
                         ),
+                        if (isSelected) ...[
+                          Icon(Icons.check_rounded, size: 14, color: catColor),
+                          const SizedBox(width: 6),
+                        ],
                         Text(
                           '${cat['count']}',
                           style: TextStyle(

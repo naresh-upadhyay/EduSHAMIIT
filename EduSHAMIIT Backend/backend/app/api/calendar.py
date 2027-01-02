@@ -1879,6 +1879,19 @@ async def create_schedule(req: ScheduleCreateRequest, user=Depends(get_current_u
 
         if s_id:
             await sync_schedule_to_live_class(s_id, institute_id, user_id)
+            try:
+                from app.services.calendar_email_service import dispatch_schedule_invitation_emails
+                asyncio.create_task(
+                    dispatch_schedule_invitation_emails(
+                        s_data,
+                        req_dict,
+                        institute_id=str(institute_id),
+                        actor_email=user.get("email"),
+                        is_update=False,
+                    )
+                )
+            except Exception:
+                pass
 
         return res
 
@@ -2051,6 +2064,20 @@ async def update_schedule(
         sync_target_id = new_s_id or schedule_id
         if sync_target_id:
             await sync_schedule_to_live_class(sync_target_id, institute_id, user_id)
+            if req_dict.get("notify_attendees", True):
+                try:
+                    from app.services.calendar_email_service import dispatch_schedule_invitation_emails
+                    asyncio.create_task(
+                        dispatch_schedule_invitation_emails(
+                            new_rec,
+                            req_dict,
+                            institute_id=str(institute_id),
+                            actor_email=user.get("email"),
+                            is_update=True,
+                        )
+                    )
+                except Exception:
+                    pass
 
         return res
 
