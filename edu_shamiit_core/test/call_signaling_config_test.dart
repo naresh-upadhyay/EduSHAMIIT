@@ -101,6 +101,10 @@ void main() {
       expect(find.byKey(const Key('call_overlay_accept_btn')), findsOneWidget);
       expect(find.byKey(const Key('call_overlay_decline_btn')), findsOneWidget);
 
+      final callCardRect = tester.getRect(find.text('Principal Sharma'));
+      expect(callCardRect.top, greaterThanOrEqualTo(58.0));
+      expect(callCardRect.right, greaterThan(450.0));
+
       await tester.tap(find.byKey(const Key('call_overlay_decline_btn')));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 350));

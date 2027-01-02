@@ -10,8 +10,6 @@ import io
 from datetime import datetime
 from typing import Any, Dict, List, Optional, Tuple
 
-import openpyxl
-from openpyxl.styles import Alignment, Font, PatternFill
 from reportlab.graphics.charts.barcharts import VerticalBarChart
 from reportlab.graphics.charts.legends import Legend
 from reportlab.graphics.shapes import Drawing, String
@@ -447,6 +445,9 @@ def generate_report_card_pdf(detail_payload: Dict[str, Any], template_override: 
 
 def generate_excel_workbook(title: str, headers: List[str], rows: List[List[Any]]) -> bytes:
     """Create styled XLSX export using OpenPyXL."""
+    import openpyxl
+    from openpyxl.styles import Alignment, Font, PatternFill
+
     wb = openpyxl.Workbook()
     ws = wb.active
     ws.title = title[:31]
@@ -479,6 +480,8 @@ def parse_marks_import_file(filename: str, raw_bytes: bytes, roster_map: Dict[st
     parsed_rows: List[Dict[str, Any]] = []
     lower_name = (filename or "").lower()
     if lower_name.endswith(".xlsx") or lower_name.endswith(".xls"):
+        import openpyxl
+
         wb = openpyxl.load_workbook(io.BytesIO(raw_bytes), read_only=True, data_only=True)
         ws = wb.active
         iter_rows = list(ws.iter_rows(values_only=True))

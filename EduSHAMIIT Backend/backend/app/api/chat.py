@@ -8,7 +8,6 @@ from fastapi import APIRouter, Depends, HTTPException, Query, UploadFile, File, 
 from fastapi.responses import StreamingResponse, JSONResponse, FileResponse
 
 from app.middleware.auth import get_current_user, require_institute_id, require_module_rbac
-from app.services.langchain_agent import process_message, load_history
 from app.services.supabase_client import get_supabase
 from app.services.ai_assistant_service import (
     AIConversationService,
@@ -21,7 +20,6 @@ from app.services.subscription_service import (
     ensure_ai_quota_available,
     ensure_quota_available,
 )
-from app.tools import get_all_tools, filter_tools_by_role
 
 router = APIRouter(dependencies=[Depends(require_module_rbac(
         read_keys=("ai_chat.screen.main.view", "ai_chat.screen.main.read", "academic_teacher_portal.screen.ai_chat.view", "academic_student_portal.screen.ai_chat.view"),
@@ -37,6 +35,8 @@ async def _sse_generator(text: str, image_b64: Optional[str], audio_path: Option
     start_time = datetime.utcnow()
     total_token_estimate = 0
     try:
+        from app.services.langchain_agent import process_message
+
         # Yield an immediate warming connection event to prevent browser/Nginx disconnects
         yield f"event: info\ndata: {json.dumps({'type': 'info', 'content': 'connected'})}\n\n"
         
@@ -524,6 +524,8 @@ async def list_available_tools(
     institute_id=Depends(require_institute_id),
 ):
     """List available read-only ERP tools permitted for current user's role and RBAC permissions."""
+    from app.tools import filter_tools_by_role, get_all_tools
+
     role = user.get("role", "guest")
     all_tools = get_all_tools(institute_id)
     permitted = filter_tools_by_role(all_tools, role, institute_id, user=user)

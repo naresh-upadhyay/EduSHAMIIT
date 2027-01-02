@@ -25,6 +25,13 @@ class RealtimeEventService {
   final ValueNotifier<bool> isConnectedNotifier = ValueNotifier<bool>(false);
   final Map<String, int> _topicRefCounts = {};
 
+  @visibleForTesting
+  void emitTestEvent(Map<String, dynamic> event) {
+    if (!_eventsCtrl.isClosed) {
+      _eventsCtrl.add(event);
+    }
+  }
+
   WebSocketChannel? _channel;
   StreamSubscription? _wsSub;
   StreamSubscription<bool>? _visSub;

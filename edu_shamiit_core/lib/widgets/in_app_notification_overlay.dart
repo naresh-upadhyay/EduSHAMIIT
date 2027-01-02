@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -61,7 +62,7 @@ class _InAppNotificationOverlayState extends State<InAppNotificationOverlay>
       duration: const Duration(milliseconds: 380),
     );
     _slideAnim = Tween<Offset>(
-      begin: const Offset(0, -1.5),
+      begin: const Offset(1.08, 0),
       end: Offset.zero,
     ).animate(CurvedAnimation(parent: _controller, curve: Curves.easeOutCubic));
     _fadeAnim = Tween<double>(begin: 0, end: 1)
@@ -242,19 +243,25 @@ class _InAppNotificationOverlayState extends State<InAppNotificationOverlay>
 
   @override
   Widget build(BuildContext context) {
+    final screenW = MediaQuery.of(context).size.width;
+    final popupMaxW = math.min(310.0, math.max(220.0, screenW - 32.0));
+    final topOffset = MediaQuery.of(context).padding.top + 60.0;
+
     return Stack(
       children: [
         widget.child,
         if (_currentNotif != null)
           Positioned(
-            top: MediaQuery.of(context).padding.top + 8,
-            left: 12,
-            right: 12,
-            child: SlideTransition(
-              position: _slideAnim,
-              child: FadeTransition(
-                opacity: _fadeAnim,
-                child: _buildBanner(_currentNotif!),
+            top: topOffset,
+            right: 16,
+            child: ConstrainedBox(
+              constraints: BoxConstraints(maxWidth: popupMaxW),
+              child: SlideTransition(
+                position: _slideAnim,
+                child: FadeTransition(
+                  opacity: _fadeAnim,
+                  child: _buildBanner(_currentNotif!),
+                ),
               ),
             ),
           ),
@@ -268,17 +275,17 @@ class _InAppNotificationOverlayState extends State<InAppNotificationOverlay>
 
     return GestureDetector(
       onTap: _handleTap,
-      onVerticalDragUpdate: (details) {
-        if (details.delta.dy < -4) _dismiss();
+      onHorizontalDragUpdate: (details) {
+        if (details.delta.dx > 6) _dismiss();
       },
       child: Material(
-        elevation: 16,
-        borderRadius: BorderRadius.circular(18),
-        shadowColor: color.withValues(alpha: 0.35),
+        elevation: 12,
+        borderRadius: BorderRadius.circular(14),
+        shadowColor: color.withValues(alpha: 0.28),
         child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
           decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(18),
+            borderRadius: BorderRadius.circular(14),
             gradient: LinearGradient(
               begin: Alignment.topLeft,
               end: Alignment.bottomRight,
@@ -288,7 +295,7 @@ class _InAppNotificationOverlayState extends State<InAppNotificationOverlay>
               ],
             ),
             border: Border.all(
-              color: color.withValues(alpha: 0.18),
+              color: color.withValues(alpha: 0.22),
               width: 1,
             ),
           ),
@@ -296,32 +303,33 @@ class _InAppNotificationOverlayState extends State<InAppNotificationOverlay>
             children: [
               // ── App icon chip ───────────────────────────────────
               Container(
-                width: 44,
-                height: 44,
+                width: 32,
+                height: 32,
                 decoration: BoxDecoration(
                   gradient: LinearGradient(
                     colors: [color.withValues(alpha: 0.9), color],
                     begin: Alignment.topLeft,
                     end: Alignment.bottomRight,
                   ),
-                  borderRadius: BorderRadius.circular(12),
+                  borderRadius: BorderRadius.circular(9),
                   boxShadow: [
                     BoxShadow(
-                      color: color.withValues(alpha: 0.4),
-                      blurRadius: 10,
-                      offset: const Offset(0, 4),
+                      color: color.withValues(alpha: 0.3),
+                      blurRadius: 6,
+                      offset: const Offset(0, 2),
                     )
                   ],
                 ),
                 child: Center(
-                  child: Text(icon, style: const TextStyle(fontSize: 20)),
+                  child: Text(icon, style: const TextStyle(fontSize: 15)),
                 ),
               ),
-              const SizedBox(width: 12),
+              const SizedBox(width: 9),
               // ── Text content ────────────────────────────────────
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
                   children: [
                     Row(
                       children: [
@@ -330,7 +338,7 @@ class _InAppNotificationOverlayState extends State<InAppNotificationOverlay>
                             notif.title,
                             style: const TextStyle(
                               fontFamily: AppFonts.heading,
-                              fontSize: 13,
+                              fontSize: 12,
                               fontWeight: FontWeight.w700,
                               color: Color(0xFF0F172A),
                             ),
@@ -338,13 +346,14 @@ class _InAppNotificationOverlayState extends State<InAppNotificationOverlay>
                             overflow: TextOverflow.ellipsis,
                           ),
                         ),
+                        const SizedBox(width: 4),
                         Text(
                           'now',
                           style: TextStyle(fontSize: 9, color: Colors.grey[500]),
                         ),
                       ],
                     ),
-                    const SizedBox(height: 2),
+                    const SizedBox(height: 1),
                     Text(
                       notif.body,
                       style: TextStyle(fontSize: 11, color: Colors.grey[600]),
@@ -354,7 +363,7 @@ class _InAppNotificationOverlayState extends State<InAppNotificationOverlay>
                   ],
                 ),
               ),
-              const SizedBox(width: 8),
+              const SizedBox(width: 6),
               // ── Dismiss button ──────────────────────────────────
               GestureDetector(
                 onTap: _dismiss,

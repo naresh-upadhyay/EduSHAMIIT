@@ -29,7 +29,6 @@ from html.parser import HTMLParser
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
-import openpyxl
 import psycopg2
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, Request, UploadFile
 from fastapi.responses import FileResponse, StreamingResponse
@@ -2121,6 +2120,7 @@ async def export_contact_queries(
         )
 
     if fmt in ("xlsx", "excel"):
+        import openpyxl
         wb = openpyxl.Workbook()
         ws = wb.active
         ws.title = "Contact Enquiries"

@@ -25,7 +25,6 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional
 from zoneinfo import ZoneInfo
 
-import openpyxl
 import psycopg2
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, Request, UploadFile, WebSocket, WebSocketDisconnect
 from fastapi.responses import FileResponse, StreamingResponse
@@ -35,12 +34,38 @@ from pydantic import BaseModel, Field
 from app.api.contact import _check_rate_limit, _detect_verified_mime, _enqueue_contact_email, _sanitize_html, _strip_html
 from app.config import settings
 from app.middleware.auth import get_current_user, get_current_user_optional, require_module_rbac
-from app.services.langchain_agent import (
-    generate_agent_reply_suggestion,
-    generate_public_support_summary,
-    process_public_support_message,
-)
 from app.services.live_chat_ws import live_chat_ws_manager
+
+# Lazy proxies for LangChain AI engine so workers do not load heavy ML stacks until invoked;
+# tests can still monkeypatch `live_chat.process_public_support_message` directly.
+process_public_support_message = None
+generate_public_support_summary = None
+generate_agent_reply_suggestion = None
+
+
+async def _run_public_support_message(*args, **kwargs):
+    fn = process_public_support_message
+    if fn is None:
+        from app.services.langchain_agent import process_public_support_message as _impl
+        fn = _impl
+    async for ev in fn(*args, **kwargs):
+        yield ev
+
+
+async def _run_public_support_summary(*args, **kwargs):
+    fn = generate_public_support_summary
+    if fn is None:
+        from app.services.langchain_agent import generate_public_support_summary as _impl
+        fn = _impl
+    return await fn(*args, **kwargs)
+
+
+async def _run_agent_reply_suggestion(*args, **kwargs):
+    fn = generate_agent_reply_suggestion
+    if fn is None:
+        from app.services.langchain_agent import generate_agent_reply_suggestion as _impl
+        fn = _impl
+    return await fn(*args, **kwargs)
 
 logger = logging.getLogger(__name__)
 router = APIRouter(dependencies=[Depends(require_module_rbac(
@@ -1116,7 +1141,7 @@ async def send_public_chat_message(conversation_id: str, payload: PublicMessageP
 
     chunks: List[str] = []
     meta_done: Dict[str, Any] = {}
-    async for ev in process_public_support_message(
+    async for ev in _run_public_support_message(
         question=ai_ctx["clean_text"],
         institute_id=institute_id or str(resolved_pid or ""),
         history=hist[:-1],
@@ -1216,7 +1241,7 @@ async def stream_public_chat_message(conversation_id: str, payload: PublicMessag
 
         chunks: List[str] = []
         meta_done: Dict[str, Any] = {}
-        async for ev in process_public_support_message(
+        async for ev in _run_public_support_message(
             question=ai_ctx["clean_text"],
             institute_id=institute_id or str(resolved_pid or ""),
             history=hist[:-1],
@@ -1278,7 +1303,7 @@ async def request_public_human_handover(conversation_id: str, payload: PublicHan
     scope_id = institute_id or partner_id
     chat_ctx = await call_sp("fn_lc_get_ai_chat_context", "%s::UUID, %s::UUID, 24", (conversation_id, institute_id)) or {}
     hist = chat_ctx.get("history") or []
-    ai_summary = await generate_public_support_summary(hist)
+    ai_summary = await _run_public_support_summary(hist)
 
     if not scope_id:
         notice_msg = "Our partner desk handles specialized requests via formal enquiry tickets so the right specialist responds promptly. Please submit an enquiry on our Contact page!"
@@ -1780,7 +1805,7 @@ async def get_admin_ai_suggested_reply(conversation_id: str, user=Depends(get_cu
         (eff_institute, last_vis, eff_partner, "partner" if (not eff_institute and eff_partner) else "institute"),
     ) or []
 
-    suggestion = await generate_agent_reply_suggestion(
+    suggestion = await _run_agent_reply_suggestion(
         messages=msgs,
         knowledge_chunks=kb_chunks,
         visitor_name=ctx.get("visitor_name") or "Visitor",
@@ -2204,7 +2229,7 @@ async def test_public_kb_retrieval(payload: Dict[str, Any], user=Depends(get_cur
             ai_cfg = dict((cfg_res.get("draft_config") or {}).get("ai") or {})
             chunks: List[str] = []
             meta_done: Dict[str, Any] = {}
-            async for ev in process_public_support_message(
+            async for ev in _run_public_support_message(
                 question=q,
                 institute_id=eff_institute or "",
                 history=[],
@@ -2360,7 +2385,7 @@ async def test_public_ai_playground(payload: AiPlaygroundPayload, user=Depends(g
 
     chunks: List[str] = []
     meta_done: Dict[str, Any] = {}
-    async for ev in process_public_support_message(
+    async for ev in _run_public_support_message(
         question=payload.question,
         institute_id=eff_institute or "",
         history=[],
@@ -2451,6 +2476,7 @@ async def export_lc_conversations(format: str = Query("csv"), tab: str = Query("
         ("created_at", "Started At"),
     ]
     if format.lower() == "xlsx":
+        import openpyxl
         wb = openpyxl.Workbook()
         ws = wb.active
         ws.title = "Live Chat"
@@ -2473,6 +2499,60 @@ async def export_lc_conversations(format: str = Query("csv"), tab: str = Query("
 # ============================================================================
 # WEBSOCKET ENDPOINTS (Visitor room + Admin/Agent live inbox)
 # ============================================================================
+async def _resolve_ws_live_chat_actor(payload: dict) -> Optional[dict]:
+    """Hydrate WS caller identically to HTTP get_current_user (supports platform staff & partner/tenant roles)."""
+    uid = str(payload.get("sub") or payload.get("user_id") or "").strip()
+    if not uid:
+        return None
+    app_meta = payload.get("app_metadata") if isinstance(payload.get("app_metadata"), dict) else {}
+    user_meta = payload.get("user_metadata") if isinstance(payload.get("user_metadata"), dict) else {}
+    role = str(payload.get("role") or app_meta.get("role") or user_meta.get("role") or "").lower()
+    institute_id = str(payload.get("institute_id") or user_meta.get("institute_id") or app_meta.get("institute_id") or "")
+    partner_id = str(payload.get("partner_id") or app_meta.get("partner_id") or user_meta.get("partner_id") or "")
+    actor: dict = {
+        "id": uid,
+        "email": payload.get("email") or user_meta.get("email") or "",
+        "role": role,
+        "institute_id": institute_id or None,
+        "partner_id": partner_id or None,
+    }
+    try:
+        from app.middleware.auth import _enrich_user_profile_context
+        await _enrich_user_profile_context(actor, raise_on_inactive=True)
+    except HTTPException:
+        return None
+    except Exception:
+        pass
+
+    eff_uid = str(actor.get("id") or uid)
+    eff_inst = str(actor.get("institute_id") or "")
+    eff_partner = str(actor.get("partner_id") or partner_id or "")
+    eff_role = str(actor.get("role") or role).lower()
+    if not eff_partner and not eff_inst:
+        try:
+            info = await call_sp("fn_lc_resolve_institute_and_profile", "%s::UUID", (eff_uid,))
+            if info and not info.get("is_platform_user"):
+                eff_role = str(info.get("role") or eff_role).lower()
+                eff_inst = str(info.get("profile_institute_id") or info.get("institute_id") or eff_inst)
+        except Exception:
+            pass
+
+    from app.services.rbac_service import get_effective_permissions
+    eff = await get_effective_permissions(eff_uid, eff_inst or None, role_name=eff_role or None)
+    actor.update({
+        **eff,
+        "id": eff_uid,
+        "role": eff_role,
+        "institute_id": eff_inst,
+        "home_institute_id": eff_inst,
+        "partner_id": eff_partner,
+        "is_system_root": bool(eff.get("is_system_root")) or bool(actor.get("is_company_owner")),
+        "permissions": list(eff.get("allowed_keys") or []),
+        "denied_permissions": list(eff.get("denied_keys") or []),
+    })
+    return actor
+
+
 @ws_router.websocket("/api/ws/live-chat/admin/inbox")
 async def ws_live_chat_admin_inbox(websocket: WebSocket):
     token = websocket.query_params.get("token")
@@ -2483,41 +2563,30 @@ async def ws_live_chat_admin_inbox(websocket: WebSocket):
     if not payload:
         await websocket.close(code=4401)
         return
-    uid = str(payload.get("sub") or payload.get("user_id") or "")
-    if not uid:
+    actor = await _resolve_ws_live_chat_actor(payload)
+    if not actor:
         await websocket.close(code=4401)
         return
 
-    role = str(payload.get("role") or "").lower()
-    institute_id = str(payload.get("institute_id") or "")
-    partner_id = str(payload.get("partner_id") or "")
-    if not partner_id and not institute_id:
-        try:
-            info = await call_sp("fn_lc_resolve_institute_and_profile", "%s::UUID", (uid,))
-            if info and not info.get("is_platform_user"):
-                role = str(info.get("role") or role).lower()
-                institute_id = str(info.get("profile_institute_id") or info.get("institute_id") or institute_id)
-        except Exception:
-            pass
-
-    from app.services.rbac_service import get_effective_permissions, has_permission
+    from app.services.rbac_service import has_permission
     from app.middleware.auth import is_cross_institution_caller
-    eff = await get_effective_permissions(uid, institute_id, role_name=role or None)
-    eff_with_home = {**eff, "institute_id": institute_id}
+    role = str(actor.get("role") or "").lower()
+    institute_id = str(actor.get("institute_id") or "")
+    partner_id = str(actor.get("partner_id") or "")
     if role in ("student", "parent") or not (
-        eff.get("is_system_root")
-        or eff.get("is_platform_user")
+        actor.get("is_system_root")
+        or actor.get("is_platform_user")
         or partner_id
-        or has_permission(eff, "live_chat.view", "live_chat.screen.main.view", "live_chat.manage", "platform.live_chat.crud.read", "platform.tickets.screen.main.view")
+        or has_permission(actor, "live_chat.view", "live_chat.screen.main.view", "live_chat.manage", "platform.live_chat.crud.read", "platform.tickets.screen.main.view")
     ):
         await websocket.close(code=4403)
         return
-    is_cross_inst = is_cross_institution_caller(eff_with_home)
+    is_cross_inst = is_cross_institution_caller(actor)
     if not is_cross_inst and not institute_id and not partner_id:
         await websocket.close(code=4403)
         return
     inbox_key = "*" if (is_cross_inst and not partner_id) else (institute_id or partner_id)
-    await live_chat_ws_manager.connect_inbox(websocket, inbox_key, uid)
+    await live_chat_ws_manager.connect_inbox(websocket, inbox_key, str(actor["id"]))
     try:
         while True:
             raw = await websocket.receive_text()
@@ -2545,14 +2614,18 @@ async def ws_live_chat_conversation(conversation_id: str, websocket: WebSocket):
         if not payload:
             await websocket.close(code=4401)
             return
-        uid = str(payload.get("sub") or payload.get("user_id") or "")
-        institute_id = str(payload.get("institute_id") or "")
-        partner_id = str(payload.get("partner_id") or "")
+        actor = await _resolve_ws_live_chat_actor(payload)
+        if not actor:
+            await websocket.close(code=4401)
+            return
+        uid = str(actor["id"])
+        institute_id = str(actor.get("institute_id") or "")
+        partner_id = str(actor.get("partner_id") or "")
         if not uid or (not institute_id and not partner_id):
             await websocket.close(code=4401)
             return
         try:
-            from app.services.rbac_service import get_effective_permissions, has_permission
+            from app.services.rbac_service import has_permission
             conv_check = await exec_sql(
                 "SELECT institute_id::text, partner_id::text FROM public.live_chat_conversations WHERE id = %s::uuid LIMIT 1;",
                 (conversation_id,),
@@ -2568,12 +2641,11 @@ async def ws_live_chat_conversation(conversation_id: str, websocket: WebSocket):
             if not institute_id and partner_id and c_part != partner_id:
                 await websocket.close(code=4403)
                 return
-            eff = await get_effective_permissions(uid, institute_id, role_name=str(payload.get("role") or "") or None)
-            if str(payload.get("role") or "").lower() in ("student", "parent") or not (
-                eff.get("is_system_root")
-                or eff.get("is_platform_user")
+            if str(actor.get("role") or "").lower() in ("student", "parent") or not (
+                actor.get("is_system_root")
+                or actor.get("is_platform_user")
                 or partner_id
-                or has_permission(eff, "live_chat.view", "live_chat.screen.main.view", "live_chat.manage", "platform.live_chat.crud.read", "platform.tickets.screen.main.view")
+                or has_permission(actor, "live_chat.view", "live_chat.screen.main.view", "live_chat.manage", "platform.live_chat.crud.read", "platform.tickets.screen.main.view")
             ):
                 await websocket.close(code=4403)
                 return

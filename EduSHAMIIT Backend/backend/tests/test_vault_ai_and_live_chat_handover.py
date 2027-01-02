@@ -319,3 +319,35 @@ def test_partner_vs_institute_kb_isolation_and_bulk_studio_actions(monkeypatch):
     finally:
         app.dependency_overrides.pop(get_current_user, None)
 
+
+def test_ws_live_chat_actor_resolves_platform_partner_consistently(monkeypatch):
+    from app.api import live_chat as lc
+
+    async def fake_enrich(actor, raise_on_inactive=True):
+        actor["id"] = "plat-staff-1"
+        actor["role"] = "platform_sre"
+        return actor
+
+    async def fake_get_eff(uid, inst_id, role_name=None):
+        return {
+            "role_name": role_name,
+            "is_system_root": False,
+            "is_platform_user": True,
+            "allowed_keys": ["platform.live_chat.crud.read"],
+            "denied_keys": [],
+        }
+
+    monkeypatch.setattr("app.middleware.auth._enrich_user_profile_context", fake_enrich)
+    monkeypatch.setattr("app.services.rbac_service.get_effective_permissions", fake_get_eff)
+
+    actor = asyncio.run(
+        lc._resolve_ws_live_chat_actor(
+            {"sub": "plat-staff-1", "email": "sre@shamiit.com", "partner_id": "22222222-2222-2222-2222-222222222222"}
+        )
+    )
+    assert actor is not None
+    assert actor["partner_id"] == "22222222-2222-2222-2222-222222222222"
+    assert actor.get("is_platform_user") is True
+    assert "platform.live_chat.crud.read" in actor["permissions"]
+
+

@@ -18,6 +18,7 @@ import html as _html
 import base64
 import time
 import uuid
+import zlib
 import hashlib
 import asyncio
 import logging
@@ -29,27 +30,80 @@ from datetime import datetime, date, timezone
 from typing import Optional, List, Dict, Any, Tuple
 
 import httpx
-
-try:
-    import openpyxl
-    from openpyxl.utils import get_column_letter
-except ImportError:
-    openpyxl = None
-
-try:
-    import docx
-except ImportError:
-    docx = None
-
-try:
-    import pptx
-    import pptx.util
-except ImportError:
-    pptx = None
-
 from fastapi import WebSocket, WebSocketDisconnect
 
 logger = logging.getLogger(__name__)
+
+_COLLAB_REDIS_MAX_COMPRESSED_BYTES = 4 * 1024 * 1024
+_COLLAB_REDIS_DEBOUNCE_SECONDS = 3.0
+_COLLAB_IDLE_EVICT_SECONDS = 300.0
+
+
+_UNSET = object()
+openpyxl = _UNSET
+docx = _UNSET
+pptx = _UNSET
+
+
+def _get_openpyxl():
+    if openpyxl is not _UNSET:
+        return openpyxl
+    try:
+        import importlib
+        mod = importlib.import_module("openpyxl")
+        importlib.import_module("openpyxl.utils")
+        return mod
+    except ImportError:
+        return None
+
+
+def _get_docx():
+    if docx is not _UNSET:
+        return docx
+    try:
+        import importlib
+        return importlib.import_module("docx")
+    except ImportError:
+        return None
+
+
+def _get_docx_shared():
+    try:
+        import docx.shared as docx_shared
+        return docx_shared
+    except ImportError:
+        return None
+
+
+def _get_pptx():
+    if pptx is not _UNSET:
+        return pptx
+    try:
+        import importlib
+        mod = importlib.import_module("pptx")
+        importlib.import_module("pptx.util")
+        return mod
+    except ImportError:
+        return None
+
+
+def _encode_collab_redis_state(state_dict: dict) -> Optional[str]:
+    """Serialize + zlib-compress collaborative state; returns None if compressed size exceeds safety cap."""
+    raw_bytes = json.dumps(state_dict, default=str).encode("utf-8")
+    compressed = zlib.compress(raw_bytes, level=6)
+    if len(compressed) > _COLLAB_REDIS_MAX_COMPRESSED_BYTES:
+        return None
+    return "ZLIB1:" + base64.b64encode(compressed).decode("ascii")
+
+
+def _decode_collab_redis_state(raw_value: Any) -> Optional[dict]:
+    if not raw_value:
+        return None
+    text = raw_value.decode("utf-8", errors="ignore") if isinstance(raw_value, (bytes, bytearray)) else str(raw_value)
+    if text.startswith("ZLIB1:"):
+        raw_bytes = zlib.decompress(base64.b64decode(text[6:].encode("ascii")))
+        return json.loads(raw_bytes.decode("utf-8"))
+    return json.loads(text)
 
 COLLAB_COLORS = [
     "#2563EB", # Royal Blue
@@ -263,11 +317,6 @@ try:
     from PIL import Image as _PILImage
 except ImportError:
     _PILImage = None
-
-try:
-    import docx.shared as _docx_shared
-except ImportError:
-    _docx_shared = None
 
 
 def _media_data_uri(raw_bytes: bytes, media_name: str, max_bytes: int = 8 * 1024 * 1024) -> Optional[str]:
@@ -852,47 +901,49 @@ def parse_docx_file_result(
                     logger.warning(f"Stdlib DOCX XML parse warning for {file_path}: {zip_err}")
                     html_paragraphs = []
 
-                if not html_paragraphs and docx:
-                    try:
-                        d = docx.Document(file_path)
-                        for p in d.paragraphs:
-                            text = p.text.strip()
-                            if not text:
-                                continue
-                            s_name = (p.style.name if p.style else "").lower()
-                            if "heading 1" in s_name or "title" in s_name:
-                                html_paragraphs.append(f"<h1>{_html.escape(text)}</h1>")
-                            elif "heading 2" in s_name:
-                                html_paragraphs.append(f"<h2>{_html.escape(text)}</h2>")
-                            elif "heading 3" in s_name:
-                                html_paragraphs.append(f"<h3>{_html.escape(text)}</h3>")
-                            elif "bullet" in s_name or "list" in s_name:
-                                html_paragraphs.append(f"<li>{_html.escape(text)}</li>")
-                            else:
-                                run_html = []
-                                for run in p.runs:
-                                    r_text = run.text
-                                    if not r_text:
-                                        continue
-                                    r_esc = _html.escape(r_text)
-                                    if run.bold:
-                                        r_esc = f"<b>{r_esc}</b>"
-                                    if run.italic:
-                                        r_esc = f"<i>{r_esc}</i>"
-                                    if run.underline:
-                                        r_esc = f"<u>{r_esc}</u>"
-                                    run_html.append(r_esc)
-                                joined = "".join(run_html) if run_html else _html.escape(text)
-                                html_paragraphs.append(f"<p>{joined}</p>")
-                        for tbl in d.tables:
-                            rows_html = []
-                            for row in tbl.rows:
-                                cells = [f"<td>{_html.escape(c.text.strip())}</td>" for c in row.cells]
-                                rows_html.append(f"<tr>{''.join(cells)}</tr>")
-                            if rows_html:
-                                html_paragraphs.append(f"<table class='doc-table'>{''.join(rows_html)}</table>")
-                    except Exception as docx_err:
-                        logger.warning(f"python-docx parse warning for {file_path}: {docx_err}")
+                if not html_paragraphs:
+                    docx_mod = _get_docx()
+                    if docx_mod:
+                        try:
+                            d = docx_mod.Document(file_path)
+                            for p in d.paragraphs:
+                                text = p.text.strip()
+                                if not text:
+                                    continue
+                                s_name = (p.style.name if p.style else "").lower()
+                                if "heading 1" in s_name or "title" in s_name:
+                                    html_paragraphs.append(f"<h1>{_html.escape(text)}</h1>")
+                                elif "heading 2" in s_name:
+                                    html_paragraphs.append(f"<h2>{_html.escape(text)}</h2>")
+                                elif "heading 3" in s_name:
+                                    html_paragraphs.append(f"<h3>{_html.escape(text)}</h3>")
+                                elif "bullet" in s_name or "list" in s_name:
+                                    html_paragraphs.append(f"<li>{_html.escape(text)}</li>")
+                                else:
+                                    run_html = []
+                                    for run in p.runs:
+                                        r_text = run.text
+                                        if not r_text:
+                                            continue
+                                        r_esc = _html.escape(r_text)
+                                        if run.bold:
+                                            r_esc = f"<b>{r_esc}</b>"
+                                        if run.italic:
+                                            r_esc = f"<i>{r_esc}</i>"
+                                        if run.underline:
+                                            r_esc = f"<u>{r_esc}</u>"
+                                        run_html.append(r_esc)
+                                    joined = "".join(run_html) if run_html else _html.escape(text)
+                                    html_paragraphs.append(f"<p>{joined}</p>")
+                            for tbl in d.tables:
+                                rows_html = []
+                                for row in tbl.rows:
+                                    cells = [f"<td>{_html.escape(c.text.strip())}</td>" for c in row.cells]
+                                    rows_html.append(f"<tr>{''.join(cells)}</tr>")
+                                if rows_html:
+                                    html_paragraphs.append(f"<table class='doc-table'>{''.join(rows_html)}</table>")
+                        except Exception as docx_err:
+                            logger.warning(f"python-docx parse warning for {file_path}: {docx_err}")
 
                 if not html_paragraphs:
                     # Legitimate empty .docx vs unreadable package check
@@ -1076,8 +1127,9 @@ def parse_pptx_file_result(
             with open(file_path, "rb") as f:
                 sig = f.read(4)
             if sig == b"PK\x03\x04":
-                if pptx:
-                    prs = pptx.Presentation(file_path)
+                pptx_mod = _get_pptx()
+                if pptx_mod:
+                    prs = pptx_mod.Presentation(file_path)
                     for idx, slide in enumerate(prs.slides):
                         title = ""
                         subtitle = ""
@@ -1284,9 +1336,10 @@ def parse_file_to_sheets(
     # 5. XLSX / XLS handling (preserving formulas, cell styling, merges, column widths, frozen panes)
     if "XLS" in ft or "SHEET" in ft or lower_path.endswith((".xlsx", ".xls")):
         sheets_data = []
-        if file_path and os.path.exists(file_path) and openpyxl:
+        openpyxl_mod = _get_openpyxl() if (file_path and os.path.exists(file_path)) else None
+        if file_path and os.path.exists(file_path) and openpyxl_mod:
             try:
-                wb = openpyxl.load_workbook(file_path, data_only=False)
+                wb = openpyxl_mod.load_workbook(file_path, data_only=False)
                 for sheet_name in wb.sheetnames:
                     ws = wb[sheet_name]
                     s_rows: List[List[str]] = []
@@ -1345,7 +1398,7 @@ def parse_file_to_sheets(
                     try:
                         for col_letter, dim in ws.column_dimensions.items():
                             if dim and dim.width:
-                                col_idx = openpyxl.utils.column_index_from_string(col_letter) - 1
+                                col_idx = openpyxl_mod.utils.column_index_from_string(col_letter) - 1
                                 col_widths[str(col_idx)] = max(80, min(360, int(dim.width * 8)))
                     except Exception:
                         pass
@@ -1416,13 +1469,15 @@ def parse_file_to_sheets(
 
 def _html_to_docx_file(html: str, output_path: str, title: str = "Document"):
     """Compile rich HTML (headings, ordered/unordered lists, tables, formatting, and embedded images) into .docx."""
-    if not docx:
+    docx_mod = _get_docx()
+    if not docx_mod:
         clean_text = re.sub(r"<[^>]+>", "", html)
         with open(output_path, "w", encoding="utf-8") as f:
             f.write(clean_text)
         return
 
-    doc = docx.Document()
+    _docx_shared = _get_docx_shared()
+    doc = docx_mod.Document()
     norm_html = html.replace("&nbsp;", " ").replace("&amp;", "&").replace("&lt;", "<").replace("&gt;", ">")
     block_splitter = re.compile(
         r"(<h[1-4][^>]*>.*?</h[1-4]>|<blockquote[^>]*>.*?</blockquote>|<table[^>]*>.*?</table>|<ol[^>]*>.*?</ol>|<ul[^>]*>.*?</ul>|<p[^>]*>.*?</p>|<div[^>]*>.*?</div>|<img\b[^>]*>)",
@@ -1559,14 +1614,15 @@ def _add_formatted_runs_to_paragraph(paragraph, inner_html: str):
 
 def _slides_to_pptx_file(slides_list: List[Dict[str, Any]], output_path: str, title: str = "Presentation"):
     """Compile structured slides (title, subtitle, bullets, tables, embedded images, speaker notes) into a 16:9 .pptx file."""
-    if not pptx:
+    pptx_mod = _get_pptx()
+    if not pptx_mod:
         with open(output_path, "w", encoding="utf-8") as f:
             f.write(json.dumps(slides_list, indent=2))
         return
 
-    prs = pptx.Presentation()
-    prs.slide_width = pptx.util.Inches(13.333)
-    prs.slide_height = pptx.util.Inches(7.5)
+    prs = pptx_mod.Presentation()
+    prs.slide_width = pptx_mod.util.Inches(13.333)
+    prs.slide_height = pptx_mod.util.Inches(7.5)
 
     for idx, s in enumerate(slides_list):
         has_extras = bool(s.get("images") or s.get("tables"))
@@ -1599,9 +1655,9 @@ def _slides_to_pptx_file(slides_list: List[Dict[str, Any]], output_path: str, ti
             if duri and "," in duri:
                 try:
                     raw = base64.b64decode(duri.split(",", 1)[1])
-                    left = pptx.util.Inches(7.5 + (img_idx % 2) * 2.6)
-                    top = pptx.util.Inches(1.8 + (img_idx // 2) * 2.5)
-                    slide.shapes.add_picture(io.BytesIO(raw), left, top, width=pptx.util.Inches(2.4))
+                    left = pptx_mod.util.Inches(7.5 + (img_idx % 2) * 2.6)
+                    top = pptx_mod.util.Inches(1.8 + (img_idx // 2) * 2.5)
+                    slide.shapes.add_picture(io.BytesIO(raw), left, top, width=pptx_mod.util.Inches(2.4))
                 except Exception:
                     pass
 
@@ -1612,8 +1668,8 @@ def _slides_to_pptx_file(slides_list: List[Dict[str, Any]], output_path: str, ti
                     cols_n = max(len(r) for r in tbl_data)
                     tbl_shape = slide.shapes.add_table(
                         rows_n, cols_n,
-                        pptx.util.Inches(0.8), pptx.util.Inches(4.2),
-                        pptx.util.Inches(6.2), pptx.util.Inches(2.2),
+                        pptx_mod.util.Inches(0.8), pptx_mod.util.Inches(4.2),
+                        pptx_mod.util.Inches(6.2), pptx_mod.util.Inches(2.2),
                     )
                     for r_i, row_vals in enumerate(tbl_data):
                         for c_i, val in enumerate(row_vals):
@@ -1666,8 +1722,11 @@ def save_sheets_to_disk(file_path: str, file_type: str, payload_data: Dict[str, 
                 writer.writerow(row)
 
     # 5. XLSX Save (with bold/italic/color/fill/alignment/merges preserved)
-    elif ("XLS" in ft or file_path.lower().endswith(".xlsx")) and openpyxl:
-        wb = openpyxl.Workbook()
+    elif ("XLS" in ft or file_path.lower().endswith(".xlsx")):
+        openpyxl_mod = _get_openpyxl()
+        if not openpyxl_mod:
+            raise RuntimeError("openpyxl not available")
+        wb = openpyxl_mod.Workbook()
         default_sheet = wb.active
         sheets = payload_data.get("sheets") or []
         for idx, s in enumerate(sheets):
@@ -1683,7 +1742,7 @@ def save_sheets_to_disk(file_path: str, file_type: str, payload_data: Dict[str, 
                         cell = ws.cell(row=r_i + 1, column=c_i + 1)
                         fg_hex = str(st.get("fg") or "").lstrip("#")
                         if st.get("b") or st.get("i") or st.get("u") or (len(fg_hex) == 6):
-                            cell.font = openpyxl.styles.Font(
+                            cell.font = openpyxl_mod.styles.Font(
                                 bold=bool(st.get("b")),
                                 italic=bool(st.get("i")),
                                 underline="single" if st.get("u") else None,
@@ -1691,9 +1750,9 @@ def save_sheets_to_disk(file_path: str, file_type: str, payload_data: Dict[str, 
                             )
                         bg_hex = str(st.get("bg") or "").lstrip("#")
                         if len(bg_hex) == 6:
-                            cell.fill = openpyxl.styles.PatternFill(start_color=bg_hex, end_color=bg_hex, fill_type="solid")
+                            cell.fill = openpyxl_mod.styles.PatternFill(start_color=bg_hex, end_color=bg_hex, fill_type="solid")
                         if st.get("align") in ("left", "center", "right"):
-                            cell.alignment = openpyxl.styles.Alignment(horizontal=st["align"])
+                            cell.alignment = openpyxl_mod.styles.Alignment(horizontal=st["align"])
                     except Exception:
                         continue
             for m in (s.get("merges") or []):
@@ -1743,6 +1802,8 @@ class DocumentCollabRoom:
         self.events_history: List[dict] = []
         self.dirty = False
         self.last_saved_at = datetime.utcnow()
+        self.last_activity_ts = time.time()
+        self._last_redis_state_ts = 0.0
         self.color_idx = 0
         self._sub_task = None
 
@@ -1888,9 +1949,18 @@ class DocumentCollabRoom:
             }
             await self.broadcast(event)
 
+        self.last_activity_ts = time.time()
+        if not self.connections:
+            self.events_history.clear()
+            if self._sub_task and not self._sub_task.done():
+                self._sub_task.cancel()
+            collab_hub.evict_idle_rooms()
+
     async def broadcast(self, message: dict, exclude_conn_id: Optional[str] = None):
+        now = time.time()
+        self.last_activity_ts = now
         message["_version"] = self.version
-        message["_ts"] = time.time()
+        message["_ts"] = now
         message["_worker_id"] = LOCAL_WORKER_ID
         self.events_history.append(message)
         if len(self.events_history) > 100:
@@ -1916,8 +1986,16 @@ class DocumentCollabRoom:
             rc = get_redis()
             if rc:
                 await rc.publish(f"collab:channel:{self.doc_id}", json.dumps(message, default=str))
-                if message.get("type") in ("content_updated", "presentation_updated", "cell_updated", "saved"):
-                    await rc.setex(f"collab:state:{self.doc_id}", 7200, json.dumps(self.data, default=str))
+                mtype = message.get("type")
+                if mtype in ("content_updated", "presentation_updated", "cell_updated", "saved"):
+                    should_sync_state = (mtype == "saved") or (
+                        (now - self._last_redis_state_ts) >= _COLLAB_REDIS_DEBOUNCE_SECONDS
+                    )
+                    if should_sync_state:
+                        encoded_state = _encode_collab_redis_state(self.data)
+                        self._last_redis_state_ts = now
+                        if encoded_state is not None:
+                            await rc.setex(f"collab:state:{self.doc_id}", 7200, encoded_state)
         except Exception as e:
             logger.warning(f"Redis broadcast publish failed: {e}")
 
@@ -2103,7 +2181,23 @@ class DocumentCollabHub:
             return False
         return True
 
+    def evict_idle_rooms(self, max_idle_seconds: float = _COLLAB_IDLE_EVICT_SECONDS) -> int:
+        now = time.time()
+        evicted = 0
+        for rid, room in list(self.rooms.items()):
+            if room.connections:
+                continue
+            if (now - getattr(room, "last_activity_ts", now)) >= max_idle_seconds:
+                if room._sub_task and not room._sub_task.done():
+                    room._sub_task.cancel()
+                room.events_history.clear()
+                room.data = {}
+                self.rooms.pop(rid, None)
+                evicted += 1
+        return evicted
+
     async def get_or_create_room(self, doc_id: str, institute_id: str, doc_metadata: dict) -> DocumentCollabRoom:
+        self.evict_idle_rooms()
         async with self.lock:
             expected_storage_path = doc_metadata.get("storage_path")
             expected_version = doc_metadata.get("version_number")
@@ -2141,7 +2235,7 @@ class DocumentCollabHub:
                 if rc:
                     cached_state = await rc.get(f"collab:state:{doc_id}")
                     if cached_state:
-                        state_dict = json.loads(cached_state)
+                        state_dict = _decode_collab_redis_state(cached_state)
                         if self._is_valid_cached_state(state_dict, expected_doc_type):
                             initial_data = state_dict
                         else:

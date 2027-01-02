@@ -260,3 +260,31 @@ def test_rich_pptx_images_tables_and_xlsx_styles(tmp_path):
     assert sheets[0]["name"] == "Budget"
     assert sheets[0]["styles"]["0,0"]["b"] == 1
     assert sheets[0]["styles"]["0,0"]["fg"] == "#2563EB"
+
+
+def test_collab_redis_compression_cap_and_idle_room_eviction():
+    import time as _t
+    sample = {"type": "document", "content": "<p>" + ("Hello EduSHAMIIT " * 1000) + "</p>"}
+    encoded = collab_editor._encode_collab_redis_state(sample)
+    assert encoded is not None and encoded.startswith("ZLIB1:")
+    assert len(encoded) < len("<p>" + ("Hello EduSHAMIIT " * 1000) + "</p>")
+    decoded = collab_editor._decode_collab_redis_state(encoded)
+    assert decoded == sample
+
+    assert collab_editor._decode_collab_redis_state('{"type":"document","content":"ok"}') == {
+        "type": "document",
+        "content": "ok",
+    }
+
+    import os as _os
+    import base64 as _b64
+    huge_payload = {"type": "document", "content": _b64.b64encode(_os.urandom(4_500_000)).decode("ascii")}
+    assert collab_editor._encode_collab_redis_state(huge_payload) is None
+
+    hub = collab_editor.DocumentCollabHub()
+    room = collab_editor.DocumentCollabRoom("doc-evict-edu-1", "inst-1", {}, {"content": "big"}, None)
+    room.last_activity_ts = _t.time() - 600
+    hub.rooms["doc-evict-edu-1"] = room
+    assert hub.evict_idle_rooms(max_idle_seconds=300) == 1
+    assert "doc-evict-edu-1" not in hub.rooms
+

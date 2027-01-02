@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import '../config/app_config.dart';
 import '../services/call_service.dart';
@@ -39,7 +40,7 @@ class _CallNotificationOverlayState extends State<CallNotificationOverlay>
       duration: const Duration(milliseconds: 300),
     );
     _slideAnimation = Tween<Offset>(
-      begin: const Offset(0, -1.3),
+      begin: const Offset(1.08, 0),
       end: Offset.zero,
     ).animate(
       CurvedAnimation(parent: _slideController, curve: Curves.easeOutCubic),
@@ -125,22 +126,25 @@ class _CallNotificationOverlayState extends State<CallNotificationOverlay>
 
   @override
   Widget build(BuildContext context) {
+    final screenW = MediaQuery.of(context).size.width;
+    final popupMaxW = math.min(330.0, math.max(240.0, screenW - 32.0));
+    final topOffset = MediaQuery.of(context).padding.top + 60.0;
+
     return Stack(
       children: [
         widget.child,
         if (_currentIncoming != null)
           Positioned(
-            top: 12,
-            left: 16,
+            top: topOffset,
             right: 16,
             child: SafeArea(
-              child: Center(
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 520),
-                  child: SlideTransition(
-                    position: _slideAnimation,
-                    child: _buildBanner(_currentIncoming!),
-                  ),
+              top: false,
+              bottom: false,
+              child: ConstrainedBox(
+                constraints: BoxConstraints(maxWidth: popupMaxW),
+                child: SlideTransition(
+                  position: _slideAnimation,
+                  child: _buildBanner(_currentIncoming!),
                 ),
               ),
             ),
@@ -156,25 +160,25 @@ class _CallNotificationOverlayState extends State<CallNotificationOverlay>
         : '?';
 
     return Material(
-      elevation: 20,
+      elevation: 16,
       color: Colors.transparent,
-      borderRadius: BorderRadius.circular(20),
+      borderRadius: BorderRadius.circular(16),
       child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
         decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(20),
+          borderRadius: BorderRadius.circular(16),
           gradient: const LinearGradient(
             colors: [Color(0xFF0F172A), Color(0xFF1E293B)],
           ),
           border: Border.all(
             color: const Color(0xFF10B981).withValues(alpha: 0.7),
-            width: 1.5,
+            width: 1.25,
           ),
           boxShadow: [
             BoxShadow(
-              color: const Color(0xFF10B981).withValues(alpha: 0.3),
-              blurRadius: 24,
-              offset: const Offset(0, 8),
+              color: const Color(0xFF10B981).withValues(alpha: 0.25),
+              blurRadius: 16,
+              offset: const Offset(0, 6),
             ),
           ],
         ),
@@ -183,14 +187,14 @@ class _CallNotificationOverlayState extends State<CallNotificationOverlay>
             AnimatedBuilder(
               animation: _pulseController,
               builder: (_, child) => Container(
-                padding: EdgeInsets.all(2 + (_pulseController.value * 2.5)),
+                padding: EdgeInsets.all(1.5 + (_pulseController.value * 2.0)),
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
                   border: Border.all(
                     color: const Color(0xFF10B981).withValues(
                       alpha: 0.35 + (0.45 * _pulseController.value),
                     ),
-                    width: 2,
+                    width: 1.5,
                   ),
                 ),
                 child: child,
@@ -199,8 +203,8 @@ class _CallNotificationOverlayState extends State<CallNotificationOverlay>
                 builder: (context) {
                   final resolvedAvatar = AppConfig.resolveUrl(incoming.callerAvatarUrl);
                   return Container(
-                    width: 48,
-                    height: 48,
+                    width: 38,
+                    height: 38,
                     decoration: const BoxDecoration(
                       shape: BoxShape.circle,
                       gradient: LinearGradient(
@@ -217,7 +221,7 @@ class _CallNotificationOverlayState extends State<CallNotificationOverlay>
                                   initials,
                                   style: const TextStyle(
                                     color: Colors.white,
-                                    fontSize: 20,
+                                    fontSize: 16,
                                     fontWeight: FontWeight.bold,
                                   ),
                                 ),
@@ -229,7 +233,7 @@ class _CallNotificationOverlayState extends State<CallNotificationOverlay>
                               initials,
                               style: const TextStyle(
                                 color: Colors.white,
-                                fontSize: 20,
+                                fontSize: 16,
                                 fontWeight: FontWeight.bold,
                               ),
                             ),
@@ -238,7 +242,7 @@ class _CallNotificationOverlayState extends State<CallNotificationOverlay>
                 },
               ),
             ),
-            const SizedBox(width: 12),
+            const SizedBox(width: 10),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -248,24 +252,24 @@ class _CallNotificationOverlayState extends State<CallNotificationOverlay>
                     incoming.callerName,
                     style: const TextStyle(
                       color: Colors.white,
-                      fontWeight: FontWeight.w800,
-                      fontSize: 15,
+                      fontWeight: FontWeight.w700,
+                      fontSize: 13.5,
                     ),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                   ),
-                  const SizedBox(height: 3),
+                  const SizedBox(height: 2),
                   Row(
                     children: [
                       Container(
-                        width: 7,
-                        height: 7,
+                        width: 6,
+                        height: 6,
                         decoration: BoxDecoration(
                           color: isVideo ? Colors.cyanAccent : Colors.greenAccent,
                           shape: BoxShape.circle,
                         ),
                       ),
-                      const SizedBox(width: 6),
+                      const SizedBox(width: 5),
                       Expanded(
                         child: Text(
                           incoming.isGroup
@@ -277,7 +281,7 @@ class _CallNotificationOverlayState extends State<CallNotificationOverlay>
                           overflow: TextOverflow.ellipsis,
                           style: TextStyle(
                             color: Colors.white.withValues(alpha: 0.85),
-                            fontSize: 12,
+                            fontSize: 11,
                             fontWeight: FontWeight.w500,
                           ),
                         ),
@@ -287,36 +291,36 @@ class _CallNotificationOverlayState extends State<CallNotificationOverlay>
                 ],
               ),
             ),
-            const SizedBox(width: 10),
+            const SizedBox(width: 8),
             Semantics(
               label: 'Decline call',
               button: true,
               child: InkWell(
                 key: const Key('call_overlay_decline_btn'),
                 onTap: _reject,
-                borderRadius: BorderRadius.circular(24),
+                borderRadius: BorderRadius.circular(20),
                 child: Container(
-                  width: 44,
-                  height: 44,
+                  width: 36,
+                  height: 36,
                   decoration: const BoxDecoration(
                     color: Color(0xFFEF4444),
                     shape: BoxShape.circle,
                   ),
-                  child: const Icon(Icons.call_end_rounded, color: Colors.white, size: 22),
+                  child: const Icon(Icons.call_end_rounded, color: Colors.white, size: 18),
                 ),
               ),
             ),
-            const SizedBox(width: 10),
+            const SizedBox(width: 8),
             Semantics(
               label: 'Answer call',
               button: true,
               child: InkWell(
                 key: const Key('call_overlay_accept_btn'),
                 onTap: _accept,
-                borderRadius: BorderRadius.circular(24),
+                borderRadius: BorderRadius.circular(20),
                 child: Container(
-                  width: 44,
-                  height: 44,
+                  width: 36,
+                  height: 36,
                   decoration: const BoxDecoration(
                     color: Color(0xFF10B981),
                     shape: BoxShape.circle,
@@ -324,7 +328,7 @@ class _CallNotificationOverlayState extends State<CallNotificationOverlay>
                   child: Icon(
                     isVideo ? Icons.videocam_rounded : Icons.call_rounded,
                     color: Colors.white,
-                    size: 22,
+                    size: 18,
                   ),
                 ),
               ),

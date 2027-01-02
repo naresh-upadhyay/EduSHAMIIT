@@ -9,9 +9,13 @@ import re
 from datetime import date, datetime
 from typing import Any, Dict, List, Optional, Sequence, Tuple
 
-from openpyxl import Workbook, load_workbook
-from openpyxl.styles import Alignment, Font, PatternFill
-from openpyxl.utils import get_column_letter
+
+def _openpyxl_symbols():
+    """Lazy-load openpyxl only when generating or parsing Excel workbooks."""
+    from openpyxl import Workbook, load_workbook
+    from openpyxl.styles import Alignment, Font, PatternFill
+    from openpyxl.utils import get_column_letter
+    return Workbook, load_workbook, Alignment, Font, PatternFill, get_column_letter
 
 
 MAX_UPLOAD_BYTES = 10 * 1024 * 1024  # 10 MB safety limit
@@ -73,14 +77,15 @@ def build_xlsx_bytes(
     Build a styled Excel (.xlsx) workbook from a list of sheet dicts:
       [{"name": "Users", "headers": [...], "rows": [[...], ...], "instructions": [...]}]
     """
-    wb = Workbook()
+    wb_cls, _, align_cls, font_cls, fill_cls, get_col_letter = _openpyxl_symbols()
+    wb = wb_cls()
     # Remove default sheet once we add custom sheets
     default_ws = wb.active
 
-    header_fill = PatternFill(start_color="4F46E5", end_color="4F46E5", fill_type="solid")
-    header_font = Font(name="Calibri", size=11, bold=True, color="FFFFFF")
-    cell_font = Font(name="Calibri", size=10, color="1E293B")
-    alt_fill = PatternFill(start_color="F8FAFC", end_color="F8FAFC", fill_type="solid")
+    header_fill = fill_cls(start_color="4F46E5", end_color="4F46E5", fill_type="solid")
+    header_font = font_cls(name="Calibri", size=11, bold=True, color="FFFFFF")
+    cell_font = font_cls(name="Calibri", size=10, color="1E293B")
+    alt_fill = fill_cls(start_color="F8FAFC", end_color="F8FAFC", fill_type="solid")
 
     for idx, sheet_cfg in enumerate(sheets):
         raw_name = str(sheet_cfg.get("name") or f"Sheet{idx + 1}")
@@ -96,7 +101,7 @@ def build_xlsx_bytes(
                 cell = ws.cell(row=1, column=col_idx)
                 cell.fill = header_fill
                 cell.font = header_font
-                cell.alignment = Alignment(horizontal="left", vertical="center")
+                cell.alignment = align_cls(horizontal="left", vertical="center")
             ws.row_dimensions[1].height = 24
             ws.freeze_panes = "A2"
 
@@ -111,7 +116,7 @@ def build_xlsx_bytes(
 
         # Auto-size columns cleanly with sensible bounds
         for col_idx in range(1, max(len(headers), 1) + 1):
-            col_letter = get_column_letter(col_idx)
+            col_letter = get_col_letter(col_idx)
             max_len = len(str(headers[col_idx - 1])) if col_idx - 1 < len(headers) else 12
             for row in rows[:200]:
                 if col_idx - 1 < len(row) and row[col_idx - 1] is not None:
@@ -159,8 +164,9 @@ def parse_tabular_bytes(
     ext = fname_lower.rsplit(".", 1)[-1] if "." in fname_lower else ""
 
     if ext == "xlsx" or (not ext and file_bytes[:2] == b"PK"):
+        _, load_wb, _, _, _, _ = _openpyxl_symbols()
         try:
-            wb = load_workbook(io.BytesIO(file_bytes), read_only=True, data_only=True)
+            wb = load_wb(io.BytesIO(file_bytes), read_only=True, data_only=True)
         except Exception as e:
             raise ValueError(f"Invalid or corrupted Excel (.xlsx) file: {e}")
 
@@ -245,8 +251,9 @@ def parse_multi_sheet_xlsx(file_bytes: bytes) -> Dict[str, List[Dict[str, str]]]
         raise ValueError("Uploaded workbook is empty.")
     if len(file_bytes) > MAX_UPLOAD_BYTES:
         raise ValueError("Uploaded workbook exceeds the 10 MB size limit.")
+    _, load_wb, _, _, _, _ = _openpyxl_symbols()
     try:
-        wb = load_workbook(io.BytesIO(file_bytes), read_only=True, data_only=True)
+        wb = load_wb(io.BytesIO(file_bytes), read_only=True, data_only=True)
     except Exception as e:
         raise ValueError(f"Invalid Excel (.xlsx) workbook: {e}")
 

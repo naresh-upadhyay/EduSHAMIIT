@@ -12,7 +12,9 @@ import 'package:edu_shamiit_core/screens/live_chat/widgets/live_chat_ring_overla
 import 'package:edu_shamiit_core/screens/work_management/models/work_models.dart';
 import 'package:edu_shamiit_core/screens/work_management/utils/work_filter_helper.dart';
 import 'package:edu_shamiit_core/services/api_service.dart';
+import 'package:edu_shamiit_core/services/realtime_event_service.dart';
 import 'package:edu_shamiit_core/utils/date_formatter.dart';
+import 'package:edu_shamiit_core/widgets/in_app_notification_overlay.dart';
 
 class _StubCalendarNotifier extends CalendarNotifier {
   final CalendarState _initialState;
@@ -358,7 +360,7 @@ void main() {
       // Must settle cleanly with zero infinite Ticker frames scheduled when idle.
       await tester.pumpAndSettle(const Duration(milliseconds: 50));
       expect(find.text('Calendar Workspace'), findsOneWidget);
-      expect(find.text('Incoming Public Live Chat Ring'), findsNothing);
+      expect(find.text('Live Chat Ring'), findsNothing);
 
       // Trigger an incoming ring alert -> overlay displays and begins pulsing.
       alerts.value = [
@@ -375,13 +377,99 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 200));
       expect(find.textContaining('Riya Verma'), findsOneWidget);
-      expect(find.text('Incoming Public Live Chat Ring'), findsOneWidget);
+      expect(find.text('Live Chat Ring'), findsOneWidget);
+
+      final ringRect = tester.getRect(find.text('Live Chat Ring'));
+      expect(ringRect.top, greaterThanOrEqualTo(58.0));
 
       // Dismiss alert -> ticker stops so pumpAndSettle completes without hanging.
       alerts.value = [];
       await tester.pump();
       await tester.pumpAndSettle(const Duration(milliseconds: 50));
       expect(find.textContaining('Riya Verma'), findsNothing);
+    });
+
+    test('LiveChatRingService uses exponential backoff and caps at 300s', () {
+      expect(LiveChatRingService.computeReconnectDelaySeconds(0), 15);
+      expect(LiveChatRingService.computeReconnectDelaySeconds(1), 30);
+      expect(LiveChatRingService.computeReconnectDelaySeconds(2), 60);
+      expect(LiveChatRingService.computeReconnectDelaySeconds(3), 120);
+      expect(LiveChatRingService.computeReconnectDelaySeconds(4), 300);
+      expect(LiveChatRingService.computeReconnectDelaySeconds(10), 300);
+    });
+
+    testWidgets('InAppNotificationOverlay renders compact popup on top-right without blocking top-bar buttons', (tester) async {
+      tester.view.physicalSize = const Size(1280, 800);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      var topCenterClicks = 0;
+      var topRightClicks = 0;
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: InAppNotificationOverlay(
+            userId: 'user-ui-1',
+            userRole: 'admin',
+            playSound: false,
+            child: Scaffold(
+              body: Column(
+                children: [
+                  SizedBox(
+                    height: 52,
+                    child: Row(
+                      children: [
+                        const SizedBox(width: 240),
+                        ElevatedButton(
+                          onPressed: () => topCenterClicks += 1,
+                          child: const Text('TopCenterBtn'),
+                        ),
+                        const Spacer(),
+                        ElevatedButton(
+                          onPressed: () => topRightClicks += 1,
+                          child: const Text('TopRightProfileBtn'),
+                        ),
+                        const SizedBox(width: 12),
+                      ],
+                    ),
+                  ),
+                  const Expanded(child: SizedBox()),
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
+
+      await tester.pump(const Duration(milliseconds: 200));
+
+      RealtimeEventService.instance.emitTestEvent({
+        'type': 'notification.created',
+        'data': {
+          'id': 'notif-top-right-edu-1',
+          'user_id': 'user-ui-1',
+          'title': 'Compact Alert',
+          'body': 'Top bar buttons must remain clickable.',
+          'type': 'general',
+          'is_read': false,
+        },
+      });
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 420));
+
+      expect(find.text('Compact Alert'), findsOneWidget);
+      final titleRect = tester.getRect(find.text('Compact Alert'));
+      expect(titleRect.left, greaterThan(900.0));
+      expect(titleRect.top, greaterThanOrEqualTo(58.0));
+
+      await tester.tap(find.text('TopCenterBtn'));
+      await tester.tap(find.text('TopRightProfileBtn'));
+      await tester.pump();
+      expect(topCenterClicks, 1);
+      expect(topRightClicks, 1);
+
+      await tester.pump(const Duration(seconds: 7));
     });
   });
 }

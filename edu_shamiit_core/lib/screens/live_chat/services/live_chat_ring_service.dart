@@ -86,7 +86,6 @@ class LiveChatRingService {
   final Set<String> _silencedLocalIds = <String>{};
   WebSocketChannel? _inboxWs;
   StreamSubscription? _wsSub;
-  Timer? _pollTimer;
   Timer? _countdownTimer;
   Timer? _reconnectTimer;
 
@@ -94,6 +93,24 @@ class LiveChatRingService {
   String? _role;
   bool _initialized = false;
   bool _ringingAudioActive = false;
+  bool _stoppedByRejection = false;
+  int _reconnectAttempts = 0;
+  int _consecutiveQuickRejects = 0;
+  DateTime? _wsOpenedAt;
+  bool _wsReceivedFrame = false;
+
+  @visibleForTesting
+  static int computeReconnectDelaySeconds(int attempt) {
+    const delays = [15, 30, 60, 120, 300];
+    if (attempt < 0) return delays.first;
+    return attempt < delays.length ? delays[attempt] : delays.last;
+  }
+
+  @visibleForTesting
+  bool get isStoppedByRejection => _stoppedByRejection;
+
+  @visibleForTesting
+  int get reconnectAttempts => _reconnectAttempts;
 
   static const Set<String> _supportRoles = {
     'super_admin',
@@ -107,6 +124,7 @@ class LiveChatRingService {
     'platform_super_admin',
     'platform_admin',
     'platform_support',
+    'platform_sre',
     'platform_sales',
     'platform_ops',
     'technical_admin',
@@ -134,6 +152,9 @@ class LiveChatRingService {
     _userId = userId.trim();
     _role = normRole;
     _initialized = true;
+    _stoppedByRejection = false;
+    _reconnectAttempts = 0;
+    _consecutiveQuickRejects = 0;
     unlockWebAudio();
 
     if (connectNetwork) {
@@ -168,14 +189,14 @@ class LiveChatRingService {
   }
 
   Future<void> _connectAndSync() async {
-    if (!_initialized) return;
+    if (!_initialized || _stoppedByRejection) return;
     final prefs = await SharedPreferences.getInstance();
     final token =
         prefs.getString('platform_auth_token') ?? prefs.getString('auth_token');
     if (token == null || token.isEmpty) return;
-    if ((_role == null || _role!.isEmpty)) {
-      final decodedRole = _extractRoleFromJwt(token);
-      if (decodedRole.isNotEmpty) _role = decodedRole;
+    final decodedRole = _extractRoleFromJwt(token);
+    if (decodedRole.isNotEmpty) {
+      _role = decodedRole;
     }
     if (_role != null && _role!.isNotEmpty && !_supportRoles.contains(_role)) {
       dispose();
@@ -183,16 +204,8 @@ class LiveChatRingService {
     }
 
     await syncActiveRings();
-    if (!_initialized) return;
+    if (!_initialized || _stoppedByRejection) return;
     _openWs(token);
-    _pollTimer?.cancel();
-    _pollTimer = Timer.periodic(const Duration(seconds: 60), (_) {
-      if (_initialized &&
-          _wsSub == null &&
-          PageVisibilityService.instance.isVisible) {
-        syncActiveRings();
-      }
-    });
   }
 
   String _extractRoleFromJwt(String token) {
@@ -209,13 +222,18 @@ class LiveChatRingService {
   }
 
   void _openWs(String token) {
-    if (!_initialized) return;
+    if (!_initialized || _stoppedByRejection) return;
     _wsSub?.cancel();
     _inboxWs?.sink.close();
+    _wsOpenedAt = DateTime.now();
+    _wsReceivedFrame = false;
     try {
       _inboxWs = LiveChatApiService.instance.connectAdminInboxWs(token);
       _wsSub = _inboxWs!.stream.listen(
         (raw) {
+          _wsReceivedFrame = true;
+          _reconnectAttempts = 0;
+          _consecutiveQuickRejects = 0;
           try {
             final data = jsonDecode(raw.toString());
             if (data is Map<String, dynamic>) {
@@ -226,34 +244,56 @@ class LiveChatRingService {
         onError: (err) {
           _wsSub = null;
           final msg = err.toString().toLowerCase();
-          if (msg.contains('403') || msg.contains('401') || msg.contains('forbidden')) {
+          if (msg.contains('403') || msg.contains('401') || msg.contains('forbidden') || msg.contains('unauthorized')) {
+            _stoppedByRejection = true;
             dispose();
             return;
           }
-          _scheduleReconnect();
+          _handlePreHandshakeOrReconnect();
         },
         onDone: () {
           _wsSub = null;
           final cc = _inboxWs?.closeCode;
           if (cc == 4401 || cc == 4403 || cc == 1008) {
+            _stoppedByRejection = true;
             dispose();
             return;
           }
-          _scheduleReconnect();
+          _handlePreHandshakeOrReconnect();
         },
         cancelOnError: false,
       );
     } catch (_) {
       _wsSub = null;
-      _scheduleReconnect();
+      _handlePreHandshakeOrReconnect();
     }
   }
 
+  void _handlePreHandshakeOrReconnect() {
+    if (!_initialized || _stoppedByRejection) return;
+    final openedAt = _wsOpenedAt;
+    final rapidPreHandshake = !_wsReceivedFrame &&
+        openedAt != null &&
+        DateTime.now().difference(openedAt).inSeconds < 3;
+    if (rapidPreHandshake) {
+      _consecutiveQuickRejects += 1;
+      if (_consecutiveQuickRejects >= 2) {
+        _stoppedByRejection = true;
+        dispose();
+        return;
+      }
+    }
+    _scheduleReconnect();
+  }
+
   void _scheduleReconnect() {
-    if (!_initialized) return;
+    if (!_initialized || _stoppedByRejection) return;
+    if (_reconnectAttempts >= 5) return;
     _reconnectTimer?.cancel();
-    _reconnectTimer = Timer(const Duration(seconds: 15), () async {
-      if (!_initialized) return;
+    final delaySec = computeReconnectDelaySeconds(_reconnectAttempts);
+    _reconnectAttempts += 1;
+    _reconnectTimer = Timer(Duration(seconds: delaySec), () async {
+      if (!_initialized || _stoppedByRejection || !PageVisibilityService.instance.isVisible) return;
       final prefs = await SharedPreferences.getInstance();
       final token = prefs.getString('platform_auth_token') ??
           prefs.getString('auth_token');
@@ -364,8 +404,6 @@ class LiveChatRingService {
     _initialized = false;
     _userId = null;
     _role = null;
-    _pollTimer?.cancel();
-    _pollTimer = null;
     _countdownTimer?.cancel();
     _countdownTimer = null;
     _reconnectTimer?.cancel();

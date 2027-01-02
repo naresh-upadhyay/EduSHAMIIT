@@ -214,8 +214,10 @@ async def lifespan(app: FastAPI):
         print("[Lifespan] Standby worker: singleton background schedulers handled by leader worker.", flush=True)
     _log_flusher_task = None
     _infra_push_task = None
+    _mem_trim_task = None
     if os.environ.get("TESTING") != "1":
         _log_flusher_task = asyncio.create_task(_api_log_flusher_loop())
+        _mem_trim_task = asyncio.create_task(_memory_trim_loop())
         try:
             from app.services.realtime_bus import realtime_bus
             realtime_bus.register_cache_invalidator(_on_realtime_cache_invalidate)
@@ -232,6 +234,8 @@ async def lifespan(app: FastAPI):
         _infra_push_task.cancel()
     if _log_flusher_task is not None:
         _log_flusher_task.cancel()
+    if _mem_trim_task is not None:
+        _mem_trim_task.cancel()
     try:
         from app.services.realtime_bus import realtime_bus
         await realtime_bus.stop_listener()
@@ -396,6 +400,34 @@ async def _api_log_flusher_loop() -> None:
             break
         except Exception:
             await asyncio.sleep(5.0)
+
+
+def _trim_process_memory_sync() -> None:
+    """Evict idle collab rooms, run GC, and return unused glibc heap pages to the OS."""
+    try:
+        import ctypes
+        import gc
+        import sys
+        if "app.api.collab_editor" in sys.modules:
+            sys.modules["app.api.collab_editor"].collab_hub.evict_idle_rooms()
+        gc.collect()
+        libc = ctypes.CDLL("libc.so.6")
+        trim_fn = getattr(libc, "malloc_trim", None)
+        if trim_fn is not None:
+            trim_fn(0)
+    except Exception:
+        pass
+
+
+async def _memory_trim_loop() -> None:
+    while True:
+        try:
+            await asyncio.sleep(300)
+            await asyncio.to_thread(_trim_process_memory_sync)
+        except asyncio.CancelledError:
+            break
+        except Exception:
+            await asyncio.sleep(300)
 
 
 def enqueue_api_request_log(

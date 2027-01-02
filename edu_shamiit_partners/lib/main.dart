@@ -94,12 +94,29 @@ class EduShamiitPartnersApp extends ConsumerWidget {
     final ringUser = pAuth.user;
     final ringUserId =
         (ringUser?['id'] ?? ringUser?['user_id'] ?? '').toString().trim();
+    final rolesList = ringUser?['roles'] is List ? ringUser!['roles'] as List : const [];
+    final firstRoleCode = rolesList.isNotEmpty && rolesList.first is Map
+        ? ((rolesList.first as Map)['code'] ?? (rolesList.first as Map)['name'] ?? '').toString().trim()
+        : '';
     final ringRole = (ringUser?['role'] ??
-            (pAuth.isPlatformOwner ? 'platform_owner' : 'partner_admin'))
+            ringUser?['role_code'] ??
+            (firstRoleCode.isNotEmpty ? firstRoleCode : null) ??
+            (pAuth.isPlatformOwner ? 'platform_owner' : ''))
         .toString()
         .trim();
+    final hasLiveChatRingPerm = pAuth.isPlatformOwner ||
+        pAuth.isRootPlatformOwner ||
+        pAuth.isPartnerScoped ||
+        pAuth.hasAnyPermission(const [
+          'live_chat.view',
+          'live_chat.screen.main.view',
+          'platform.live_chat.crud.read',
+          'platform.tickets.screen.main.view',
+        ]);
     final nextRingKey =
-        (pAuth.isAuthenticated && ringUserId.isNotEmpty) ? '$ringUserId|$ringRole' : '';
+        (pAuth.isAuthenticated && ringUserId.isNotEmpty && hasLiveChatRingPerm)
+            ? '$ringUserId|$ringRole'
+            : '';
     if (nextRingKey != _syncedPartnerLiveChatRingKey) {
       _syncedPartnerLiveChatRingKey = nextRingKey;
       WidgetsBinding.instance.addPostFrameCallback((_) {

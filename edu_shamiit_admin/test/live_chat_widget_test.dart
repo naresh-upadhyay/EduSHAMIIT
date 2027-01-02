@@ -717,7 +717,7 @@ void main() {
     );
     await tester.pump();
     expect(find.text('Admin Workspace'), findsOneWidget);
-    expect(find.text('Incoming Public Live Chat Ring'), findsNothing);
+    expect(find.text('Live Chat Ring'), findsNothing);
 
     // Trigger ring for agent-a & agent-b (300s / 5 min)
     ringService.handleWsEvent({
@@ -734,7 +734,7 @@ void main() {
     });
     await tester.pump();
 
-    expect(find.text('Incoming Public Live Chat Ring'), findsOneWidget);
+    expect(find.text('Live Chat Ring'), findsOneWidget);
     expect(find.textContaining('Riya Patel'), findsAtLeastNWidgets(1));
     expect(find.text('Accept & Join Chat'), findsOneWidget);
 
