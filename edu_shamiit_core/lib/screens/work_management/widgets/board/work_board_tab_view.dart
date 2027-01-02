@@ -341,16 +341,19 @@ class WorkBoardTabViewState extends ConsumerState<WorkBoardTabView> {
                               _summaryScopeFilter = 'All';
                             }
                           } else if (filter.contains('Created')) {
+                            _assigneeFilter = 'All';
                             _summaryScopeFilter =
                                 _summaryScopeFilter == 'CREATED_BY_ME'
                                     ? 'All'
                                     : 'CREATED_BY_ME';
                           } else if (filter.contains('Overdue')) {
+                            _assigneeFilter = 'All';
                             _summaryScopeFilter =
                                 _summaryScopeFilter == 'OVERDUE'
                                     ? 'All'
                                     : 'OVERDUE';
                           } else if (filter.contains('Week')) {
+                            _assigneeFilter = 'All';
                             _summaryScopeFilter =
                                 _summaryScopeFilter == 'DUE_THIS_WEEK'
                                     ? 'All'
@@ -389,16 +392,19 @@ class WorkBoardTabViewState extends ConsumerState<WorkBoardTabView> {
                               _summaryScopeFilter = 'All';
                             }
                           } else if (filter.contains('Created')) {
+                            _assigneeFilter = 'All';
                             _summaryScopeFilter =
                                 _summaryScopeFilter == 'CREATED_BY_ME'
                                     ? 'All'
                                     : 'CREATED_BY_ME';
                           } else if (filter.contains('Overdue')) {
+                            _assigneeFilter = 'All';
                             _summaryScopeFilter =
                                 _summaryScopeFilter == 'OVERDUE'
                                     ? 'All'
                                     : 'OVERDUE';
                           } else if (filter.contains('Week')) {
+                            _assigneeFilter = 'All';
                             _summaryScopeFilter =
                                 _summaryScopeFilter == 'DUE_THIS_WEEK'
                                     ? 'All'
@@ -1408,9 +1414,28 @@ class WorkBoardTabViewState extends ConsumerState<WorkBoardTabView> {
                   return false;
                 }
 
-                // 9. Summary Scope Filter (Overdue, Created by Me, Due This Week)
+                // 9. Summary Scope Filter (Overdue, Created by Me, Due This Week) — strictly user-scoped
+                final hasIdentity =
+                    (currentUserId != null && currentUserId.trim().isNotEmpty) ||
+                        (currentUserName != null &&
+                            currentUserName.trim().isNotEmpty);
                 if (_summaryScopeFilter == 'OVERDUE') {
                   if (!WorkFilterHelper.isItemOverdue(item)) return false;
+                  if (hasIdentity) {
+                    final isMine = WorkFilterHelper.matchesCurrentUser(
+                          item,
+                          currentUserId: currentUserId,
+                          currentUserName: currentUserName,
+                          includeChildren: true,
+                        ) ||
+                        WorkFilterHelper.isCreatedByCurrentUser(
+                          item,
+                          currentUserId: currentUserId,
+                          currentUserName: currentUserName,
+                          includeChildren: true,
+                        );
+                    if (!isMine) return false;
+                  }
                 } else if (_summaryScopeFilter == 'CREATED_BY_ME') {
                   if (!WorkFilterHelper.isCreatedByCurrentUser(
                     item,
@@ -1421,6 +1446,21 @@ class WorkBoardTabViewState extends ConsumerState<WorkBoardTabView> {
                   }
                 } else if (_summaryScopeFilter == 'DUE_THIS_WEEK') {
                   if (!WorkFilterHelper.isItemDueThisWeek(item)) return false;
+                  if (hasIdentity) {
+                    final isMine = WorkFilterHelper.matchesCurrentUser(
+                          item,
+                          currentUserId: currentUserId,
+                          currentUserName: currentUserName,
+                          includeChildren: true,
+                        ) ||
+                        WorkFilterHelper.isCreatedByCurrentUser(
+                          item,
+                          currentUserId: currentUserId,
+                          currentUserName: currentUserName,
+                          includeChildren: true,
+                        );
+                    if (!isMine) return false;
+                  }
                 }
 
                 return true;

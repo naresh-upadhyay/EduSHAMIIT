@@ -1,10 +1,10 @@
+import 'dart:async';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:edu_shamiit_admin/student/core/providers/student_providers.dart';
 import 'package:edu_shamiit_core/edu_shamiit_core.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
 
 class StudentDashboard extends ConsumerStatefulWidget {
   const StudentDashboard({super.key});
@@ -17,7 +17,7 @@ class _StudentDashboardState extends ConsumerState<StudentDashboard> {
   Map<String, dynamic>? _dashboardData;
   bool _isLoading = true;
   String? _error;
-  RealtimeChannel? _notifChannel;
+  StreamSubscription<Map<String, dynamic>>? _notifSub;
 
   // Verified routes existing in app_router.dart
   static const List<Map<String, dynamic>> _verifiedQuickAccess = [
@@ -78,37 +78,20 @@ class _StudentDashboardState extends ConsumerState<StudentDashboard> {
   void _setupRealtimeNotifications() {
     final currentUserId = ref.read(authProvider).userData?['id'] as String?;
     if (currentUserId == null) return;
-
-    try {
-      _notifChannel = Supabase.instance.client
-          .channel('student_dash_notif_$currentUserId')
-          .onPostgresChanges(
-            event: PostgresChangeEvent.all,
-            schema: 'public',
-            table: 'notifications',
-            filter: PostgresChangeFilter(
-              type: PostgresChangeFilterType.eq,
-              column: 'user_id',
-              value: currentUserId,
-            ),
-            callback: (payload) {
-              if (!mounted) return;
-              ref.read(notificationsProvider.notifier).forceRefresh();
-            },
-          )
-          .subscribe();
-    } catch (_) {
-      // Supabase may be uninitialized in isolated widget tests.
-    }
+    unawaited(RealtimeEventService.instance.ensureConnected());
+    _notifSub?.cancel();
+    _notifSub = RealtimeEventService.instance
+        .onPrefix('notification.')
+        .listen((_) {
+      if (!mounted) return;
+      ref.read(notificationsProvider.notifier).forceRefresh();
+    });
   }
 
   @override
   void dispose() {
-    if (_notifChannel != null) {
-      try {
-        Supabase.instance.client.removeChannel(_notifChannel!);
-      } catch (_) {}
-    }
+    _notifSub?.cancel();
+    _notifSub = null;
     super.dispose();
   }
 

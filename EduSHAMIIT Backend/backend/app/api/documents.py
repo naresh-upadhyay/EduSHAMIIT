@@ -853,8 +853,25 @@ async def get_document_live_editor_url(
 # COLLABORATIVE LIVE EDITOR & MULTI-USER REAL-TIME ENGINE
 # ============================================================================
 
-async def _save_room_to_database(room, user: dict) -> dict:
-    """Commit live room state to an immutable per-version file and record version in PostgreSQL."""
+async def _hydrate_restored_version_snapshot(doc_id: str, restored: dict) -> None:
+    """Hydrate user_documents.content from compressed external snapshot on version restore."""
+    snap_key = restored.get("snapshot_storage_key")
+    if not snap_key:
+        return
+    try:
+        from app.services.snapshot_store import load_text_snapshot
+        hydrated = await asyncio.to_thread(load_text_snapshot, snap_key)
+        if hydrated is not None:
+            await call_sp("sp_hydrate_restored_document_content", "%s::UUID, %s", (doc_id, hydrated))
+    except Exception as exc:
+        logger.warning(f"Failed to hydrate snapshot {snap_key} for doc {doc_id}: {exc}")
+
+
+async def _save_room_to_database(room, user: dict, force_version: bool = False) -> dict:
+    """Commit live room state with SHA-256 dedupe, 60s autosave coalescing & offloaded snapshots."""
+    from datetime import timezone as _tz
+    from app.services.snapshot_store import compute_payload_sha256, offload_text_snapshot
+
     doc_id = room.doc_id
     institute_id = room.institute_id
     doc = room.doc_metadata
@@ -869,16 +886,59 @@ async def _save_room_to_database(room, user: dict) -> dict:
             curr_ver = int(curr_ver.lstrip("vV").split(".")[0])
         except Exception:
             curr_ver = 1
-    ver_res = await call_sp(
-        "fn_next_document_version_number",
-        "%s::UUID, %s::INTEGER",
-        (doc_id, int(curr_ver)),
-    ) or {}
-    new_ver = int(ver_res.get("next_version") or (int(curr_ver) + 1))
-    version_display = f"v{new_ver}.0"
-    version_id = str(uuid.uuid4())
 
-    storage_path = f"assets/documents/{institute_id}/{doc_id}_v{new_ver}_{version_id[:8]}.{ext}"
+    payload_sha256 = compute_payload_sha256(room.data)
+    latest_meta = None
+    try:
+        latest_meta = await call_sp("fn_get_latest_document_version_meta", "%s::UUID", (doc_id,))
+    except Exception:
+        latest_meta = None
+
+    last_in_mem_sha = doc.get("_last_saved_sha256")
+    last_db_sha = latest_meta.get("snapshot_sha256") if isinstance(latest_meta, dict) else None
+    if (last_in_mem_sha and last_in_mem_sha == payload_sha256) or (last_db_sha and last_db_sha == payload_sha256):
+        room.dirty = False
+        doc["_last_saved_sha256"] = payload_sha256
+        latest_ver = int((latest_meta or {}).get("version_number") or curr_ver)
+        latest_sz = int((latest_meta or {}).get("file_size") or doc.get("file_size") or 0)
+        return {
+            "success": True,
+            "deduplicated": True,
+            "version_number": f"v{latest_ver}.0",
+            "version": latest_ver,
+            "file_size": latest_sz,
+        }
+
+    coalesce_version_id = None
+    coalesce_ver_num = None
+    if not force_version and isinstance(latest_meta, dict) and latest_meta.get("id") and latest_meta.get("created_at"):
+        try:
+            raw_ts = str(latest_meta["created_at"]).replace("Z", "+00:00")
+            created_dt = datetime.fromisoformat(raw_ts)
+            if created_dt.tzinfo is None:
+                created_dt = created_dt.replace(tzinfo=_tz.utc)
+            if (datetime.now(_tz.utc) - created_dt).total_seconds() < 60.0:
+                coalesce_version_id = str(latest_meta["id"])
+                coalesce_ver_num = int(latest_meta.get("version_number") or curr_ver)
+        except Exception:
+            coalesce_version_id = None
+
+    if coalesce_version_id and coalesce_ver_num is not None:
+        new_ver = coalesce_ver_num
+        version_id = coalesce_version_id
+        version_display = f"v{new_ver}.0"
+        storage_path = (latest_meta.get("storage_path") or f"assets/documents/{institute_id}/{doc_id}_v{new_ver}_{version_id[:8]}.{ext}")
+    else:
+        ver_res = await call_sp(
+            "fn_next_document_version_number",
+            "%s::UUID, %s::INTEGER",
+            (doc_id, int(curr_ver)),
+        ) or {}
+        new_ver = int(ver_res.get("next_version") or (int(curr_ver) + 1))
+        version_display = f"v{new_ver}.0"
+        version_id = str(uuid.uuid4())
+        storage_path = f"assets/documents/{institute_id}/{doc_id}_v{new_ver}_{version_id[:8]}.{ext}"
+
     file_path = os.path.join(os.getcwd(), storage_path)
     os.makedirs(os.path.dirname(file_path), exist_ok=True)
 
@@ -939,24 +999,55 @@ async def _save_room_to_database(room, user: dict) -> dict:
             pass
 
     saved_content = room.data.get("content") if isinstance(room.data, dict) else None
-    await call_sp(
-        "sp_save_collaborative_document_version",
-        "%s::UUID, %s::UUID, %s::INTEGER, %s, %s, %s::BIGINT, %s, %s, %s, %s, %s::UUID, %s",
-        (
-            doc_id,
-            version_id,
-            new_ver,
-            version_file_url,
-            safe_name,
-            file_size,
-            saved_mime,
-            storage_path,
-            checksum,
-            f"Collaborative edit saved by {user_name}",
-            user_id or None,
-            saved_content,
-        ),
+    saved_content_str = saved_content if isinstance(saved_content, str) else (
+        json.dumps(saved_content, ensure_ascii=False) if saved_content is not None else None
     )
+    snap_key, _content_sha, snap_gz_bytes = await asyncio.to_thread(
+        offload_text_snapshot, "collab", doc_id, version_id, saved_content_str
+    )
+
+    if coalesce_version_id and coalesce_ver_num is not None:
+        await call_sp(
+            "sp_upsert_recent_collab_autosave_version",
+            "%s::UUID, %s::UUID, %s::BIGINT, %s, %s, %s, %s::UUID, %s, %s, %s, %s::INTEGER",
+            (
+                doc_id,
+                version_id,
+                file_size,
+                storage_path,
+                checksum,
+                f"Collaborative edit saved by {user_name}",
+                user_id or None,
+                saved_content,
+                snap_key,
+                payload_sha256,
+                snap_gz_bytes,
+            ),
+        )
+    else:
+        await call_sp(
+            "sp_save_collaborative_document_version",
+            "%s::UUID, %s::UUID, %s::INTEGER, %s, %s, %s::BIGINT, %s, %s, %s, %s, %s::UUID, %s, %s, %s, %s::INTEGER",
+            (
+                doc_id,
+                version_id,
+                new_ver,
+                version_file_url,
+                safe_name,
+                file_size,
+                saved_mime,
+                storage_path,
+                checksum,
+                f"Collaborative edit saved by {user_name}",
+                user_id or None,
+                saved_content,
+                snap_key,
+                payload_sha256,
+                snap_gz_bytes,
+            ),
+        )
+
+    doc["_last_saved_sha256"] = payload_sha256
 
     try:
         asyncio.create_task(
@@ -1321,7 +1412,7 @@ async def post_collab_save(doc_id: str, request: Request, payload: Optional[dict
         if payload.get("slides") is not None:
             room.data["slides"] = payload["slides"]
         
-    res = await _save_room_to_database(room, user)
+    res = await _save_room_to_database(room, user, force_version=True)
     await room.broadcast({
         "type": "saved",
         "version": res["version"],
@@ -1542,6 +1633,7 @@ async def post_collab_restore_version(doc_id: str, version_id: str, request: Req
     ) or {}
     if not restored.get("success"):
         raise HTTPException(status_code=404, detail=restored.get("error") or "Version not found")
+    await _hydrate_restored_version_snapshot(doc_id, restored)
     restored_ver_num = restored.get("version_number")
     await collab_hub.invalidate_room(doc_id, restored_version=restored_ver_num)
     await log_document_activity(
@@ -1758,7 +1850,7 @@ async def handle_collab_websocket(websocket: WebSocket, doc_id: str):
                 await room.broadcast(event, exclude_conn_id=conn_id)
 
             elif mtype == "save":
-                res = await _save_room_to_database(room, user)
+                res = await _save_room_to_database(room, user, force_version=bool(msg.get("force_version", False)))
                 await room.broadcast({
                     "type": "saved",
                     "version": res["version_number"],
@@ -2101,6 +2193,37 @@ async def empty_trash(
     from app.services.storage_router import invalidate_document_cache
     await invalidate_document_cache(institute_id)
     return {"success": True, "message": "Trash emptied successfully"}
+
+
+async def sweep_expired_documents_internal(institute_id: Optional[str] = None) -> Dict[str, Any]:
+    """Move expired active documents (`expiry_date < CURRENT_DATE` in IST) to Trash cleanly via DB SP."""
+    rows = await exec_sql(
+        "SELECT public.fn_documents_trash_expired(%s::TEXT) AS result;",
+        (institute_id,),
+    )
+    res = (rows[0].get("result") if rows else None) or {"success": True, "trashed_count": 0, "institute_ids": []}
+    from app.services.storage_router import invalidate_document_cache
+    for iid in (res.get("institute_ids") or []):
+        if iid:
+            try:
+                await invalidate_document_cache(str(iid))
+            except Exception:
+                pass
+    return res
+
+
+@router.post("/sweep-expired")
+async def sweep_expired_documents(
+    user=Depends(get_current_user),
+    institute_id=Depends(require_institute_id),
+):
+    """Move any documents in this institute whose expiry date has passed into Trash."""
+    res = await sweep_expired_documents_internal(institute_id)
+    return {
+        "success": True,
+        "trashed_count": res.get("trashed_count", 0),
+        "message": f"Moved {res.get('trashed_count', 0)} expired document(s) to Trash.",
+    }
 
 
 
@@ -2881,7 +3004,8 @@ async def get_document_detail(
                v.file_size, v.mime_type, v.storage_path, v.checksum, v.change_summary,
                v.uploaded_by_id, v.created_at, v.storage_driver, v.storage_profile_id,
                v.storage_bucket, v.remote_key,
-               (COALESCE(LENGTH(v.content_snapshot), 0) > 0) AS has_snapshot,
+               (COALESCE(LENGTH(v.content_snapshot), 0) > 0 OR COALESCE(LENGTH(v.snapshot_storage_key), 0) > 0) AS has_snapshot,
+               v.snapshot_storage_key, v.snapshot_compressed_bytes,
                p.full_name AS uploader_name
         FROM document_versions v
         LEFT JOIN profiles p ON p.id = v.uploaded_by_id
@@ -3429,7 +3553,8 @@ async def list_versions(
                v.file_size, v.mime_type, v.storage_path, v.checksum, v.change_summary,
                v.uploaded_by_id, v.created_at, v.storage_driver, v.storage_profile_id,
                v.storage_bucket, v.remote_key,
-               (COALESCE(LENGTH(v.content_snapshot), 0) > 0) AS has_snapshot,
+               (COALESCE(LENGTH(v.content_snapshot), 0) > 0 OR COALESCE(LENGTH(v.snapshot_storage_key), 0) > 0) AS has_snapshot,
+               v.snapshot_storage_key, v.snapshot_compressed_bytes,
                p.full_name AS uploader_name
         FROM document_versions v
         LEFT JOIN profiles p ON p.id = v.uploaded_by_id
@@ -3458,6 +3583,7 @@ async def restore_version(
     ) or {}
     if not restored.get("success"):
         raise HTTPException(status_code=404, detail=restored.get("error") or "Version not found")
+    await _hydrate_restored_version_snapshot(doc_id, restored)
     restored_ver_num = restored.get("version_number")
     await collab_hub.invalidate_room(doc_id, restored_version=restored_ver_num)
 

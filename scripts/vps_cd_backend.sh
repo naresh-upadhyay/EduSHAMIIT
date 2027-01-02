@@ -108,12 +108,13 @@ if docker ps -a --format '{{.Names}}' | grep -q '^edushamiit-api$'; then
   if [ -n "${VPS_DATABASE_URL:-}" ]; then
     docker exec -e DATABASE_URL="$VPS_DATABASE_URL" edushamiit-api python3 /app/run_migrations.py
   else
-    docker exec edushamiit-api python3 /app/run_migrations.py
+    docker exec edushamiit-api sh -c 'DATABASE_URL="${DIRECT_DATABASE_URL:-$DATABASE_URL}" python3 /app/run_migrations.py'
   fi
 fi
 
 echo ">>> Starting/updating EduSHAMIIT backend & Supabase services without building on VPS..."
 docker compose up -d --no-build --remove-orphans
+docker stop supabase-studio supabase-meta realtime-dev.supabase-realtime >/dev/null 2>&1 || true
 
 echo ">>> Waiting for edushamiit-api /health (up to 90s)..."
 API_READY=0
@@ -161,7 +162,7 @@ docker cp "/root/app/EduSHAMIIT Database" edushamiit-api:/app/
 if [ -n "${VPS_DATABASE_URL:-}" ]; then
   docker exec -e DATABASE_URL="$VPS_DATABASE_URL" edushamiit-api python3 /app/run_migrations.py
 else
-  docker exec edushamiit-api python3 /app/run_migrations.py
+  docker exec edushamiit-api sh -c 'DATABASE_URL="${DIRECT_DATABASE_URL:-$DATABASE_URL}" python3 /app/run_migrations.py'
 fi
 
 echo ">>> Refreshing domain cache & syncing Nginx portal_map.conf ..."

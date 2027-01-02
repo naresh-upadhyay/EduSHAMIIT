@@ -1175,8 +1175,8 @@ async def get_device_jobs(
     lease_token = f"lease-{uuid.uuid4().hex}"
 
     def _lease_jobs():
-        conn = psycopg2.connect(settings.DATABASE_URL, connect_timeout=5)
-        try:
+        from app.services.db_pool import pooled_connection
+        with pooled_connection() as conn:
             with conn.cursor(cursor_factory=RealDictCursor) as cur:
                 cur.execute(
                     """
@@ -1232,11 +1232,6 @@ async def get_device_jobs(
                 rows = cur.fetchall()
                 conn.commit()
                 return [dict(r) for r in rows]
-        except Exception as exc:
-            conn.rollback()
-            raise exc
-        finally:
-            conn.close()
 
     jobs = await asyncio.to_thread(_lease_jobs)
     return {"jobs": serialize_rows(jobs), "lease_token": lease_token, "device_id": did}

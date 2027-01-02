@@ -1119,6 +1119,88 @@ async def delete_fuel_log(log_id: str, user=Depends(require_transport_admin)):
     return {"success": True, "message": "Fuel log deleted"}
 
 
+@router.get("/fleet/bootstrap")
+async def get_fleet_bootstrap(
+    institute_id: Optional[str] = Query(None),
+    veh_sort_by: str = Query("bus_number"),
+    veh_sort_dir: str = Query("ASC"),
+    cat_sort_by: str = Query("name"),
+    cat_sort_dir: str = Query("ASC"),
+    doc_sort_by: str = Query("expiry_date"),
+    doc_sort_dir: str = Query("ASC"),
+    user=Depends(require_transport_admin),
+):
+    """Unified 1-call Fleet Management bootstrap replacing 7+ parallel GET requests on mount."""
+    import asyncio
+    target_institute = await _resolve_effective_institute_id(user, query_institute_id=institute_id)
+    ov_r, fuel_r, alert_r, veh_r, cat_r, doc_r, drv_r = await asyncio.gather(
+        get_fleet_overview_stats(institute_id=target_institute, user=user),
+        list_fuel_logs(institute_id=target_institute, vehicle_id=None, sort_by="filled_at", sort_dir=None, sort_order=None, user=user),
+        list_alerts(institute_id=target_institute, route_id=None, severity=None, is_resolved=False, page=1, page_size=10, sort_by="created_at", sort_dir=None, sort_order=None, user=user),
+        list_vehicles(institute_id=target_institute, live_status=None, search=None, page=1, page_size=100, sort_by=veh_sort_by, sort_dir=veh_sort_dir, sort_order=None, user=user),
+        list_categories(institute_id=target_institute, status=None, sort_by=cat_sort_by, sort_dir=cat_sort_dir, sort_order=None, user=user),
+        list_documents(institute_id=target_institute, vehicle_id=None, document_type=None, status=None, sort_by=doc_sort_by, sort_dir=doc_sort_dir, sort_order=None, user=user),
+        list_drivers(institute_id=target_institute, status=None, sort_by="name", sort_dir="ASC", sort_order=None, user=user),
+        return_exceptions=True,
+    )
+    return {
+        "success": True,
+        "data": {
+            "overview_stats": ov_r.get("data", {}) if isinstance(ov_r, dict) else {},
+            "fuel_logs": fuel_r.get("data", []) if isinstance(fuel_r, dict) else [],
+            "alerts": alert_r.get("data", {}) if isinstance(alert_r, dict) else {},
+            "vehicles": veh_r.get("data", {}) if isinstance(veh_r, dict) else {},
+            "categories": cat_r.get("data", []) if isinstance(cat_r, dict) else [],
+            "documents": doc_r.get("data", []) if isinstance(doc_r, dict) else [],
+            "drivers": drv_r.get("data", []) if isinstance(drv_r, dict) else [],
+        },
+    }
+
+
+@router.get("/routes/bootstrap")
+async def get_routes_bootstrap(
+    institute_id: Optional[str] = Query(None),
+    sort_by: str = Query("route_code"),
+    sort_dir: str = Query("ASC"),
+    user=Depends(require_transport_admin),
+):
+    """Unified 1-call Route Management lookup bootstrap (routes + vehicles + drivers)."""
+    import asyncio
+    target_institute = await _resolve_effective_institute_id(user, query_institute_id=institute_id)
+    rt_r, veh_r, drv_r = await asyncio.gather(
+        list_routes(institute_id=target_institute, status=None, area=None, search=None, sort_by=sort_by, sort_dir=sort_dir, sort_order=None, user=user),
+        list_vehicles(institute_id=target_institute, live_status=None, search=None, page=1, page_size=100, sort_by="bus_number", sort_dir="ASC", sort_order=None, user=user),
+        list_drivers(institute_id=target_institute, status=None, sort_by="name", sort_dir="ASC", sort_order=None, user=user),
+        return_exceptions=True,
+    )
+    return {
+        "success": True,
+        "data": {
+            "routes": rt_r.get("data", []) if isinstance(rt_r, dict) else [],
+            "vehicles": veh_r.get("data", {}) if isinstance(veh_r, dict) else {},
+            "drivers": drv_r.get("data", []) if isinstance(drv_r, dict) else [],
+        },
+    }
+
+
+@router.get("/driver/bootstrap")
+async def get_driver_bootstrap(user=Depends(require_driver_or_admin)):
+    """Unified 1-call Driver Dashboard bootstrap (routes + timetable)."""
+    import asyncio
+    rt_r, tt_r = await asyncio.gather(
+        list_driver_routes(user=user),
+        get_driver_timetable(schedule_date=None, route_filter=None, view_mode="Day", user=user),
+        return_exceptions=True,
+    )
+    return {
+        "success": True,
+        "data": {
+            "routes": rt_r.get("data", []) if isinstance(rt_r, dict) else [],
+            "timetable": tt_r.get("data", {}) if isinstance(tt_r, dict) else {},
+        },
+    }
+
+
 @router.get("/fleet/overview-stats")
 async def get_fleet_overview_stats(
     institute_id: Optional[str] = Query(None),

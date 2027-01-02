@@ -4606,18 +4606,17 @@ class _WorkBacklogTabViewState extends ConsumerState<WorkBacklogTabView> {
                   onPressed: () async {
                     final messenger = ScaffoldMessenger.of(context);
                     Navigator.pop(ctx);
-                    // Commit ranks sequentially
-                    for (int i = 0; i < reorderList.length; i++) {
-                      await ref.read(workBacklogProvider.notifier).reorderItem(
-                            itemId: reorderList[i].id,
-                            newRank: (i + 1) * 10.0,
-                          );
-                    }
+                    final ok = await ref
+                        .read(workBacklogProvider.notifier)
+                        .reorderItemsBatch(reorderList);
                     if (!mounted) return;
                     messenger.showSnackBar(
-                      const SnackBar(
-                          content: Text(
-                              'Backlog priority order saved successfully!')),
+                      SnackBar(
+                        content: Text(ok
+                            ? 'Backlog priority order saved successfully!'
+                            : 'Could not save backlog priority order.'),
+                        backgroundColor: ok ? null : Colors.redAccent,
+                      ),
                     );
                   },
                   child: const Text('Save Order',

@@ -13,6 +13,7 @@ class Settings(BaseSettings):
 
     # Database
     DATABASE_URL: str = os.getenv("DATABASE_URL", "postgresql://postgres:eduSHAMIIT2026_pg@localhost:54322/postgres")
+    DIRECT_DATABASE_URL: str = os.getenv("DIRECT_DATABASE_URL", "")
     POSTGRES_HOST: str = os.getenv("POSTGRES_HOST", "localhost")
     POSTGRES_PORT: int = int(os.getenv("POSTGRES_PORT", "54322"))
     POSTGRES_DB: str = os.getenv("POSTGRES_DB", "postgres")
@@ -115,6 +116,13 @@ class Settings(BaseSettings):
             except OSError:
                 target_port = 5432
             self.DATABASE_URL = self.DATABASE_URL.replace("@db:5432/", f"@localhost:{target_port}/").replace("@supabase-db:5432/", f"@localhost:{target_port}/")
+        if not self.DIRECT_DATABASE_URL and self.DATABASE_URL:
+            self.DIRECT_DATABASE_URL = (
+                self.DATABASE_URL
+                .replace("@edu-pgbouncer:6432/", "@db:5432/")
+                .replace("@pgbouncer:6432/", "@db:5432/")
+                .replace(":6432/", ":5432/")
+            )
 
         # If SUPABASE_URL is empty or invalid, try to derive it from DATABASE_URL
         if not self.SUPABASE_URL or not self.SUPABASE_URL.startswith(("http://", "https://")):

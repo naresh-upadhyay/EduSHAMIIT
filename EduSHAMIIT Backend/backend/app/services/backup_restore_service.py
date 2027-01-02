@@ -22,6 +22,7 @@ from psycopg2 import sql as pg_sql
 from psycopg2.extras import RealDictCursor, execute_values
 
 from app.config import settings
+from app.services.db_pool import get_direct_dsn
 from app.services.minio_client import minio_client
 
 try:
@@ -1129,7 +1130,7 @@ def create_institute_backup_sync(
     tmp_gz_path = os.path.join(institute_dir, f".tmp_{secrets.token_hex(6)}.edubkp.json.gz")
     disk_path: Optional[str] = None
 
-    conn = psycopg2.connect(settings.DATABASE_URL, connect_timeout=20)
+    conn = psycopg2.connect(get_direct_dsn(), connect_timeout=20)
     try:
         conn.set_session(readonly=True, isolation_level=psycopg2.extensions.ISOLATION_LEVEL_REPEATABLE_READ)
         with conn.cursor(cursor_factory=RealDictCursor) as cur:
@@ -1535,7 +1536,7 @@ def create_institute_backup_sync(
     if destination_mode in ("cloud", "both"):
         minio_key = _upload_backup_file_to_storage(str(institute_id), file_name, disk_path)
 
-    rw_conn = psycopg2.connect(settings.DATABASE_URL, connect_timeout=10)
+    rw_conn = psycopg2.connect(get_direct_dsn(), connect_timeout=10)
     try:
         with rw_conn.cursor(cursor_factory=RealDictCursor) as cur:
             cur.execute(
@@ -1619,7 +1620,7 @@ def _verify_archive_integrity(doc: Dict[str, Any]) -> bool:
 
 
 def verify_backup_record_sync(backup_id: str, verifier_user_id: Optional[str] = None, passphrase: Optional[str] = None) -> Dict[str, Any]:
-    conn = psycopg2.connect(settings.DATABASE_URL, connect_timeout=10)
+    conn = psycopg2.connect(get_direct_dsn(), connect_timeout=10)
     try:
         with conn.cursor(cursor_factory=RealDictCursor) as cur:
             cur.execute("SELECT * FROM public.institute_backup_archives WHERE id = %s::uuid;", (backup_id,))
@@ -1691,7 +1692,7 @@ def inspect_backup_bytes_sync(
     live_counts: Dict[str, int] = {}
     missing_tables: List[str] = []
 
-    conn = psycopg2.connect(settings.DATABASE_URL, connect_timeout=10)
+    conn = psycopg2.connect(get_direct_dsn(), connect_timeout=10)
     try:
         with conn.cursor(cursor_factory=RealDictCursor) as cur:
             cur.execute("SELECT table_schema || '.' || table_name AS fq FROM information_schema.tables WHERE table_schema IN ('public', 'auth');")
@@ -1936,7 +1937,7 @@ def restore_institute_backup_sync(
     skipped_tables: List[str] = []
 
     if want_db:
-        conn = psycopg2.connect(settings.DATABASE_URL, connect_timeout=45)
+        conn = psycopg2.connect(get_direct_dsn(), connect_timeout=45)
         conn.autocommit = False
         try:
             with conn.cursor(cursor_factory=RealDictCursor) as cur:
@@ -2070,7 +2071,7 @@ def restore_institute_backup_sync(
     if want_docs:
         storage_restore_result = _restore_storage_assets_sync(storage_doc)
         if not want_db and source_backup_id:
-            uconn = psycopg2.connect(settings.DATABASE_URL, connect_timeout=10)
+            uconn = psycopg2.connect(get_direct_dsn(), connect_timeout=10)
             with uconn.cursor() as ucur:
                 ucur.execute(
                     "UPDATE public.institute_backup_archives SET restored_at = NOW(), restored_by = %s::uuid WHERE id = %s::uuid;",
@@ -2120,7 +2121,7 @@ def compute_next_run_at(frequency: str, run_hour_utc: int, run_minute_utc: int, 
 
 
 def _prune_institute_backups_sync(institute_id: str, retention_count: int, retention_days: int):
-    conn = psycopg2.connect(settings.DATABASE_URL, connect_timeout=10)
+    conn = psycopg2.connect(get_direct_dsn(), connect_timeout=10)
     try:
         with conn.cursor(cursor_factory=RealDictCursor) as cur:
             cur.execute(
@@ -2158,7 +2159,7 @@ def _prune_institute_backups_sync(institute_id: str, retention_count: int, reten
 
 def run_due_scheduled_backups_sync() -> int:
     """Atomically claim due schedules (30m crash lease) before creating backups so worker failures never crash-loop."""
-    conn = psycopg2.connect(settings.DATABASE_URL, connect_timeout=10)
+    conn = psycopg2.connect(get_direct_dsn(), connect_timeout=10)
     try:
         conn.autocommit = False
         with conn.cursor(cursor_factory=RealDictCursor) as cur:
@@ -2211,7 +2212,7 @@ def run_due_scheduled_backups_sync() -> int:
                 notes=f"Scheduled {freq} full DB + documents snapshot",
             )
             _prune_institute_backups_sync(sid, int(sched.get("retention_count") or 10), int(sched.get("retention_days") or 30))
-            uconn = psycopg2.connect(settings.DATABASE_URL, connect_timeout=10)
+            uconn = psycopg2.connect(get_direct_dsn(), connect_timeout=10)
             with uconn.cursor() as ucur:
                 ucur.execute(
                     """
@@ -2229,7 +2230,7 @@ def run_due_scheduled_backups_sync() -> int:
             print(f"[BackupScheduler] Failed scheduled backup for {sid}: {e}", flush=True)
             retry_at = nxt if freq == "hourly" else max(nxt, _now_utc() + timedelta(hours=1))
             try:
-                uconn = psycopg2.connect(settings.DATABASE_URL, connect_timeout=10)
+                uconn = psycopg2.connect(get_direct_dsn(), connect_timeout=10)
                 with uconn.cursor() as ucur:
                     ucur.execute(
                         "UPDATE public.institute_backup_schedules SET last_run_at = NOW(), next_run_at = %s, last_status = %s, updated_at = NOW() WHERE id = %s::uuid;",

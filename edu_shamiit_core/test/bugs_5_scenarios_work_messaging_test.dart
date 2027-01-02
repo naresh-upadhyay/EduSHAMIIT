@@ -481,9 +481,9 @@ void main() {
         addTearDown(() => tester.view.resetPhysicalSize());
 
         final yesterday =
-            DateTime.now().subtract(const Duration(days: 1)).toIso8601String();
+            DateTime.now().subtract(const Duration(days: 1)).toUtc().toIso8601String();
         final inTwoDays =
-            DateTime.now().add(const Duration(days: 2)).toIso8601String();
+            DateTime.now().add(const Duration(days: 2)).toUtc().toIso8601String();
 
         final overdueLow = WorkItemModel(
           id: 'item-overdue',
@@ -495,6 +495,23 @@ void main() {
           dueDate: yesterday,
           isOverdue: true,
           reporterId: 'u-other',
+          assignees: const [
+            WorkAssigneeModel(id: 'u-me', userId: 'u-me', fullName: 'King'),
+          ],
+        );
+        final overdueOther = WorkItemModel(
+          id: 'item-overdue-other',
+          itemNumber: 'PLAT-011',
+          title: 'Other User Overdue Task',
+          workType: 'TASK',
+          priority: 'LOW',
+          status: 'ACTIVE',
+          dueDate: yesterday,
+          isOverdue: true,
+          reporterId: 'u-other',
+          assignees: const [
+            WorkAssigneeModel(id: 'u-other', userId: 'u-other', fullName: 'Other Member'),
+          ],
         );
         final completedHigh = WorkItemModel(
           id: 'item-done',
@@ -528,8 +545,8 @@ void main() {
             statusKey: 'ACTIVE',
             name: 'Active',
             color: '#3B82F6',
-            count: 1,
-            items: [overdueLow],
+            count: 2,
+            items: [overdueLow, overdueOther],
           ),
           KanbanColumnModel(
             statusKey: 'COMPLETED',
@@ -589,6 +606,7 @@ void main() {
         expect(find.textContaining('Priority: HIGH'), findsNothing);
         expect(find.text('Clear all'), findsOneWidget);
         expect(find.text('Overdue Low Priority Task'), findsOneWidget);
+        expect(find.text('Other User Overdue Task'), findsNothing);
         expect(find.text('Completed Legacy Check'), findsNothing);
 
         final createdByMeItem = find.descendant(

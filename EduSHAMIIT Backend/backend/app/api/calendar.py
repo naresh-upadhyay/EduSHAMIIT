@@ -660,6 +660,16 @@ async def create_calendar(req: CalendarCreateRequest, user=Depends(get_current_u
     if not institute_id:
         raise HTTPException(status_code=400, detail="Tenant institute_id is required")
 
+    clean_name = (req.name or "").strip()
+    if not clean_name:
+        raise HTTPException(status_code=400, detail="Calendar name is required")
+    dup = await exec_sql(
+        "SELECT id FROM public.calendars WHERE institute_id = %s AND deleted_at IS NULL AND LOWER(TRIM(name)) = LOWER(TRIM(%s)) LIMIT 1;",
+        (institute_id, clean_name),
+    )
+    if dup:
+        raise HTTPException(status_code=409, detail=f"Calendar '{clean_name}' already exists in your organization")
+
     cal_id = str(uuid.uuid4())
     sql = """
         INSERT INTO public.calendars (
@@ -670,7 +680,7 @@ async def create_calendar(req: CalendarCreateRequest, user=Depends(get_current_u
     """
     rows = await exec_sql(
         sql,
-        (cal_id, institute_id, req.name, req.description, req.color or "#4F46E5", req.type or "custom", user_id, req.visibility or "shared", req.default_view or "week")
+        (cal_id, institute_id, clean_name, req.description, req.color or "#4F46E5", req.type or "custom", user_id, req.visibility or "shared", req.default_view or "week")
     )
     if not rows:
         raise HTTPException(status_code=500, detail="Failed to create calendar")
@@ -743,8 +753,17 @@ async def update_calendar(calendar_id: str, req: CalendarUpdateRequest, user=Dep
     updates = []
     params = []
     if req.name is not None:
+        clean_name = req.name.strip()
+        if not clean_name:
+            raise HTTPException(status_code=400, detail="Calendar name cannot be empty")
+        dup = await exec_sql(
+            "SELECT id FROM public.calendars WHERE institute_id = %s AND id <> %s::uuid AND deleted_at IS NULL AND LOWER(TRIM(name)) = LOWER(TRIM(%s)) LIMIT 1;",
+            (institute_id, calendar_id, clean_name),
+        )
+        if dup:
+            raise HTTPException(status_code=409, detail=f"Calendar '{clean_name}' already exists in your organization")
         updates.append("name = %s")
-        params.append(req.name)
+        params.append(clean_name)
     if req.description is not None:
         updates.append("description = %s")
         params.append(req.description)
@@ -2647,4 +2666,60 @@ async def decide_schedule_approval(
         except Exception:
             pass
     return {"success": True, "schedule_id": schedule_id, "status": new_status}
+
+
+@router.get("/calendar/bootstrap")
+async def get_calendar_bootstrap(
+    start_date: Optional[str] = Query(None),
+    end_date: Optional[str] = Query(None),
+    calendar_id: Optional[str] = Query(None),
+    schedule_type: Optional[str] = Query(None),
+    category: Optional[str] = Query(None),
+    status: Optional[str] = Query(None),
+    assigned_to_me: Optional[bool] = Query(False),
+    created_by_me: Optional[bool] = Query(False),
+    search: Optional[str] = Query(None),
+    limit: int = Query(500, ge=1, le=1000),
+    user=Depends(get_current_user),
+):
+    """Unified 1-call Calendar bootstrap: calendars, categories, schedules, summary & resources."""
+    institute_id = user.get("institute_id")
+    user_id = user.get("id")
+    if not institute_id:
+        raise HTTPException(status_code=400, detail="Tenant institute_id is required")
+
+    await ensure_calendar_seed_data(institute_id, user_id)
+
+    cals_t = list_calendars(user=user)
+    cats_t = list_schedule_categories(type="schedule", user=user)
+    sched_t = get_schedules(
+        start_date=start_date,
+        end_date=end_date,
+        calendar_id=calendar_id,
+        schedule_type=schedule_type,
+        category=category,
+        status=status,
+        assigned_to_me=bool(assigned_to_me),
+        created_by_me=bool(created_by_me),
+        search=search,
+        limit=limit,
+        user=user,
+    )
+    sum_t = get_calendar_summary(user=user)
+    res_t = list_calendar_resources(user=user)
+
+    cals_r, cats_r, sched_r, sum_r, res_r = await asyncio.gather(
+        cals_t, cats_t, sched_t, sum_t, res_t, return_exceptions=True
+    )
+    return {
+        "success": True,
+        "data": {
+            "calendars": cals_r.get("data", []) if isinstance(cals_r, dict) else [],
+            "categories": cats_r.get("data", []) if isinstance(cats_r, dict) else [],
+            "schedules": sched_r.get("data", []) if isinstance(sched_r, dict) else [],
+            "summary": sum_r.get("data", {}) if isinstance(sum_r, dict) else {},
+            "resources": res_r.get("data", []) if isinstance(res_r, dict) else [],
+        },
+    }
+
 

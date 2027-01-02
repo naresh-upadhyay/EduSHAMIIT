@@ -44,12 +44,25 @@ async def _mark_notif_published(nid: str) -> bool:
 
 async def _dispatch_notification_push(payload: Dict[str, Any]) -> None:
     nid = str(payload.get("id") or "").strip()
-    if nid and not await _mark_notif_published(nid):
+    ev_name = str(payload.get("_event") or "notification.created").strip()
+    dedupe_key = f"{ev_name}:{nid}" if nid else ""
+    if dedupe_key and not await _mark_notif_published(dedupe_key):
         return
     try:
         from app.services.realtime_bus import publish_user_event, publish_org_event
-        uid = _safe_uuid(payload.get("user_id"))
         inst_id = _safe_uuid(payload.get("institute_id"))
+        if ev_name == "message.created":
+            sender_id = _safe_uuid(payload.get("sender_id"))
+            receiver_id = _safe_uuid(payload.get("receiver_id"))
+            group_id = _safe_uuid(payload.get("group_id"))
+            targets = [u for u in (sender_id, receiver_id) if u]
+            if group_id and inst_id:
+                await publish_org_event(inst_id, "message.created", payload)
+            elif targets:
+                await publish_user_event(targets, "message.created", payload)
+            return
+
+        uid = _safe_uuid(payload.get("user_id"))
         portal_scope = str(payload.get("portal_scope") or "all").strip().lower()
         if uid:
             await publish_user_event([uid], "notification.created", payload)
@@ -75,11 +88,11 @@ def start_notification_pg_notify_listener() -> None:
     def _run_listener() -> None:
         import time as _t
         import psycopg2
-        from app.config import settings
+        from app.services.db_pool import get_direct_dsn
         while True:
             conn = None
             try:
-                conn = psycopg2.connect(settings.DATABASE_URL, connect_timeout=5)
+                conn = psycopg2.connect(get_direct_dsn(), connect_timeout=5)
                 conn.set_isolation_level(psycopg2.extensions.ISOLATION_LEVEL_AUTOCOMMIT)
                 with conn.cursor() as cur:
                     cur.execute("LISTEN notification_created;")

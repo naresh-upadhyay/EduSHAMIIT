@@ -67,7 +67,8 @@ class _FolderTreePanelState extends State<FolderTreePanel> {
   }
 
   void _confirmDeleteFolder(BuildContext context, FolderModel folder) {
-    final isEmpty = folder.documentCount == 0 && folder.children.isEmpty;
+    final isEmpty = folder.documentCount == 0 && folder.totalTreeCount == 0 && folder.children.isEmpty;
+    final hasSubfoldersOnly = folder.documentCount == 0 && folder.children.isNotEmpty;
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
@@ -75,7 +76,9 @@ class _FolderTreePanelState extends State<FolderTreePanel> {
         content: Text(
           isEmpty
               ? 'This folder is empty. Are you sure you want to delete it?'
-              : 'This folder contains ${folder.documentCount} items. Deleting it will reassign its contents to the parent folder.',
+              : (hasSubfoldersOnly
+                  ? 'This folder contains ${folder.children.length} subfolder(s). Deleting it will reassign its contents to the parent folder.'
+                  : 'This folder contains ${folder.documentCount} items. Deleting it will reassign its contents to the parent folder.'),
         ),
         actions: [
           TextButton(onPressed: () => Navigator.of(ctx).pop(), child: const Text('Cancel')),
@@ -211,7 +214,7 @@ class _FolderTreePanelState extends State<FolderTreePanel> {
           folder: folder,
           depth: depth,
           name: folder.name,
-          count: folder.totalTreeCount > 0 ? folder.totalTreeCount : folder.documentCount,
+          count: folder.documentCount,
           isSelected: isSelected,
           icon: folder.iconData,
           iconColor: derivedColor,
@@ -244,7 +247,10 @@ class _FolderTreePanelState extends State<FolderTreePanel> {
     required Color textPrimary,
     required Color textMuted,
   }) {
-    final isEmpty = folder != null && count == 0;
+    final isEmpty = folder != null &&
+        folder.documentCount == 0 &&
+        folder.totalTreeCount == 0 &&
+        folder.children.isEmpty;
 
     return InkWell(
       onTap: onTap,
@@ -323,21 +329,26 @@ class _FolderTreePanelState extends State<FolderTreePanel> {
             ),
 
             // Document Count Badge
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1.5),
-              decoration: BoxDecoration(
-                color: isSelected
-                    ? Theme.of(context).colorScheme.primary
-                    : (widget.isDark ? const Color(0xFF334155) : const Color(0xFFF1F5F9)),
-                borderRadius: BorderRadius.circular(10),
-              ),
-              child: Text(
-                '$count',
-                style: TextStyle(
-                  fontFamily: AppFonts.heading,
-                  fontSize: 10,
-                  fontWeight: FontWeight.w700,
-                  color: isSelected ? Colors.white : textMuted,
+            Tooltip(
+              message: (folder != null && folder.totalTreeCount > folder.documentCount)
+                  ? '${folder.documentCount} in folder • ${folder.totalTreeCount} including subfolders'
+                  : '$count document${count == 1 ? '' : 's'}',
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1.5),
+                decoration: BoxDecoration(
+                  color: isSelected
+                      ? Theme.of(context).colorScheme.primary
+                      : (widget.isDark ? const Color(0xFF334155) : const Color(0xFFF1F5F9)),
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: Text(
+                  '$count',
+                  style: TextStyle(
+                    fontFamily: AppFonts.heading,
+                    fontSize: 10,
+                    fontWeight: FontWeight.w700,
+                    color: isSelected ? Colors.white : textMuted,
+                  ),
                 ),
               ),
             ),

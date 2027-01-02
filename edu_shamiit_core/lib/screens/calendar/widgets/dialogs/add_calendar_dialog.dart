@@ -5,8 +5,13 @@ import '../../../classes/services/academic_lookup_helper.dart';
 
 class AddCalendarDialog extends StatefulWidget {
   final Function(String name, String color, String type) onSave;
+  final List<String> existingNames;
 
-  const AddCalendarDialog({super.key, required this.onSave});
+  const AddCalendarDialog({
+    super.key,
+    required this.onSave,
+    this.existingNames = const [],
+  });
 
   @override
   State<AddCalendarDialog> createState() => _AddCalendarDialogState();
@@ -17,6 +22,7 @@ class _AddCalendarDialogState extends State<AddCalendarDialog> {
   Color? _selectedColor;
   String _selectedType = ApiService.isPlatformMode ? 'operations' : 'custom';
   List<AcademicLookupItem> _calendarTypes = [];
+  String? _nameError;
 
   @override
   void initState() {
@@ -120,11 +126,15 @@ class _AddCalendarDialogState extends State<AddCalendarDialog> {
             const SizedBox(height: 8),
             TextField(
               controller: _nameController,
+              onChanged: (_) {
+                if (_nameError != null) setState(() => _nameError = null);
+              },
               style: TextStyle(
                   color: isDark ? Colors.white : const Color(0xFF0F172A),
                   fontSize: 13),
               cursorColor: primaryColor,
               decoration: InputDecoration(
+                errorText: _nameError,
                 hintText: ApiService.isPlatformMode
                     ? 'e.g. Partner Onboarding, Cloud Ops, Revenue & Renewals'
                     : 'e.g. Science Department, Fleet Maintenance, Exam Duties',
@@ -261,46 +271,61 @@ class _AddCalendarDialogState extends State<AddCalendarDialog> {
             const SizedBox(height: 24),
 
             // Actions
-            Row(
-              children: [
-                OutlinedButton(
-                  onPressed: () => Navigator.pop(context),
-                  style: OutlinedButton.styleFrom(
-                    side: BorderSide(
-                        color: isDark
-                            ? const Color(0xFF334155)
-                            : const Color(0xFFCBD5E1)),
-                    shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(8)),
-                  ),
-                  child: Text('Cancel',
-                      style: TextStyle(
+            SizedBox(
+              width: double.infinity,
+              child: Wrap(
+                alignment: WrapAlignment.spaceBetween,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                spacing: 12,
+                runSpacing: 8,
+                children: [
+                  OutlinedButton(
+                    onPressed: () => Navigator.pop(context),
+                    style: OutlinedButton.styleFrom(
+                      side: BorderSide(
                           color: isDark
-                              ? const Color(0xFFCBD5E1)
-                              : const Color(0xFF64748B))),
-                ),
-                const Spacer(),
-                ElevatedButton(
-                  onPressed: () {
-                    final name = _nameController.text.trim();
-                    if (name.isNotEmpty) {
+                              ? const Color(0xFF334155)
+                              : const Color(0xFFCBD5E1)),
+                      shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(8)),
+                    ),
+                    child: Text('Cancel',
+                        style: TextStyle(
+                            color: isDark
+                                ? const Color(0xFFCBD5E1)
+                                : const Color(0xFF64748B))),
+                  ),
+                  ElevatedButton(
+                    onPressed: () {
+                      final name = _nameController.text.trim();
+                      if (name.isEmpty) {
+                        setState(() => _nameError = 'Please enter a calendar name.');
+                        return;
+                      }
+                      final dup = widget.existingNames.any(
+                        (n) => n.trim().toLowerCase() == name.toLowerCase(),
+                      );
+                      if (dup) {
+                        setState(() => _nameError = 'A calendar named "$name" already exists.');
+                        return;
+                      }
                       final hex =
                           '#${(activeColor.r * 255).round().toRadixString(16).padLeft(2, '0')}${(activeColor.g * 255).round().toRadixString(16).padLeft(2, '0')}${(activeColor.b * 255).round().toRadixString(16).padLeft(2, '0')}'
                               .toUpperCase();
                       widget.onSave(name, hex, _selectedType);
                       Navigator.pop(context);
-                    }
-                  },
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: primaryColor,
-                    foregroundColor: Colors.white,
-                    shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(8)),
+                    },
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: primaryColor,
+                      foregroundColor: Colors.white,
+                      shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(8)),
+                    ),
+                    child: const Text('Create Calendar',
+                        style: TextStyle(fontWeight: FontWeight.w800)),
                   ),
-                  child: const Text('Create Calendar',
-                      style: TextStyle(fontWeight: FontWeight.w800)),
-                ),
-              ],
+                ],
+              ),
             ),
           ],
         ),

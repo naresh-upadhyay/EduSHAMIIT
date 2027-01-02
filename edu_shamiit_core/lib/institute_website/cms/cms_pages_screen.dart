@@ -228,7 +228,7 @@ class _WebsiteCmsPagesScreenState extends ConsumerState<WebsiteCmsPagesScreen> {
           context.go('/admin/website/builder/$id');
           break;
         case 'preview':
-          context.go(slug == 'home' || slug.isEmpty ? '/' : (slug.startsWith('/') ? slug : '/$slug'));
+          openWebsiteLivePreview(context, slug);
           break;
         case 'duplicate':
           await repo.duplicatePage(id);
@@ -326,7 +326,7 @@ class _WebsiteCmsPagesScreenState extends ConsumerState<WebsiteCmsPagesScreen> {
                 label: const Text('Page Builder'),
               ),
               OutlinedButton.icon(
-                onPressed: () => context.go('/'),
+                onPressed: () => openWebsiteLivePreview(context, 'home'),
                 icon: const Icon(Icons.visibility_outlined, size: 16),
                 label: const Text('Preview Website'),
               ),

@@ -657,11 +657,65 @@ class AttendanceNotifier extends StateNotifier<AttendanceState> {
   /// Refresh everything for the current tab & filters
   Future<void> refreshAllData() async {
     if (state.activeTab == 0) {
-      await Future.wait([
-        fetchDashboardStats(),
-        fetchDailyRoster(),
-        fetchTodaySchedules(),
-      ]);
+      final boot = await _api.getWorkspaceBootstrap(
+        date: state.dateString,
+        classId: state.selectedClassId,
+        sectionId: state.selectedSectionId,
+        mode: state.selectedMode.apiKey,
+        periodNumber: state.selectedPeriodNumber,
+        subjectId: state.selectedSubjectId,
+        search: state.searchQuery,
+        statusFilter: state.statusFilter,
+        page: state.page,
+        pageSize: state.pageSize,
+        sortBy: state.dailySortBy,
+        sortOrder: state.dailySortOrder,
+      );
+      if (boot != null) {
+        final stats = boot['stats'] as AttendanceStatsModel;
+        final rMap = boot['roster'] as Map<String, dynamic>;
+        final students = rMap['students'] as List<AttendanceStudentRowModel>;
+        final uniqueMap = <String, AttendanceStudentRowModel>{};
+        for (final s in students) {
+          uniqueMap.putIfAbsent(s.studentId, () => s);
+        }
+        final schedules = boot['schedules'] as List<AttendanceScheduleItemModel>;
+        int? newPeriodNumber = state.selectedPeriodNumber;
+        String? newSubjectId = state.selectedSubjectId;
+        Set<String> newSelectedSchedIds = Set<String>.from(state.selectedScheduleIds);
+        if (state.selectedMode == AttendanceMode.byPeriod && schedules.isNotEmpty) {
+          if (!schedules.any((s) => s.periodNumber == state.selectedPeriodNumber)) {
+            newPeriodNumber = schedules.first.periodNumber;
+            newSubjectId = schedules.first.subjectId;
+          }
+        }
+        if (state.selectedMode == AttendanceMode.customSelection && schedules.isNotEmpty && newSelectedSchedIds.isEmpty) {
+          newSelectedSchedIds = schedules.map((s) => s.id).toSet();
+        }
+        state = state.copyWith(
+          stats: stats,
+          roster: state.selectedClassId != null ? uniqueMap.values.toList() : state.roster,
+          totalCount: state.selectedClassId != null ? (rMap['totalCount'] as int) : state.totalCount,
+          page: state.selectedClassId != null ? (rMap['page'] as int) : state.page,
+          pageSize: state.selectedClassId != null ? (rMap['pageSize'] as int) : state.pageSize,
+          totalPages: state.selectedClassId != null ? (rMap['totalPages'] as int) : state.totalPages,
+          isLockedAllDay: state.selectedClassId != null ? (rMap['isLockedAllDay'] == true) : state.isLockedAllDay,
+          lockedAt: state.selectedClassId != null ? (rMap['lockedAt'] as DateTime?) : state.lockedAt,
+          lockedByName: state.selectedClassId != null ? (rMap['lockedByName'] as String?) : state.lockedByName,
+          draftStatuses: state.selectedClassId != null ? {} : state.draftStatuses,
+          draftRemarks: state.selectedClassId != null ? {} : state.draftRemarks,
+          schedulesToday: state.selectedClassId != null ? schedules : state.schedulesToday,
+          selectedPeriodNumber: newPeriodNumber,
+          selectedSubjectId: newSubjectId,
+          selectedScheduleIds: newSelectedSchedIds,
+        );
+      } else {
+        await Future.wait([
+          fetchDashboardStats(),
+          fetchDailyRoster(),
+          fetchTodaySchedules(),
+        ]);
+      }
     } else if (state.activeTab == 1) {
       await fetchStaffRoster();
     } else if (state.activeTab == 2) {

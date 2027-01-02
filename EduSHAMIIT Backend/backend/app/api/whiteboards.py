@@ -731,8 +731,8 @@ async def duplicate_whiteboard(
         target_session_id = str(src["session_id"]) if src.get("session_id") else None
 
     def _clone_tx():
-        conn = psycopg2.connect(settings.DATABASE_URL, connect_timeout=5)
-        try:
+        from app.services.db_pool import pooled_connection
+        with pooled_connection() as conn:
             with conn.cursor(cursor_factory=RealDictCursor) as cur:
                 cur.execute(
                     """
@@ -867,11 +867,6 @@ async def duplicate_whiteboard(
                 row = cur.fetchone()
                 conn.commit()
                 return row["data"] if row else None
-        except Exception:
-            conn.rollback()
-            raise
-        finally:
-            conn.close()
 
     duplicated = await asyncio.to_thread(_clone_tx)
     if not duplicated:

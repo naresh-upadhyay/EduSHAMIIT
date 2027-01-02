@@ -4,13 +4,14 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:livekit_client/livekit_client.dart' hide ConnectionState, Priority;
 import 'package:livekit_client/livekit_client.dart' as lk show ConnectionState;
 import 'package:edu_shamiit_core/config/app_config.dart';
 import 'package:edu_shamiit_core/constants/student_colors.dart';
 import 'package:edu_shamiit_core/constants/app_fonts.dart';
+import 'package:edu_shamiit_core/services/realtime_event_service.dart';
 import 'package:edu_shamiit_core/services/screen_share_service.dart';
+import 'package:edu_shamiit_core/utils/page_visibility_service.dart';
 import 'package:edu_shamiit_admin/student/core/services/student_api_service.dart';
 import 'package:edu_shamiit_admin/student/core/utils/web_proctor_helper.dart';
 
@@ -34,7 +35,7 @@ class _LiveExamTakingScreenState extends ConsumerState<LiveExamTakingScreen>
   bool _proctorStreamsInitialized = false;
   bool _isInitializingStreams = false;
   String? _proctorStreamsError;
-  RealtimeChannel? _proctorSignalingChannel;
+  StreamSubscription<Map<String, dynamic>>? _proctorSignalSub;
   String? _sessionId;
   DateTime? _sessionStartedAt;
   List<dynamic> _proctorLogs = [];
@@ -46,6 +47,7 @@ class _LiveExamTakingScreenState extends ConsumerState<LiveExamTakingScreen>
   late Timer _autoSaveTimer;
   bool _showAutoSavedText = false;
   Timer? _proctorSyncTimer;
+  String _lastAutosaveDigest = '';
 
   // Active state
   int _currentQuestionIndex = 0;
@@ -243,6 +245,7 @@ class _LiveExamTakingScreenState extends ConsumerState<LiveExamTakingScreen>
             timer.cancel();
             return;
           }
+          if (!PageVisibilityService.instance.isVisible) return;
           await _syncProctorSession();
         });
       }
@@ -425,46 +428,30 @@ class _LiveExamTakingScreenState extends ConsumerState<LiveExamTakingScreen>
   }
 
   Future<void> _setupProctorSignaling(String sessionId) async {
-    final channelName = 'proctor_signal_$sessionId';
-    debugPrint('[ProctorSignaling] Subscribing to $channelName');
-
-    if (_proctorSignalingChannel != null) {
-      try {
-        Supabase.instance.client.removeChannel(_proctorSignalingChannel!);
-      } catch (_) {}
-    }
-
-    _proctorSignalingChannel = Supabase.instance.client.channel(channelName);
-
-    _proctorSignalingChannel!
-        .onBroadcast(
-            event: 'connect_request',
-            callback: (payload) {
-              debugPrint(
-                  '[ProctorSignaling] Received connect_request: $payload');
-              _handleConnectRequest();
-            })
-        .onBroadcast(
-            event: 'disconnect_request',
-            callback: (payload) {
-              debugPrint(
-                  '[ProctorSignaling] Received disconnect_request: $payload');
-              _handleDisconnectRequest();
-            })
-        .onBroadcast(
-            event: 'force_camera',
-            callback: (payload) {
-              debugPrint('[ProctorSignaling] Received force_camera: $payload');
-              _handleForceCamera(payload['enabled'] == true);
-            })
-        .onBroadcast(
-            event: 'force_mic',
-            callback: (payload) {
-              debugPrint('[ProctorSignaling] Received force_mic: $payload');
-              _handleForceMic(payload['enabled'] == true);
-            })
-        .subscribe((status, [error]) {
-      debugPrint('[ProctorSignaling] Subscribe status: $status, error: $error');
+    debugPrint('[ProctorSignaling] Subscribing via RealtimeEventService for $sessionId');
+    _proctorSignalSub?.cancel();
+    unawaited(RealtimeEventService.instance.ensureConnected());
+    _proctorSignalSub = RealtimeEventService.instance
+        .onPrefix('exam.proctor_signal.')
+        .listen((event) {
+      if (!mounted) return;
+      final type = (event['type'] ?? '').toString();
+      final payload = event['data'] is Map
+          ? Map<String, dynamic>.from(event['data'] as Map)
+          : Map<String, dynamic>.from(event);
+      final targetSession = payload['session_id']?.toString();
+      if (targetSession != null && targetSession.isNotEmpty && targetSession != sessionId) {
+        return;
+      }
+      if (type.endsWith('connect_request')) {
+        _handleConnectRequest();
+      } else if (type.endsWith('disconnect_request')) {
+        _handleDisconnectRequest();
+      } else if (type.endsWith('force_camera')) {
+        _handleForceCamera(payload['enabled'] == true);
+      } else if (type.endsWith('force_mic')) {
+        _handleForceMic(payload['enabled'] == true);
+      }
     });
   }
 
@@ -622,12 +609,8 @@ class _LiveExamTakingScreenState extends ConsumerState<LiveExamTakingScreen>
       _screenTrack = null;
     }
     ScreenShareService.stopService();
-    if (_proctorSignalingChannel != null) {
-      try {
-        Supabase.instance.client.removeChannel(_proctorSignalingChannel!);
-      } catch (_) {}
-      _proctorSignalingChannel = null;
-    }
+    _proctorSignalSub?.cancel();
+    _proctorSignalSub = null;
   }
 
   void _startCountdown() {
@@ -755,10 +738,15 @@ class _LiveExamTakingScreenState extends ConsumerState<LiveExamTakingScreen>
 
   void _startAutoSave() {
     _autoSaveTimer = Timer.periodic(const Duration(seconds: 15), (timer) async {
-      if (_isPaused) return;
-      _submitAnswersToBackend(isAutoSave: true);
+      if (_isPaused || !PageVisibilityService.instance.isVisible) return;
+      final digest = _studentAnswers.entries
+          .map((e) => '${e.key}:${e.value}')
+          .join('|');
+      if (digest == _lastAutosaveDigest) return;
+      final saved = await _submitAnswersToBackend(isAutoSave: true);
+      if (saved) _lastAutosaveDigest = digest;
 
-      if (mounted) {
+      if (mounted && saved) {
         setState(() {
           _showAutoSavedText = true;
         });

@@ -924,6 +924,35 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen>
     final instituteId = ref.read(authProvider).userData?['institute_id']?.toString();
     final hasInstitute = instituteId != null && instituteId.isNotEmpty;
     try {
+      try {
+        final bRes = await ApiService().get(
+          '/transport/routes/bootstrap',
+          query: {
+            if (hasInstitute) 'institute_id': instituteId,
+            'sort_by': _routeSortBy,
+            'sort_dir': _routeSortDir,
+          },
+          useCache: !forceReload,
+        );
+        if (bRes['success'] == true && bRes['data'] is Map) {
+          final bData = Map<String, dynamic>.from(bRes['data'] as Map);
+          _routes = (bData['routes'] as List?) ?? [];
+          final vehData = bData['vehicles'];
+          if (vehData is Map && vehData['vehicles'] is List) {
+            _vehicles = vehData['vehicles'];
+          } else if (vehData is List) {
+            _vehicles = vehData;
+          }
+          final rawDrivers = bData['drivers'];
+          if (rawDrivers is List) {
+            _drivers = rawDrivers;
+          } else if (rawDrivers is Map && rawDrivers['drivers'] is List) {
+            _drivers = rawDrivers['drivers'];
+          }
+          return;
+        }
+      } catch (_) {}
+
       final routesPath = hasInstitute
           ? '/transport/routes?institute_id=$instituteId&sort_by=$_routeSortBy&sort_dir=$_routeSortDir'
           : '/transport/routes?sort_by=$_routeSortBy&sort_dir=$_routeSortDir';

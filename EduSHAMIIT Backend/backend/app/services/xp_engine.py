@@ -22,8 +22,9 @@ logger = logging.getLogger(__name__)
 
 
 def get_db_conn():
-    """Create a psycopg2 database connection using configured DATABASE_URL."""
-    return psycopg2.connect(settings.DATABASE_URL, connect_timeout=8)
+    """Create a psycopg2 database connection using direct Postgres DSN."""
+    from app.services.db_pool import get_direct_dsn
+    return psycopg2.connect(get_direct_dsn(), connect_timeout=8)
 
 
 async def exec_sql(sql: str, params: tuple = (), fetch: bool = True) -> List[Dict[str, Any]]:

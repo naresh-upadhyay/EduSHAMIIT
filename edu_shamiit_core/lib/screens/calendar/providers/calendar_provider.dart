@@ -137,19 +137,116 @@ class CalendarNotifier extends StateNotifier<CalendarState> {
   final ApiService _api = ApiService();
   List<ScheduleModel> _rawSchedules = [];
 
-  /// Initial full sync
+  /// Build current view range & filter query params for /schedules and /calendar/bootstrap
+  Map<String, dynamic> _buildScheduleQueryParams() {
+    DateTime start;
+    DateTime end;
+
+    switch (state.viewMode) {
+      case CalendarViewMode.day:
+        start = DateTime(state.selectedDate.year, state.selectedDate.month, state.selectedDate.day, 0, 0, 0);
+        end = DateTime(state.selectedDate.year, state.selectedDate.month, state.selectedDate.day, 23, 59, 59);
+        break;
+      case CalendarViewMode.threeDay:
+        start = DateTime(state.selectedDate.year, state.selectedDate.month, state.selectedDate.day, 0, 0, 0);
+        end = start.add(const Duration(days: 3, microseconds: -1));
+        break;
+      case CalendarViewMode.week:
+      case CalendarViewMode.timeline:
+      case CalendarViewMode.agenda:
+        final monday = state.selectedDate.subtract(Duration(days: state.selectedDate.weekday - 1));
+        start = DateTime(monday.year, monday.month, monday.day, 0, 0, 0);
+        end = start.add(const Duration(days: 7, microseconds: -1));
+        break;
+      case CalendarViewMode.month:
+        start = DateTime(state.selectedDate.year, state.selectedDate.month, 1, 0, 0, 0)
+            .subtract(const Duration(days: 7));
+        end = DateTime(state.selectedDate.year, state.selectedDate.month + 1, 0, 23, 59, 59)
+            .add(const Duration(days: 7));
+        break;
+      case CalendarViewMode.year:
+        start = DateTime(state.selectedDate.year, 1, 1, 0, 0, 0);
+        end = DateTime(state.selectedDate.year, 12, 31, 23, 59, 59);
+        break;
+    }
+
+    final startUtc = DateTime.utc(
+      start.year, start.month, start.day, start.hour, start.minute, start.second,
+    ).subtract(DateFormatter.timezoneOffset);
+    final endUtc = DateTime.utc(
+      end.year, end.month, end.day, end.hour, end.minute, end.second,
+    ).subtract(DateFormatter.timezoneOffset);
+
+    final queryParams = <String, dynamic>{
+      'start_date': startUtc.toIso8601String(),
+      'end_date': endUtc.toIso8601String(),
+      'limit': 500,
+    };
+    if (state.activeCalendarId != null &&
+        state.activeCalendarId!.isNotEmpty &&
+        state.activeCalendarId != 'all' &&
+        state.activeCalendarId != 'All Calendars') {
+      queryParams['calendar_id'] = state.activeCalendarId;
+    }
+    if (state.searchQuery.isNotEmpty) queryParams['search'] = state.searchQuery;
+    if (state.selectedPriority != 'All') queryParams['priority'] = state.selectedPriority;
+    if (state.selectedStatus != 'All') queryParams['status'] = state.selectedStatus;
+    if (state.onlyAssignedToMe) queryParams['assigned_to_me'] = 'true';
+    return queryParams;
+  }
+
+  /// Initial full sync using 1-call /calendar/bootstrap (with 5-call fallback)
   Future<void> loadAll() async {
     _api.clearCache();
     _rawSchedules = [];
     state = state.copyWith(isLoading: true, error: null, rawSchedules: [], schedules: []);
-    // Fetch calendars FIRST so activeFilterPills contains all active calendar IDs
-    await fetchCalendars();
-    await Future.wait([
-      fetchScheduleCategories(),
-      fetchSchedules(),
-      fetchSummary(),
-      fetchResources(),
-    ]);
+    bool bootstrapped = false;
+    try {
+      final res = await _api.get('/calendar/bootstrap', query: _buildScheduleQueryParams(), useCache: false);
+      if (res['success'] == true && res['data'] is Map) {
+        final data = Map<String, dynamic>.from(res['data'] as Map);
+        final cals = (data['calendars'] as List? ?? [])
+            .whereType<Map<String, dynamic>>()
+            .map((c) => CalendarModel.fromJson(c))
+            .toList();
+        final allCalIds = cals.map((c) => c.id).toSet();
+        final newActivePills = Set<String>.from(state.activeFilterPills)..addAll(allCalIds);
+        final cats = (data['categories'] as List? ?? []).whereType<Map<String, dynamic>>().toList();
+        final scheds = (data['schedules'] as List? ?? [])
+            .whereType<Map<String, dynamic>>()
+            .map((s) => ScheduleModel.fromJson(s))
+            .toList();
+        final sum = data['summary'] is Map<String, dynamic>
+            ? CalendarSummaryModel.fromJson(data['summary'] as Map<String, dynamic>)
+            : CalendarSummaryModel();
+        final resources = (data['resources'] as List? ?? [])
+            .whereType<Map<String, dynamic>>()
+            .map((r) => CalendarResourceModel.fromJson(r))
+            .toList();
+
+        _rawSchedules = scheds;
+        state = state.copyWith(
+          calendars: cals,
+          activeFilterPills: newActivePills,
+          scheduleCategories: cats,
+          rawSchedules: scheds,
+          schedules: _filterSchedules(_rawSchedules),
+          summary: sum,
+          resources: resources,
+        );
+        bootstrapped = true;
+      }
+    } catch (_) {}
+
+    if (!bootstrapped) {
+      await fetchCalendars();
+      await Future.wait([
+        fetchScheduleCategories(),
+        fetchSchedules(),
+        fetchSummary(),
+        fetchResources(),
+      ]);
+    }
     state = state.copyWith(isLoading: false);
   }
 
@@ -754,24 +851,41 @@ class CalendarNotifier extends StateNotifier<CalendarState> {
     }
   }
 
-  /// Create new custom calendar
-  Future<bool> createCalendar(String name, String color, String type) async {
+  /// Create new custom calendar with structured result & error reporting
+  Future<Map<String, dynamic>> createCalendarWithResult(
+    String name,
+    String color,
+    String type,
+  ) async {
     try {
+      final cleanName = name.trim();
       final res = await _api.post('/calendars', {
-        'name': name,
+        'name': cleanName,
         'color': color,
         'type': type,
         'visibility': 'shared',
       });
       if (res['success'] == true) {
         await fetchCalendars();
-        return true;
+        return {'success': true, 'data': res['data']};
       }
-      return false;
+      return {
+        'success': false,
+        'error': res['error'] ?? res['detail'] ?? 'Failed to create calendar.',
+      };
     } catch (e) {
       debugPrint('[CalendarProvider] createCalendar error: $e');
-      return false;
+      return {
+        'success': false,
+        'error': e.toString().replaceAll('Exception: ', ''),
+      };
     }
+  }
+
+  /// Create new custom calendar
+  Future<bool> createCalendar(String name, String color, String type) async {
+    final res = await createCalendarWithResult(name, color, type);
+    return res['success'] == true;
   }
 }
 

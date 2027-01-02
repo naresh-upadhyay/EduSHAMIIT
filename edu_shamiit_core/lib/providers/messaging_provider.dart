@@ -2,14 +2,13 @@ import 'dart:typed_data';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../services/api_service.dart';
+import '../utils/date_formatter.dart';
 import 'api_provider.dart';
 
 DateTime _parseDateTime(dynamic value) {
-  if (value == null) return DateTime.now();
-  if (value is DateTime) return value;
-  final str = value.toString().trim();
-  if (str.isEmpty) return DateTime.now();
-  return DateTime.tryParse(str) ?? DateTime.now();
+  if (value == null) return DateTime.now().toUtc();
+  if (value is DateTime) return value.isUtc ? value : value.toUtc();
+  return DateFormatter.parseUtc(value) ?? DateTime.now().toUtc();
 }
 
 bool _parseBool(dynamic value, {bool defaultValue = false}) {

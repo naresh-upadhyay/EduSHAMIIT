@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
+import '../utils/date_formatter.dart';
 import '../utils/file_download_helper.dart';
 import 'common_grid.dart';
 import 'dropdowns/dropdowns.dart';
@@ -261,7 +262,7 @@ String _approvalItemKey(Map<String, dynamic> item) {
 DateTime? _approvalCreatedAt(Map<String, dynamic> item) {
   final raw = '${item['created_at'] ?? ''}'.trim();
   if (raw.isEmpty) return null;
-  return DateTime.tryParse(raw)?.toLocal();
+  return DateFormatter.toConfigWallClock(raw);
 }
 
 int _priorityWeight(String priority) {

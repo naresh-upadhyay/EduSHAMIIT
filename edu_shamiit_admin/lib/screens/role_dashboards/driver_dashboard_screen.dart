@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:edu_shamiit_core/config/app_config.dart';
 import 'package:edu_shamiit_core/providers/auth_provider.dart';
 import 'package:edu_shamiit_core/services/api_service.dart';
+import 'package:edu_shamiit_core/utils/date_formatter.dart';
 import 'package:edu_shamiit_core/utils/nav_helper.dart';
 import 'package:edu_shamiit_core/utils/osm_routing_helper.dart';
 import 'package:edu_shamiit_core/utils/page_visibility_service.dart';
@@ -215,28 +216,42 @@ class _DriverDashboardScreenState extends ConsumerState<DriverDashboardScreen>
     debugPrint(
         "[DRIVER_DASH] Found URL parameters: trip_id=$urlTripId, route_id=$urlRouteId");
 
-    // 1. Fetch driver routes & timetable reminders
+    // 1. Fetch driver routes & timetable reminders in 1 bootstrap call (with 2-call fallback)
     try {
-      final results = await Future.wait([
-        ApiService().get('/transport/driver/routes', useCache: false),
-        ApiService()
-            .get('/transport/driver/timetable', useCache: false)
-            .catchError((_) => {'success': false}),
-      ]);
-      final routesRes = results[0];
-      final ttRes = results[1];
-      if (ttRes['success'] == true && ttRes['data'] is Map) {
-        final rem = ttRes['data']['reminders'];
+      dynamic routesRaw;
+      dynamic ttRaw;
+      bool bootstrapped = false;
+      try {
+        final bRes = await ApiService().get('/transport/driver/bootstrap', useCache: false);
+        if (bRes['success'] == true && bRes['data'] is Map) {
+          final bd = Map<String, dynamic>.from(bRes['data'] as Map);
+          routesRaw = bd['routes'];
+          ttRaw = bd['timetable'];
+          bootstrapped = true;
+        }
+      } catch (_) {}
+
+      if (!bootstrapped) {
+        final results = await Future.wait([
+          ApiService().get('/transport/driver/routes', useCache: false),
+          ApiService()
+              .get('/transport/driver/timetable', useCache: false)
+              .catchError((_) => {'success': false}),
+        ]);
+        if (results[0]['success'] == true) routesRaw = results[0]['data'];
+        if (results[1]['success'] == true) ttRaw = results[1]['data'];
+      }
+
+      if (ttRaw is Map) {
+        final rem = ttRaw['reminders'];
         if (rem is List && mounted) {
           setState(() {
             _driverReminders = rem.whereType<Map<String, dynamic>>().toList();
           });
         }
       }
-      if (routesRes['success'] == true && routesRes['data'] is List) {
-        final allRoutes = (routesRes['data'] as List)
-            .whereType<Map<String, dynamic>>()
-            .toList();
+      if (routesRaw is List) {
+        final allRoutes = routesRaw.whereType<Map<String, dynamic>>().toList();
         final assigned =
             allRoutes.where((r) => r['is_assigned'] == true).toList();
         _assignedDriverRoutes = assigned.isNotEmpty ? assigned : allRoutes;
@@ -277,7 +292,6 @@ class _DriverDashboardScreenState extends ConsumerState<DriverDashboardScreen>
       // Robust fallback on frontend matching Calendar "Assigned to Me" criteria:
       if (!loadedUpcoming) {
         try {
-          final now = DateTime.now();
           final schedRes = await ApiService().get('/schedules',
               query: {
                 'assigned_to_me': 'true',
@@ -293,14 +307,13 @@ class _DriverDashboardScreenState extends ConsumerState<DriverDashboardScreen>
               DateTime? st;
               DateTime? et;
               if (s['start_time'] != null)
-                st = DateTime.tryParse(s['start_time'].toString());
+                st = DateFormatter.toConfigWallClock(s['start_time']);
               if (s['end_time'] != null)
-                et = DateTime.tryParse(s['end_time'].toString());
-              st = st?.toLocal();
-              et = et?.toLocal();
+                et = DateFormatter.toConfigWallClock(s['end_time']);
+              final nowWall = DateFormatter.wallNowInConfig();
 
-              final isFutureOrCurrent = (et != null && et.isAfter(now)) ||
-                  (st != null && st.isAfter(now));
+              final isFutureOrCurrent = (et != null && et.isAfter(nowWall)) ||
+                  (st != null && st.isAfter(nowWall));
               final status = s['status']?.toString().toLowerCase();
               final isNotDone = status != 'completed' && status != 'cancelled';
               return isFutureOrCurrent && isNotDone;

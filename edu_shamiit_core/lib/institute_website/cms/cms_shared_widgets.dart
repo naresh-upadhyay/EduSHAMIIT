@@ -3,12 +3,35 @@ import 'dart:math' as math;
 import 'package:edu_shamiit_core/services/system_lookup_service.dart';
 import 'package:edu_shamiit_core/widgets/dropdowns/dropdowns.dart';
 import 'package:file_picker/file_picker.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../institute_website_shell.dart';
 import 'cms_repository.dart';
+
+/// Opens the public website preview in a new browser tab on Web (falling back to in-app route on native/tests).
+Future<void> openWebsiteLivePreview(BuildContext context, [String slug = 'home']) async {
+  final s = slug.trim();
+  final path = (s == 'home' || s.isEmpty || s == '/')
+      ? '/?preview=1'
+      : (s.startsWith('/') ? '$s?preview=1' : '/$s?preview=1');
+  if (kIsWeb) {
+    try {
+      final targetUri = Uri.base.resolve(path);
+      final launched = await launchUrl(
+        targetUri,
+        webOnlyWindowName: '_blank',
+      );
+      if (launched) return;
+    } catch (_) {}
+  }
+  if (context.mounted) {
+    context.go(path);
+  }
+}
 
 class CmsColors {
   static const Color navy = Color(0xFF0B3A82);

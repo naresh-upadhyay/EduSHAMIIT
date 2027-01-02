@@ -448,18 +448,30 @@ class _UniversalCalendarScreenState extends ConsumerState<UniversalCalendarScree
   void _openAddCalendarDialog() {
     if (!_canCreateCal()) return;
     final notifier = ref.read(calendarProvider.notifier);
+    final existingNames =
+        ref.read(calendarProvider).calendars.map((c) => c.name).toList();
     final messenger = ScaffoldMessenger.of(context);
 
     showDialog(
       context: context,
       builder: (ctx) {
         return AddCalendarDialog(
+          existingNames: existingNames,
           onSave: (name, color, type) async {
-            final success = await notifier.createCalendar(name, color, type);
+            final res = await notifier.createCalendarWithResult(name, color, type);
             if (!mounted) return;
-            if (success) {
+            if (res['success'] == true) {
               messenger.showSnackBar(
                 SnackBar(content: Text("Calendar '$name' created.")),
+              );
+            } else {
+              messenger.showSnackBar(
+                SnackBar(
+                  content: Text(
+                    res['error']?.toString() ?? 'Could not create calendar.',
+                  ),
+                  backgroundColor: Colors.redAccent,
+                ),
               );
             }
           },

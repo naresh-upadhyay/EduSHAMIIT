@@ -181,6 +181,7 @@ class _MyProfileScreenState extends ConsumerState<MyProfileScreen>
     String? primaryColor,
     double? zoomScale,
     bool? hideHorizontalScrollbar,
+    String? timezone,
   }) async {
     if (!ApiService.isPlatformMode) {
       final patch = <String, dynamic>{};
@@ -196,6 +197,9 @@ class _MyProfileScreenState extends ConsumerState<MyProfileScreen>
       }
       if (hideHorizontalScrollbar != null) {
         patch['preferred_hide_horizontal_scrollbar'] = hideHorizontalScrollbar;
+      }
+      if (timezone != null && timezone.trim().isNotEmpty) {
+        patch['timezone'] = timezone.trim();
       }
       if (patch.isNotEmpty) {
         await ref.read(authProvider.notifier).updateUserData(patch);
@@ -225,6 +229,9 @@ class _MyProfileScreenState extends ConsumerState<MyProfileScreen>
         if (hideHorizontalScrollbar != null) {
           cached['preferred_hide_horizontal_scrollbar'] =
               hideHorizontalScrollbar;
+        }
+        if (timezone != null && timezone.trim().isNotEmpty) {
+          cached['timezone'] = timezone.trim();
         }
         ApiService.platformUser = cached;
         await prefs.setString('platform_user_json', jsonEncode(cached));
@@ -339,6 +346,10 @@ class _MyProfileScreenState extends ConsumerState<MyProfileScreen>
           final tz = profileData['timezone'] ?? '(GMT +05:30) Asia/Kolkata';
           _selectedTimezone =
               _validTimezones.contains(tz) ? tz : '(GMT +05:30) Asia/Kolkata';
+          DateFormatter.configure(
+            timezone: _selectedTimezone,
+            isUserOverride: true,
+          );
 
           final rawProfileTheme =
               (profileData['preferred_theme'] ?? profileData['preferredTheme'])
@@ -607,6 +618,7 @@ class _MyProfileScreenState extends ConsumerState<MyProfileScreen>
           primaryColor: primaryColor,
           zoomScale: zoomScale,
           hideHorizontalScrollbar: hideHorizontalScrollbar,
+          timezone: timezone,
         );
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
@@ -3885,6 +3897,7 @@ class _MyProfileScreenState extends ConsumerState<MyProfileScreen>
                 isDark, 'System Timezone', _selectedTimezone, _validTimezones,
                 (val) {
               setState(() => _selectedTimezone = val!);
+              ref.read(userAppearanceProvider.notifier).setTimezone(val!);
               _updateQuickPreferences(timezone: val);
             }, alwaysEnabled: true),
           ]),

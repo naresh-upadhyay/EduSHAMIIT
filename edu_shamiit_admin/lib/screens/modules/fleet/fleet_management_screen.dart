@@ -242,14 +242,91 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
     } catch (_) {}
   }
 
+  Future<bool> _loadViaBootstrap() async {
+    try {
+      final res = await ApiService().get(
+        '/transport/fleet/bootstrap',
+        query: {
+          'veh_sort_by': _vehSortBy,
+          'veh_sort_dir': _vehSortDir,
+          'cat_sort_by': _catSortBy,
+          'cat_sort_dir': _catSortDir,
+          'doc_sort_by': _docSortBy,
+          'doc_sort_dir': _docSortDir,
+        },
+        useCache: false,
+      );
+      if (res['success'] != true || res['data'] is! Map) return false;
+      final d = Map<String, dynamic>.from(res['data'] as Map);
+      if (!mounted) return true;
+      setState(() {
+        if (d['overview_stats'] is Map) {
+          _overviewStats = Map<String, dynamic>.from(d['overview_stats'] as Map);
+        }
+        if (d['fuel_logs'] is List) {
+          _fuelLogs = List<dynamic>.from(d['fuel_logs'] as List);
+        }
+        final alertsRaw = d['alerts'];
+        if (alertsRaw is Map && alertsRaw['alerts'] is List) {
+          _fleetAlerts = List<dynamic>.from(alertsRaw['alerts'] as List);
+        } else if (alertsRaw is List) {
+          _fleetAlerts = List<dynamic>.from(alertsRaw);
+        }
+        final vehRaw = d['vehicles'];
+        if (vehRaw is Map && vehRaw['vehicles'] is List) {
+          _vehicles = List<dynamic>.from(vehRaw['vehicles'] as List);
+        } else if (vehRaw is List) {
+          _vehicles = List<dynamic>.from(vehRaw);
+        }
+        if (d['categories'] is List) {
+          _categories = List<dynamic>.from(d['categories'] as List);
+        }
+        if (d['documents'] is List) {
+          _documents = List<dynamic>.from(d['documents'] as List);
+        }
+        if (d['drivers'] is List) {
+          _drivers = List<dynamic>.from(d['drivers'] as List);
+        }
+        if (_vehicles.isNotEmpty) {
+          final match = _vehicles.firstWhere(
+            (v) => v['id'] == _selectedVehicle?['id'],
+            orElse: () => null,
+          );
+          _selectedVehicle = match ?? _vehicles.first;
+        }
+        if (_categories.isNotEmpty) {
+          final match = _categories.firstWhere(
+            (c) => c['id'] == _selectedCategory?['id'],
+            orElse: () => null,
+          );
+          _selectedCategory = match ?? _categories.first;
+        }
+        if (_documents.isNotEmpty) {
+          final match = _documents.firstWhere(
+            (doc) => doc['id'] == _selectedDocument?['id'],
+            orElse: () => null,
+          );
+          _selectedDocument = match ?? _documents.first;
+        }
+        _loadedTabs.addAll({0, 1, 2, 3});
+      });
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
   Future<void> _loadInitialData(int tabIndex) async {
     try {
-      await Future.wait([
-        _loadTabIfNeeded(tabIndex, forceReload: true),
-        if (tabIndex != 2 && !_loadedTabs.contains(2)) _loadTabIfNeeded(2),
-        if (tabIndex != 3 && !_loadedTabs.contains(3)) _loadTabIfNeeded(3),
-        _loadOverviewStats(),
-      ]);
+      final ok = await _loadViaBootstrap();
+      if (!ok) {
+        await Future.wait([
+          _loadTabIfNeeded(tabIndex, forceReload: true),
+          if (tabIndex != 2 && !_loadedTabs.contains(2)) _loadTabIfNeeded(2),
+          if (tabIndex != 3 && !_loadedTabs.contains(3)) _loadTabIfNeeded(3),
+          _loadOverviewStats(),
+        ]);
+      }
     } finally {
       if (mounted) {
         setState(() => _isInitialLoading = false);
@@ -287,12 +364,15 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
   // ═══════════════════ Data Fetching ═══════════════════
   Future<void> _loadAll({bool showLoading = false}) async {
     _loadedTabs.clear();
-    await Future.wait([
-      _loadTabIfNeeded(_tabController.index, forceReload: true),
-      if (_tabController.index != 2) _loadTabIfNeeded(2, forceReload: true),
-      if (_tabController.index != 3) _loadTabIfNeeded(3, forceReload: true),
-      _loadOverviewStats(),
-    ]);
+    final ok = await _loadViaBootstrap();
+    if (!ok) {
+      await Future.wait([
+        _loadTabIfNeeded(_tabController.index, forceReload: true),
+        if (_tabController.index != 2) _loadTabIfNeeded(2, forceReload: true),
+        if (_tabController.index != 3) _loadTabIfNeeded(3, forceReload: true),
+        _loadOverviewStats(),
+      ]);
+    }
   }
 
   Future<void> _loadTabIfNeeded(int tabIndex,

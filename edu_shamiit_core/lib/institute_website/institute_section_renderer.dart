@@ -2790,8 +2790,19 @@ class _SubpageModulePreviewCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final cfg = section.config;
-    final desc = (cfg['description'] ?? cfg['body'] ?? section.subtitle).toString();
-    var items = (cfg['items'] as List? ?? cfg['cards'] as List? ?? cfg['kpis'] as List? ?? const [])
+    final introTitle = (cfg['intro_title'] ?? cfg['heading'] ?? '').toString().trim();
+    final desc = (cfg['intro_body'] ?? cfg['description'] ?? cfg['body'] ?? section.subtitle).toString().trim();
+    final highlights = (cfg['highlights'] as List? ?? cfg['why_choose'] as List? ?? cfg['bullets'] as List? ?? const [])
+        .map((e) => e is Map ? (e['title'] ?? e['label'] ?? e['name'] ?? '').toString() : e.toString())
+        .where((s) => s.trim().isNotEmpty)
+        .toList();
+
+    var items = (cfg['items'] as List? ??
+            cfg['cards'] as List? ??
+            cfg['kpis'] as List? ??
+            cfg['grades'] as List? ??
+            cfg['stages'] as List? ??
+            const [])
         .whereType<Map>()
         .map((e) => Map<String, dynamic>.from(e))
         .toList();
@@ -2838,12 +2849,45 @@ class _SubpageModulePreviewCard extends StatelessWidget {
               ),
             ],
           ),
-          if (desc.isNotEmpty) ...[
+          if (introTitle.isNotEmpty) ...[
             const SizedBox(height: 10),
+            Text(
+              introTitle,
+              style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: WebsiteColors.navyDark),
+            ),
+          ],
+          if (desc.isNotEmpty) ...[
+            const SizedBox(height: 8),
             WebsiteFormattedText(
               text: desc,
               bundle: bundle,
               baseStyle: const TextStyle(fontSize: 13.5, color: WebsiteColors.textMuted, height: 1.5),
+            ),
+          ],
+          if (highlights.isNotEmpty) ...[
+            const SizedBox(height: 12),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                for (final h in highlights.take(6))
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                    decoration: BoxDecoration(
+                      color: WebsiteColors.softBlueBg,
+                      borderRadius: BorderRadius.circular(8),
+                      border: Border.all(color: WebsiteColors.border),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(Icons.check_circle_outline_rounded, size: 14, color: bundle.theme.primary),
+                        const SizedBox(width: 6),
+                        Text(h, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: WebsiteColors.navyDark)),
+                      ],
+                    ),
+                  ),
+              ],
             ),
           ],
           if ((cfg['years'] is List)) ...[
@@ -2874,16 +2918,60 @@ class _SubpageModulePreviewCard extends StatelessWidget {
               runSpacing: 12,
               itemBuilder: (_, idx) {
                 final it = items[idx];
+                final cardTitle = (it['title'] ??
+                        it['name'] ??
+                        it['label'] ??
+                        it['stage'] ??
+                        it['year'] ??
+                        section.title)
+                    .toString()
+                    .trim();
+                final cardSub = (it['subtitle'] ??
+                        it['board'] ??
+                        it['level'] ??
+                        it['category'] ??
+                        it['date'] ??
+                        it['event_date'] ??
+                        it['value'] ??
+                        it['age_group'] ??
+                        it['description'] ??
+                        '')
+                    .toString()
+                    .trim();
+                final cardDesc = (it['description'] ?? it['summary'] ?? '').toString().trim();
                 return Container(
                   padding: const EdgeInsets.all(12),
-                  decoration: BoxDecoration(color: WebsiteColors.pageBg, borderRadius: BorderRadius.circular(10), border: Border.all(color: WebsiteColors.border)),
+                  decoration: BoxDecoration(
+                    color: WebsiteColors.pageBg,
+                    borderRadius: BorderRadius.circular(10),
+                    border: Border.all(color: WebsiteColors.border),
+                  ),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text((it['title'] ?? it['label'] ?? '').toString(), style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: WebsiteColors.navyDark)),
-                      if ((it['date'] ?? it['value'] ?? it['subtitle'] ?? '').toString().isNotEmpty) ...[
-                        const SizedBox(height: 3),
-                        Text((it['date'] ?? it['value'] ?? it['subtitle']).toString(), style: const TextStyle(fontSize: 12, color: WebsiteColors.textMuted)),
+                      Text(
+                        cardTitle.isNotEmpty ? cardTitle : 'Program Item',
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: WebsiteColors.navyDark),
+                      ),
+                      if (cardSub.isNotEmpty) ...[
+                        const SizedBox(height: 4),
+                        Text(
+                          cardSub,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600, color: bundle.theme.primary),
+                        ),
+                      ],
+                      if (cardDesc.isNotEmpty && cardDesc != cardSub) ...[
+                        const SizedBox(height: 4),
+                        Text(
+                          cardDesc,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(fontSize: 11.5, color: WebsiteColors.textMuted),
+                        ),
                       ],
                     ],
                   ),

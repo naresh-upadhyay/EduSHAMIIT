@@ -105,6 +105,7 @@ class DocumentsState {
     String? selectedFileType,
     String? selectedDepartment,
     String? selectedOwnerId,
+    bool clearOwnerFilter = false,
     List<Map<String, dynamic>>? instituteUsers,
     String? searchQuery,
     String? sortBy,
@@ -146,7 +147,9 @@ class DocumentsState {
       stats: stats ?? this.stats,
       selectedFileType: selectedFileType ?? this.selectedFileType,
       selectedDepartment: selectedDepartment ?? this.selectedDepartment,
-      selectedOwnerId: selectedOwnerId ?? this.selectedOwnerId,
+      selectedOwnerId: clearOwnerFilter
+          ? 'All'
+          : (selectedOwnerId ?? this.selectedOwnerId),
       instituteUsers: instituteUsers ?? this.instituteUsers,
       searchQuery: searchQuery ?? this.searchQuery,
       sortBy: sortBy ?? this.sortBy,
@@ -578,8 +581,34 @@ class DocumentsNotifier extends StateNotifier<DocumentsState> {
 
   /// Change owner filter.
   Future<void> setOwnerFilter(String? ownerId) async {
-    if (ownerId == state.selectedOwnerId) return;
-    state = state.copyWith(selectedOwnerId: ownerId, currentPage: 1);
+    final normalized = (ownerId == null || ownerId.trim().isEmpty || ownerId == 'All')
+        ? 'All'
+        : ownerId.trim();
+    if (normalized == state.selectedOwnerId) return;
+    state = state.copyWith(
+      selectedOwnerId: normalized,
+      clearOwnerFilter: normalized == 'All',
+      currentPage: 1,
+    );
+    await loadDocuments(page: 1);
+  }
+
+  /// Reset search, type, department, and author filters back to default.
+  Future<void> clearAllFilters() async {
+    if (state.selectedFileType == 'All' &&
+        state.selectedDepartment == 'All' &&
+        (state.selectedOwnerId == 'All' || state.selectedOwnerId.isEmpty) &&
+        state.searchQuery.isEmpty) {
+      return;
+    }
+    state = state.copyWith(
+      selectedFileType: 'All',
+      selectedDepartment: 'All',
+      selectedOwnerId: 'All',
+      clearOwnerFilter: true,
+      searchQuery: '',
+      currentPage: 1,
+    );
     await loadDocuments(page: 1);
   }
 

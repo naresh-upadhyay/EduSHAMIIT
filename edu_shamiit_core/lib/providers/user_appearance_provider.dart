@@ -1,18 +1,21 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import '../utils/date_formatter.dart';
 
 class UserAppearanceState {
   final String? themeMode; // 'Light', 'Dark', 'System Mode'
   final String? primaryColorHex; // e.g. '#2196F3'
   final double desktopZoomScale; // 0.50 .. 1.50 (default 1.0 = 100%)
   final bool hideHorizontalScrollbar; // global horizontal scrollbar visibility
+  final String? timezone; // per-user configured timezone
 
   const UserAppearanceState({
     this.themeMode,
     this.primaryColorHex,
     this.desktopZoomScale = 1.0,
     this.hideHorizontalScrollbar = true,
+    this.timezone,
   });
 
   UserAppearanceState copyWith({
@@ -20,6 +23,8 @@ class UserAppearanceState {
     String? primaryColorHex,
     double? desktopZoomScale,
     bool? hideHorizontalScrollbar,
+    String? timezone,
+    bool clearTimezone = false,
   }) {
     return UserAppearanceState(
       themeMode: themeMode ?? this.themeMode,
@@ -27,6 +32,7 @@ class UserAppearanceState {
       desktopZoomScale: desktopZoomScale ?? this.desktopZoomScale,
       hideHorizontalScrollbar:
           hideHorizontalScrollbar ?? this.hideHorizontalScrollbar,
+      timezone: clearTimezone ? null : (timezone ?? this.timezone),
     );
   }
 }
@@ -106,6 +112,7 @@ class UserAppearanceNotifier extends StateNotifier<UserAppearanceState> {
   static String _colorKeyFor(String uid) => 'user_pref_${uid}_primary_color';
   static String _zoomKeyFor(String uid) => 'user_pref_${uid}_zoom_scale';
   static String _hideHbarKeyFor(String uid) => 'user_pref_${uid}_hide_hbar';
+  static String _tzKeyFor(String uid) => 'user_pref_${uid}_timezone';
 
   bool _syncedFromBackend = false;
   String? _activeUserId;
@@ -141,11 +148,16 @@ class UserAppearanceNotifier extends StateNotifier<UserAppearanceState> {
       final savedHideHbar = prefs.containsKey(hideKey)
           ? (prefs.getBool(hideKey) ?? true)
           : true;
+      final savedTz = prefs.getString(_tzKeyFor(activeUid))?.trim();
+      if (savedTz != null && savedTz.isNotEmpty) {
+        DateFormatter.configure(timezone: savedTz, isUserOverride: true);
+      }
       state = UserAppearanceState(
         themeMode: savedTheme != null ? normalizeVisualMode(savedTheme) : 'Light',
         primaryColorHex: savedColor ?? '#10B981',
         desktopZoomScale: savedZoom,
         hideHorizontalScrollbar: savedHideHbar,
+        timezone: (savedTz != null && savedTz.isNotEmpty) ? savedTz : null,
       );
     } catch (_) {}
   }
@@ -201,14 +213,31 @@ class UserAppearanceNotifier extends StateNotifier<UserAppearanceState> {
     } catch (_) {}
   }
 
+  Future<void> setTimezone(String timezone) async {
+    final clean = timezone.trim();
+    if (clean.isEmpty) return;
+    _syncedFromBackend = true;
+    DateFormatter.configure(timezone: clean, isUserOverride: true);
+    state = state.copyWith(timezone: clean);
+    final uid = _activeUserId;
+    if (uid == null || uid.isEmpty) return;
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString(_activeUserIdKey, uid);
+      await prefs.setString(_tzKeyFor(uid), clean);
+    } catch (_) {}
+  }
+
   Future<void> resetSessionPreferences() async {
     _syncedFromBackend = false;
     _activeUserId = null;
+    DateFormatter.configure(clearUserOverride: true);
     state = const UserAppearanceState(
       themeMode: 'Light',
       primaryColorHex: '#10B981',
       desktopZoomScale: 1.0,
       hideHorizontalScrollbar: true,
+      timezone: null,
     );
     try {
       final prefs = await SharedPreferences.getInstance();
@@ -245,11 +274,15 @@ class UserAppearanceNotifier extends StateNotifier<UserAppearanceState> {
     final hasHideHbar =
         rawHideHbar != null && rawHideHbar.toString().trim().isNotEmpty;
 
+    final rawTz = profile['timezone']?.toString().trim();
+    final hasTz = rawTz != null && rawTz.isNotEmpty;
+
     if (!switchingUser &&
         !hasTheme &&
         parsedColor == null &&
         !hasZoom &&
-        !hasHideHbar) {
+        !hasHideHbar &&
+        !hasTz) {
       return;
     }
 
@@ -262,6 +295,7 @@ class UserAppearanceNotifier extends StateNotifier<UserAppearanceState> {
     final baseColor = switchingUser ? '#10B981' : (state.primaryColorHex ?? '#10B981');
     final baseZoom = switchingUser ? 1.0 : state.desktopZoomScale;
     final baseHideHbar = switchingUser ? true : state.hideHorizontalScrollbar;
+    final baseTz = switchingUser ? null : state.timezone;
 
     final nextTheme = hasTheme ? normalizeVisualMode(rawTheme) : baseTheme;
     final nextColor = parsedColor ?? baseColor;
@@ -271,17 +305,23 @@ class UserAppearanceNotifier extends StateNotifier<UserAppearanceState> {
     final nextHideHbar = hasHideHbar
         ? parseBoolPreference(rawHideHbar, fallback: baseHideHbar)
         : baseHideHbar;
+    final nextTz = hasTz ? rawTz : baseTz;
+    if (nextTz != null && nextTz.isNotEmpty) {
+      DateFormatter.configure(timezone: nextTz, isUserOverride: true);
+    }
 
     if (switchingUser ||
         nextTheme != state.themeMode ||
         nextColor != state.primaryColorHex ||
         (nextZoom - state.desktopZoomScale).abs() >= 0.001 ||
-        nextHideHbar != state.hideHorizontalScrollbar) {
+        nextHideHbar != state.hideHorizontalScrollbar ||
+        nextTz != state.timezone) {
       state = UserAppearanceState(
         themeMode: nextTheme,
         primaryColorHex: nextColor,
         desktopZoomScale: nextZoom,
         hideHorizontalScrollbar: nextHideHbar,
+        timezone: nextTz,
       );
     }
 
@@ -301,6 +341,9 @@ class UserAppearanceNotifier extends StateNotifier<UserAppearanceState> {
       }
       if (hasHideHbar || switchingUser) {
         await prefs.setBool(_hideHbarKeyFor(uid), nextHideHbar);
+      }
+      if (nextTz != null && nextTz.isNotEmpty) {
+        await prefs.setString(_tzKeyFor(uid), nextTz);
       }
       // Clean legacy unscoped keys so they can never override per-user config
       await prefs.remove(_legacyThemeKey);

@@ -503,16 +503,17 @@ class _DocumentUploadDialogState extends State<DocumentUploadDialog> {
                     ),
                     icon: const Icon(Icons.event_outlined, size: 16),
                     label: Text(_expiryDate != null
-                        ? '${_expiryDate!.day}/${_expiryDate!.month}/${_expiryDate!.year}'
+                        ? '${_expiryDate!.day}/${_expiryDate!.month}/${_expiryDate!.year} (Auto-Trash)'
                         : 'Set Expiry Date'),
                     onPressed: () async {
+                      final now = DateTime.now();
+                      final today = DateTime(now.year, now.month, now.day);
                       final picked = await showDatePicker(
                         context: context,
-                        initialDate:
-                            DateTime.now().add(const Duration(days: 365)),
-                        firstDate: DateTime.now(),
+                        initialDate: _expiryDate ?? today,
+                        firstDate: today,
                         lastDate:
-                            DateTime.now().add(const Duration(days: 3650)),
+                            today.add(const Duration(days: 3650)),
                       );
                       if (picked != null) setState(() => _expiryDate = picked);
                     },

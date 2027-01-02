@@ -7,9 +7,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:image_cropper/image_cropper.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../../config/app_config.dart';
+import '../../utils/date_formatter.dart';
 import '../../utils/download_helper.dart';
 import '../../constants/app_fonts.dart';
 import '../../providers/messaging_provider.dart';
@@ -53,7 +53,7 @@ class _MessagingScreenState extends ConsumerState<MessagingScreen> {
   ChatConversation? _selectedConversation;
   bool _showDetailsPanel = true;
   bool _showSidebar = true;
-  RealtimeChannel? _realtimeChannel;
+  StreamSubscription<Map<String, dynamic>>? _listMsgSub;
 
   @override
   void initState() {
@@ -83,96 +83,55 @@ class _MessagingScreenState extends ConsumerState<MessagingScreen> {
   }
 
   void _setupRealtimeSubscription() {
-    if (_realtimeChannel != null) return;
-    final currentUserId = (ApiService.isPlatformMode ? ApiService.platformUser : ref.read(authProvider).userData)?['id'] as String?;
-    if (currentUserId == null) return;
-
-    try {
-      final channelName = 'messages_list_sub_$currentUserId';
-      _realtimeChannel = Supabase.instance.client.channel(channelName);
-
-      _realtimeChannel!
-          .onPostgresChanges(
-            event: PostgresChangeEvent.all,
-            schema: 'public',
-            table: 'messages',
-            callback: (payload) {
-              if (!mounted) return;
-              debugPrint(
-                  '[Realtime List] Updating conversations on message change');
-              ref.read(messagingProvider.notifier).fetchMessages(useCache: false);
-            },
-          )
-          .subscribe();
-    } catch (_) {}
+    unawaited(RealtimeEventService.instance.ensureConnected());
+    _listMsgSub?.cancel();
+    _listMsgSub = RealtimeEventService.instance
+        .onPrefix('message.')
+        .listen((_) {
+      if (!mounted) return;
+      ref.read(messagingProvider.notifier).fetchMessages(useCache: false);
+    });
   }
 
   @override
   void dispose() {
     _searchController.dispose();
-    if (_realtimeChannel != null) {
-      try {
-        Supabase.instance.client.removeChannel(_realtimeChannel!);
-      } catch (_) {}
-    }
+    _listMsgSub?.cancel();
+    _listMsgSub = null;
     super.dispose();
   }
 
   String _formatTime(DateTime dateTime) {
-    final now = DateTime.now();
-    final diff = now.difference(dateTime);
+    final wall = DateFormatter.toConfigWallClock(dateTime) ?? dateTime;
+    final now = DateFormatter.wallNowInConfig();
+    final diff = now.difference(wall);
 
-    if (diff.inMinutes < 1) return 'Just now';
-    if (diff.inHours < 1) {
-      final hour = dateTime.hour % 12 == 0 ? 12 : dateTime.hour % 12;
-      final ampm = dateTime.hour >= 12 ? 'PM' : 'AM';
-      final min = dateTime.minute.toString().padLeft(2, '0');
-      return '$hour:$min $ampm';
+    if (diff.inMinutes.abs() < 1 && diff.inSeconds.abs() < 60) {
+      return 'Just now';
     }
-    if (diff.inDays < 1 && now.day == dateTime.day) {
-      final hour = dateTime.hour % 12 == 0 ? 12 : dateTime.hour % 12;
-      final ampm = dateTime.hour >= 12 ? 'PM' : 'AM';
-      final min = dateTime.minute.toString().padLeft(2, '0');
-      return '$hour:$min $ampm';
+    final today = DateTime(now.year, now.month, now.day);
+    final msgDay = DateTime(wall.year, wall.month, wall.day);
+    if (msgDay == today) {
+      return DateFormatter.formatTime(dateTime);
     }
-    if (diff.inDays == 1 || (diff.inDays < 2 && now.day - dateTime.day == 1)) {
+    if (msgDay == today.subtract(const Duration(days: 1))) {
       return 'Yesterday';
     }
-    if (diff.inDays < 7) {
+    if (diff.inDays >= 0 && diff.inDays < 7) {
       const days = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
-      final d = days[dateTime.weekday - 1];
+      final d = days[wall.weekday - 1];
       const months = [
-        'Jan',
-        'Feb',
-        'Mar',
-        'Apr',
-        'May',
-        'Jun',
-        'Jul',
-        'Aug',
-        'Sep',
-        'Oct',
-        'Nov',
-        'Dec'
+        'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
+        'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'
       ];
-      final m = months[dateTime.month - 1];
-      return '$d, $m ${dateTime.day}';
+      final m = months[wall.month - 1];
+      return '$d, $m ${wall.day}';
     }
     const months = [
-      'Jan',
-      'Feb',
-      'Mar',
-      'Apr',
-      'May',
-      'Jun',
-      'Jul',
-      'Aug',
-      'Sep',
-      'Oct',
-      'Nov',
-      'Dec'
+      'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
+      'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'
     ];
-    return '${months[dateTime.month - 1]} ${dateTime.day}';
+    return '${months[wall.month - 1]} ${wall.day}';
   }
 
   IconData _getGroupIcon(String name) {
@@ -1453,8 +1412,6 @@ class _ChatCenterPaneState extends ConsumerState<_ChatCenterPane> {
   String? _highlightedMessageId;
   Timer? _highlightTimer;
   int _scrollToReplySeq = 0;
-  RealtimeChannel? _realtimeChannel;
-  bool _realtimeSubscribed = false;
   StreamSubscription<Map<String, dynamic>>? _realtimeMsgSub;
   Timer? _pollTimer;
   String? _replyToId;
@@ -1613,15 +1570,8 @@ class _ChatCenterPaneState extends ConsumerState<_ChatCenterPane> {
   void _cleanupTimers() {
     _pollTimer?.cancel();
     _highlightTimer?.cancel();
-    _realtimeSubscribed = false;
     _realtimeMsgSub?.cancel();
     _realtimeMsgSub = null;
-    if (_realtimeChannel != null) {
-      try {
-        Supabase.instance.client.removeChannel(_realtimeChannel!);
-      } catch (_) {}
-      _realtimeChannel = null;
-    }
   }
 
   void _initChat() {
@@ -1639,7 +1589,6 @@ class _ChatCenterPaneState extends ConsumerState<_ChatCenterPane> {
     _pollTimer?.cancel();
     _pollTimer = Timer.periodic(const Duration(seconds: 15), (_) async {
       if (!mounted ||
-          _realtimeSubscribed ||
           RealtimeEventService.instance.isConnected ||
           !PageVisibilityService.instance.isVisible) {
         return;
@@ -1670,55 +1619,11 @@ class _ChatCenterPaneState extends ConsumerState<_ChatCenterPane> {
         _scrollToBottom();
       }
     });
-    final currentUserId = (ApiService.isPlatformMode ? ApiService.platformUser : ref.read(authProvider).userData)?['id'] as String?;
-    if (currentUserId == null) return;
-
-    try {
-      final channelName = 'chat_room_${widget.conversation.id}_$currentUserId';
-      _realtimeChannel = Supabase.instance.client.channel(channelName);
-
-      _realtimeChannel!
-          .onPostgresChanges(
-            event: PostgresChangeEvent.insert,
-            schema: 'public',
-            table: 'messages',
-            callback: (payload) {
-              if (!mounted) return;
-              final newRecord = payload.newRecord;
-              final msgGroupId = newRecord['group_id'] as String?;
-              final msgSenderId = newRecord['sender_id'] as String?;
-              final msgReceiverId = newRecord['receiver_id'] as String?;
-
-              bool isRelevant = false;
-              if (widget.conversation.type == 'group') {
-                isRelevant = msgGroupId == widget.conversation.id;
-              } else {
-                isRelevant = (msgSenderId == widget.conversation.id &&
-                        msgReceiverId == currentUserId) ||
-                    (msgSenderId == currentUserId &&
-                        msgReceiverId == widget.conversation.id);
-              }
-
-              if (isRelevant) {
-                ref
-                    .read(messagingProvider.notifier)
-                    .appendNewMessage(newRecord, currentUserId);
-                _scrollToBottom();
-              }
-            },
-          )
-          .subscribe((status, [error]) {
-            if (!mounted) return;
-            _realtimeSubscribed = (status == RealtimeSubscribeStatus.subscribed);
-          });
-    } catch (_) {
-      _realtimeSubscribed = false;
-    }
   }
 
   String _formatDateSeparator(DateTime dt) {
-    final local = dt.toLocal();
-    final now = DateTime.now();
+    final local = DateFormatter.toConfigWallClock(dt) ?? dt;
+    final now = DateFormatter.wallNowInConfig();
     final today = DateTime(now.year, now.month, now.day);
     final yesterday = today.subtract(const Duration(days: 1));
     final msgDay = DateTime(local.year, local.month, local.day);
@@ -2617,16 +2522,16 @@ class _ChatCenterPaneState extends ConsumerState<_ChatCenterPane> {
                   else
                     for (int idx = 0; idx < history.length; idx++) ...[
                       if (idx == 0 ||
-                          DateTime(
-                                history[idx].createdAt.toLocal().year,
-                                history[idx].createdAt.toLocal().month,
-                                history[idx].createdAt.toLocal().day,
-                              ) !=
-                              DateTime(
-                                history[idx - 1].createdAt.toLocal().year,
-                                history[idx - 1].createdAt.toLocal().month,
-                                history[idx - 1].createdAt.toLocal().day,
-                              ))
+                          (() {
+                            final curW = DateFormatter.toConfigWallClock(
+                                    history[idx].createdAt) ??
+                                history[idx].createdAt;
+                            final prevW = DateFormatter.toConfigWallClock(
+                                    history[idx - 1].createdAt) ??
+                                history[idx - 1].createdAt;
+                            return DateTime(curW.year, curW.month, curW.day) !=
+                                DateTime(prevW.year, prevW.month, prevW.day);
+                          })())
                         Center(
                           child: Container(
                             margin: EdgeInsets.only(
@@ -3217,8 +3122,7 @@ class _ChatCenterPaneState extends ConsumerState<_ChatCenterPane> {
     Color textSecondary,
     Color borderColor,
   ) {
-    final timeStr =
-        '${(msg.createdAt.hour % 12 == 0 ? 12 : msg.createdAt.hour % 12).toString().padLeft(2, '0')}:${msg.createdAt.minute.toString().padLeft(2, '0')} ${msg.createdAt.hour >= 12 ? 'PM' : 'AM'}';
+    final timeStr = DateFormatter.formatTime(msg.createdAt);
 
     // WhatsApp-style Call History Bubble
     if (msg.messageType == 'call_log') {
@@ -4862,7 +4766,7 @@ class _ContactDetailsPaneState extends ConsumerState<_ContactDetailsPane> {
                 const SizedBox(width: 8),
                 Expanded(
                   child: Text(
-                    'Last message: ${(conversation.lastMessageTime.hour % 12 == 0 ? 12 : conversation.lastMessageTime.hour % 12).toString().padLeft(2, '0')}:${conversation.lastMessageTime.minute.toString().padLeft(2, '0')} ${conversation.lastMessageTime.hour >= 12 ? 'PM' : 'AM'}',
+                    'Last message: ${DateFormatter.formatTime(conversation.lastMessageTime)}',
                     style: TextStyle(fontSize: 12, color: textSecondary),
                   ),
                 ),

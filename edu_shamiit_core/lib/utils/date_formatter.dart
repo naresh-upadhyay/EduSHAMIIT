@@ -64,13 +64,26 @@ class DateFormatter {
     return '${(h - 12).toString().padLeft(2, '0')}:00 PM';
   }
 
+  /// True once an explicit user-level timezone preference has been loaded/set.
+  static bool _userTimezoneOverride = false;
+  static bool get hasUserTimezoneOverride => _userTimezoneOverride;
+
   /// Updates active formatting preferences and notifies listeners if changed.
   static void configure({
     String? timezone,
     String? dateFormat,
     String? timeFormat,
+    bool isUserOverride = false,
+    bool clearUserOverride = false,
   }) {
-    final nextTz = (timezone != null && timezone.trim().isNotEmpty)
+    if (clearUserOverride) {
+      _userTimezoneOverride = false;
+    }
+    if (isUserOverride && timezone != null && timezone.trim().isNotEmpty) {
+      _userTimezoneOverride = true;
+    }
+    final nextTz = (timezone != null && timezone.trim().isNotEmpty &&
+            (!_userTimezoneOverride || isUserOverride))
         ? timezone.trim()
         : _timezone;
     final nextDate = (dateFormat != null && dateFormat.trim().isNotEmpty)
@@ -97,13 +110,13 @@ class DateFormatter {
     }
   }
 
-  /// Parses timezone labels such as `(UTC+05:30) Asia/Kolkata`, `(UTC-05:00) America/New_York`,
+  /// Parses timezone labels such as `(GMT +05:30) Asia/Kolkata`, `(UTC-05:00) America/New_York`,
   /// `(UTC+00:00) UTC`, or standard IANA identifiers into a UTC offset [Duration].
   static Duration parseTimezoneOffset(String? tz) {
     final s = (tz ?? '').trim();
     if (s.isEmpty) return const Duration(hours: 5, minutes: 30);
 
-    final m = RegExp(r'UTC\s*([+-])\s*(\d{1,2})(?::?(\d{2}))?',
+    final m = RegExp(r'(?:UTC|GMT)\s*([+-])\s*(\d{1,2})(?::?(\d{2}))?',
             caseSensitive: false)
         .firstMatch(s);
     if (m != null) {
@@ -117,14 +130,26 @@ class DateFormatter {
     if (lower.contains('kolkata') || lower.contains('ist') || lower.contains('india')) {
       return const Duration(hours: 5, minutes: 30);
     }
-    if (lower.contains('singapore') || lower.contains('beijing') || lower.contains('shanghai')) {
+    if (lower.contains('singapore') || lower.contains('beijing') || lower.contains('shanghai') || lower.contains('hong_kong')) {
       return const Duration(hours: 8);
     }
-    if (lower.contains('new_york') || lower.contains('est') || lower.contains('edt')) {
+    if (lower.contains('new_york') || lower.contains('toronto') || lower.contains('est') || lower.contains('edt')) {
       return const Duration(hours: -5);
+    }
+    if (lower.contains('chicago') || lower.contains('cst')) {
+      return const Duration(hours: -6);
+    }
+    if (lower.contains('los_angeles') || lower.contains('pst') || lower.contains('pdt')) {
+      return const Duration(hours: -8);
     }
     if (lower.contains('dubai')) {
       return const Duration(hours: 4);
+    }
+    if (lower.contains('paris') || lower.contains('berlin') || lower.contains('cet')) {
+      return const Duration(hours: 1);
+    }
+    if (lower.contains('sydney')) {
+      return const Duration(hours: 10);
     }
     if (lower.contains('tokyo') || lower.contains('jst')) {
       return const Duration(hours: 9);

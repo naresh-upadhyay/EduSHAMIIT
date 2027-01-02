@@ -6,6 +6,7 @@ all Gunicorn workers from duplicating background polling loops.
 """
 
 import asyncio
+from contextlib import contextmanager
 import logging
 import os
 import threading
@@ -24,6 +25,19 @@ _pool_lock = threading.Lock()
 _leader_lock_handles: Dict[str, Any] = {}
 
 
+def get_direct_dsn() -> str:
+    """Return direct session-capable Postgres DSN (bypasses PgBouncer for LISTEN, locks & pg_dump)."""
+    direct = str(getattr(settings, "DIRECT_DATABASE_URL", "") or "").strip()
+    if direct:
+        return direct
+    dsn = str(getattr(settings, "DATABASE_URL", "") or "")
+    return (
+        dsn.replace("@edu-pgbouncer:6432/", "@db:5432/")
+        .replace("@pgbouncer:6432/", "@db:5432/")
+        .replace(":6432/", ":5432/")
+    )
+
+
 def _get_pool() -> pg_pool.ThreadedConnectionPool:
     global _pool
     if _pool is not None:
@@ -31,13 +45,40 @@ def _get_pool() -> pg_pool.ThreadedConnectionPool:
     with _pool_lock:
         if _pool is None:
             _pool = pg_pool.ThreadedConnectionPool(
-                minconn=2,
-                maxconn=max(10, int(os.environ.get("PG_POOL_MAXCONN", "30"))),
+                minconn=1,
+                maxconn=max(5, int(os.environ.get("PG_POOL_MAXCONN", "15"))),
                 dsn=settings.DATABASE_URL,
                 connect_timeout=8,
                 options="-c statement_timeout=30000 -c lock_timeout=5000",
             )
     return _pool
+
+
+@contextmanager
+def pooled_connection():
+    """Borrow a pooled connection for multi-statement transactions and return it cleanly."""
+    p, conn = _borrow_conn()
+    broken = False
+    try:
+        yield conn
+    except (psycopg2.OperationalError, psycopg2.InterfaceError):
+        broken = True
+        try:
+            conn.rollback()
+        except Exception:
+            pass
+        raise
+    except Exception:
+        try:
+            conn.rollback()
+        except Exception:
+            pass
+        raise
+    finally:
+        try:
+            p.putconn(conn, close=broken or bool(conn.closed))
+        except Exception:
+            pass
 
 
 def _borrow_conn():

@@ -23,4 +23,4 @@ EXPOSE 8000
 # Use gunicorn with uvicorn workers for process management + graceful shutdown
 # --max-requests: restart workers after handling N requests to prevent memory leaks
 # --max-requests-jitter: adds randomness to prevent thundering herd restarts
-CMD ["sh", "-c", "exec gunicorn app.main:app --worker-class uvicorn.workers.UvicornWorker --bind 0.0.0.0:8000 --workers ${API_WORKERS:-2} --max-requests ${API_MAX_REQUESTS:-10000} --max-requests-jitter ${API_MAX_REQUESTS_JITTER:-1000} --graceful-timeout 30 --timeout ${API_TIMEOUT:-120} --keep-alive 75 --access-logfile -"]
+CMD ["sh", "-c", "exec gunicorn app.main:app --worker-class uvicorn.workers.UvicornWorker --bind 0.0.0.0:8000 --workers ${API_WORKERS:-3} --max-requests ${API_MAX_REQUESTS:-2500} --max-requests-jitter ${API_MAX_REQUESTS_JITTER:-250} --graceful-timeout 30 --timeout ${API_TIMEOUT:-120} --keep-alive 75 --access-logfile -"]

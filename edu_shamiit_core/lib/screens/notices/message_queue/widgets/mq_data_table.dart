@@ -1114,20 +1114,27 @@ class _MqDataTableState extends ConsumerState<MqDataTable> {
 
   Future<void> _openRescheduleDialog(
       BuildContext context, WidgetRef ref, MessageQueueItem item) async {
+    final nowWall = DateFormatter.wallNowInConfig();
+    final initWall = item.scheduledAt != null
+        ? (DateFormatter.toConfigWallClock(item.scheduledAt!) ?? nowWall)
+        : nowWall;
     final date = await showDatePicker(
       context: context,
-      initialDate: item.scheduledAt?.toLocal() ?? DateTime.now(),
-      firstDate: DateTime.now(),
-      lastDate: DateTime.now().add(const Duration(days: 365)),
+      initialDate: initWall,
+      firstDate: DateTime(nowWall.year, nowWall.month, nowWall.day),
+      lastDate: DateTime(nowWall.year, nowWall.month, nowWall.day)
+          .add(const Duration(days: 365)),
     );
     if (date == null || !context.mounted) return;
     final time =
         await showTimePicker(context: context, initialTime: TimeOfDay.now());
     if (time == null) return;
-    final dt =
+    final wall =
         DateTime(date.year, date.month, date.day, time.hour, time.minute);
+    final utcDt = DateTime.utc(wall.year, wall.month, wall.day, wall.hour, wall.minute)
+        .subtract(DateFormatter.timezoneOffset);
     await MessageQueueApiService.instance
-        .scheduleMessage(item.id, dt.toUtc().toIso8601String());
+        .scheduleMessage(item.id, utcDt.toIso8601String());
     ref.read(messageQueueProvider.notifier).refreshAll();
   }
 

@@ -340,16 +340,55 @@ class WorkApiService {
     String? newParentId,
   }) async {
     try {
-      final res = await _api.post('/v1/work/backlog/reorder', {
+      final payload = <String, dynamic>{
         'item_id': itemId,
         'new_rank': newRank,
-        'new_parent_id': newParentId,
-      });
+      };
+      if (newParentId != null) {
+        payload['new_parent_id'] = newParentId;
+      }
+      final res = await _api.post('/v1/work/backlog/reorder', payload);
       if (res['success'] == true) {
         invalidateCache();
         return true;
       }
       return false;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  /// Batch reorder backlog items in exact priority order without clearing parent_id.
+  Future<bool> reorderBacklogBatch(List<Map<String, dynamic>> entries) async {
+    if (entries.isEmpty) return true;
+    try {
+      if (ApiService.isPlatformMode) {
+        final res = await _api.post('/v1/work/backlog/reorder-batch', {
+          'items': entries,
+        });
+        if (res['success'] == true) {
+          invalidateCache();
+          return true;
+        }
+      }
+      bool allOk = true;
+      for (final entry in entries) {
+        final itemId = entry['item_id']?.toString() ?? '';
+        final rank = (entry['new_rank'] as num?)?.toDouble() ?? 0.0;
+        final parentId = entry['new_parent_id']?.toString();
+        if (itemId.isEmpty) continue;
+        final payload = <String, dynamic>{
+          'item_id': itemId,
+          'new_rank': rank,
+        };
+        if (parentId != null) {
+          payload['new_parent_id'] = parentId;
+        }
+        final res = await _api.post('/v1/work/backlog/reorder', payload);
+        if (res['success'] != true) allOk = false;
+      }
+      invalidateCache();
+      return allOk;
     } catch (_) {
       return false;
     }

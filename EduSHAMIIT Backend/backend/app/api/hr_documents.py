@@ -2378,7 +2378,17 @@ async def get_document_detail(
     doc = dict(rows[0])
     doc["file_size"] = doc.get("file_size_bytes")
 
-    versions = await exec_sql("SELECT * FROM public.hr_document_versions WHERE document_id = %s AND institute_id = %s ORDER BY created_at DESC;", (document_id, institute_id))
+    versions = await exec_sql(
+        """
+        SELECT id, institute_id, document_id, version_number, file_name, file_extension,
+               file_size_bytes, storage_path, change_summary, uploaded_by, uploaded_by_name,
+               created_at, snapshot_storage_key, snapshot_sha256, snapshot_compressed_bytes
+        FROM public.hr_document_versions
+        WHERE document_id = %s AND institute_id = %s
+        ORDER BY created_at DESC;
+        """,
+        (document_id, institute_id),
+    )
     access = await exec_sql("SELECT * FROM public.hr_document_access WHERE document_id = %s AND institute_id = %s;", (document_id, institute_id))
     activity = await exec_sql("SELECT * FROM public.hr_document_activity WHERE entity_id = %s AND institute_id = %s ORDER BY created_at DESC LIMIT 50;", (document_id, institute_id))
 
@@ -2578,7 +2588,13 @@ async def download_document(
     # If specific version requested, fetch that version
     if version:
         v_rows = await exec_sql(
-            "SELECT * FROM public.hr_document_versions WHERE document_id = %s AND institute_id = %s AND version_number = %s LIMIT 1;",
+            """
+            SELECT id, version_number, file_name, file_extension, file_size_bytes, storage_path,
+                   change_summary, uploaded_by, uploaded_by_name, created_at, snapshot_storage_key
+            FROM public.hr_document_versions
+            WHERE document_id = %s AND institute_id = %s AND version_number = %s
+            LIMIT 1;
+            """,
             (document_id, institute_id, version.strip())
         )
         if v_rows:
@@ -2645,7 +2661,13 @@ async def preview_document(
 
     if version:
         v_rows = await exec_sql(
-            "SELECT * FROM public.hr_document_versions WHERE document_id = %s AND institute_id = %s AND version_number = %s LIMIT 1;",
+            """
+            SELECT id, version_number, file_name, file_extension, file_size_bytes, storage_path,
+                   change_summary, uploaded_by, uploaded_by_name, created_at, snapshot_storage_key
+            FROM public.hr_document_versions
+            WHERE document_id = %s AND institute_id = %s AND version_number = %s
+            LIMIT 1;
+            """,
             (document_id, institute_id, version.strip())
         )
         if v_rows:

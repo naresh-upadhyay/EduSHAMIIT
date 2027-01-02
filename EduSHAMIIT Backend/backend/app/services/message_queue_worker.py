@@ -196,13 +196,11 @@ def _dispatch_email_sync(job: Dict[str, Any]) -> Dict[str, Any]:
         att_id = str(att.get("id") or "").strip()
         if not storage_path and att_id:
             try:
-                with psycopg2.connect(settings.DATABASE_URL, cursor_factory=RealDictCursor) as conn:
-                    with conn.cursor() as cur:
-                        cur.execute(
-                            "SELECT original_filename, mime_type, storage_path FROM public.contact_enquiry_attachments WHERE id = %s::UUID LIMIT 1;",
-                            (att_id,),
-                        )
-                        row = cur.fetchone()
+                from app.services.db_pool import exec_one_sync
+                row = exec_one_sync(
+                    "SELECT original_filename, mime_type, storage_path FROM public.contact_enquiry_attachments WHERE id = %s::UUID LIMIT 1;",
+                    (att_id,),
+                )
                 if row:
                     storage_path = str(row.get("storage_path") or "").strip()
                     filename = str(row.get("original_filename") or filename).strip() or filename

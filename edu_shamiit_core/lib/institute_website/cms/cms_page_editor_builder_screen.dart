@@ -427,6 +427,11 @@ class _WebsiteCmsPageBuilderScreenState extends ConsumerState<WebsiteCmsPageBuil
       if (_contentScrollCtrl.hasClients) {
         _contentScrollCtrl.jumpTo(0);
       }
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && _contentScrollCtrl.hasClients) {
+          _contentScrollCtrl.jumpTo(0);
+        }
+      });
     }
   }
 
@@ -1100,8 +1105,7 @@ class _WebsiteCmsPageBuilderScreenState extends ConsumerState<WebsiteCmsPageBuil
                     OutlinedButton.icon(
                       onPressed: () {
                         final s = (_pageData['slug'] ?? '').toString().trim();
-                        final path = (s == 'home' || s.isEmpty) ? '/?preview=1' : (s.startsWith('/') ? '$s?preview=1' : '/$s?preview=1');
-                        context.go(path);
+                        openWebsiteLivePreview(context, s);
                       },
                       icon: const Icon(Icons.open_in_new_rounded, size: 16),
                       label: const Text('Live Preview'),
@@ -1193,7 +1197,7 @@ class _WebsiteCmsPageBuilderScreenState extends ConsumerState<WebsiteCmsPageBuil
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Padding(
-            padding: const EdgeInsets.fromLTRB(12, 12, 12, 8),
+            padding: const EdgeInsets.fromLTRB(10, 8, 10, 6),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
@@ -1203,8 +1207,8 @@ class _WebsiteCmsPageBuilderScreenState extends ConsumerState<WebsiteCmsPageBuil
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text('Add Section', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w800, color: ct.heading)),
-                          Text('Drag or click + to insert block (${filtered.length})', style: TextStyle(fontSize: 11, color: ct.textMuted)),
+                          Text('Add Section', style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w800, color: ct.heading)),
+                          Text('Drag or click + to insert block (${filtered.length})', style: TextStyle(fontSize: 10.5, color: ct.textMuted)),
                         ],
                       ),
                     ),
@@ -1233,9 +1237,9 @@ class _WebsiteCmsPageBuilderScreenState extends ConsumerState<WebsiteCmsPageBuil
                     ),
                   ],
                 ),
-                const SizedBox(height: 8),
+                const SizedBox(height: 6),
                 CMSSearchField(hint: 'Search sections or blocks...', onChanged: (v) => setState(() => _templateSearch = v)),
-                const SizedBox(height: 8),
+                const SizedBox(height: 6),
                 CMSLookupDropdown(
                   lookupKey: 'CMS_SECTION_CATEGORY',
                   value: _templateCategory,
@@ -1243,7 +1247,7 @@ class _WebsiteCmsPageBuilderScreenState extends ConsumerState<WebsiteCmsPageBuil
                   allLabel: 'All Categories',
                   onChanged: (v) => setState(() => _templateCategory = v ?? 'all'),
                 ),
-                const SizedBox(height: 6),
+                const SizedBox(height: 5),
                 SingleChildScrollView(
                   scrollDirection: Axis.horizontal,
                   child: Row(
@@ -1255,7 +1259,7 @@ class _WebsiteCmsPageBuilderScreenState extends ConsumerState<WebsiteCmsPageBuil
                             onTap: () => setState(() => _templateCategory = chip.$1),
                             borderRadius: BorderRadius.circular(999),
                             child: Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
                               decoration: BoxDecoration(
                                 color: _templateCategory.toLowerCase() == chip.$1 ? ct.primary : ct.surfaceAlt,
                                 borderRadius: BorderRadius.circular(999),
@@ -1282,13 +1286,13 @@ class _WebsiteCmsPageBuilderScreenState extends ConsumerState<WebsiteCmsPageBuil
           Expanded(
             flex: _outlineExpanded ? 3 : 5,
             child: ListView.builder(
-              padding: const EdgeInsets.all(10),
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
               itemCount: filtered.length,
               itemBuilder: (_, i) {
                 final tpl = filtered[i];
                 final card = Container(
-                  margin: const EdgeInsets.only(bottom: 7),
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                  margin: const EdgeInsets.only(bottom: 5),
+                  padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 6),
                   decoration: BoxDecoration(
                     color: ct.surfaceAlt,
                     borderRadius: BorderRadius.circular(10),
@@ -1371,8 +1375,9 @@ class _WebsiteCmsPageBuilderScreenState extends ConsumerState<WebsiteCmsPageBuil
             ),
           ),
           Expanded(
-            flex: _outlineExpanded ? 7 : 5,
+            flex: _outlineExpanded ? 7 : 6,
             child: ReorderableListView.builder(
+              buildDefaultDragHandles: false,
               padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
               itemCount: _sections.length,
               onReorderItem: (oldIndex, target) {
@@ -1409,7 +1414,7 @@ class _WebsiteCmsPageBuilderScreenState extends ConsumerState<WebsiteCmsPageBuil
                   borderRadius: BorderRadius.circular(8),
                   child: Container(
                     margin: const EdgeInsets.symmetric(vertical: 2),
-                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 6),
                     decoration: BoxDecoration(
                       color: selected ? ct.primary.withValues(alpha: 0.14) : Colors.transparent,
                       borderRadius: BorderRadius.circular(8),
@@ -1417,6 +1422,13 @@ class _WebsiteCmsPageBuilderScreenState extends ConsumerState<WebsiteCmsPageBuil
                     ),
                     child: Row(
                       children: [
+                        ReorderableDragStartListener(
+                          index: idx,
+                          child: Padding(
+                            padding: const EdgeInsets.only(right: 5),
+                            child: Icon(Icons.drag_indicator_rounded, size: 15, color: ct.textMuted),
+                          ),
+                        ),
                         Expanded(
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
@@ -1546,7 +1558,7 @@ class _WebsiteCmsPageBuilderScreenState extends ConsumerState<WebsiteCmsPageBuil
                             return Column(
                               key: secKey,
                               children: [
-                                if (idx == 0)
+                                if (idx == 0) ...[
                                   Container(
                                     margin: const EdgeInsets.fromLTRB(8, 8, 8, 0),
                                     padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
@@ -1583,6 +1595,35 @@ class _WebsiteCmsPageBuilderScreenState extends ConsumerState<WebsiteCmsPageBuil
                                       ],
                                     ),
                                   ),
+                                  if ((_pageData['slug'] ?? 'home').toString().trim().toLowerCase() != 'home')
+                                    Container(
+                                      width: double.infinity,
+                                      margin: const EdgeInsets.fromLTRB(8, 8, 8, 0),
+                                      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 18),
+                                      decoration: BoxDecoration(
+                                        gradient: const LinearGradient(
+                                          colors: [Color(0xFF0B3A82), Color(0xFF1D63DC)],
+                                          begin: Alignment.topLeft,
+                                          end: Alignment.bottomRight,
+                                        ),
+                                        borderRadius: BorderRadius.circular(10),
+                                      ),
+                                      child: Column(
+                                        crossAxisAlignment: CrossAxisAlignment.start,
+                                        children: [
+                                          Text(
+                                            'Home  /  ${(_pageData['title'] ?? 'Page').toString()}',
+                                            style: const TextStyle(fontSize: 10.5, color: Color(0xFFBFDBFE), fontWeight: FontWeight.w600),
+                                          ),
+                                          const SizedBox(height: 6),
+                                          Text(
+                                            (_pageData['title'] ?? 'Website Page').toString(),
+                                            style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w900, color: Colors.white),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                ],
                                 InkWell(
                                   onTap: () {
                                     setState(() {
@@ -1863,11 +1904,13 @@ class _WebsiteCmsPageBuilderScreenState extends ConsumerState<WebsiteCmsPageBuil
               controller: _inspectorTabs,
               children: [
                 // 1. Content Tab
-                ListView(
+                KeyedSubtree(
                   key: const ValueKey('cms_inspector_content_scroll'),
-                  controller: _contentScrollCtrl,
-                  padding: const EdgeInsets.fromLTRB(14, 14, 14, 24),
-                  children: [
+                  child: ListView(
+                    key: ValueKey('cms_inspector_content_list_$_selectedSectionIdx'),
+                    controller: _contentScrollCtrl,
+                    padding: const EdgeInsets.fromLTRB(14, 14, 14, 24),
+                    children: [
                     if (secType == 'split_hero' || secType == 'hero_carousel' || secType == 'hero_split_carousel' || secType == 'hero') ...[
                       Row(
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -2813,6 +2856,7 @@ class _WebsiteCmsPageBuilderScreenState extends ConsumerState<WebsiteCmsPageBuil
                       ),
                     ],
                   ],
+                  ),
                 ),
 
                 // 2. Design Tab

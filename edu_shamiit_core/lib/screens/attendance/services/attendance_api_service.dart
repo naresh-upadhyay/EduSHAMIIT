@@ -4,6 +4,75 @@ import '../models/attendance_models.dart';
 class AttendanceApiService {
   final ApiService _api = ApiService();
 
+  /// Unified 1-call workspace bootstrap (stats + roster + today schedules)
+  Future<Map<String, dynamic>?> getWorkspaceBootstrap({
+    required String date,
+    String? classId,
+    String? sectionId,
+    String mode = 'ALL_DAY',
+    int? periodNumber,
+    String? subjectId,
+    String search = '',
+    String statusFilter = 'ALL',
+    int page = 1,
+    int pageSize = 10,
+    String? teacherId,
+    String sortBy = 'roll_number',
+    String sortOrder = 'ASC',
+  }) async {
+    try {
+      final query = <String, String>{
+        'attendance_date': date,
+        'mode': mode,
+        'search': search,
+        'status_filter': statusFilter,
+        'page': page.toString(),
+        'page_size': pageSize.toString(),
+        'sort_by': sortBy,
+        'sort_order': sortOrder,
+      };
+      if (classId != null && classId.isNotEmpty) query['class_id'] = classId;
+      if (sectionId != null && sectionId.isNotEmpty) query['section_id'] = sectionId;
+      if (periodNumber != null) query['period_number'] = periodNumber.toString();
+      if (subjectId != null && subjectId.isNotEmpty) query['subject_id'] = subjectId;
+      if (teacherId != null && teacherId.isNotEmpty) query['teacher_id'] = teacherId;
+
+      final res = await _api.get('/attendance/workspace-bootstrap', query: query, useCache: false);
+      if (res['success'] != true || res['data'] is! Map) return null;
+      final data = Map<String, dynamic>.from(res['data'] as Map);
+      final stats = data['stats'] is Map<String, dynamic>
+          ? AttendanceStatsModel.fromJson(data['stats'] as Map<String, dynamic>)
+          : AttendanceStatsModel();
+      final rData = data['roster'] is Map<String, dynamic>
+          ? data['roster'] as Map<String, dynamic>
+          : <String, dynamic>{};
+      final rawStudents = rData['students'] as List? ?? [];
+      final students = rawStudents
+          .map((e) => AttendanceStudentRowModel.fromJson(e as Map<String, dynamic>))
+          .toList();
+      final rawScheds = data['schedules'] as List? ?? [];
+      final schedules = rawScheds
+          .map((e) => AttendanceScheduleItemModel.fromJson(e as Map<String, dynamic>))
+          .toList();
+      return {
+        'stats': stats,
+        'roster': {
+          'students': students,
+          'totalCount': rData['total_count'] ?? 0,
+          'page': rData['page'] ?? page,
+          'pageSize': rData['page_size'] ?? pageSize,
+          'totalPages': rData['total_pages'] ?? 1,
+          'isLockedAllDay': rData['is_locked_all_day'] == true,
+          'lockedAt': rData['locked_at'] != null ? DateTime.tryParse(rData['locked_at'].toString()) : null,
+          'lockedByName': rData['locked_by_name']?.toString(),
+        },
+        'schedules': schedules,
+      };
+    } catch (_) {
+      return null;
+    }
+  }
+
   /// Retrieve summary stats and day summary
   Future<AttendanceStatsModel> getStats({
     required String date,

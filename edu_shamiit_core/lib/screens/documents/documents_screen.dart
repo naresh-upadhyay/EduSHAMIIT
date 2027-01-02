@@ -1640,6 +1640,7 @@ class _DocumentsScreenState extends ConsumerState<DocumentsScreen> {
           height: 38,
           width: 110,
           child: AppSearchableDropdownFormField<String>.fromMenuItems(
+            key: ValueKey('docs_type_${state.selectedFileType}'),
             isExpanded: true,
             initialValue: state.selectedFileType,
             isDense: true,
@@ -1689,6 +1690,7 @@ class _DocumentsScreenState extends ConsumerState<DocumentsScreen> {
           height: 38,
           width: 135,
           child: AppSearchableDropdownFormField<String>.fromMenuItems(
+            key: ValueKey('docs_dept_${state.selectedDepartment}'),
             isExpanded: true,
             initialValue: state.selectedDepartment,
             isDense: true,
@@ -1744,6 +1746,7 @@ class _DocumentsScreenState extends ConsumerState<DocumentsScreen> {
           height: 38,
           width: 135,
           child: AppSearchableDropdownFormField<String?>.fromMenuItems(
+            key: ValueKey('docs_owner_${state.selectedOwnerId}'),
             isExpanded: true,
             initialValue: (state.selectedOwnerId == 'All' ||
                     state.selectedOwnerId.isEmpty)
@@ -1781,6 +1784,35 @@ class _DocumentsScreenState extends ConsumerState<DocumentsScreen> {
           ),
         );
 
+        final hasActiveFilter = state.selectedFileType != 'All' ||
+            state.selectedDepartment != 'All' ||
+            (state.selectedOwnerId != 'All' &&
+                state.selectedOwnerId.isNotEmpty) ||
+            state.searchQuery.isNotEmpty;
+
+        final clearFiltersBtn = hasActiveFilter
+            ? SizedBox(
+                height: 36,
+                child: OutlinedButton.icon(
+                  onPressed: () {
+                    _searchController.clear();
+                    ref.read(documentsProvider.notifier).clearAllFilters();
+                    setState(() {});
+                  },
+                  icon: const Icon(Icons.filter_alt_off_rounded, size: 15),
+                  label: const Text('Clear Filters',
+                      style:
+                          TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
+                  style: OutlinedButton.styleFrom(
+                    padding: const EdgeInsets.symmetric(horizontal: 10),
+                    side: BorderSide(color: borderCol),
+                    shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(8)),
+                  ),
+                ),
+              )
+            : null;
+
         if (isTight) {
           return Container(
             padding: const EdgeInsets.all(10),
@@ -1808,7 +1840,15 @@ class _DocumentsScreenState extends ConsumerState<DocumentsScreen> {
                   ],
                 ),
                 const SizedBox(height: 8),
-                usersDropdown,
+                Row(
+                  children: [
+                    Expanded(child: usersDropdown),
+                    if (clearFiltersBtn != null) ...[
+                      const SizedBox(width: 8),
+                      clearFiltersBtn,
+                    ],
+                  ],
+                ),
               ],
             ),
           );
@@ -1830,6 +1870,10 @@ class _DocumentsScreenState extends ConsumerState<DocumentsScreen> {
               deptDropdown,
               const SizedBox(width: 8),
               usersDropdown,
+              if (clearFiltersBtn != null) ...[
+                const SizedBox(width: 8),
+                clearFiltersBtn,
+              ],
               const SizedBox(width: 8),
               viewModeSwitcher,
             ],

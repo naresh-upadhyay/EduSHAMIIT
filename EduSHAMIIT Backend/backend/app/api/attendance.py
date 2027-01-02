@@ -1869,3 +1869,77 @@ async def process_attendance_correction_request(
     if not res.get("success"):
         raise HTTPException(status_code=400, detail=res.get("error", "Failed to process correction request"))
     return _serialize_val(res)
+
+
+@router.get("/workspace-bootstrap")
+async def get_attendance_workspace_bootstrap(
+    attendance_date: str = Query(..., description="YYYY-MM-DD"),
+    class_id: Optional[uuid.UUID] = Query(None),
+    section_id: Optional[uuid.UUID] = Query(None),
+    mode: str = Query("ALL_DAY"),
+    period_number: Optional[int] = Query(None),
+    subject_id: Optional[uuid.UUID] = Query(None),
+    search: str = Query(""),
+    status_filter: str = Query("ALL"),
+    page: int = Query(1, ge=1),
+    page_size: int = Query(10, ge=1, le=200),
+    teacher_id: Optional[uuid.UUID] = Query(None),
+    sort_by: str = Query("roll_number"),
+    sort_dir: Optional[str] = Query(None),
+    sort_order: str = Query("ASC"),
+    current_user: dict = Depends(get_current_user),
+    institute_id: str = Depends(require_institute_id),
+):
+    """Unified 1-call Attendance workspace bootstrap (stats + roster + today's schedules)."""
+    _require_permission(current_user, "attendance.view")
+    stats_t = get_attendance_stats(
+        attendance_date=attendance_date,
+        class_id=class_id,
+        section_id=section_id,
+        teacher_id=teacher_id,
+        current_user=current_user,
+        institute_id=institute_id,
+    )
+    if class_id is not None:
+        roster_t = get_daily_attendance_roster(
+            attendance_date=attendance_date,
+            class_id=class_id,
+            section_id=section_id,
+            mode=mode,
+            period_number=period_number,
+            subject_id=subject_id,
+            search=search,
+            status_filter=status_filter,
+            page=page,
+            page_size=page_size,
+            teacher_id=teacher_id,
+            sort_by=sort_by,
+            sort_dir=sort_dir,
+            sort_order=sort_order,
+            current_user=current_user,
+            institute_id=institute_id,
+        )
+        sched_t = get_class_schedules_today(
+            attendance_date=attendance_date,
+            class_id=class_id,
+            section_id=section_id,
+            current_user=current_user,
+            institute_id=institute_id,
+        )
+        stats_r, roster_r, sched_r = await asyncio.gather(
+            stats_t, roster_t, sched_t, return_exceptions=True
+        )
+    else:
+        stats_r = await stats_t
+        roster_r = {"data": {}}
+        sched_r = {"data": {"schedules": []}}
+
+    return {
+        "success": True,
+        "data": {
+            "stats": stats_r.get("data", {}) if isinstance(stats_r, dict) else {},
+            "roster": roster_r.get("data", {}) if isinstance(roster_r, dict) else {},
+            "schedules": (sched_r.get("data") or {}).get("schedules", []) if isinstance(sched_r, dict) else [],
+        },
+    }
+

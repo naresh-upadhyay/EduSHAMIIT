@@ -9,6 +9,7 @@ import 'package:edu_shamiit_core/models/teacher_models.dart';
 import 'package:edu_shamiit_core/screens/exams/utils/exam_nav_helper.dart';
 
 import 'package:edu_shamiit_core/services/system_lookup_service.dart';
+import 'package:edu_shamiit_core/utils/date_formatter.dart';
 class AssignExamScreen extends ConsumerStatefulWidget {
   final String examId;
   const AssignExamScreen({super.key, required this.examId});
@@ -105,21 +106,25 @@ class _AssignExamScreenState extends ConsumerState<AssignExamScreen> {
         }
 
         if (_exam!.startTime != null) {
-          final localStart = _exam!.startTime!.toLocal();
+          final localStart =
+              DateFormatter.toConfigWallClock(_exam!.startTime!) ??
+                  _exam!.startTime!;
           _examDate = localStart;
           _examStartTime =
               TimeOfDay(hour: localStart.hour, minute: localStart.minute);
         } else {
-          _examDate = DateTime.now().add(const Duration(days: 1));
+          _examDate = DateFormatter.wallNowInConfig().add(const Duration(days: 1));
           _examStartTime = const TimeOfDay(hour: 9, minute: 0);
         }
 
         if ((_exam!.status == 'scheduled' || _exam!.status == 'ready') &&
             _exam!.releaseTime != null) {
+          final releaseWall =
+              DateFormatter.toConfigWallClock(_exam!.releaseTime!) ??
+                  _exam!.releaseTime!;
           _visibilityMode = 'Scheduled';
-          _scheduledDate = _exam!.releaseTime!.toLocal();
-          _scheduledTime =
-              TimeOfDay.fromDateTime(_exam!.releaseTime!.toLocal());
+          _scheduledDate = releaseWall;
+          _scheduledTime = TimeOfDay.fromDateTime(releaseWall);
         } else if (_exam!.status == 'published') {
           _visibilityMode = 'Immediate';
         } else {

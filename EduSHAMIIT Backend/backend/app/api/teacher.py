@@ -1661,6 +1661,20 @@ async def teacher_proctor_action(
                     "actor_name": actor_name,
                 }
             )
+            from app.services.realtime_bus import publish_user_event
+            sig_map = {
+                "force_camera": ("force_camera", {"enabled": bool(request.get("camera_active", True))}),
+                "force_mic": ("force_mic", {"enabled": bool(request.get("mic_active", True))}),
+                "connect_request": ("connect_request", {}),
+                "disconnect_request": ("disconnect_request", {}),
+            }
+            if action in sig_map:
+                sig_evt, sig_extra = sig_map[action]
+                await publish_user_event(
+                    [cand_id],
+                    f"exam.proctor_signal.{sig_evt}",
+                    {"session_id": str(session_id), "exam_id": str(exam_id), **sig_extra},
+                )
     except Exception as ws_err:
         print("Error broadcasting ws in teacher_proctor_action:", ws_err, flush=True)
 

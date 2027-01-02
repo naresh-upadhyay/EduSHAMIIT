@@ -1469,50 +1469,22 @@ async def compat_work_backlog(
 
 @router.get("/v1-work/items/{item_id}")
 async def compat_work_item_detail(item_id: str, actor: dict = Depends(require_platform_permission("platform.work.screen.main.view", "platform.work.screen.main.read", "platform.work.read"))):
-    from app.services.db_pool import exec_sql
+    from app.services.db_pool import exec_one
 
+    clean_id = _safe_uuid(item_id)
+    if not clean_id:
+        raise HTTPException(status_code=400, detail="Invalid work item id")
     pid, is_root = actor_partner_scope(actor)
-    res = await call_sp("fn_platform_compat_work_items", "%s::UUID, %s::UUID, %s, %s, %s, %s, %s::INT, %s::INT, %s::UUID, %s::BOOLEAN", (None, None, None, None, None, None, 500, 0, pid, is_root)) or {}
-    target = None
-    for it in res.get("items") or []:
-        if str(it.get("id")) == str(item_id):
-            target = dict(it)
-            break
-    if not target:
+    target = await call_sp("fn_platform_compat_work_item_detail", "%s::UUID", (clean_id,))
+    if not isinstance(target, dict) or not target:
         raise HTTPException(status_code=404, detail="Work item not found")
-
-    # Enrich with comments, checklists, activity logs, and children so WorkItemDetailDrawer has full 1:1 parity
-    comments = await exec_sql(
-        """
-        SELECT c.id, c.work_item_id, c.author_id,
-               c.comment AS comment_text, c.comment AS content, c.comment, c.created_at,
-               COALESCE(NULLIF(TRIM(u.full_name), ''), NULLIF(TRIM(u.email), ''), 'Team Member') AS author_name,
-               u.avatar_url AS author_avatar
-        FROM public.platform_work_comments c
-        LEFT JOIN public.platform_users u ON u.id = c.author_id
-        WHERE c.work_item_id = %s::UUID
-        ORDER BY c.created_at ASC
-        """,
-        (item_id,),
-    ) or []
-    checklists = await exec_sql(
-        """
-        SELECT id, work_item_id, title, is_completed, sort_order, created_at
-        FROM public.platform_work_checklists
-        WHERE work_item_id = %s::UUID
-        ORDER BY sort_order ASC, created_at ASC
-        """,
-        (item_id,),
-    ) or []
-    attachments = await call_sp("fn_platform_compat_work_attachments_list", "%s::UUID", (item_id,)) or []
-    target["comments"] = comments
-    target["checklists"] = checklists
-    target["attachments"] = attachments or target.get("attachments") or []
-    target["attachments_count"] = len(target["attachments"])
-    target["activity"] = target.get("activity") or []
-    target["activity_logs"] = target["activity"]
-    target["children"] = target.get("children") or []
-    target["dependencies"] = target.get("dependencies") or []
+    if not is_root:
+        own = await exec_one(
+            "SELECT id FROM public.platform_work_items WHERE id = %s::uuid AND partner_id = %s::uuid AND deleted_at IS NULL LIMIT 1;",
+            (clean_id, pid),
+        )
+        if not own:
+            raise HTTPException(status_code=404, detail="Work item not found")
     return {"success": True, "item": target, "data": target, **target}
 
 
@@ -1634,12 +1606,38 @@ async def compat_work_backlog_reorder(payload: dict, actor: dict = Depends(requi
     pid, is_root = actor_partner_scope(actor)
     item_id = _safe_uuid(payload.get("item_id"))
     if item_id:
+        patch: Dict[str, Any] = {"rank": payload.get("new_rank")}
+        if payload.get("new_parent_id") is not None:
+            patch["parent_id"] = payload.get("new_parent_id")
         await call_sp(
             "fn_platform_compat_work_upsert_item",
             "%s::UUID, %s::JSONB, %s::UUID, %s::UUID, %s::BOOLEAN",
-            (item_id, json.dumps({"rank": payload.get("new_rank"), "parent_id": payload.get("new_parent_id")}), actor["id"], pid, is_root),
+            (item_id, json.dumps(patch), actor["id"], pid, is_root),
         )
     return {"success": True}
+
+
+@router.post("/v1-work/backlog/reorder-batch")
+async def compat_work_backlog_reorder_batch(payload: dict, actor: dict = Depends(require_platform_permission("platform.work.screen.main.update", "platform.work.manage"))):
+    pid, is_root = actor_partner_scope(actor)
+    items = payload.get("items") or []
+    updated = 0
+    for idx, entry in enumerate(items):
+        if not isinstance(entry, dict):
+            continue
+        item_id = _safe_uuid(entry.get("item_id") or entry.get("id"))
+        if not item_id:
+            continue
+        patch: Dict[str, Any] = {"rank": entry.get("new_rank") if entry.get("new_rank") is not None else entry.get("rank", idx * 100)}
+        if entry.get("new_parent_id") is not None:
+            patch["parent_id"] = entry.get("new_parent_id")
+        await call_sp(
+            "fn_platform_compat_work_upsert_item",
+            "%s::UUID, %s::JSONB, %s::UUID, %s::UUID, %s::BOOLEAN",
+            (item_id, json.dumps(patch), actor["id"], pid, is_root),
+        )
+        updated += 1
+    return {"success": True, "updated": updated}
 
 
 @router.post("/v1-work/items/{item_id}/comments")
@@ -1883,7 +1881,12 @@ async def compat_cal_list(actor: dict = Depends(require_platform_permission("pla
 @router.post("/calendars")
 async def compat_cal_create(payload: dict, actor: dict = Depends(require_platform_permission("platform.calendar.screen.main.create", "platform.calendar.manage"))):
     pid, is_root = actor_partner_scope(actor)
-    return await call_sp("fn_platform_compat_cal_create_calendar", "%s::JSONB, %s::UUID, %s::UUID, %s::BOOLEAN", (json.dumps(payload), actor["id"], pid, is_root))
+    res = await call_sp("fn_platform_compat_cal_create_calendar", "%s::JSONB, %s::UUID, %s::UUID, %s::BOOLEAN", (json.dumps(payload), actor["id"], pid, is_root)) or {}
+    if res.get("success") is False:
+        code = str(res.get("code") or "")
+        status_code = 409 if code == "DUPLICATE_CALENDAR_NAME" else 400
+        raise HTTPException(status_code=status_code, detail=res.get("error") or "Failed to create calendar")
+    return res
 
 
 @router.get("/calendars/{calendar_id}")

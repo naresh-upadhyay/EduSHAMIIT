@@ -800,6 +800,38 @@ class WorkBacklogNotifier extends StateNotifier<WorkBacklogState> {
     return success;
   }
 
+  /// Commit an entire ordered list of backlog items cleanly in one pass & single refresh.
+  Future<bool> reorderItemsBatch(List<WorkItemModel> orderedItems) async {
+    if (orderedItems.isEmpty) return true;
+    final rankById = <String, double>{};
+    final entries = <Map<String, dynamic>>[];
+    for (int i = 0; i < orderedItems.length; i++) {
+      final rank = (i + 1) * 10.0;
+      rankById[orderedItems[i].id] = rank;
+      entries.add({'item_id': orderedItems[i].id, 'new_rank': rank});
+    }
+    final updatedStories = List<WorkItemModel>.from(state.stories)
+      ..sort((a, b) {
+        final ra = rankById[a.id];
+        final rb = rankById[b.id];
+        if (ra != null && rb != null) return ra.compareTo(rb);
+        if (ra != null) return -1;
+        if (rb != null) return 1;
+        return 0;
+      });
+    state = state.copyWith(stories: updatedStories);
+
+    final success = await _api.reorderBacklogBatch(entries);
+    if (!mounted) return success;
+    await loadBacklog(forceRefresh: true);
+    if (mounted) {
+      _ref?.read(workSprintDashboardProvider.notifier).loadSprintDashboard(forceRefresh: true);
+      _ref?.read(workBoardProvider.notifier).loadBoard(forceRefresh: true);
+      _ref?.read(workListProvider.notifier).loadPagedItems(forceRefresh: true);
+    }
+    return success;
+  }
+
   Future<bool> reparentStoryTask({
     required WorkItemModel task,
     required WorkItemModel targetStory,
