@@ -211,52 +211,6 @@ services:
       - edushamiit-net
 
   # ============================================================
-  # SUPABASE – Realtime
-  # ============================================================
-  realtime:
-    profiles: ["legacy-realtime"]
-    container_name: realtime-dev.supabase-realtime
-    image: supabase/realtime:v2.76.5
-    restart: unless-stopped
-    logging: *default-logging
-    depends_on:
-      db:
-        condition: service_healthy
-      pgbouncer:
-        condition: service_healthy
-    healthcheck:
-      test: ["CMD", "curl", "-sSfL", "http://localhost:4000/"]
-      timeout: 5s
-      interval: 10s
-      retries: 10
-      start_period: 30s
-    environment:
-      PORT: 4000
-      DB_HOST: ${POSTGRES_HOST}
-      DB_PORT: ${POSTGRES_PORT}
-      DB_USER: supabase_admin
-      DB_PASSWORD: ${POSTGRES_PASSWORD}
-      DB_NAME: ${POSTGRES_DB}
-      DB_AFTER_CONNECT_QUERY: 'SET search_path TO _realtime'
-      DB_ENC_KEY: supabaserealtime
-      API_JWT_SECRET: ${SUPABASE_JWT_SECRET}
-      SECRET_KEY_BASE: ${SECRET_KEY_BASE}
-      METRICS_JWT_SECRET: ${SUPABASE_JWT_SECRET}
-      ERL_AFLAGS: -proto_dist inet_tcp
-      DNS_NODES: "''"
-      RLIMIT_NOFILE: "10000"
-      APP_NAME: realtime
-      SEED_SELF_HOST: "true"
-      RUN_JANITOR: "true"
-      DISABLE_HEALTHCHECK_LOGGING: "true"
-    deploy:
-      resources:
-        limits:
-          memory: 512M
-    networks:
-      - edushamiit-net
-
-  # ============================================================
   # SUPABASE – Storage API
   # ============================================================
   storage:
@@ -338,35 +292,6 @@ services:
       - edushamiit-net
 
   # ============================================================
-  # SUPABASE – postgres-meta (used by Studio)
-  # ============================================================
-  meta:
-    container_name: supabase-meta
-    image: supabase/postgres-meta:v0.96.3
-    profiles: ["ops-studio"]
-    restart: unless-stopped
-    logging: *default-logging
-    depends_on:
-      db:
-        condition: service_healthy
-      pgbouncer:
-        condition: service_healthy
-    environment:
-      PG_META_PORT: 8080
-      PG_META_DB_HOST: ${POSTGRES_HOST}
-      PG_META_DB_PORT: ${POSTGRES_PORT}
-      PG_META_DB_NAME: ${POSTGRES_DB}
-      PG_META_DB_USER: supabase_admin
-      PG_META_DB_PASSWORD: ${POSTGRES_PASSWORD}
-      CRYPTO_KEY: ${PG_META_CRYPTO_KEY}
-    deploy:
-      resources:
-        limits:
-          memory: 256M
-    networks:
-      - edushamiit-net
-
-  # ============================================================
   # SUPABASE – Analytics & Vector (Disabled to save RAM & CPU)
   # ============================================================
   # analytics:
@@ -429,67 +354,7 @@ services:
           memory: 768M
 
   # ============================================================
-  # SUPABASE – Studio Dashboard (port 54323)
-  # ============================================================
-  studio:
-    container_name: supabase-studio
-    image: supabase/studio:2026.04.08-sha-205cbe7
-    profiles: ["ops-studio"]
-    restart: unless-stopped
-    logging: *default-logging
-    healthcheck:
-      test:
-        [
-          "CMD-SHELL",
-          "node -e \"fetch('http://localhost:3000/api/platform/profile').then((r) => {if (r.status !== 200) throw new Error(r.status)})\""
-        ]
-      timeout: 10s
-      interval: 5s
-      retries: 3
-    depends_on:
-      db:
-        condition: service_healthy
-      pgbouncer:
-        condition: service_healthy
-    ports:
-      - "127.0.0.1:54323:3000"
-    environment:
-      HOSTNAME: "0.0.0.0"
-      STUDIO_PG_META_URL: http://meta:8080
-      POSTGRES_PORT: ${POSTGRES_PORT}
-      POSTGRES_HOST: ${POSTGRES_HOST}
-      POSTGRES_DB: ${POSTGRES_DB}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
-      PG_META_CRYPTO_KEY: ${PG_META_CRYPTO_KEY}
-      PGRST_DB_SCHEMAS: ${PGRST_DB_SCHEMAS}
-      PGRST_DB_MAX_ROWS: ${PGRST_DB_MAX_ROWS:-1000}
-      PGRST_DB_EXTRA_SEARCH_PATH: ${PGRST_DB_EXTRA_SEARCH_PATH:-public}
-      DEFAULT_ORGANIZATION_NAME: ${STUDIO_DEFAULT_ORGANIZATION}
-      DEFAULT_PROJECT_NAME: ${STUDIO_DEFAULT_PROJECT}
-      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
-      SUPABASE_URL: http://kong:8000
-      SUPABASE_PUBLIC_URL: ${SUPABASE_PUBLIC_URL}
-      SUPABASE_ANON_KEY: ${ANON_KEY}
-      SUPABASE_SERVICE_KEY: ${SERVICE_ROLE_KEY}
-      AUTH_JWT_SECRET: ${SUPABASE_JWT_SECRET}
-      LOGFLARE_PUBLIC_ACCESS_TOKEN: ${LOGFLARE_PUBLIC_ACCESS_TOKEN}
-      LOGFLARE_PRIVATE_ACCESS_TOKEN: ${LOGFLARE_PRIVATE_ACCESS_TOKEN}
-      LOGFLARE_URL: http://analytics:4000
-      NEXT_PUBLIC_ENABLE_LOGS: "false"
-      NEXT_ANALYTICS_BACKEND_PROVIDER: postgres
-      SNIPPETS_MANAGEMENT_FOLDER: ${SNIPPETS_MANAGEMENT_FOLDER}
-    volumes:
-      - ./volumes/snippets:/app/snippets:Z
-      - ./volumes/functions:/app/edge-functions:Z
-    deploy:
-      resources:
-        limits:
-          memory: 512M
-    networks:
-      - edushamiit-net
-
-  # ============================================================
-  # SUPABASE – Supavisor Connection Pooler (Disabled to save RAM & CPU; DB port 5432 exposed directly)
+  # SUPABASE – Supavisor Connection Pooler (Disabled to save RAM & CPU; PgBouncer active on :6432)
   # ============================================================
   # supavisor:
   #   container_name: supabase-pooler

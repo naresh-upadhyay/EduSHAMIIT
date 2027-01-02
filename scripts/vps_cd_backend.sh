@@ -114,7 +114,7 @@ fi
 
 echo ">>> Starting/updating EduSHAMIIT backend & Supabase services without building on VPS..."
 docker compose up -d --no-build --remove-orphans
-docker stop supabase-studio supabase-meta realtime-dev.supabase-realtime >/dev/null 2>&1 || true
+docker rm -f supabase-studio supabase-meta realtime-dev.supabase-realtime >/dev/null 2>&1 || true
 
 echo ">>> Waiting for edushamiit-api /health (up to 90s)..."
 API_READY=0
